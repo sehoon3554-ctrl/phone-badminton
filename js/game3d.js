@@ -1,9 +1,9 @@
 // 노트북 쪽 3D 게임 화면 + PeerJS 호스트
 // 좌표(미터): x = 내 코트 끝(0) → AI 코트 끝(13.4), y = 위, z = 옆 (+z가 화면 오른쪽, 내 캐릭터의 오른손 쪽)
 import * as THREE from 'three';
-import { makeAthlete } from './athlete.js?v=20261210e';
-import { buildArena } from './arena.js?v=20261210e';
-import { makeShuttle } from './models.js?v=20261210e';
+import { makeAthlete } from './athlete.js?v=20261210f';
+import { buildArena } from './arena.js?v=20261210f';
+import { makeShuttle } from './models.js?v=20261210f';
 
 // ---------- 규칙·물리 상수 ----------
 const G = 9.81, DRAG = 0.21;                 // 셔틀콕 종단속도 ≈ 6.8 m/s
@@ -232,7 +232,7 @@ function resetRally() {
   const sz = (server === 'me' ? (score.me % 2 ? -1 : 1) : (score.ai % 2 ? 1 : -1)) * 0.8;
   serveSign = Math.sign(sz);
   // 서버는 숏 서비스 라인 바로 뒤 센터 가까이, 리시버는 서비스 코트 가운데 (실제 경기 영상)
-  const srvX = COLLECT ? [ME_HOME.x, AI_HOME.x] : server === 'me' ? [NET_X - 1.98 - 0.55, NET_X + 2.9] : [NET_X - 2.9, NET_X + 1.98 + 0.55];
+  const srvX = COLLECT ? [ME_HOME.x, AI_HOME.x] : server === 'me' ? [NET_X - 1.98 - 0.85, NET_X + 2.9] : [NET_X - 2.9, NET_X + 1.98 + 0.85];   // 서버 발끝이 숏 서비스 라인을 밟지 않게 85cm 뒤
   const zS = COLLECT ? sz : sz * 0.6, zR = COLLECT ? sz : -sz * 1.3;   // 리시버는 대각선(서로 오른쪽 코트끼리 → z 부호 반대)
   Object.assign(me, { tx: srvX[0], tz: server === 'me' ? zS : zR, contactAt: null, diveDone: false });
   Object.assign(ai, { tx: srvX[1], tz: server === 'me' ? zR : zS, hitAt: null, contactAt: null, diveAt: null, jumpy: false });
@@ -784,7 +784,7 @@ function updateHud() {
   const silent = conn && conn.open ? (performance.now() - lastRecv) / 1000 : 0;
   lines.push(`연결: ${conn && conn.open ? '폰 연결됨 (' + net.ice + ')' + (silent > 2 ? ` ⚠ ${silent.toFixed(0)}초째 응답 없음` : '') : '없음'}`);
   for (const l of netLog) lines.push('  ' + l);
-  lines.push(`화면 ${fps}fps · 공 속도 ×${SPD.toFixed(1)} · v20261210e`);
+  lines.push(`화면 ${fps}fps · 공 속도 ×${SPD.toFixed(1)} · v20261210f`);
   if (r.length) {
     lines.push(`왕복(RTT): 최근 ${r[r.length - 1]}ms · 중앙 ${med(r)}ms · 최대 ${Math.max(...r)}ms`);
     lines.push(`편도 추정: ~${Math.round(med(r) / 2)}ms`);
