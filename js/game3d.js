@@ -9,7 +9,7 @@ import { makeShuttle } from './models.js?v=20261210h';
 import { loadEquipment } from './assets/equipment.js?v=20261210k';
 import { G, DRAG, COURT, HALF_W, NET_X, NET_H, SPEED, ANGLE, SERVE_ANGLE, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261211a';
 import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planMove } from './badminton/physics.js?v=20261211a';
-import { techFromSwing, techTarget } from './badminton/shots.js?v=20261211a';
+import { techFromSwing, techTarget, dirFromSwing } from './badminton/shots.js?v=20261211b';
 import { showResult, hideResult } from './badminton/result.js?v=20261211a';
 
 // ---------- 규칙·물리 상수 ----------
@@ -428,7 +428,8 @@ function swingCore(s, d, h, ago, meta = null) {
   //   (멈춤 모드는 셔틀이 타점에 멈춰 있어 이런 일이 없었음 → 실전에서만 클리어가 안 되던 원인)
   const techY = me.hitPt ? me.hitPt.y : past.y;
   const tech = COLLECT && prompt && labelOn ? prompt.tech : techFromSwing(s, d, techY, past.x, f);
-  const tgt = COLLECT && prompt ? { ...prompt.target } : techTarget(tech, s, h);
+  const dirH = COLLECT ? null : dirFromSwing(f, techY);   // 폰 방향 인식(내 위치 기준). 키보드·예전 폰은 null → 예전 방식
+  const tgt = COLLECT && prompt ? { ...prompt.target } : dirH ? techTarget(tech, s, dirH, past.z) : techTarget(tech, s, h);
   // 타이밍이 어긋날수록 떨어지는 곳이 흩어짐 (수집 모드는 덜)
   // 게임 보정: 판정 창 안의 조금 이르고 늦은 스윙은 잘 맞은 것처럼. 많이 어긋날 때만 조금 흩어지고, 떨어지는 곳은 늘 코트 안쪽으로
   const miss = clamp((Math.abs(dtErr) - 0.08 * winK()) / 0.25, 0, 1) * ({ easy: 0.25, normal: 0.45, hard: 0.7 }[diffKey]);

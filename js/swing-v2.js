@@ -141,13 +141,17 @@
     const o = this._orientAt(tp);
     let scrH = null;
     if (o) { const z = mul(rotM(o[1], o[2], o[3]), [0, 0, 1]); scrH = Math.atan2(z[0], z[1]) / DEG; }
+    // 방향 인식(12-11 기록 342번 분석): 꼭짓점 600ms·100ms 전부터 꼭짓점까지 화면 방향이 돈 양. 차이값이라 나침반 드리프트·보정과 무관
+    const hAt = t => { const q = this._orientAt(t); if (!q || Math.abs(q[0] - t) > 40) return null; const z = mul(rotM(q[1], q[2], q[3]), [0, 0, 1]); return Math.atan2(z[0], z[1]) / DEG; };
+    const h0 = hAt(tp), hA = hAt(tp - 600), hB = hAt(tp - 100);
+    const dh600 = h0 == null || hA == null ? null : wrap(h0 - hA), dh100 = h0 == null || hB == null ? null : wrap(h0 - hB);
     // 포핸드/백핸드: 꼭짓점 주변 회전축의 기기 z 성분 부호.
     // 배드민턴 기록에서 포핸드 스윙은 z+ (88번 중 77번 ≈ +0.9), 백핸드처럼 친 올려치기-오른쪽은 z− (≈ −0.9) — 오른손 기준
     let gs = [0, 0, 0];
     for (const r of this.rows) if (r[0] > tp - 60 && r[0] <= tp + 20) { gs[0] += r[4]; gs[1] += r[5]; gs[2] += r[6]; }
     const gz = gs[2] / (Math.hypot(gs[0], gs[1], gs[2]) || 1);
     const gpost = gpN >= 3 && now >= tp + 215 ? gpS / gpN : null;   // 빨리 판정하는 모드에선 아직 없음
-    return { vUp: v[2], vH: Math.hypot(v[0], v[1]), vMag: Math.hypot(v[0], v[1], v[2]), pre, dur: Math.round(dur), gyroPk, pkG: Math.round(pkG), gpost: gpost == null ? null : Math.round(gpost * 1000) / 1000, scrH, hasOrient: !!o, gz, side: gz >= 0 ? 'fore' : 'back' };
+    return { vUp: v[2], vH: Math.hypot(v[0], v[1]), vMag: Math.hypot(v[0], v[1], v[2]), pre, dur: Math.round(dur), gyroPk, pkG: Math.round(pkG), gpost: gpost == null ? null : Math.round(gpost * 1000) / 1000, scrH, dh600, dh100, hasOrient: !!o, gz, side: gz >= 0 ? 'fore' : 'back' };
   };
 
   // 배드민턴 기술: 게임이 아는 타점 높이 + 스윙 특징 (2026-12-10 실전 기록 3개, 멈춤 모드 314번)
