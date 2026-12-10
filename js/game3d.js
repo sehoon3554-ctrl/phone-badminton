@@ -1,7 +1,7 @@
 // 노트북 쪽 3D 게임 화면 + PeerJS 호스트
 // 좌표(미터): x = 내 코트 끝(0) → AI 코트 끝(13.4), y = 위, z = 옆 (+z가 화면 오른쪽, 내 캐릭터의 오른손 쪽)
 import * as THREE from 'three';
-import { makeAthlete } from './athlete.js?v=20261210o';
+import { makeAthlete } from './athlete.js?v=20261210p';
 import { buildArena } from './arena.js?v=20261210m';
 import { loadPeople } from './assets/people.js?v=20261210m';
 import { loadVenue } from './assets/venue.js?v=20261210j';
@@ -637,7 +637,7 @@ addEventListener('keydown', e => {
 });
 const tmpV = new THREE.Vector3();
 
-function render(dt) {
+function render(dt, draw = true) {
   meAth.update(dt, athleteInput(me, true));
   aiAth.update(dt, athleteInput(ai, false));
   arena.update(dt);
@@ -697,7 +697,7 @@ function render(dt) {
     camLook.lerp(tmpV.set(me.x + 7.5, 0.6, me.z * 0.3 + 0.3), k);
   }
   camera.position.copy(camPos); camera.lookAt(camLook);
-  renderer.render(scene, camera);
+  if (draw) renderer.render(scene, camera);
 }
 
 // ---------- 연결 (PeerJS / WebRTC DataChannel) ----------
@@ -947,7 +947,7 @@ const RECORD = new URLSearchParams(location.search).has('record');
   if (sl) { sl.min = SPD_MIN; sl.max = SPD_MAX; sl.step = 0.1; sl.addEventListener('input', () => setSpeed(+sl.value)); sl.addEventListener('keydown', e => e.stopPropagation()); }
   setSpeed(SPD);
 }
-window.__pb.tick = (dt, n = 1) => { for (let i = 0; i < n; i++) update(dt); render(dt * n); };
+window.__pb.tick = (dt, n = 1, draw = true) => { for (let i = 0; i < n; i++) update(dt); render(dt * n, draw); };   // draw=false: 상태만 진행(GPU 그리기 생략)
 function frame(t) {
   if (RECORD) return;
   const dt = clamp((t - last) / 1000, 0, 0.1); last = t; fpsAcc += dt; fpsN++; if (fpsAcc > 1) { fps = Math.round(fpsN / fpsAcc); fpsAcc = fpsN = 0; }   // 첫 프레임엔 음수가 나올 수 있음

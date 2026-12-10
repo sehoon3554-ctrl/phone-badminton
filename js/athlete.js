@@ -389,6 +389,10 @@ export function makeAthlete(scene, o = {}) {
           .addScaledVector(r, i === lead ? sg * (hw + 0.06) : -sg * hw * 0.35);
       }
       if (i === lungeFoot && lungeTarget) home.copy(lungeTarget);
+      else if (lungeTarget) {   // 뒷발: 제자리에 두되 런지가 길면 뒤에서 끌려옴 (뒷다리는 곧게)
+        tmp2.copy(lungeTarget).sub(G).setY(0); const L = tmp2.length();
+        if (L > 1e-3) home.addScaledVector(tmp2, Math.max(0, L - 1.17) / L);
+      }
       home.y = 0;
       if (airborne) {   // 점프 중: 몸을 따라감
         ft.p.lerp(home, 1 - Math.exp(-dt * 20)); ft.t = 1; continue;
@@ -572,7 +576,10 @@ export function makeAthlete(scene, o = {}) {
       Ft.applyAxisAngle(U, -tw * 0.6); Rt.copy(Ft).cross(U).normalize();
       // 상체는 비틀고, 다리 쪽 기준은 덜 비틀어진 방향
       P.copy(G).addScaledVector(f, -0.02);
-      if (lungeTarget) P.addScaledVector(tmp.copy(lungeTarget).sub(G).setY(0), 0.42 * lungeAmt);
+      if (lungeTarget) {   // 런지: 골반은 앞발 뒤 0.45m (앞무릎은 발 위로 굽히고, 뒷다리는 뒤로 곧게 — 참고 영상)
+        tmp.copy(lungeTarget).sub(G).setY(0); const L = tmp.length();
+        if (L > 1e-3) P.addScaledVector(tmp, lungeAmt * Math.max(0, L - 0.45) / L);
+      }
       P.y = (stance === 'receive' ? 0.82 : stance === 'serve' ? 0.9 : 0.86) - Math.min(speed, 5) * 0.012 - shufW * 0.06 + bob + airY;
       stepFeet(dt, speed, 1, lungeAmt > 0.15 ? lungeTarget : null, airY > 0.03);
       for (let i = 0; i < 2; i++) {
