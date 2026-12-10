@@ -15,6 +15,78 @@ const LABEL_S = { weak: '약', mid: '중', strong: '강' };
 const LABEL_D = { up: '올려치기↑', down: '내려치기↓' };
 const LABEL_H = { left: '←왼쪽', center: '가운데', right: '오른쪽→' };
 
+// ---------- 기술 ----------
+// ang: 치는 각도(도), zone: 상대 코트에서 떨어질 x 범위(내 쪽 기준 좌표), cat: 칠 때 셔틀 높이 구간
+const TECH = {
+  clear:      { name: '클리어',   ang: 48,  zone: [11.4, 12.9], cat: 'high' },
+  drop:       { name: '드롭',     ang: 4,   zone: [7.3, 8.5],   cat: 'high' },
+  smash:      { name: '스매시',   ang: -11, zone: [8.8, 11.0],  cat: 'high' },
+  drive:      { name: '드라이브', ang: 3,   zone: [9.6, 11.8],  cat: 'mid' },
+  push:       { name: '푸시',     ang: -3,  zone: [8.6, 10.0],  cat: 'push' },
+  hairpin:    { name: '헤어핀',   ang: 50,  zone: [6.9, 7.5],   cat: 'net' },
+  lift:       { name: '리프트',   ang: 58,  zone: [11.3, 12.9], cat: 'net' },
+  shortServe: { name: '숏 서브',  ang: 18,  zone: [8.7, 9.3],   cat: 'serve' },
+  longServe:  { name: '롱 서브',  ang: 55,  zone: [12.1, 12.9], cat: 'serve' },
+};
+// 이 높이 구간에서 치도록 내 캐릭터가 자리를 잡음
+const BAND = { high: [1.9, 2.6], mid: [0.9, 1.7], push: [1.1, 1.8], net: [0.3, 1.1] };
+const LABEL_SIDE = { fore: '포핸드', back: '백핸드' };
+
+// 폰 판정(세기·위아래)과 타점 높이로 기술 고르기 (기술을 직접 판정하기 전까지의 임시 규칙)
+function techFromSwing(s, d, y, x) {
+  if (y >= 1.9) return d === 'up' ? 'clear' : s === 'strong' ? 'smash' : 'drop';
+  if (y >= 1.1) return d === 'up' ? 'drive' : 'push';
+  if (x > 4.2) return d === 'up' && s !== 'weak' ? 'lift' : 'hairpin';
+  return d === 'up' ? 'lift' : 'drive';
+}
+function techTarget(tech, s, h) {
+  const [a, b] = TECH[tech].zone, k = { weak: 0.2, mid: 0.5, strong: 0.8 }[s];
+  return { x: a + (b - a) * k, z: LAT[h] * (tech === 'hairpin' || tech === 'shortServe' ? 0.8 : 1) };
+}
+
+// ---------- 데이터 수집 모드 (collect.html) ----------
+const COLLECT = !!window.PB_COLLECT;
+const rec = COLLECT ? { version: 1, game: 'badminton', startedAt: new Date().toISOString(), page: location.pathname, phone: null, hand: 'right', note: '',
+  sync: [], motion: [], orient: [], prompts: [], swings: [], points: [] } : null;
+let prompt = null;          // 이번에 칠 기술 지시
+const promptCounts = {};    // 기술/손별 지시 횟수(골고루 나오게)
+const RALLY_CHOICES = [
+  ['clear', 'fore', 3], ['clear', 'back', 1], ['drop', 'fore', 3], ['drop', 'back', 1], ['smash', 'fore', 3],
+  ['drive', 'fore', 2], ['drive', 'back', 2], ['push', 'fore', 2], ['push', 'back', 2],
+  ['hairpin', 'fore', 2], ['hairpin', 'back', 2], ['lift', 'fore', 2], ['lift', 'back', 2],
+];
+const SERVE_CHOICES = [['shortServe', 'fore', 1], ['shortServe', 'back', 1], ['longServe', 'fore', 1]];
+const LANES = { left: [-2.4, -1.2], center: [-0.6, 0.6], right: [1.2, 2.4] };
+function choosePrompt(kind) {
+  const list = kind === 'serve' ? SERVE_CHOICES : RALLY_CHOICES;
+  const w = list.map(([t, sd, wt]) => wt / (1 + (promptCounts[t + '/' + sd] || 0)));
+  let r = Math.random() * w.reduce((a, b) => a + b, 0), i = 0;
+  while (i < list.length - 1 && (r -= w[i]) > 0) i++;
+  const [tech, side] = list[i];
+  const h = ['left', 'center', 'right'][Math.floor(Math.random() * 3)];
+  const [a, b] = TECH[tech].zone, [l0, l1] = LANES[h];
+  const narrow = tech === 'hairpin' || tech === 'shortServe' ? 0.8 : 1;
+  return { id: rec.prompts.length + 1, tech, side, h, target: { x: rand(a, b), z: rand(l0, l1) * narrow }, createdAt: Date.now(), shownAt: null, idealAt: null, hit: null };
+}
+function showPrompt() {
+  if (!prompt || prompt.shownAt) return;
+  prompt.shownAt = Date.now();
+  promptCounts[prompt.tech + '/' + prompt.side] = (promptCounts[prompt.tech + '/' + prompt.side] || 0) + 1;
+  rec.prompts.push(prompt);
+  updateCollectPanel();
+}
+// AI가 다음 지시에 맞는 공을 보내 줌: 하이 기술이면 높고 깊게, 네트 기술이면 짧게, 포핸드면 내 오른쪽으로
+function feedShot(from) {
+  const P = prompt, zs = P.side === 'fore' ? 1 : -1;
+  const cat = TECH[P.tech].cat;
+  let tx, tz, ang;
+  if (cat === 'high') { tx = rand(1.6, 2.8); tz = zs * rand(0.9, 2.0); ang = 52; }
+  else if (cat === 'mid') { tx = rand(2.6, 3.8); tz = zs * rand(1.2, 2.2); ang = 7; }
+  else if (cat === 'push') { tx = rand(4.7, 5.3); tz = zs * rand(0.8, 1.8); ang = 14; }
+  else { tx = rand(4.9, 5.5); tz = zs * rand(0.6, 1.8); ang = 10; }
+  return solveShot(from, { x: tx, z: tz }, ang);
+}
+
 const DIFF = {
   easy:   { name: '쉬움',   move: 6.0, react: 0.15, miss: 0,    aimErr: 0 },
   normal: { name: '보통',   move: 4.5, react: 0.25, miss: 0.05, aimErr: 0.35 },
@@ -66,9 +138,11 @@ function solveShot(from, target, ang) {
 }
 
 // 칠 지점: 자기 코트 안, 칠 수 있는 높이의 궤적 점 중 제시간에 도착 가능한 가장 이른 점
-function planIntercept(b0, side, who, speed, react) {
+function planIntercept(b0, side, who, speed, react, band = null, backhand = false) {
   const b = copy(b0);
-  const offX = side === 'me' ? -0.6 : 0.6, offZ = side === 'me' ? -0.45 : 0.45; // 라켓 든 손이 공 쪽으로
+  // 라켓 든 손이 공 쪽으로: 포핸드면 몸이 공 왼쪽, 백핸드면 오른쪽
+  const offX = side === 'me' ? -0.6 : 0.6, offZ = (side === 'me' ? -0.45 : 0.45) * (backhand ? -0.9 : 1);
+  const yLo = band ? band[0] : 0.3, yHi = band ? band[1] : 2.5;
   const [lo, hi] = side === 'me' ? [0.3, 5.9] : [7.4, 13.3];
   let t = 0, lastPt = null;
   for (let i = 0; i < 2400; i++) {
@@ -76,7 +150,7 @@ function planIntercept(b0, side, who, speed, react) {
     if (hitsNet(px, b)) return null;
     if (b.y <= 0.3) break;
     const mine = side === 'me' ? b.x <= 6.3 : b.x >= 7.1;
-    if (!mine || b.y > 2.5 || Math.abs(b.z) > HALF_W + 0.6) continue;
+    if (!mine || b.y > yHi || b.y < yLo || Math.abs(b.z) > HALF_W + 0.6) continue;
     const sx = clamp(b.x + offX, lo, hi), sz = clamp(b.z + offZ, -3.4, 3.4);
     const pt = { t, x: b.x, y: b.y, z: b.z, sx, sz };
     if (react + Math.hypot(sx - who.x, sz - who.z) / speed <= t && Math.abs(sx - (b.x + offX)) < 0.5) return { ...pt, reachable: true };
@@ -105,16 +179,21 @@ function resetRally() {
   Object.assign(me, { x: ME_HOME.x, z: 0, tx: ME_HOME.x, tz: 0 });
   Object.assign(ai, { x: AI_HOME.x, z: 0, tx: AI_HOME.x, tz: 0, hitAt: null });
   Object.assign(sh, { trail: [], hist: [], netted: false, vx: 0, vy: 0, vz: 0, idealT: null });
+  if (COLLECT) { prompt = choosePrompt(server === 'me' ? 'serve' : 'rally'); if (server === 'me') showPrompt(); }
   if (server === 'me') { sh.state = 'serveMe'; showToast('내 서브 — 휘두르세요', '#e9ecef'); }
-  else { sh.state = 'serveAI'; sh.timer = 1.0; }
+  else { sh.state = 'serveAI'; sh.timer = COLLECT ? 1.6 : 1.0; }
 }
 
 function launch(s, hitter) {
   Object.assign(sh, { x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, lastHitter: hitter, netted: false, trail: [], hist: [] });
   if (hitter === 'ai') {
     sh.state = 'toMe';
-    const p = planIntercept(sh, 'me', me, 7, 0);    // 내 캐릭터는 자동 이동
+    // 내 캐릭터는 자동 이동. 수집 모드면 지시한 기술에 맞는 높이·손 쪽에서 치도록
+    const want = COLLECT && prompt ? prompt : null;
+    let p = want ? planIntercept(sh, 'me', me, 7, 0, BAND[TECH[want.tech].cat], want.side === 'back') : null;
+    if (!p) p = planIntercept(sh, 'me', me, 7, 0, null, !!want && want.side === 'back');
     if (p) { sh.idealT = gameT + p.t; me.tx = p.sx; me.tz = p.sz; } else sh.idealT = null;
+    if (want) { showPrompt(); want.idealAt = p ? Date.now() + p.t * 1000 : null; want.hit = p ? { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2) } : null; }
     ai.tx = AI_HOME.x - 0.6; ai.tz = 0;
   } else {
     sh.state = 'toAI';
@@ -123,20 +202,23 @@ function launch(s, hitter) {
   }
 }
 
+const COLLECT_AI = { move: 9, react: 0.05, miss: 0, aimErr: 0 };
+const aiDiff = () => (COLLECT ? COLLECT_AI : DIFF[diffKey]);
 function planAI() {
-  const d = DIFF[diffKey];
+  const d = aiDiff();
   const land = predictLand(sh);
   ai.hitAt = null;
   if (land.net || land.x < NET_X) return;
-  if (land.x > COURT + 0.15 || Math.abs(land.z) > HALF_W + 0.15) { ai.tx = AI_HOME.x; ai.tz = 0; return; } // 아웃은 그냥 둠
+  if (!COLLECT && (land.x > COURT + 0.15 || Math.abs(land.z) > HALF_W + 0.15)) { ai.tx = AI_HOME.x; ai.tz = 0; return; } // 아웃은 그냥 둠 (수집 모드는 계속 받아 줌)
   const p = planIntercept(sh, 'ai', ai, d.move, d.react);
   if (!p) return;
   ai.hitAt = gameT + p.t; ai.tx = p.sx; ai.tz = p.sz;
   ai.reactAt = gameT + d.react;
-  ai.willHit = p.reachable && Math.random() >= d.miss;
+  ai.willHit = COLLECT || (p.reachable && Math.random() >= d.miss);
 }
 
 function aiShot() {
+  if (COLLECT && prompt) { launch(feedShot({ x: sh.x, y: sh.y, z: sh.z }), 'ai'); ai.swingT = 0; ai.swingDir = 'up'; ai.swingH = 'center'; return; }
   const d = DIFF[diffKey];
   let ang, tx, tz;
   if (diffKey === 'easy') { ang = rand(42, 52); tx = rand(1.6, 3.6); tz = rand(-1.2, 1.2); }
@@ -157,6 +239,7 @@ function aiShot() {
 }
 
 function aiServe() {
+  if (COLLECT && prompt) { launch(feedShot({ x: ai.x - 0.5, y: 1.1, z: ai.z - 0.45 }), 'ai'); ai.swingT = 0; ai.swingDir = 'up'; return; }
   let ang, tx;
   if (diffKey === 'hard' && Math.random() < 0.4) { ang = rand(18, 24); tx = rand(4.6, 5.4); }
   else if (diffKey === 'easy') { ang = 45; tx = rand(2.2, 3.4); }
@@ -166,41 +249,53 @@ function aiServe() {
   ai.swingT = 0; ai.swingDir = 'up';
 }
 
-// 내 타구 속도: 좌우(h)는 약 8m 앞의 z 목표를 향하도록
-function myShot(from, sp, angDeg, h) {
-  const a = angDeg * Math.PI / 180;
-  const dx = 8, dz = LAT[h] - from.z, d = Math.hypot(dx, dz);
-  return { ...from, vx: sp * Math.cos(a) * dx / d, vy: sp * Math.sin(a), vz: sp * Math.cos(a) * dz / d };
-}
-
 // ago: 실제 스윙(꼭짓점)이 몇 초 전에 있었는지. 폰 감지 대기 + 전송 지연만큼 되돌려 판정함
 const GRACE = 0.45;   // 내 코트에 떨어진 뒤에도 늦게 도착한 스윙을 받아 주는 시간(초)
-function onSwing(s, d, h = 'center', ago = 0) {
-  me.swingT = 0; me.swingDir = d; me.swingH = h;
-  const tag = `${LABEL_S[s]} ${LABEL_D[d]} ${LABEL_H[h]}`;
-  if (sh.state === 'serveMe') {
-    launch(myShot({ x: me.x + 0.5, y: 1.1, z: me.z + 0.45 }, SPEED[s] * 0.85, SERVE_ANGLE[d], h), 'me');
-    showToast(`서브: ${tag}`, '#7dff9a');
-    return 'hit';
+function onSwing(s, d, h = 'center', ago = 0, meta = null) {
+  const r = swingCore(s, d, h, ago);
+  if (COLLECT) {
+    const now = Date.now();
+    rec.swings.push({ recvAt: now, swingAt: Math.round(now - ago * 1000), ago: Math.round(ago * 1000), promptId: prompt ? prompt.id : null,
+      prompt: prompt ? { tech: prompt.tech, side: prompt.side, h: prompt.h, target: prompt.target } : null,
+      detected: { s, d, h }, result: r.result, dtErr: r.dtErr == null ? null : Math.round(r.dtErr * 1000), tech: r.tech || null, from: r.from || null, phone: meta });
+    if (r.result === 'hit' && sh.lastHitter === 'me') prompt = choosePrompt('rally');   // 다음 지시는 AI가 칠 때 보여 줌
+    updateCollectPanel();
   }
-  if ((sh.state !== 'toMe' && sh.state !== 'landing') || sh.idealT === null) { showToast('헛스윙 (칠 공 없음)', '#aaa'); return 'none'; }
+  return r.result;
+}
+function swingCore(s, d, h, ago) {
+  me.swingT = 0; me.swingDir = d; me.swingH = h;
+  if (sh.state === 'serveMe') {
+    const tech = COLLECT && prompt ? prompt.tech : d === 'up' ? 'longServe' : 'shortServe';
+    const target = COLLECT && prompt ? prompt.target : techTarget(tech, s, h);
+    const from = { x: me.x + 0.5, y: 1.1, z: me.z + 0.45 };
+    launch(solveShot(from, target, TECH[tech].ang), 'me');
+    showToast(`${TECH[tech].name}${COLLECT ? '' : ` (${LABEL_S[s]} ${LABEL_H[h]})`}`, '#7dff9a');
+    return { result: 'hit', tech, from };
+  }
+  if ((sh.state !== 'toMe' && sh.state !== 'landing') || sh.idealT === null) { showToast('헛스윙 (칠 공 없음)', '#aaa'); return { result: 'none' }; }
   const swingT = gameT - ago;
   const dtErr = sh.idealT - swingT;
-  if (dtErr > EARLY_WIN || sh.x > NET_X) { showToast('너무 이름 — 헛스윙', '#ff9a5a'); return 'early'; }
-  if (dtErr < -LATE_WIN) { showToast('너무 늦음 — 헛스윙', '#ff9a5a'); return 'late'; }
-  const quality = 1 - 0.3 * Math.min(1, Math.abs(dtErr) / 0.2);
+  if (dtErr > EARLY_WIN || sh.x > NET_X) { showToast('너무 이름 — 헛스윙', '#ff9a5a'); return { result: 'early', dtErr }; }
+  if (dtErr < -LATE_WIN) { showToast('너무 늦음 — 헛스윙', '#ff9a5a'); return { result: 'late', dtErr }; }
   // 스윙 순간의 셔틀콕 위치에서 쳐 내고, 지난 시간만큼 앞으로 돌려서 지금 위치로
   let past = sh.hist.length ? sh.hist[0] : { t: gameT, x: sh.x, y: sh.y, z: sh.z };
   for (const p of sh.hist) if (Math.abs(p.t - swingT) < Math.abs(past.t - swingT)) past = p;
   if (past.y <= 0.05 || past.x > NET_X) past = { t: gameT, x: sh.x, y: Math.max(sh.y, 0.3), z: sh.z };
-  launch(myShot({ x: past.x, y: past.y, z: past.z }, SPEED[s] * quality, ANGLE[d], h), 'me');
+  const tech = COLLECT && prompt ? prompt.tech : techFromSwing(s, d, past.y, past.x);
+  const tgt = COLLECT && prompt ? { ...prompt.target } : techTarget(tech, s, h);
+  // 타이밍이 어긋날수록 떨어지는 곳이 흩어짐 (수집 모드는 덜)
+  const miss = Math.min(1, Math.abs(dtErr) / 0.2) * (COLLECT ? 0.4 : 1.0);
+  tgt.x += rand(-1, 1) * miss; tgt.z += rand(-1, 1) * miss;
+  const from = { x: past.x, y: past.y, z: past.z };
+  launch(solveShot(from, tgt, TECH[tech].ang), 'me');
   const ff = Math.max(0, gameT - past.t);
   for (let t = 0; t < ff; t += 1 / 240) { const px = sh.x; step(sh, 1 / 240); if (!sh.netted && hitsNet(px, sh)) { sh.netted = true; sh.vx = sh.vz = 0; sh.vy = Math.min(sh.vy, 0); } if (sh.y <= 0) { sh.y = 0.01; break; } }
   planAI();
   const ms = Math.round(dtErr * 1000);
   const timing = Math.abs(dtErr) < 0.05 ? '완벽!' : dtErr > 0 ? `조금 이름 (${ms}ms)` : `조금 늦음 (${-ms}ms)`;
-  showToast(`${tag} — ${timing}`, '#7dff9a');
-  return 'hit';
+  showToast(`${TECH[tech].name} — ${timing}`, '#7dff9a');
+  return { result: 'hit', dtErr, tech, from: { x: +from.x.toFixed(2), y: +from.y.toFixed(2), z: +from.z.toFixed(2) } };
 }
 
 function resolvePoint() {
@@ -213,6 +308,7 @@ function resolvePoint() {
   score[winner]++; server = winner; updateScoreEl();
   showToast(`${why} — ${winner === 'me' ? '내 점수!' : 'AI 점수'}`, winner === 'me' ? '#7dd3ff' : '#ff6b6b');
   sh.state = 'dead'; sh.timer = 1.4;
+  if (COLLECT) { rec.points.push({ at: Date.now(), winner, why, lastHitter: h, promptId: prompt ? prompt.id : null }); prompt = null; promptEl.style.opacity = 0; }
 }
 
 function moveToward(o, speed, dt) {
@@ -227,7 +323,7 @@ function update(dt) {
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.style.opacity = 0; }
 
   moveToward(me, 7, dt);
-  if (gameT >= ai.reactAt) moveToward(ai, DIFF[diffKey].move, dt);
+  if (gameT >= ai.reactAt) moveToward(ai, aiDiff().move, dt);
 
   if (sh.state === 'dead') { sh.timer -= dt; if (sh.timer <= 0) resetRally(); return; }
   if (sh.state === 'serveMe') { sh.x = me.x + 0.5; sh.y = 1.1; sh.z = me.z + 0.45; return; }
@@ -236,7 +332,7 @@ function update(dt) {
 
   if (sh.state === 'toAI' && ai.hitAt !== null && gameT >= ai.hitAt) {
     ai.hitAt = null;
-    if (ai.willHit && Math.hypot(ai.x - ai.tx, ai.z - ai.tz) < 0.2 && !sh.netted) aiShot();
+    if (ai.willHit && (COLLECT || Math.hypot(ai.x - ai.tx, ai.z - ai.tz) < 0.2) && !sh.netted) aiShot();
     else { ai.swingT = 0; ai.swingDir = 'up'; ai.willHit = false; }
   }
 
@@ -354,6 +450,29 @@ trailPos.setUsage(THREE.DynamicDrawUsage);
 trailGeo.setAttribute('position', trailPos);
 const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.35 }));
 trail.frustumCulled = false; scene.add(trail);
+// 수집 모드: 노려야 할 지점(상대 코트 바닥의 원)
+const targetMesh = new THREE.Group();
+{
+  const m = new THREE.MeshBasicMaterial({ color: '#ff9f1c', transparent: true, opacity: 0.9, side: THREE.DoubleSide });
+  const r1 = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.6, 40), m); r1.rotation.x = -Math.PI / 2; targetMesh.add(r1);
+  const r2 = new THREE.Mesh(new THREE.CircleGeometry(0.12, 20), m); r2.rotation.x = -Math.PI / 2; targetMesh.add(r2);
+  targetMesh.position.y = 0.02; targetMesh.visible = false; scene.add(targetMesh);
+}
+const promptEl = document.getElementById('prompt');
+function renderPrompt() {
+  if (!COLLECT || !promptEl) return;
+  const on = prompt && prompt.shownAt && (sh.state === 'serveMe' || sh.state === 'toMe' || sh.state === 'landing');
+  targetMesh.visible = !!on;
+  promptEl.style.opacity = on ? 1 : 0;
+  if (!on) return;
+  targetMesh.position.x = prompt.target.x; targetMesh.position.z = prompt.target.z;
+  targetMesh.scale.setScalar(1 + 0.08 * Math.sin(gameT * 6));
+  const txt = `${TECH[prompt.tech].name} · ${LABEL_SIDE[prompt.side]}`;
+  if (promptEl.dataset.t !== txt) {
+    promptEl.dataset.t = txt;
+    promptEl.innerHTML = `<b>${TECH[prompt.tech].name}</b> · <span style="color:${prompt.side === 'fore' ? '#7dd3ff' : '#ffd166'}">${LABEL_SIDE[prompt.side]}</span><div style="font-size:15px;font-weight:400;color:#e9ecef">주황 원을 노려서 치세요</div>`;
+  }
+}
 const ringMat = new THREE.MeshBasicMaterial({ color: '#7dff9a', transparent: true, opacity: 0.85, side: THREE.DoubleSide });
 const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 40), ringMat); scene.add(ring);
 
@@ -373,6 +492,7 @@ function render(dt) {
   trailPos.needsUpdate = true; trailGeo.setDrawRange(0, sh.trail.length);
   trail.visible = sh.trail.length > 1;
 
+  renderPrompt();
   ring.visible = false;
   if (sh.state === 'toMe' && sh.idealT !== null) {
     const left = sh.idealT - gameT;
@@ -403,7 +523,7 @@ const net = { rtts: [], offset: null, bestRtt: Infinity, swingDelays: [], hz: nu
 function randId() { return 'pb-' + Math.random().toString(36).slice(2, 8); }
 { // 스윙 데이터 기록 페이지 QR (작게)
   const q = qrcode(0, 'M'); q.addData(new URL('record.html', location.href).toString()); q.make();
-  document.getElementById('qrRec').innerHTML = q.createSvgTag({ cellSize: 3, margin: 1, scalable: true });
+  const el = document.getElementById('qrRec'); if (el) el.innerHTML = q.createSvgTag({ cellSize: 3, margin: 1, scalable: true });
 }
 let hostId = sessionStorage.getItem('pbHostId') || randId();
 let peer;
@@ -424,7 +544,7 @@ function startPeer() {
     c.on('open', () => {
       pairEl.classList.add('hidden');
       net.rtts = []; net.offset = null; net.bestRtt = Infinity;
-      send({ t: 'config', game: 'badminton' });
+      send({ t: 'config', game: 'badminton', raw: COLLECT });   // 수집 모드면 폰이 센서 원본을 실시간으로 보냄
       setTimeout(readIceType, 1500);
     });
     c.on('data', onData);
@@ -462,13 +582,18 @@ function onData(m) {
     net.rtts.push(rtt); if (net.rtts.length > 40) net.rtts.shift();
     if (rtt <= net.bestRtt || net.offset === null || net.rtts.length % 40 === 0) { net.bestRtt = rtt; net.offset = m.b - (m.a + rtt / 2); }
     if (m.hz) net.hz = m.hz;
+    if (COLLECT) rec.sync.push([now, rtt, Math.round(m.b - (m.a + rtt / 2))]);   // [노트북 ms, 왕복, 폰시계−노트북시계]
+  } else if (m.t === 'raw') {
+    if (COLLECT) { for (const r of m.m || []) rec.motion.push(r); for (const r of m.o || []) rec.orient.push(r); }
+  } else if (m.t === 'info') {
+    if (COLLECT) { rec.phone = m; updateCollectPanel(); }
   } else if (m.t === 'swing') {
     const h = LAT[m.h] !== undefined ? m.h : 'center';
     let delay = null;
     if (net.offset !== null) { delay = now - (m.ts - net.offset); net.swingDelays.push(delay); if (net.swingDelays.length > 20) net.swingDelays.shift(); }
     // 되돌릴 시간: 시계 보정이 있으면 실제 측정값, 없으면 폰 대기 + 왕복/2
     const agoMs = delay !== null && delay > 0 && delay < 1500 ? delay : (m.lagMs || 0) + (net.rtts.length ? med(net.rtts) / 2 : 0);
-    const result = onSwing(m.s, m.d, h, agoMs / 1000);
+    const result = onSwing(m.s, m.d, h, agoMs / 1000, m);
     lastSwing = { s: m.s, d: m.d, h, peak: m.peak, vz: m.vz, yaw: m.yaw, detect: m.detect, delay, ago: Math.round(agoMs), result };
     send({ t: 'result', r: result });
   }
@@ -485,11 +610,12 @@ addEventListener('keydown', e => {
   if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
     const d = e.key === 'ArrowUp' ? 'up' : 'down';
     const h = held.has('ArrowLeft') ? 'left' : held.has('ArrowRight') ? 'right' : 'center';
-    const result = onSwing(kbStrength, d, h);
+    const result = onSwing(kbStrength, d, h, 0, { kb: true });
     lastSwing = { s: kbStrength, d, h, peak: null, result, kb: true };
   }
   if (e.key.startsWith('Arrow')) e.preventDefault();
   if (e.key === 'q' || e.key === 'Q') pairEl.classList.toggle('hidden');
+  if (COLLECT && (e.key === 's' || e.key === 'S')) saveRecording();
   if (e.key === 'd' || e.key === 'D') {
     diffKey = DIFF_ORDER[(DIFF_ORDER.indexOf(diffKey) + 1) % DIFF_ORDER.length];
     localStorage.setItem('pbDiff', diffKey); updateScoreEl();
@@ -522,7 +648,40 @@ function updateHud() {
 }
 setInterval(updateHud, 100);
 
-window.__pb = { net, sh, me, ai, score, onSwing, dbg: { renderer, camera, scene }, get gameT() { return gameT; }, get conn() { return conn; } };
+// ---------- 수집 패널: 진행 상황, 저장 ----------
+let savedCount = 0;
+function updateCollectPanel() {
+  if (!COLLECT) return;
+  const el = document.getElementById('collectStats'); if (!el) return;
+  const hits = rec.swings.filter(w => w.result === 'hit').length;
+  const by = {};
+  for (const w of rec.swings) if (w.prompt) { const k = w.prompt.tech; by[k] = by[k] || { fore: 0, back: 0 }; by[k][w.prompt.side]++; }
+  const rows = Object.keys(TECH).map(k => `${TECH[k].name.padEnd(5, '　')} 포 ${(by[k] || {}).fore || 0}  백 ${(by[k] || {}).back || 0}`);
+  const mins = ((Date.now() - Date.parse(rec.startedAt)) / 60000).toFixed(1);
+  el.textContent = `스윙 ${rec.swings.length}번 (맞힘 ${hits}) · ${mins}분 · 센서 ${rec.motion.length}줄${rec.phone ? '' : ' · 폰 정보 없음'}\n` + rows.join('\n');
+}
+if (COLLECT) {
+  setInterval(updateCollectPanel, 1000);
+  const hand = document.getElementById('hand'), note = document.getElementById('note');
+  hand.value = localStorage.getItem('pbHand') || 'right'; note.value = localStorage.getItem('pbNote') || '';
+  hand.addEventListener('change', () => localStorage.setItem('pbHand', hand.value));
+  note.addEventListener('input', () => localStorage.setItem('pbNote', note.value));
+  document.getElementById('saveBtn').addEventListener('click', saveRecording);
+  addEventListener('beforeunload', e => { if (rec.swings.length > savedCount) { e.preventDefault(); e.returnValue = ''; } });
+}
+function saveRecording() {
+  rec.hand = document.getElementById('hand').value; rec.note = document.getElementById('note').value;
+  rec.savedAt = new Date().toISOString(); rec.diffNote = 'collect';
+  const d = new Date(), pad = n => String(n).padStart(2, '0');
+  const name = `play-data-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`;
+  const blob = new Blob([JSON.stringify(rec)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  savedCount = rec.swings.length;
+  showToast(`저장: ${name}`, '#7dd3ff');
+}
+
+window.__pb = { net, sh, me, ai, score, onSwing, rec, TECH, predictLand, get prompt() { return prompt; }, saveRecording, dbg: { renderer, camera, scene }, get gameT() { return gameT; }, get conn() { return conn; } };
 
 let last = performance.now();
 function frame(t) {

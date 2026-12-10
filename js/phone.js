@@ -36,7 +36,11 @@
   function send(o) { if (conn && conn.open) conn.send(o); }
 
   function onData(m) {
-    if (m.t === 'config') { if (m.game && m.game !== game) setGame(m.game); }
+    if (m.t === 'config') {
+      if (m.game && m.game !== game) setGame(m.game);
+      rawOn = !!m.raw;
+      if (rawOn) send({ t: 'info', ua: navigator.userAgent, game, mode: det.o.mode, calib: det.calib, hz, screen: [screen.width, screen.height] });
+    }
     else if (m.t === 'ping') send({ t: 'pong', a: m.a, b: Date.now(), hz });
     else if (m.t === 'result') {
       const col = { hit: '#1f5f3a', early: '#5f3a1f', late: '#5f3a1f', none: '#333a48' }[m.r] || '#1d2330';
@@ -72,6 +76,14 @@
 
   // ---------- 스윙 감지 (v2: js/swing-v2.js) ----------
   const det = new SwingV2({ mode: localStorage.getItem('pbMode') === 'fast' ? 'fast' : 'accurate' });
+  // 실전 데이터 수집: 노트북이 raw를 켜면 센서 원본을 0.1초마다 묶어서 보냄. 시각은 폰 Date.now() 기준 ms
+  let rawOn = false, rawM = [], rawO = [];
+  const epoch = t => Math.round(performance.timeOrigin + t);
+  setInterval(() => {
+    if (!rawOn || (!rawM.length && !rawO.length)) return;
+    send({ t: 'raw', m: rawM, o: rawO }); rawM = []; rawO = [];
+  }, 100);
+  const r3 = v => Math.round(v * 1000) / 1000;
   let samples = 0, hz = null, hzCount = 0, hzT = performance.now(), orientCount = 0;
   let last = null;
 
@@ -82,10 +94,14 @@
     const la = e.acceleration, g = e.accelerationIncludingGravity || {}, rr = e.rotationRate || {};
     const a = la && la.x != null ? [la.x, la.y, la.z] : null;
     det.motion(now, a, [g.x || 0, g.y || 0, g.z || 0], [rr.beta || 0, rr.gamma || 0, rr.alpha || 0]);
+    if (rawOn) rawM.push([epoch(now), ...(a || [null, null, null]).map(v => v == null ? null : r3(v)), r3(g.x || 0), r3(g.y || 0), r3(g.z || 0), r3(rr.beta || 0), r3(rr.gamma || 0), r3(rr.alpha || 0)]);
     const mag = a ? Math.hypot(a[0], a[1], a[2]) : 0;
     bar.style.width = Math.min(100, mag / 200 * 100) + '%';
   }
-  function onOrient(e) { orientCount++; det.orient(performance.now(), e.alpha, e.beta, e.gamma); }
+  function onOrient(e) {
+    orientCount++; const now = performance.now(); det.orient(now, e.alpha, e.beta, e.gamma);
+    if (rawOn) rawO.push([epoch(now), r3(e.alpha || 0), r3(e.beta || 0), r3(e.gamma || 0)]);
+  }
 
   // ---------- 정면 보정 ----------
   // 배드민턴: 올려치기 3번 → 내려치기 3번 (방향은 위/아래로 구분)
@@ -127,12 +143,13 @@
           Object.assign(det.calib, c);
           sessionStorage.setItem(G.key, JSON.stringify(c));
           cal = null;
+          if (rawOn) send({ t: 'info', ua: navigator.userAgent, game, mode: det.o.mode, calib: det.calib, hz, screen: [screen.width, screen.height] });
         }
       }
       last = d; draw(); return;
     }
     const ts = Date.now() - (performance.now() - d.peakT);   // 꼭짓점 순간의 시각(노트북 시계 비교용)
-    send({ t: 'swing', s: d.s, d: d.d, h: d.h, side: d.side, peak: d.peak, vz: d.vUp, yaw: d.lat == null ? 0 : d.lat, ts, detect: d.lagMs, lagMs: d.lagMs });
+    send({ t: 'swing', s: d.s, d: d.d, h: d.h, side: d.side, gz: d.gz, scrH: d.scrH, lat: d.lat, peakT: epoch(d.peakT), fireT: epoch(d.fireT), mode: det.o.mode, peak: d.peak, vz: d.vUp, yaw: d.lat == null ? 0 : d.lat, ts, detect: d.lagMs, lagMs: d.lagMs });
     last = d; draw();
   };
 
