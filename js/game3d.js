@@ -345,10 +345,12 @@ updateScoreEl();
 
 // 서브할 때 셔틀 위치: 몸 앞 가운데, 허리 높이 (수집 모드는 예전 위치 그대로)
 // 오른쪽 코트에서 내가 서브할 때 셔틀을 라켓 면보다 왼쪽(대각선 리시버 쪽)에 듦 (사용자 요청)
-const srvShDz = () => (!COLLECT && serveSign > 0 ? -0.13 : 0);
+// 수집 '실전 지시'는 보이는 것·서브·걷기를 실제 게임과 똑같이 (지시·공 보내기·기록만 수집용)
+const gameLike = () => !COLLECT || collectMode === 'live';
+const srvShDz = () => (gameLike() && serveSign > 0 ? -0.13 : 0);
 function servePt(o, isMe) {
   const f = isMe ? 1 : -1;
-  return COLLECT ? { x: o.x + 0.5 * f, y: 1.1, z: o.z + 0.45 * f } : { x: o.x + 0.45 * f, y: 1.05, z: o.z + 0.05 * f + (isMe ? srvShDz() : 0) };
+  return !gameLike() ? { x: o.x + 0.5 * f, y: 1.1, z: o.z + 0.45 * f } : { x: o.x + 0.45 * f, y: 1.05, z: o.z + 0.05 * f + (isMe ? srvShDz() : 0) };
 }
 function resetRally() {
   // 규칙: 서버 점수가 짝수면 오른쪽, 홀수면 왼쪽 서비스 코트. 리시버는 대각선 코트
@@ -362,8 +364,8 @@ function resetRally() {
   Object.assign(sh, { trail: [], hist: [], netted: false, vx: 0, vy: 0, vz: 0, idealT: null, frozen: false });
   if (COLLECT) { prompt = choosePrompt(server === 'me' ? 'serve' : 'rally'); if (server === 'me') showPrompt(); }
   // 점수가 난 뒤: 두 선수가 서브 자리로 걸어 들어가고, 둘 다 서야 서브 시작 (수집 모드는 바로)
-  sh.ready = COLLECT; me.walkBack = ai.walkBack = !COLLECT;
-  if (server === 'me') { sh.state = 'serveMe'; if (COLLECT) showToast('내 서브 — 휘두르세요', '#e9ecef'); }
+  sh.ready = !gameLike(); me.walkBack = ai.walkBack = gameLike();
+  if (server === 'me') { sh.state = 'serveMe'; if (!gameLike()) showToast('내 서브 — 휘두르세요', '#e9ecef'); }
   else { sh.state = 'serveAI'; sh.timer = Math.max(COLLECT ? 1.6 : 1.0, (COLLECT ? Math.hypot(ai.x - ai.tx, ai.z - ai.tz) / (aiDiff().move * moveK()) : travelTime(aiDiff().mv, -1, ai, ai.tx - ai.x, ai.tz - ai.z) * aiDiff().mv.vF / aiDiff().mv.vRec) + 0.4 + (ai.dive ? 1.5 : 0)); }
 }
 
@@ -492,7 +494,7 @@ function unlockSnd() {   // 브라우저는 클릭·키 입력 뒤에만 소리�
 }
 addEventListener('pointerdown', unlockSnd); addEventListener('keydown', unlockSnd);
 function aiHitSound(kind) {
-  if (!sndCtx || !window.PBHitSound || COLLECT) return;
+  if (!sndCtx || !window.PBHitSound || !gameLike()) return;
   const tech = AI_SND[kind] || kind;
   PBHitSound.play((SND_POWER[tech] ?? 0.5) * 0.85, tech);
 }
@@ -660,6 +662,7 @@ function resolvePoint() {
 
 function moveToward(o, speed, dt) {
   if (typeof speed === 'object') return moveModel(o, speed, dt);
+  if (o.walkBack) speed = Math.min(speed, 1.5);   // 점수 뒤 서브 자리로 걸어감
   const dx = o.tx - o.x, dz = o.tz - o.z, dist = Math.hypot(dx, dz), m = speed * dt;
   if (dist <= m || dist < 1e-9) { o.x = o.tx; o.z = o.tz; } else { o.x += dx / dist * m; o.z += dz / dist * m; }
 }
@@ -798,7 +801,7 @@ function athleteInput(o, isMe) {
   let u = null, hit = o.hitPt, kind = 'drive';
   if (o.contactAt !== null && gameT - o.contactAt < 0.6) u = gameT - o.contactAt;
   else if (isMe && sh.state === 'toMe' && sh.idealT !== null && o.hitPt) u = Math.min(gameT - sh.idealT, -0.12);   // 백스윙에서 기다림
-  else if (isMe && sh.state === 'serveMe' && sh.ready) { u = -0.01; hit = { x: sh.x, y: sh.y, z: sh.z - srvShDz(), serveR: !COLLECT && serveSign > 0 }; }   // 서브 준비: 라켓 면을 셔틀 바로 뒤에 대고 기다림(백핸드 숏 서브)
+  else if (isMe && sh.state === 'serveMe' && sh.ready) { u = -0.01; hit = { x: sh.x, y: sh.y, z: sh.z - srvShDz(), serveR: gameLike() && serveSign > 0 }; }   // 서브 준비: 라켓 면을 셔틀 바로 뒤에 대고 기다림(백핸드 숏 서브)
   else if (!isMe && sh.state === 'toAI' && ai.hitAt !== null && ai.willHit && o.hitPt) u = Math.min(gameT - ai.hitAt, -0.12);
   else if (!isMe && sh.state === 'serveAI' && sh.ready) { u = -0.01; hit = { x: sh.x, y: sh.y, z: sh.z }; }
   if (u !== null) {
@@ -809,7 +812,7 @@ function athleteInput(o, isMe) {
   const jumpOn = (kind === 'over' || (kind === 'back' && hit && hit.y > 2.55)) && u !== null && (isMe ? COLLECT && prompt && prompt.tech === 'smash' : ai.jumpy);
   let jump = jumpOn && u > -0.3 && u < 0.25 ? Math.sin(Math.PI * (u + 0.3) / 0.55) : 0;
   // 내 선수: 뒤코트 높은 공은 낮게 뛰어 가위차기로 침 (영상: 뒤코트 오버헤드 대부분 발이 뜸). 스윙을 기다리는 동안 공중에 멈추지 않게 실제 시각 기준
-  if (isMe && !COLLECT && kind === 'over' && hit && hit.y > 2.3 && o.x < 3.4 && sh.idealT !== null && (sh.state === 'toMe' || u > 0)) {
+  if (isMe && gameLike() && kind === 'over' && hit && hit.y > 2.3 && o.x < 3.4 && sh.idealT !== null && (sh.state === 'toMe' || u > 0)) {
     const tj = sh.state === 'toMe' ? gameT - sh.idealT : u;
     if (tj > -0.3 && tj < 0.25) jump = 0.55 * Math.sin(Math.PI * (tj + 0.3) / 0.55);
   }
