@@ -1,7 +1,7 @@
 // 노트북 쪽 3D 게임 화면 + PeerJS 호스트
 // 좌표(미터): x = 내 코트 끝(0) → AI 코트 끝(13.4), y = 위, z = 옆 (+z가 화면 오른쪽, 내 캐릭터의 오른손 쪽)
 import * as THREE from 'three';
-import { makeAthlete } from './athlete.js?v=20261210r';
+import { makeAthlete } from './athlete.js?v=20261210s';
 import { buildArena } from './arena.js?v=20261210r';
 import { loadPeople } from './assets/people.js?v=20261210m';
 import { loadVenue } from './assets/venue.js?v=20261210j';
@@ -416,7 +416,7 @@ function planAI(elapsed = 0) {
   ai.willHit = COLLECT || (p.reachable && Math.random() >= d.miss);
   if (ai.willHit && !COLLECT) { me.splitFrom = ai.hitAt - 0.25; me.splitTo = ai.hitAt; }
   ai.hitPt = { x: p.x, y: p.y, z: p.z };
-  ai.jumpy = !COLLECT && diffKey === 'hard' && p.y > 1.9 && p.x < 10.8 && Math.random() < 0.5;   // 점프 스매시
+  ai.jumpy = !COLLECT && diffKey !== 'easy' && p.y > 2.1 && Math.random() < (diffKey === 'hard' ? 0.6 : 0.3);   // 점프 스매시 — 영상: 오버헤드 57개 중 36개가 뒤코트 포함 점프 (이전: 미드 코트에서만)
   if (!ai.willHit) planDive(land);
 }
 // 못 받는 공: 떨어지기 직전에 몸을 던짐 (너무 멀면 포기)
@@ -733,7 +733,12 @@ function athleteInput(o, isMe) {
   }
   // 점프: AI 점프 스매시, 수집 모드에서 스매시 지시
   const jumpOn = kind === 'over' && u !== null && (isMe ? COLLECT && prompt && prompt.tech === 'smash' : ai.jumpy);
-  const jump = jumpOn && u > -0.3 && u < 0.25 ? Math.sin(Math.PI * (u + 0.3) / 0.55) : 0;
+  let jump = jumpOn && u > -0.3 && u < 0.25 ? Math.sin(Math.PI * (u + 0.3) / 0.55) : 0;
+  // 내 선수: 뒤코트 높은 공은 낮게 뛰어 가위차기로 침 (영상: 뒤코트 오버헤드 대부분 발이 뜸). 스윙을 기다리는 동안 공중에 멈추지 않게 실제 시각 기준
+  if (isMe && !COLLECT && kind === 'over' && hit && hit.y > 2.3 && o.x < 3.4 && sh.idealT !== null && (sh.state === 'toMe' || u > 0)) {
+    const tj = sh.state === 'toMe' ? gameT - sh.idealT : u;
+    if (tj > -0.3 && tj < 0.25) jump = 0.55 * Math.sin(Math.PI * (tj + 0.3) / 0.55);
+  }
   const dive = o.dive ? { t: gameT - o.dive.t0, sx: o.dive.sx, sz: o.dive.sz, dx: o.dive.dx, dz: o.dive.dz, dist: o.dive.dist } : null;
   // 상대가 치기 직전(0.18초 전~0.06초 후) 스플릿 스텝
   const oppT = isMe ? (sh.state === 'toAI' && ai.willHit ? ai.hitAt : null) : (sh.state === 'toMe' && !sh.frozen ? sh.idealT : null);
@@ -741,7 +746,7 @@ function athleteInput(o, isMe) {
   const split = sp > 0 && sp < 1 ? Math.sin(Math.PI * sp) : 0;
   // 상대가 서브하려고 기다리는 동안은 리시브 자세
   const stance = u === null && ((isMe && sh.state === 'serveAI') || (!isMe && sh.state === 'serveMe')) ? 'receive' : u !== null && kind === 'serve' ? 'serve' : null;
-  return { x: o.x, z: o.z, facing, t: gameT, swing: u === null ? null : { u, kind, hit }, jump, dive, split, stance };
+  return { x: o.x, z: o.z, tx: o.tx, tz: o.tz, facing, t: gameT, swing: u === null ? null : { u, kind, hit }, jump, dive, split, stance };
 }
 
 // 셔틀콕: models.js의 실제 모양 깃털 셔틀(로컬 +z = 코르크) — 중계 화면에서 잘 보이게 1.5배
