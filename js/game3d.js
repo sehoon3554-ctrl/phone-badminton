@@ -343,7 +343,7 @@ updateScoreEl();
 
 // 서브할 때 셔틀 위치: 몸 앞 가운데, 허리 높이 (수집 모드는 예전 위치 그대로)
 // 오른쪽 코트에서 내가 서브할 때 셔틀을 라켓 면보다 왼쪽(대각선 리시버 쪽)에 듦 (사용자 요청)
-const srvShDz = () => (!COLLECT && serveSign > 0 ? -0.2 : 0);
+const srvShDz = () => (!COLLECT && serveSign > 0 ? -0.13 : 0);
 function servePt(o, isMe) {
   const f = isMe ? 1 : -1;
   return COLLECT ? { x: o.x + 0.5 * f, y: 1.1, z: o.z + 0.45 * f } : { x: o.x + 0.45 * f, y: 1.05, z: o.z + 0.05 * f + (isMe ? srvShDz() : 0) };
