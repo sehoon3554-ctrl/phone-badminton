@@ -161,7 +161,7 @@ export function buildArena(scene, renderer, C) {
     official(ux, 1.7, uz, 0, 1);
     official(NET_X, 0, HALF_W + 1.4, 0, -1);                               // 서비스 심판
   }
-  for (const [x, z, fx, fz] of [[COURT + 2.2, -1.8, -1, 0], [COURT + 2.2, 1.8, -1, 0],
+  for (const [x, z, fx, fz] of [
     [2.4, -HALF_W - 2.5, 0, 1], [COURT - 2.4, -HALF_W - 2.5, 0, 1], [2.4, HALF_W + 2.5, 0, -1], [COURT - 2.4, HALF_W + 2.5, 0, -1]]) official(x, 0, z, fx, fz);
 
   // ---- 전광판 (먼 쪽 끝 위)

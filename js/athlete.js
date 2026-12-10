@@ -42,6 +42,7 @@ function orient(m, X, Y, Z) { _m4.makeBasis(X, Y, Z); m.quaternion.setFromRotati
 // 스윙 키프레임: 몸 기준 (앞, 위, 오른쪽) 위치, 라켓 방향(손잡이→헤드), 상체 비틀기(+면 오른 어깨가 앞으로)
 //   u(초): 타격 순간 0 기준. -0.45 준비, -0.12 백스윙 끝, 0 타격, 0.22 팔로스루, 0.55 복귀
 const KT = [-0.45, -0.12, 0, 0.22, 0.55];
+const RECEIVE = { h: [0.12, 1.72, 0.32], d: [0.15, 0.97, 0.1], l: [0.4, 1.3, -0.25] };
 const READY = { h: [0.32, 1.12, 0.28], d: [0.35, 0.85, 0.2], l: [0.32, 1.0, -0.28], tw: 0 };
 const SW = {
   over: [
@@ -61,6 +62,12 @@ const SW = {
     { h: [0.05, 1.35, -0.38], d: [-0.55, 0.45, 0.65], l: [0.1, 1.0, -0.4], tw: 0.7 },
     { h: null, d: [0.5, 0.25, -0.83], l: [-0.2, 1.05, -0.35], tw: 0.1 },
     { h: [0.42, 1.45, -0.05], d: [0.6, 0.7, 0.35], l: [-0.25, 1.0, -0.4], tw: -0.25 },
+  ],
+  serve: [
+    { h: [0.36, 0.98, 0.04], d: [0.25, -0.55, -0.8], l: [0.47, 1.03, 0.02], tw: 0.15 },
+    { h: [0.3, 0.98, 0.06], d: [0.05, -0.5, -0.86], l: [0.45, 1.02, -0.05], tw: 0.2 },
+    { h: null, d: [0.5, -0.2, -0.84], l: [0.3, 1.0, -0.25], tw: 0.1 },
+    { h: [0.5, 1.12, 0.02], d: [0.7, 0.3, -0.6], l: [0.2, 0.95, -0.3], tw: 0 },
   ],
   under: [
     { h: [0.38, 1.0, 0.35], d: [0.6, 0.55, 0.3], l: [0.35, 1.0, -0.3], tw: -0.1 },
@@ -130,7 +137,7 @@ export function makeAthlete(scene, o = {}) {
   // 상태
   const G = V(), prevG = V(), vel = V(), f = V(), r = V();
   const feet = [0, 1].map(() => ({ p: V(), from: V(), to: V(), t: 1, dur: 0.15, slide: V(), slideT: 0, lastSkid: V() }));
-  let inited = false, lungeAmt = 0, airY = 0, splitW = 0;
+  let inited = false, lungeAmt = 0, airY = 0, splitW = 0, stance = null;
   const P = V(), U = V(), Ft = V(), Rt = V(), chest = V(), headP = V();
   const sh = [V(), V()], hipJ = [V(), V()], knee = [V(), V()], ankle = [V(), V()], elbow = [V(), V()], wrist = [V(), V()];
   const handT = [V(), V()], D = V(), N = V(), tmp = V(), tmp2 = V(), pole = V();
@@ -164,7 +171,8 @@ export function makeAthlete(scene, o = {}) {
   function stepFeet(dt, speed, lungeFoot, lungeTarget, airborne) {
     for (let i = 0; i < 2; i++) {
       const ft = feet[i], other = feet[1 - i];
-      const home = tmp.copy(G).addScaledVector(r, (i ? 0.17 : -0.17) * (1 + splitW)).addScaledVector(f, i ? 0.06 : -0.04).addScaledVector(vel, 0.13);
+      const fwd = stance === 'receive' ? (i ? -0.32 : 0.3) : stance === 'serve' ? (i ? 0.22 : -0.2) : (i ? 0.06 : -0.04);
+      const home = tmp.copy(G).addScaledVector(r, (i ? 0.17 : -0.17) * (1 + splitW)).addScaledVector(f, fwd).addScaledVector(vel, 0.13);
       if (i === lungeFoot && lungeTarget) home.copy(lungeTarget);
       home.y = 0;
       if (airborne) {   // 점프 중: 몸을 따라감
@@ -251,7 +259,7 @@ export function makeAthlete(scene, o = {}) {
       // ---- 다이빙(넘어짐) → 엎드림 → 일어나기
       if (inp.dive) {
         const dv = inp.dive, t = dv.t, dir = V(dv.dx, 0, dv.dz);
-        const e = sstep(t / 0.3), g = sstep((t - 1.0) / 0.8);
+        const e = sstep(t / 0.3), g = sstep((t - 1.0) / 0.5);
         const Gd = V(dv.sx, 0, dv.sz).addScaledVector(dir, dv.dist * e);
         const tilt = 1.38 * e * (1 - g);
         U.copy(UP).multiplyScalar(Math.cos(tilt)).addScaledVector(dir, Math.sin(tilt)).normalize();
@@ -263,7 +271,7 @@ export function makeAthlete(scene, o = {}) {
           const lie = tmp.copy(P).addScaledVector(U, -0.86).addScaledVector(Rt, i ? 0.14 : -0.14);
           lie.y = Math.max(0.07, lie.y);
           const stand = tmp2.copy(Gd).addScaledVector(Rt, i ? 0.17 : -0.17); stand.y = 0.08;
-          ankle[i].lerpVectors(t < 1.0 && e < 0.4 ? feet[i].p.clone().setY(0.08) : lie, stand, sstep((t - 1.15) / 0.6));
+          ankle[i].lerpVectors(t < 1.0 && e < 0.4 ? feet[i].p.clone().setY(0.08) : lie, stand, sstep((t - 1.05) / 0.4));
           if (t < 0.3 && e < 0.4) ankle[i].copy(feet[i].p).setY(0.08);
           feet[i].p.set(ankle[i].x, 0, ankle[i].z); feet[i].t = 1; feet[i].slideT = 0;
         }
@@ -282,14 +290,14 @@ export function makeAthlete(scene, o = {}) {
       let tw = 0;
       const base = tmp2.copy(G);
       if (inp.swing) tw = swingPose(inp.swing.kind, inp.swing.u, inp.swing.hit, G, handT[1], handT[0], D);
-      else { toWorld(handT[1], READY.h, G); toWorld(handT[0], READY.l, G); dirWorld(D, READY.d); }
+      else { const R = inp.stance === 'receive' ? RECEIVE : READY; toWorld(handT[1], R.h, G); toWorld(handT[0], R.l, G); dirWorld(D, R.d); }
       // 기다리는 자세에서 살짝 들썩임
       const bob = inp.swing ? 0 : Math.sin(inp.t * 7 + inp.facing) * 0.012 * (speed < 0.3 ? 1 : 0);
 
       // ---- 런지: 낮거나 옆에 있는 셔틀을 멀리서 칠 때 라켓 쪽 발을 길게 뻗음
       let lungeTarget = null, want = 0;
       const sw = inp.swing;
-      if (sw && sw.hit && sw.kind !== 'over') {
+      if (sw && sw.hit && sw.kind !== 'over' && sw.kind !== 'serve') {
         const h = V(sw.hit.x - G.x, 0, sw.hit.z - G.z), hl = h.length();
         if (hl > 0.45 && sw.u > -0.38 && sw.u < 0.45) {
           want = sw.u < 0.25 ? 1 : 1 - (sw.u - 0.25) / 0.2;
@@ -299,6 +307,7 @@ export function makeAthlete(scene, o = {}) {
       lungeAmt += (want - lungeAmt) * (1 - Math.exp(-dt * 14));
 
       // ---- 점프(점프 스매시)
+      stance = inp.stance || null;
       airY = (inp.jump || 0) * 0.42 + (inp.split || 0) * 0.07;
       splitW = (inp.split || 0) * 0.9;
 
@@ -313,7 +322,7 @@ export function makeAthlete(scene, o = {}) {
       // 상체는 비틀고, 다리 쪽 기준은 덜 비틀어진 방향
       P.copy(G).addScaledVector(f, -0.02);
       if (lungeTarget) P.addScaledVector(tmp.copy(lungeTarget).sub(G).setY(0), 0.42 * lungeAmt);
-      P.y = 0.86 - Math.min(speed, 5) * 0.012 + bob + airY;
+      P.y = (stance === 'receive' ? 0.82 : stance === 'serve' ? 0.9 : 0.86) - Math.min(speed, 5) * 0.012 + bob + airY;
       stepFeet(dt, speed, 1, lungeAmt > 0.15 ? lungeTarget : null, airY > 0.03);
       for (let i = 0; i < 2; i++) {
         ankle[i].copy(feet[i].p); ankle[i].y = 0.08;

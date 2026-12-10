@@ -12,7 +12,11 @@ const ANGLE = { up: 50, down: 8 };
 const SERVE_ANGLE = { up: 50, down: 15 };
 const LAT = { left: -2.2, center: 0, right: 2.2 };   // 내 타구 좌우 목표(z)
 const EARLY_WIN = 0.20, LATE_WIN = 0.16;
-const ME_HOME = { x: 2.0, z: 0 }, AI_HOME = { x: 11.4, z: 0 };
+const ME_HOME = window.PB_COLLECT ? { x: 2.0, z: 0 } : { x: 3.0, z: 0 }, AI_HOME = window.PB_COLLECT ? { x: 11.4, z: 0 } : { x: 10.4, z: 0 };
+// 셔틀 속도 배율: 실제 경기 영상에서 클리어 ≈1.4초, 스매시 ≈0.45초 → 물리 시간을 이만큼 빠르게 (V 키, 수집 모드는 1)
+const SPEEDS = [1.0, 1.3, 1.6];
+let SPD = window.PB_COLLECT ? 1 : (SPEEDS.includes(+localStorage.getItem('pbSpd')) ? +localStorage.getItem('pbSpd') : 1.6);
+const moveK = () => 0.5 + 0.5 * SPD;   // 공이 빨라진 만큼 선수도 빠르게
 const LABEL_S = { weak: '약', mid: '중', strong: '강' };
 const LABEL_D = { up: '올려치기↑', down: '내려치기↓' };
 const LABEL_H = { left: '←왼쪽', center: '가운데', right: '오른쪽→' };
@@ -124,6 +128,7 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 function step(b, dt) {
+  dt *= SPD;
   const v = Math.hypot(b.vx, b.vy, b.vz);
   b.vx += -DRAG * v * b.vx * dt;
   b.vy += (-G - DRAG * v * b.vy) * dt;
@@ -188,7 +193,13 @@ function planIntercept(b0, side, who, speed, react, band = null, backhand = fals
 const sh = { x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, state: 'dead', timer: 0.5, trail: [], hist: [], lastHitter: null, netted: false, idealT: null };
 const me = { x: ME_HOME.x, z: 0, tx: ME_HOME.x, tz: 0, swingT: 1, swingDir: 'up', swingH: 'center', contactAt: null, hitPt: null, dive: null, diveDone: false };
 const ai = { x: AI_HOME.x, z: 0, tx: AI_HOME.x, tz: 0, swingT: 1, swingDir: 'down', swingH: 'center', hitAt: null, willHit: false, reactAt: 0, contactAt: null, hitPt: null, dive: null, diveAt: null, diveTo: null, jumpy: false };
-let arena = null;
+let arena = null, serveSign = 1;
+// 서브가 떨어져야 하는 곳(단식): 숏 서비스 라인 ~ 뒤 경계선, 센터 라인 ~ 단식 옆줄, 서버의 대각선 쪽
+function inServiceCourt(x, z, by) {
+  const zs = -serveSign;   // 대각선 = 서버 쪽 z 부호의 반대
+  const xOk = by === 'me' ? x >= NET_X + 1.98 && x <= COURT : x <= NET_X - 1.98 && x >= 0;
+  return xOk && z * zs >= 0 && Math.abs(z) <= 2.59;
+}
 const score = { me: 0, ai: 0 };
 let server = 'me', gameT = 0, lastSwing = null, kbStrength = 'mid', lastTech = null;
 
@@ -203,24 +214,34 @@ function updateScoreEl() {
 }
 updateScoreEl();
 
+// 서브할 때 셔틀 위치: 몸 앞 가운데, 허리 높이 (수집 모드는 예전 위치 그대로)
+function servePt(o, isMe) {
+  const f = isMe ? 1 : -1;
+  return COLLECT ? { x: o.x + 0.5 * f, y: 1.1, z: o.z + 0.45 * f } : { x: o.x + 0.45 * f, y: 1.05, z: o.z + 0.05 * f };
+}
 function resetRally() {
-  const sz = (server === 'me' ? (score.me % 2 ? -1 : 1) : (score.ai % 2 ? 1 : -1)) * 0.8;   // 서버·리시버는 대각선
-  Object.assign(me, { tx: ME_HOME.x, tz: sz, contactAt: null, diveDone: false });
-  Object.assign(ai, { tx: AI_HOME.x, tz: sz, hitAt: null, contactAt: null, diveAt: null, jumpy: false });
+  // 규칙: 서버 점수가 짝수면 오른쪽, 홀수면 왼쪽 서비스 코트. 리시버는 대각선 코트
+  const sz = (server === 'me' ? (score.me % 2 ? -1 : 1) : (score.ai % 2 ? 1 : -1)) * 0.8;
+  serveSign = Math.sign(sz);
+  // 서버는 숏 서비스 라인 바로 뒤 센터 가까이, 리시버는 서비스 코트 가운데 (실제 경기 영상)
+  const srvX = COLLECT ? [ME_HOME.x, AI_HOME.x] : server === 'me' ? [NET_X - 1.98 - 0.55, NET_X + 2.9] : [NET_X - 2.9, NET_X + 1.98 + 0.55];
+  const zS = COLLECT ? sz : sz * 0.6, zR = COLLECT ? sz : -sz * 1.3;   // 리시버는 대각선(서로 오른쪽 코트끼리 → z 부호 반대)
+  Object.assign(me, { tx: srvX[0], tz: server === 'me' ? zS : zR, contactAt: null, diveDone: false });
+  Object.assign(ai, { tx: srvX[1], tz: server === 'me' ? zR : zS, hitAt: null, contactAt: null, diveAt: null, jumpy: false });
   Object.assign(sh, { trail: [], hist: [], netted: false, vx: 0, vy: 0, vz: 0, idealT: null, frozen: false });
   if (COLLECT) { prompt = choosePrompt(server === 'me' ? 'serve' : 'rally'); if (server === 'me') showPrompt(); }
   if (server === 'me') { sh.state = 'serveMe'; showToast('내 서브 — 휘두르세요', '#e9ecef'); }
-  else { sh.state = 'serveAI'; sh.timer = Math.max(COLLECT ? 1.6 : 1.0, Math.hypot(ai.x - ai.tx, ai.z - ai.tz) / aiDiff().move + 0.4 + (ai.dive ? 1.8 : 0)); }
+  else { sh.state = 'serveAI'; sh.timer = Math.max(COLLECT ? 1.6 : 1.0, Math.hypot(ai.x - ai.tx, ai.z - ai.tz) / (aiDiff().move * moveK()) + 0.4 + (ai.dive ? 1.5 : 0)); }
 }
 
 function launch(s, hitter) {
-  Object.assign(sh, { x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, lastHitter: hitter, netted: false, trail: [], hist: [], frozen: false });
+  Object.assign(sh, { x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, lastHitter: hitter, netted: false, trail: [], hist: [], frozen: false, isServe: false });
   if (hitter === 'ai') {
     sh.state = 'toMe';
     // 내 캐릭터는 자동 이동. 수집 모드면 지시한 기술에 맞는 높이·손 쪽에서 치도록
     const want = COLLECT && prompt ? prompt : null;
-    let p = want ? planIntercept(sh, 'me', me, 7, 0, BAND[TECH[want.tech].cat], want.side === 'back') : null;
-    if (!p) p = planIntercept(sh, 'me', me, 7, 0, null, !!want && want.side === 'back');
+    let p = want ? planIntercept(sh, 'me', me, 7 * moveK(), 0, BAND[TECH[want.tech].cat], want.side === 'back') : null;
+    if (!p) p = planIntercept(sh, 'me', me, 7 * moveK(), 0, null, !!want && want.side === 'back');
     if (p) { sh.idealT = gameT + p.t; me.tx = p.sx; me.tz = p.sz; } else sh.idealT = null;
     if (!p && want) {   // 수집 모드: 칠 지점을 못 찾으면 바닥에 닿기 직전을 칠 시점으로
       const L = predictLand(sh);
@@ -244,8 +265,8 @@ function planAI() {
   const land = predictLand(sh);
   ai.hitAt = null; ai.contactAt = null; ai.diveAt = null; ai.jumpy = false;
   if (land.net || land.x < NET_X) return;
-  if (!COLLECT && (land.x > COURT + 0.15 || Math.abs(land.z) > HALF_W + 0.15)) { ai.tx = AI_HOME.x; ai.tz = 0; return; } // 아웃은 그냥 둠 (수집 모드는 계속 받아 줌)
-  const p = planIntercept(sh, 'ai', ai, d.move, d.react);
+  if (!COLLECT && (land.x > COURT + 0.15 || Math.abs(land.z) > HALF_W + 0.15 || (sh.isServe && !inServiceCourt(land.x, land.z, 'me')))) { ai.tx = AI_HOME.x; ai.tz = 0; return; } // 아웃은 그냥 둠 (수집 모드는 계속 받아 줌)
+  const p = planIntercept(sh, 'ai', ai, d.move * moveK(), d.react);
   if (!p && COLLECT) {   // 수집 모드: 칠 지점을 못 찾아도 떨어지기 직전에 받아 줌
     ai.hitAt = gameT + Math.max(0.2, land.t - 0.1); ai.tx = clamp(land.x + 0.6, 7.5, 14.7); ai.tz = land.z + 0.45;
     ai.reactAt = gameT; ai.willHit = true; ai.hitPt = { x: land.x, y: 0.4, z: land.z }; return;
@@ -262,6 +283,13 @@ function planAI() {
 function planDive(land) {
   if (COLLECT || land.x > COURT + 0.3 || Math.abs(land.z) > HALF_W + 0.3) return;
   ai.diveAt = gameT + Math.max(0.05, land.t - 0.42); ai.diveTo = { x: land.x, z: land.z };
+}
+// 못 받는 공에 대한 반응: 1~3.2m 떨어졌을 때만 30% 확률로 몸을 던지고, 아니면 팔을 뻗어 닿으려다 놓침
+function missReach(o, tx, tz, isMe) {
+  const d = Math.hypot(tx - o.x, tz - o.z);
+  if (d >= 1.0 && d <= 3.2 && Math.random() < 0.3) { startDive(o, tx, tz); return; }
+  o.contactAt = gameT; o.hitPt = { x: tx, y: 0.35, z: tz }; o.hitKind = null;
+  o.tx = o.x + (tx - o.x) * 0.35; o.tz = o.z + (tz - o.z) * 0.35;   // 한 발 더 뻗음
 }
 function startDive(o, tx, tz) {
   const dx = tx - o.x, dz = tz - o.z, d = Math.hypot(dx, dz);
@@ -295,14 +323,16 @@ function aiShot() {
 }
 
 function aiServe() {
-  ai.contactAt = gameT; ai.hitPt = { x: ai.x - 0.5, y: 1.1, z: ai.z - 0.45 }; ai.hitKind = 'under';
-  if (COLLECT && prompt) { launch(feedShot({ x: ai.x - 0.5, y: 1.1, z: ai.z - 0.45 }), 'ai'); ai.swingT = 0; ai.swingDir = 'up'; return; }
+  const sp = servePt(ai, false);
+  ai.contactAt = gameT; ai.hitPt = sp; ai.hitKind = 'serve';
+  if (COLLECT && prompt) { launch(feedShot(sp), 'ai'); ai.swingT = 0; ai.swingDir = 'up'; return; }
+  // 규칙: 대각선 서비스 코트 안. 숏 서브(숏 서비스 라인 바로 앞) 또는 롱 서브(뒤 경계선 근처)
   let ang, tx;
-  if (diffKey === 'hard' && Math.random() < 0.4) { ang = rand(18, 24); tx = rand(4.6, 5.4); }
-  else if (diffKey === 'easy') { ang = 45; tx = rand(2.2, 3.4); }
-  else { ang = rand(40, 55); tx = rand(1.0, 3.5); }
-  const tz = diffKey === 'easy' ? rand(-0.8, 0.8) : rand(-2, 2);
-  launch(solveShot({ x: ai.x - 0.5, y: 1.1, z: ai.z - 0.45 }, { x: tx, z: tz }, ang), 'ai');
+  const short = Math.random() < (diffKey === 'easy' ? 0.2 : diffKey === 'normal' ? 0.5 : 0.7);
+  if (short) { ang = rand(16, 22); tx = rand(NET_X - 1.98 - 0.6, NET_X - 1.98 - 0.25); }
+  else { ang = rand(48, 56); tx = rand(0.3, diffKey === 'easy' ? 1.6 : 0.9); }
+  const tz = -serveSign * rand(0.5, 2.2);
+  launch(solveShot(sp, { x: tx, z: tz }, ang), 'ai'); sh.isServe = true;
   ai.swingT = 0; ai.swingDir = 'up';
 }
 
@@ -334,13 +364,18 @@ function onSwing(s, d, h = 'center', ago = 0, meta = null) {
 }
 function swingCore(s, d, h, ago, meta = null) {
   const f = meta && meta.vMag != null ? meta : null;
-  me.swingT = 0; me.swingDir = d; me.swingH = h; me.contactAt = gameT; me.hitKind = sh.state === 'serveMe' ? 'under' : null;
+  if (me.dive && gameT - me.dive.t0 < 1.0) me.dive.t0 = gameT - 1.0;   // 넘어진 채로 쳤으면 바로 일어남
+  me.swingT = 0; me.swingDir = d; me.swingH = h; me.contactAt = gameT; me.hitKind = sh.state === 'serveMe' ? 'serve' : null;
   if (sh.state === 'serveMe') {
     const tech = COLLECT && prompt && freezeOn ? prompt.tech : f && window.SwingV2 ? SwingV2.badmintonTech(f, 1.1, true) : d === 'up' ? 'longServe' : 'shortServe';
-    const target = COLLECT && prompt ? prompt.target : techTarget(tech, s, h);
-    const from = { x: me.x + 0.5, y: 1.1, z: me.z + 0.45 };
+    let target = COLLECT && prompt ? prompt.target : techTarget(tech, s, h);
+    if (!COLLECT) {   // 규칙: 대각선 서비스 코트 안 (숏 = 숏 서비스 라인 바로 너머, 롱 = 뒤 경계선 앞)
+      const zs = -serveSign, lat = { left: -0.7, center: 0, right: 0.7 }[h] || 0;
+      target = { x: tech === 'shortServe' ? NET_X + 1.98 + 0.45 : COURT - 0.5, z: zs * clamp(1.3 + lat * zs, 0.4, 2.3) };
+    }
+    const from = servePt(me, true);
     me.hitPt = from;
-    launch(solveShot(from, target, TECH[tech].ang, TECH[tech].clear), 'me');
+    launch(solveShot(from, target, TECH[tech].ang, TECH[tech].clear), 'me'); sh.isServe = true;
     showToast(`${TECH[tech].name}${COLLECT ? '' : ` (${LABEL_S[s]} ${LABEL_H[h]})`}`, '#7dff9a');
     lastTech = tech;
     return { result: 'hit', tech, from };
@@ -381,6 +416,7 @@ function resolvePoint() {
   const [lo, hi] = h === 'me' ? [NET_X, COURT] : [0, NET_X];
   let winner, why;
   if (sh.netted) { winner = other; why = '네트'; }
+  else if (sh.isServe && !COLLECT && !inServiceCourt(sh.x, sh.z, h)) { winner = other; why = '서브 폴트(대각선 서비스 코트 밖)'; }
   else if (sh.x >= lo && sh.x <= hi && Math.abs(sh.z) <= HALF_W) { winner = h; why = h === 'me' ? '들어감' : '놓침'; }
   else { winner = other; why = '아웃'; }
   score[winner]++; server = winner; updateScoreEl();
@@ -401,20 +437,20 @@ function update(dt) {
   if (ai.swingT < 1) ai.swingT = Math.min(1, ai.swingT + dt / 0.18);
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.style.opacity = 0; }
 
-  for (const o of [me, ai]) if (o.dive && gameT - o.dive.t0 > 1.8) o.dive = null;
-  if (!me.dive) moveToward(me, 7, dt);
-  if (!ai.dive && gameT >= ai.reactAt) moveToward(ai, aiDiff().move, dt);
-  if (ai.diveAt !== null && gameT >= ai.diveAt) { ai.diveAt = null; if (sh.state === 'toAI') startDive(ai, ai.diveTo.x + 0.3, ai.diveTo.z); }
+  for (const o of [me, ai]) if (o.dive && gameT - o.dive.t0 > 1.5) o.dive = null;
+  if (!me.dive) moveToward(me, 7 * moveK(), dt);
+  if (!ai.dive && gameT >= ai.reactAt) moveToward(ai, aiDiff().move * moveK(), dt);
+  if (ai.diveAt !== null && gameT >= ai.diveAt) { ai.diveAt = null; if (sh.state === 'toAI') missReach(ai, ai.diveTo.x + 0.3, ai.diveTo.z, false); }
   // 내가 못 친 공: 늦으면 몸을 던짐 (멈춤 모드에선 셔틀이 기다려 주니 안 함)
   if (sh.state === 'toMe' && !me.diveDone && !(COLLECT && freezeOn) && sh.land && !sh.land.net && sh.land.x < NET_X &&
       (sh.idealT !== null ? gameT > sh.idealT + LATE_WIN : gameT > sh.launchT + sh.land.t - 0.42)) {
-    me.diveDone = true; startDive(me, sh.land.x - 0.3, sh.land.z);
+    me.diveDone = true; missReach(me, sh.land.x - 0.3, sh.land.z, true);
   }
 
   if (sh.state === 'dead') { sh.timer -= dt; if (sh.timer <= 0) resetRally(); return; }
-  if (sh.state === 'serveMe') { sh.x = me.x + 0.5; sh.y = 1.1; sh.z = me.z + 0.45; return; }
+  if (sh.state === 'serveMe') { Object.assign(sh, servePt(me, true)); return; }
   if (sh.state === 'landing') { sh.timer -= dt; if (sh.timer <= 0) resolvePoint(); return; }
-  if (sh.state === 'serveAI') { sh.x = ai.x - 0.5; sh.y = 1.1; sh.z = ai.z - 0.45; sh.timer -= dt; if (sh.timer <= 0) aiServe(); return; }
+  if (sh.state === 'serveAI') { Object.assign(sh, servePt(ai, false)); sh.timer -= dt; if (sh.timer <= 0) aiServe(); return; }
 
   if (sh.state === 'toAI' && ai.hitAt !== null && gameT >= ai.hitAt) {
     ai.hitAt = null;
@@ -477,12 +513,12 @@ function athleteInput(o, isMe) {
   let u = null, hit = o.hitPt, kind = 'drive';
   if (o.contactAt !== null && gameT - o.contactAt < 0.6) u = gameT - o.contactAt;
   else if (isMe && sh.state === 'toMe' && sh.idealT !== null && o.hitPt) u = Math.min(gameT - sh.idealT, -0.12);   // 백스윙에서 기다림
-  else if (isMe && sh.state === 'serveMe') { u = -0.3; hit = { x: sh.x, y: sh.y, z: sh.z }; }
+  else if (isMe && sh.state === 'serveMe') { u = -0.45; hit = { x: sh.x, y: sh.y, z: sh.z }; }
   else if (!isMe && sh.state === 'toAI' && ai.hitAt !== null && ai.willHit && o.hitPt) u = Math.min(gameT - ai.hitAt, -0.12);
-  else if (!isMe && sh.state === 'serveAI') { u = Math.min(-sh.timer, -0.12); hit = { x: sh.x, y: sh.y, z: sh.z }; }
+  else if (!isMe && sh.state === 'serveAI') { u = sh.timer > 0.2 ? -0.45 : Math.min(-sh.timer, -0.12); hit = { x: sh.x, y: sh.y, z: sh.z }; }
   if (u !== null) {
     const serving = (isMe && sh.state === 'serveMe') || (!isMe && sh.state === 'serveAI');
-    kind = serving || (o.contactAt !== null && o.hitKind) ? 'under' : hit ? strokeKind(o, hit, facing) : 'drive';
+    kind = serving ? 'serve' : o.contactAt !== null && o.hitKind ? o.hitKind : hit ? strokeKind(o, hit, facing) : 'drive';
   }
   // 점프: AI 점프 스매시, 수집 모드에서 스매시 지시
   const jumpOn = kind === 'over' && u !== null && (isMe ? COLLECT && prompt && prompt.tech === 'smash' : ai.jumpy);
@@ -492,7 +528,9 @@ function athleteInput(o, isMe) {
   const oppT = isMe ? (sh.state === 'toAI' && ai.willHit ? ai.hitAt : null) : (sh.state === 'toMe' && !sh.frozen ? sh.idealT : null);
   const sp = oppT !== null && u === null ? (gameT - oppT + 0.18) / 0.24 : -1;
   const split = sp > 0 && sp < 1 ? Math.sin(Math.PI * sp) : 0;
-  return { x: o.x, z: o.z, facing, t: gameT, swing: u === null ? null : { u, kind, hit }, jump, dive, split };
+  // 상대가 서브하려고 기다리는 동안은 리시브 자세
+  const stance = u === null && ((isMe && sh.state === 'serveAI') || (!isMe && sh.state === 'serveMe')) ? 'receive' : u !== null && kind === 'serve' ? 'serve' : null;
+  return { x: o.x, z: o.z, facing, t: gameT, swing: u === null ? null : { u, kind, hit }, jump, dive, split, stance };
 }
 
 // 셔틀콕: 코르크(+z 앞) + 깃털 원뿔, 진행 방향을 바라보게
@@ -716,6 +754,10 @@ addEventListener('keydown', e => {
     localStorage.setItem('pbDiff', diffKey); updateScoreEl();
     showToast(`난이도: ${DIFF[diffKey].name}`, '#e9ecef');
   }
+  if (!COLLECT && (e.key === 'v' || e.key === 'V')) {
+    SPD = SPEEDS[(SPEEDS.indexOf(SPD) + 1) % SPEEDS.length]; localStorage.setItem('pbSpd', SPD);
+    showToast(`공 속도 ×${SPD}${SPD === 1.6 ? ' (실제 경기와 비슷)' : ''}`, '#e9ecef');
+  }
   if (e.key === 'r' || e.key === 'R') { score.me = score.ai = 0; server = 'me'; sh.state = 'dead'; sh.timer = 0.3; updateScoreEl(); }
 });
 
@@ -724,6 +766,7 @@ const med = a => { if (!a.length) return NaN; const s = [...a].sort((x, y) => x 
 function updateHud() {
   const r = net.rtts, lines = [];
   lines.push(`연결: ${conn && conn.open ? '폰 연결됨 (' + net.ice + ')' : '없음'}`);
+  lines.push(`화면 ${fps}fps · 공 속도 ×${SPD}${COLLECT ? '' : ' (V)'}`);
   if (r.length) {
     lines.push(`왕복(RTT): 최근 ${r[r.length - 1]}ms · 중앙 ${med(r)}ms · 최대 ${Math.max(...r)}ms`);
     lines.push(`편도 추정: ~${Math.round(med(r) / 2)}ms`);
@@ -796,9 +839,9 @@ function saveRecording() {
 
 window.__pb = { startDive, net, sh, me, ai, score, onSwing, rec, TECH, predictLand, solveShot, get prompt() { return prompt; }, saveRecording, dbg: { renderer, camera, scene }, get gameT() { return gameT; }, get conn() { return conn; } };
 
-let last = performance.now();
+let last = performance.now(), fps = 0, fpsAcc = 0, fpsN = 0;
 function frame(t) {
-  const dt = clamp((t - last) / 1000, 0, 0.05); last = t;   // 첫 프레임엔 음수가 나올 수 있음
+  const dt = clamp((t - last) / 1000, 0, 0.1); last = t; fpsAcc += dt; fpsN++; if (fpsAcc > 1) { fps = Math.round(fpsN / fpsAcc); fpsAcc = fpsN = 0; }   // 첫 프레임엔 음수가 나올 수 있음
   update(dt); render(dt);
   requestAnimationFrame(frame);
 }
