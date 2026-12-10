@@ -135,14 +135,14 @@
     return { vUp: v[2], vH: Math.hypot(v[0], v[1]), vMag: Math.hypot(v[0], v[1], v[2]), pre, dur: Math.round(dur), gyroPk, scrH, hasOrient: !!o, gz, side: gz >= 0 ? 'fore' : 'back' };
   };
 
-  // 배드민턴 기술: 게임이 아는 타점 높이 + 스윙 특징 (2026-12-10 실전 기록 129번 기준 91%)
-  // high(≥1.9m): 세기<130 드롭, 세기≥236 또는 준비동작≥150 스매시, 나머지 클리어
-  // mid(1.1~1.9m): 휘두른 속도≥7.3 드라이브, 아니면 푸시 / low(<1.1m): 세기<63 헤어핀, 아니면 리프트
+  // 배드민턴 기술: 게임이 아는 타점 높이 + 스윙 특징 (2026-12-10 실전 기록 2개, 멈춤 모드 225번)
+  // high(≥1.9m): 세기<117 드롭, 세기≥232 또는 준비동작≥115 스매시, 나머지 클리어
+  // mid(1.1~1.9m): 휘두른 속도≥6.4 드라이브, 아니면 푸시 (드라이브/푸시·클리어/스매시는 정답 라벨이 불확실 → 추가 수집 중) / low(<1.1m): 세기<63 헤어핀, 아니면 리프트
   // 서브: 세기<100 숏, 아니면 롱
   SwingV2.badmintonTech = function (f, hitY, isServe) {
     if (isServe) return f.peak < 100 ? 'shortServe' : 'longServe';
-    if (hitY >= 1.9) return f.peak < 130 ? 'drop' : (f.peak >= 236 || f.pre >= 150) ? 'smash' : 'clear';
-    if (hitY >= 1.1) return f.vMag >= 7.3 ? 'drive' : 'push';
+    if (hitY >= 1.9) return f.peak < 117 ? 'drop' : (f.peak >= 232 || f.pre >= 115) ? 'smash' : 'clear';
+    if (hitY >= 1.1) return f.vMag >= 6.4 ? 'drive' : 'push';
     return f.peak < 63 ? 'hairpin' : 'lift';
   };
 

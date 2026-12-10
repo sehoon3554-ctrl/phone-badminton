@@ -29,8 +29,20 @@ const TECH = {
   longServe:  { name: '롱 서브',  ang: 55,  zone: [12.1, 12.9], cat: 'serve' },
 };
 // 이 높이 구간에서 치도록 내 캐릭터가 자리를 잡음
-const BAND = { high: [1.9, 2.6], mid: [0.9, 1.7], push: [1.1, 1.8], net: [0.3, 1.1] };
+const BAND = { high: [1.9, 2.6], mid: [1.2, 1.7], push: [1.25, 1.8], net: [0.3, 1.0] };   // 판정 구간(1.1m/1.9m)과 겹치지 않게 여유
 const LABEL_SIDE = { fore: '포핸드', back: '백핸드' };
+// 지시 아래 한 줄 동작 설명 (헷갈리는 기술끼리 차이가 보이게)
+const GUIDE = {
+  clear: '머리 위 공 — 공 던지듯 크게, 라켓 면을 위로 → 높고 깊게 (끝선까지)',
+  drop: '머리 위 공 — 크게 휘두르는 척하다 힘을 빼고 살짝 → 네트 앞',
+  smash: '머리 위 공 — 위에서 아래로 최대한 세게 내리꽂기 → 빠르게 아래로',
+  drive: '어깨·가슴 높이 공 — 몸 옆에서 크게, 바닥과 평행하게 빠르고 길게 (상대 코트 뒤쪽까지)',
+  push: '네트 앞 가슴 높이 공 — 라켓을 앞에 든 채 백스윙 없이 짧게 툭 밀기 → 상대 코트 가운데',
+  hairpin: '네트 앞 낮은 공 — 손목만으로 살짝 들어 네트 바로 넘기기',
+  lift: '네트 앞 낮은 공 — 아래에서 위로 크게 퍼 올려 → 높고 깊게',
+  shortServe: '짧게 툭 — 네트 바로 넘겨 앞쪽에',
+  longServe: '아래에서 크게 올려 — 높고 깊게',
+};
 
 // 폰 판정(세기·위아래)과 타점 높이로 기술 고르기 (기술을 직접 판정하기 전까지의 임시 규칙)
 function techFromSwing(s, d, y, x, f = null) {
@@ -49,11 +61,14 @@ function techTarget(tech, s, h) {
 // ---------- 데이터 수집 모드 (collect.html) ----------
 const COLLECT = !!window.PB_COLLECT;
 const rec = COLLECT ? { version: 1, game: 'badminton', startedAt: new Date().toISOString(), page: location.pathname, phone: null, hand: 'right', note: '',
-  sync: [], motion: [], orient: [], orientAbs: [], prompts: [], swings: [], points: [] } : null;
+  sync: [], motion: [], orient: [], orientAbs: [], focusLog: [], prompts: [], swings: [], points: [] } : null;
 let prompt = null;          // 이번에 칠 기술 지시
 // 멈춤 모드(수집 기본값): 칠 타이밍에 셔틀콕이 멈춰서 스윙할 때까지 기다림. F 키로 끄고 켬
 let freezeOn = COLLECT && localStorage.getItem('pbFreeze') !== 'off';
 const promptCounts = {};    // 기술/손별 지시 횟수(골고루 나오게)
+// 집중 수집: 헷갈리는 기술만 지시 (서브는 내 서브 차례에만)
+const FOCUS = { all: null, confusing: ['drive', 'push', 'clear', 'smash'], drivePush: ['drive', 'push'], clearSmash: ['clear', 'smash'] };
+let focusKey = FOCUS[localStorage.getItem('pbFocus')] !== undefined ? localStorage.getItem('pbFocus') : 'all';
 const RALLY_CHOICES = [
   ['clear', 'fore', 3], ['clear', 'back', 1], ['drop', 'fore', 3], ['drop', 'back', 1], ['smash', 'fore', 3],
   ['drive', 'fore', 2], ['drive', 'back', 2], ['push', 'fore', 2], ['push', 'back', 2],
@@ -62,7 +77,8 @@ const RALLY_CHOICES = [
 const SERVE_CHOICES = [['shortServe', 'fore', 1], ['shortServe', 'back', 1], ['longServe', 'fore', 1]];
 const LANES = { left: [-2.4, -1.2], center: [-0.6, 0.6], right: [1.2, 2.4] };
 function choosePrompt(kind) {
-  const list = kind === 'serve' ? SERVE_CHOICES : RALLY_CHOICES;
+  const focus = FOCUS[focusKey];
+  const list = kind === 'serve' ? SERVE_CHOICES : focus ? RALLY_CHOICES.filter(([t]) => focus.includes(t)) : RALLY_CHOICES;
   const w = list.map(([t, sd, wt]) => wt / (1 + (promptCounts[t + '/' + sd] || 0)));
   let r = Math.random() * w.reduce((a, b) => a + b, 0), i = 0;
   while (i < list.length - 1 && (r -= w[i]) > 0) i++;
@@ -87,7 +103,7 @@ function feedShot(from) {
   let tx, tz, ang;
   if (cat === 'high') { tx = rand(1.6, 2.8); tz = zs * rand(0.9, 2.0); ang = 52; }
   else if (cat === 'mid') { tx = rand(2.6, 3.8); tz = zs * rand(1.2, 2.2); ang = 7; }
-  else if (cat === 'push') { tx = rand(4.7, 5.3); tz = zs * rand(0.8, 1.8); ang = 14; }
+  else if (cat === 'push') { tx = rand(4.3, 4.9); tz = zs * rand(0.8, 1.8); ang = 18; }   // 낮게 오면 리프트 구간으로 떨어져서 조금 높게
   else { tx = rand(4.9, 5.5); tz = zs * rand(0.6, 1.8); ang = 10; }
   // 네트 바로 앞에서 받아 넘길 때는 높이 띄우고 네트 여유를 작게(헤어핀처럼)
   const nearNet = Math.abs(from.x - NET_X) < 1.3 && from.y < 1.5;
@@ -516,7 +532,7 @@ function renderPrompt() {
   const txt = freezeOn ? `${TECH[prompt.tech].name} · ${LABEL_SIDE[prompt.side]}` : 'target-only';
   if (promptEl.dataset.t !== txt) {
     promptEl.dataset.t = txt;
-    promptEl.innerHTML = !freezeOn ? `<b>원을 노리세요</b><div style="font-size:15px;font-weight:400;color:#e9ecef">기술은 자유 — 폰이 판정한 기술로 날아가요</div>` : `<b>${TECH[prompt.tech].name}</b> · <span style="color:${prompt.side === 'fore' ? '#7dd3ff' : '#ffd166'}">${LABEL_SIDE[prompt.side]}</span><div style="font-size:15px;font-weight:400;color:#e9ecef">주황 원을 노려서 치세요</div>`;
+    promptEl.innerHTML = !freezeOn ? `<b>원을 노리세요</b><div style="font-size:15px;font-weight:400;color:#e9ecef">기술은 자유 — 폰이 판정한 기술로 날아가요</div>` : `<b>${TECH[prompt.tech].name}</b> · <span style="color:${prompt.side === 'fore' ? '#7dd3ff' : '#ffd166'}">${LABEL_SIDE[prompt.side]}</span><div style="font-size:16px;font-weight:400;color:#e9ecef">${GUIDE[prompt.tech]}</div><div style="font-size:13px;font-weight:400;color:#c3cad5">주황 원을 노려서 치세요</div>`;
   }
 }
 const ringMat = new THREE.MeshBasicMaterial({ color: '#7dff9a', transparent: true, opacity: 0.85, side: THREE.DoubleSide });
@@ -735,6 +751,8 @@ function updateCollectPanel() {
 if (COLLECT) {
   setInterval(updateCollectPanel, 1000);
   const hand = document.getElementById('hand'), note = document.getElementById('note');
+  const focusSel = document.getElementById('focus');
+  if (focusSel) { focusSel.value = focusKey; focusSel.addEventListener('change', () => { focusKey = focusSel.value; localStorage.setItem('pbFocus', focusKey); rec.focusLog.push([Date.now(), focusKey]); }); }
   hand.value = localStorage.getItem('pbHand') || 'right'; note.value = localStorage.getItem('pbNote') || '';
   hand.addEventListener('change', () => localStorage.setItem('pbHand', hand.value));
   note.addEventListener('input', () => localStorage.setItem('pbNote', note.value));
