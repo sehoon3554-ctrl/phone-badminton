@@ -4,35 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>폰 배드민턴 — 실전 데이터 수집</title>
+<link rel="stylesheet" href="css/game-ui.css?v=20261210i">
 <style>
-  html, body { margin: 0; height: 100%; background: #1d2330; color: #eee; font-family: system-ui, sans-serif; overflow: hidden; }
-  canvas { display: block; }
-  #pair { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(20,24,34,.92); z-index: 5; }
-  #pair.hidden { display: none; }
-  #qr { background: #fff; padding: 12px; border-radius: 8px; line-height: 0; }
-  #qr svg { width: 260px; height: 260px; }
-  #qrRec svg { width: 90px; height: 90px; }
-  #pairUrl { font-size: 12px; color: #9ab; word-break: break-all; max-width: 420px; text-align: center; }
-  #pairStatus { font-size: 15px; }
-  #hud { position: fixed; right: 10px; top: 10px; font: 12px/1.5 ui-monospace, monospace; background: rgba(0,0,0,.45); padding: 6px 10px; border-radius: 6px; white-space: pre; pointer-events: none; }
-  /* 중계 화면식 점수판 (왼쪽 위) */
-  #score { position: fixed; top: 12px; left: 14px; pointer-events: none; font: 700 17px/1 system-ui, sans-serif; color: #111; box-shadow: 0 2px 8px rgba(0,0,0,.5); border-radius: 4px; overflow: hidden; }
-  #score .t { background: #1d3f9a; color: #fff; font-size: 11px; padding: 4px 8px; letter-spacing: .5px; }
-  #score .r { display: flex; align-items: center; background: #f4f5f7; border-top: 1px solid #d5d8de; }
-  #score .n { width: 92px; padding: 6px 8px; display: flex; align-items: center; gap: 6px; }
-  #score .sv { width: 8px; height: 8px; border-radius: 50%; background: transparent; }
-  #score .sv.on { background: #e85d04; }
-  #score .p { width: 34px; text-align: center; padding: 6px 0; background: #e85d04; color: #fff; }
-  #diff { position: fixed; top: 92px; left: 14px; font-size: 12px; color: #c3cad5; text-shadow: 0 1px 3px #000; pointer-events: none; }
-  #toast { position: fixed; top: 28%; left: 0; right: 0; text-align: center; font-size: 34px; font-weight: 700; text-shadow: 0 2px 8px #000; pointer-events: none; transition: opacity .2s; }
-  #help { position: fixed; left: 10px; bottom: 8px; font-size: 12px; color: #c3cad5; text-shadow: 0 1px 3px #000; }
-  #help a { color: #9ad; }
-  #hud { top: auto; right: auto; left: 10px; bottom: 30px; font-size: 11px; }   /* 지시 글자를 가리지 않게 */
+  #toast { top: 36%; }   /* 위쪽 기술 지시와 겹치지 않게 */
   #prompt { position: fixed; top: 96px; left: 0; right: 0; text-align: center; font-size: 40px; font-weight: 800; text-shadow: 0 2px 8px #000; pointer-events: none; opacity: 0; transition: opacity .15s; }
-  #collect { position: fixed; right: 10px; bottom: 10px; background: rgba(0,0,0,.55); padding: 8px 10px; border-radius: 8px; font-size: 13px; z-index: 3; }
-  #collect pre { margin: 6px 0; font: 12px/1.45 ui-monospace, monospace; color: #c3cad5; }
-  #collect button { font-size: 14px; padding: 6px 12px; border-radius: 6px; border: 0; background: #4dabf7; color: #fff; font-weight: 700; }
-  #collect input, #collect select { font-size: 13px; background: #2b3242; color: #eee; border: 1px solid #556; border-radius: 4px; padding: 3px; }
+  #collect { position: fixed; right: 16px; bottom: 16px; padding: 12px 14px; border-radius: 14px; font-size: 13px; z-index: 3; }
+  #collect pre { margin: 8px 0; font: 12px/1.45 ui-monospace, monospace; color: #c3cad5; }
+  #collect button { font-size: 13px; padding: 7px 14px; border-radius: 8px; border: 0; background: var(--ui-accent); color: #fff; font-weight: 700; cursor: pointer; }
+  #collect input, #collect select { font-size: 12px; background: #222b3c; color: #eee; border: 1px solid #3a4458; border-radius: 6px; padding: 4px 6px; }
+  #collect .row { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
 </style>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
@@ -40,34 +20,51 @@
 </head>
 <body>
 <div id="score">나 0 : 0 AI</div>
-<div id="diff"></div>
+<div id="diff" class="glass"></div>
+<div id="conn" class="glass"><i></i><span>폰 연결 안 됨</span></div>
+<div id="hud" class="glass hidden"></div>
 <div id="toast"></div>
 <div id="prompt"></div>
-<div id="collect">
+<div id="collect" class="glass">
   <div><b>실전 데이터 수집</b> — 위에 뜬 기술·손으로, 주황 원을 노려서 치세요</div>
   <pre id="collectStats">폰을 연결하세요</pre>
-  <div style="margin-bottom:6px">지시할 기술 <select id="focus">
+  <div class="row">지시할 기술 <select id="focus">
     <option value="all">전체</option>
     <option value="confusing">헷갈리는 것: 드라이브·푸시·클리어·스매시</option>
     <option value="drivePush">드라이브·푸시만</option>
     <option value="clearSmash">클리어·스매시만</option></select></div>
-  <div>손 <select id="hand"><option value="right">오른손</option><option value="left">왼손</option></select>
-    메모 <input id="note" size="22" placeholder="그립·자세 등">
+  <div class="row">손 <select id="hand"><option value="right">오른손</option><option value="left">왼손</option></select>
+    메모 <input id="note" size="20" placeholder="그립·자세 등">
     <button id="saveBtn">기록 저장 (S)</button></div>
 </div>
 <div id="pair">
-  <div style="font-size:20px;font-weight:600">[데이터 수집] 폰 카메라로 QR을 찍어 라켓으로 연결하세요</div>
-  <div style="font-size:13px;color:#c3cad5;max-width:520px;text-align:center">연결되면 폰 센서 원본이 이 노트북으로 실시간 전송돼요. 다 치면 오른쪽 아래 「기록 저장」으로 파일을 받아서 올려 주세요. (점수·AI는 평소처럼, 단 AI는 지시한 기술을 칠 수 있게 공을 보내 줌)</div>
-  <div id="qr"></div>
-  <div id="pairUrl"></div>
-  <div id="pairStatus">연결 서버 접속 중…</div>
+  <div class="card" style="width:380px">
+    <div class="ttl">[데이터 수집] 폰으로 QR 코드를 찍으세요</div>
+    <div class="sub">연결되면 폰 센서 원본이 실시간으로 이 노트북에 쌓여요. 다 치면 오른쪽 아래 「기록 저장」으로 파일을 받아 올려 주세요.</div>
+    <div id="qr"></div>
+    <div id="pairStatus">연결 서버 접속 중…</div>
+    <div id="pairUrl"></div>
+    <div class="foot"><kbd>Q</kbd> 닫기</div>
+  </div>
 </div>
-<div id="hud"></div>
-<div id="help">폰 없이 시험: ↑/↓ 아무 스윙 · F 멈춤 모드 · S 저장 · C 카메라(<span id="camMode"></span>) · Q QR · <a href="index.html">일반 게임</a></div>
+<div id="helpPanel" class="glass hidden">
+  <h4>단축키</h4>
+  <div class="k"><kbd>F</kbd> 멈춤 모드 ↔ 실제 속도</div>
+  <div class="k"><kbd>S</kbd> 기록 저장</div>
+  <div class="k"><kbd>C</kbd> 카메라 <span id="camMode"></span></div>
+  <div class="k"><kbd>Q</kbd> QR 코드</div>
+  <div class="k"><kbd>H</kbd> 상태 정보</div>
+  <div class="k"><kbd>↑</kbd><kbd>↓</kbd> 폰 없이 시험 스윙</div>
+  <div class="sep"></div>
+  <div class="links"><a href="index.html">일반 게임</a></div>
+</div>
+<div id="dock">
+  <button id="helpBtn" class="chip glass"><span class="q">?</span>도움말</button>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="js/swing-v2.js?v=20261210h"></script>
 <script>window.PB_COLLECT = true;</script>
-<script type="module" src="js/game3d.js?v=20261210h"></script>
+<script type="module" src="js/game3d.js?v=20261210i"></script>
 </body>
 </html>

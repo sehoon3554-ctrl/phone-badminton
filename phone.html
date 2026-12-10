@@ -2,47 +2,189 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0f1420">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <title>폰 배드민턴 — 라켓</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #1d2330; color: #eee; font-family: system-ui, sans-serif; -webkit-user-select: none; user-select: none; overscroll-behavior: none; }
-  body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 20px; box-sizing: border-box; transition: background .08s; }
-  #status { font-size: 22px; font-weight: 600; }
-  #status.ok { color: #7dff9a; }
-  #start { font-size: 26px; padding: 22px 60px; border-radius: 16px; border: 0; background: #4dabf7; color: #fff; font-weight: 700; }
-  #start:disabled { background: #556; }
-  #live { display: none; text-align: center; }
-  #big { font-size: 26px; font-weight: 700; min-height: 44px; }
-  #meter { width: 80vw; height: 14px; background: #334; border-radius: 7px; overflow: hidden; margin: 12px auto; }
-  #bar { height: 100%; width: 0; background: #ffb703; }
-  #info { font: 12px/1.6 ui-monospace, monospace; color: #9ab; white-space: pre; text-align: left; }
-  .row { display: flex; gap: 10px; align-items: center; justify-content: center; font-size: 14px; margin-top: 8px; }
-  .row button { font-size: 14px; padding: 8px 12px; border-radius: 8px; border: 0; background: #445; color: #eee; }
-  .row button.on { background: #4dabf7; color: #fff; }
-  #msg { font-size: 13px; color: #ffb4a2; text-align: center; max-width: 90vw; }
+  :root {
+    --bg: #0f1420; --card: #182030; --card2: #222c40; --line: rgba(255,255,255,.08);
+    --text: #f1f4f9; --dim: #8b96aa; --accent: #4dabf7; --ok: #38d97a; --warn: #ffb547; --bad: #ff6b6b;
+    --st: var(--warn);   /* 연결 상태 색 */
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", system-ui, sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; touch-action: manipulation; }
+  body { position: fixed; inset: 0; display: flex; flex-direction: column;
+    padding: max(14px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+    background: radial-gradient(120% 60% at 50% 0%, #1a2540 0%, var(--bg) 65%); }
+  body.ok { --st: var(--ok); }  body.lost { --st: var(--bad); }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; }
+  .hidden { display: none !important; }
+
+  /* 위쪽 막대: 이름 + 연결 상태 */
+  #top { display: flex; align-items: center; justify-content: space-between; min-height: 38px; }
+  #brand { font-size: 16px; font-weight: 800; letter-spacing: -.3px; }
+  #pill { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: color-mix(in srgb, var(--st) 15%, transparent);
+    color: var(--st); font-size: 14px; font-weight: 800; transition: background .3s, color .3s; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--st); flex: none; }
+  .busy .dot { animation: pulse 1.2s infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--st) 70%, transparent); } 100% { box-shadow: 0 0 0 9px transparent; } }
+
+  main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+
+  /* 시작 전 화면 */
+  #hero { flex: 1; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  #heroMid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+  #ring { width: 168px; height: 168px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 14px;
+    background: radial-gradient(circle, color-mix(in srgb, var(--st) 18%, transparent) 0%, transparent 70%); border: 2px solid color-mix(in srgb, var(--st) 45%, transparent); transition: border-color .3s; }
+  .busy #ring { animation: breathe 1.8s ease-in-out infinite; }
+  @keyframes breathe { 50% { transform: scale(1.04); } }
+  #ring svg { width: 84px; height: 84px; color: var(--st); transition: color .3s; }
+  #headline { font-size: 30px; font-weight: 800; letter-spacing: -.8px; }
+  #sub { font-size: 15px; color: var(--dim); line-height: 1.5; max-width: 300px; min-height: 22px; }
+
+  /* 버튼 */
+  .btn { width: 100%; min-height: 60px; border-radius: 18px; font-size: 19px; font-weight: 800; letter-spacing: -.3px;
+    background: var(--accent); color: #fff; box-shadow: 0 12px 30px -12px rgba(77,171,247,.8); transition: transform .1s, background .2s; }
+  .btn:active { transform: scale(.98); }
+  .btn:disabled { background: var(--card); color: var(--dim); box-shadow: none; border: 1px solid var(--line); }
+  .ghost { min-height: 50px; padding: 0 18px; border-radius: 16px; background: var(--card); font-size: 15px; font-weight: 700; border: 1px solid var(--line); }
+  .ghost:active { background: var(--card2); }
+
+  /* 안내·오류 띠 */
+  #warn { margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: rgba(255,107,107,.12); color: #ffb3b3; font-size: 14px; line-height: 1.45; text-align: center; }
+
+  /* 정면 보정 카드 */
+  #cal { margin-top: 22px; padding: 22px 20px 14px; border-radius: 24px; background: var(--card); border: 1px solid var(--line); }
+  #calStep { font-size: 13px; font-weight: 800; color: var(--accent); letter-spacing: .2px; }
+  #calText { font-size: 28px; font-weight: 900; margin: 8px 0 6px; letter-spacing: -.7px; }
+  #calHow { font-size: 14px; color: var(--dim); line-height: 1.5; }
+  #calProg { display: flex; gap: 6px; margin: 20px 0 12px; }
+  #calProg i { flex: 1; height: 8px; border-radius: 4px; background: var(--card2); transition: background .2s; }
+  #calProg i.done { background: var(--ok); }
+  #calProg i.now { background: color-mix(in srgb, var(--accent) 60%, var(--card2)); }
+  #calProg b { flex: 0 0 6px; }
+  #calFoot { display: flex; align-items: center; justify-content: space-between; min-height: 36px; }
+  #calNote { font-size: 14px; font-weight: 700; color: var(--warn); }
+  #calSkip { background: none; color: var(--dim); font-size: 14px; font-weight: 600; padding: 8px 2px; }
+
+  /* 스윙 결과 */
+  #swing { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 18px; }
+  #result { font-size: 16px; font-weight: 800; padding: 8px 18px; border-radius: 999px; min-height: 37px; }
+  #result.hit { background: rgba(56,217,122,.16); color: var(--ok); }
+  #result.miss { background: rgba(255,181,71,.15); color: var(--warn); }
+  #result.none { background: var(--card); color: var(--dim); }
+  #result.wait { visibility: hidden; }
+  #big { font-size: 48px; font-weight: 900; letter-spacing: -1.6px; line-height: 1.1; }
+  #big.idle { font-size: 28px; color: var(--dim); font-weight: 700; letter-spacing: -.6px; }
+  #chips { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; min-height: 36px; }
+  #chips span { font-size: 15px; font-weight: 700; padding: 8px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
+  #chips .fore { color: #7dd3ff; } #chips .back { color: #ffd166; }
+  /* 세기: 약·중·강 막대 */
+  #str { display: flex; gap: 8px; align-items: flex-end; width: 210px; margin-top: 6px; }
+  #str div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 13px; color: var(--dim); font-weight: 700; }
+  #str i { display: block; width: 100%; border-radius: 7px; background: var(--card2); transition: background .15s; }
+  #str div:nth-child(1) i { height: 18px; } #str div:nth-child(2) i { height: 32px; } #str div:nth-child(3) i { height: 46px; }
+  #str .on i { background: var(--warn); } #str .on { color: var(--text); }
+  #meter { width: 100%; max-width: 300px; height: 6px; background: var(--card); border-radius: 3px; overflow: hidden; margin-top: 10px; }
+  #bar { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--warn)); border-radius: 3px; }
+
+  #foot { display: flex; gap: 10px; padding-top: 12px; }
+  #foot .ghost { flex: 1; }
+  #foot #diagBtn { flex: 0 0 auto; color: var(--dim); }
+
+  /* 진단 (기본 접힘) */
+  #diag { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; justify-content: flex-end; background: rgba(5,8,14,.65); }
+  #sheet { max-height: 85%; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-user-select: text; user-select: text;
+    background: #131a28; border-radius: 22px 22px 0 0; padding: 18px 18px max(18px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+  #sheet h3 { margin: 0; font-size: 18px; display: flex; justify-content: space-between; align-items: center; }
+  #sheet h4 { margin: 18px 0 8px; font-size: 12px; color: var(--dim); font-weight: 700; letter-spacing: .3px; }
+  #sheet pre { margin: 0; font: 11.5px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; color: #aeb9cc; white-space: pre-wrap; word-break: break-all; background: #0c111b; padding: 10px 12px; border-radius: 12px; }
+  #diagClose { background: var(--card2); border-radius: 10px; padding: 7px 14px; font-size: 14px; font-weight: 700; }
+  .seg { display: flex; background: var(--card); border-radius: 12px; padding: 4px; gap: 4px; }
+  .seg button { flex: 1; padding: 10px; border-radius: 9px; background: none; color: var(--dim); font-size: 14px; font-weight: 700; }
+  .seg button.on { background: var(--accent); color: #fff; }
+
+  /* 맞힘·헛스윙 색 번쩍 */
+  #flash { position: fixed; inset: 0; pointer-events: none; opacity: 0; z-index: 5; transition: opacity .4s ease-out; }
+  #flash.go { opacity: .9; transition: none; }
+
+  @media (max-height: 720px) {
+    #ring { width: 136px; height: 136px; } #ring svg { width: 68px; height: 68px; }
+    #headline { font-size: 26px; } #big { font-size: 40px; } #cal { margin-top: 12px; padding: 18px 16px 12px; } #calText { font-size: 24px; }
+    #swing { gap: 14px; }
+  }
 </style>
 </head>
-<body>
-<div id="status">연결 중…</div>
-<button id="start" disabled>시작</button>
-<div id="live">
-  <div id="big">휘둘러 보세요</div>
-  <div id="meter"><div id="bar"></div></div>
-  <div id="info"></div>
-  <div id="cal" style="display:none;background:#2b3a55;border-radius:10px;padding:10px;margin:10px 0">
-    <div id="calText" style="font-size:16px;font-weight:700"></div>
-    <div style="font-size:12px;color:#c3cad5;margin-top:4px">좌우 판정의 기준을 잡는 단계예요. 기준 그립(세로, 화면이 몸 안쪽)으로 평소처럼 휘두르세요. 이 스윙은 게임에 전달되지 않아요.</div>
-    <div class="row"><button id="calSkip">보정 건너뛰기</button></div>
-  </div>
-  <div class="row">판정
-    <button data-mode="accurate">정확 우선</button><button data-mode="fast">빠름 우선</button>
-  </div>
-  <div class="row"><button id="calBtn">정면 보정 다시</button></div>
-  <div id="calState" style="font-size:12px;color:#9ab;text-align:center;margin-top:6px"></div>
+<body class="busy">
+<div id="top">
+  <div id="brand">폰 라켓</div>
+  <div id="pill"><span class="dot"></span><span id="status">연결 중</span></div>
 </div>
-<div id="msg"></div>
+
+<main>
+  <!-- 시작 전 -->
+  <section id="hero">
+    <div id="heroMid">
+      <div id="ring"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <ellipse cx="39" cy="22" rx="14" ry="17" transform="rotate(40 39 22)"/>
+        <path d="M31 12l15 17M28 17l15 17M42 9L29 30M48 15L35 36" stroke-width="1.5" opacity=".5"/>
+        <path d="M29 34L13 52"/><path d="M10 49l6 6" stroke-width="5"/>
+      </svg></div>
+      <div id="headline">노트북에 연결 중</div>
+      <div id="sub">잠시만 기다려 주세요</div>
+    </div>
+    <button id="start" class="btn" disabled>연결 기다리는 중</button>
+  </section>
+
+  <!-- 시작 후 -->
+  <section id="live" class="hidden" style="flex:1;display:flex;flex-direction:column;min-height:0">
+    <div id="cal" class="hidden">
+      <div id="calStep">정면 보정</div>
+      <div id="calText"></div>
+      <div id="calHow">노트북 쪽을 보고 평소처럼 휘두르세요.<br>보정 스윙은 게임에 들어가지 않아요.</div>
+      <div id="calProg"></div>
+      <div id="calFoot"><div id="calNote"></div><button id="calSkip">건너뛰기</button></div>
+    </div>
+    <div id="swing">
+      <div id="result" class="wait">-</div>
+      <div id="big" class="idle">휘둘러 보세요</div>
+      <div id="chips"></div>
+      <div id="str"><div><i></i>약</div><div><i></i>중</div><div><i></i>강</div></div>
+      <div id="meter"><div id="bar"></div></div>
+    </div>
+    <div id="foot">
+      <button id="calBtn" class="ghost">정면 보정 다시</button>
+      <button id="diagBtn" class="ghost">진단</button>
+    </div>
+  </section>
+  <div id="warn" class="hidden"></div>
+</main>
+
+<!-- 진단: 개발용 (기본 접힘) -->
+<div id="diag" class="hidden">
+  <div id="sheet">
+    <h3>진단 <button id="diagClose">닫기</button></h3>
+    <h4>판정 방식</h4>
+    <div class="seg"><button data-mode="accurate">정확 우선</button><button data-mode="fast">빠름 우선</button></div>
+    <h4>정면 보정</h4>
+    <pre id="calState">-</pre>
+    <h4>마지막 스윙 · 센서</h4>
+    <pre id="info">-</pre>
+    <h4>연결 기록</h4>
+    <pre id="netlog">-</pre>
+    <h4>기기</h4>
+    <pre id="dev">-</pre>
+  </div>
+</div>
+<div id="flash"></div>
+
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="js/swing-v2.js?v=20261210h"></script>
-<script src="js/phone.js?v=20261210h"></script>
+<script src="js/hitsound.js?v=20261210h"></script>
+<script src="js/phone.js?v=20261210i"></script>
 </body>
 </html>

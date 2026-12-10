@@ -4,56 +4,53 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>폰 배드민턴 3D — 게임 화면</title>
-<style>
-  html, body { margin: 0; height: 100%; background: #1d2330; color: #eee; font-family: system-ui, sans-serif; overflow: hidden; }
-  canvas { display: block; }
-  #pair { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(20,24,34,.92); z-index: 5; }
-  #pair.hidden { display: none; }
-  #qr { background: #fff; padding: 12px; border-radius: 8px; line-height: 0; }
-  #qr svg { width: 260px; height: 260px; }
-  #qrRec svg { width: 90px; height: 90px; }
-  #pairUrl { font-size: 12px; color: #9ab; word-break: break-all; max-width: 420px; text-align: center; }
-  #pairStatus { font-size: 15px; }
-  #hud { position: fixed; right: 10px; top: 10px; font: 12px/1.5 ui-monospace, monospace; background: rgba(0,0,0,.45); padding: 6px 10px; border-radius: 6px; white-space: pre; pointer-events: none; }
-  /* 중계 화면식 점수판 (왼쪽 위) */
-  #score { position: fixed; top: 12px; left: 14px; pointer-events: none; font: 700 17px/1 system-ui, sans-serif; color: #111; box-shadow: 0 2px 8px rgba(0,0,0,.5); border-radius: 4px; overflow: hidden; }
-  #score .t { background: #1d3f9a; color: #fff; font-size: 11px; padding: 4px 8px; letter-spacing: .5px; }
-  #score .r { display: flex; align-items: center; background: #f4f5f7; border-top: 1px solid #d5d8de; }
-  #score .n { width: 92px; padding: 6px 8px; display: flex; align-items: center; gap: 6px; }
-  #score .sv { width: 8px; height: 8px; border-radius: 50%; background: transparent; }
-  #score .sv.on { background: #e85d04; }
-  #score .p { width: 34px; text-align: center; padding: 6px 0; background: #e85d04; color: #fff; }
-  #diff { position: fixed; top: 92px; left: 14px; font-size: 12px; color: #c3cad5; text-shadow: 0 1px 3px #000; pointer-events: none; }
-  #toast { position: fixed; top: 28%; left: 0; right: 0; text-align: center; font-size: 34px; font-weight: 700; text-shadow: 0 2px 8px #000; pointer-events: none; transition: opacity .2s; }
-  #spdBox { position: fixed; left: 10px; bottom: 30px; font-size: 13px; color: #e9ecef; background: rgba(0,0,0,.45); padding: 4px 10px; border-radius: 6px; z-index: 4; }
-  #spdBox input { vertical-align: middle; width: 160px; }
-  #help { position: fixed; left: 10px; bottom: 8px; font-size: 12px; color: #c3cad5; text-shadow: 0 1px 3px #000; }
-  #help a { color: #9ad; }
-</style>
+<link rel="stylesheet" href="css/game-ui.css?v=20261210i">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
 </head>
 <body>
 <div id="score">나 0 : 0 AI</div>
-<div id="diff"></div>
+<div id="diff" class="glass"></div>
+<div id="conn" class="glass"><i></i><span>폰 연결 안 됨</span></div>
+<div id="hud" class="glass hidden"></div>
 <div id="toast"></div>
+
 <div id="pair">
-  <div style="font-size:20px;font-weight:600">폰 카메라로 QR을 찍어 라켓으로 연결하세요</div>
-  <div id="qr"></div>
-  <div id="pairUrl"></div>
-  <div id="pairStatus">연결 서버 접속 중…</div>
-  <div style="display:flex;align-items:center;gap:12px;margin-top:10px;font-size:13px;color:#c3cad5">
-    <div id="qrRec" style="background:#fff;padding:6px;border-radius:6px;line-height:0"></div>
-    <div>스윙 데이터 기록 모드<br>(폰만 사용, 노트북 연결 없음)</div>
+  <div class="card">
+    <div class="ttl">폰으로 QR 코드를 찍으세요</div>
+    <div class="sub">폰이 라켓이 돼요</div>
+    <div id="qr"></div>
+    <div id="pairStatus">연결 서버 접속 중…</div>
+    <div id="pairUrl"></div>
+    <div class="rec"><div id="qrRec"></div><div><b>스윙 기록 모드</b><br>폰만 사용 · 노트북 연결 없음</div></div>
+    <div class="foot"><kbd>Q</kbd> 닫기 · 폰 없이 키보드로도 칠 수 있어요</div>
   </div>
 </div>
-<div id="hud"></div>
-<div id="spdBox">공 속도 <input id="spd" type="range" min="0.6" max="1.8" step="0.1" value="1.1"> <b id="spdVal">×1.1</b> <span style="color:#9aa">([ ] 키 · 실제 프로 ≈1.6)</span></div>
-<div id="help">폰 없이: ↑ 올려치기 / ↓ 내려치기 (←·→ 누른 채로 치면 좌우, 1·2·3 세기) · D 난이도 · R 점수 초기화 · C 카메라(<span id="camMode"></span>) · [ ] 공 속도 · Q QR · <a href="2d.html">2D 버전</a> · <a href="pingpong.html">탁구</a> · <a href="collect.html">실전 데이터 수집</a></div>
+
+<div id="helpPanel" class="glass hidden">
+  <h4>단축키</h4>
+  <div class="k"><kbd>C</kbd> 카메라 <span id="camMode"></span></div>
+  <div class="k"><kbd>[</kbd><kbd>]</kbd> 공 속도 <span>실제 프로 ≈ ×1.6</span></div>
+  <div class="k"><kbd>D</kbd> 난이도</div>
+  <div class="k"><kbd>R</kbd> 점수 초기화</div>
+  <div class="k"><kbd>Q</kbd> QR 코드</div>
+  <div class="k"><kbd>H</kbd> 상태 정보</div>
+  <div class="sep"></div>
+  <h4>폰 없이 치기</h4>
+  <div class="k"><kbd>↑</kbd> 올려치기 <kbd>↓</kbd> 내려치기</div>
+  <div class="k"><kbd>←</kbd><kbd>→</kbd> 누른 채 치면 좌우</div>
+  <div class="k"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 세기 <span>약 · 중 · 강</span></div>
+  <div class="sep"></div>
+  <div class="links"><a href="2d.html">2D 버전</a><a href="pingpong.html">탁구</a><a href="collect.html">실전 데이터 수집</a></div>
+</div>
+<div id="dock">
+  <button id="helpBtn" class="chip glass"><span class="q">?</span>도움말</button>
+  <label id="spdBox" class="chip glass">공 속도 <input id="spd" type="range" min="0.6" max="1.8" step="0.1" value="1.1"> <b id="spdVal">×1.1</b></label>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="js/swing-v2.js?v=20261210h"></script>
-<script type="module" src="js/game3d.js?v=20261210h"></script>
+<script type="module" src="js/game3d.js?v=20261210i"></script>
 </body>
 </html>

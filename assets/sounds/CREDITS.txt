@@ -1,0 +1,8 @@
+타격음 샘플 출처 (모두 Freesound, Creative Commons 0 — 저작자 표시 의무 없음, 감사의 뜻으로 기록)
+짧게 잘라 음량만 맞춘 것 (hit_strong_*, hit_mid_*, hit_soft_*)
+
+- https://freesound.org/s/324244/  (Badminton.wav)
+- https://freesound.org/s/379325/  (Badminton.wav)
+- https://freesound.org/s/418533/  (Badminton hit.WAV)
+- https://freesound.org/s/497962/  (01_Badminton-6.wav)
+- https://freesound.org/s/499399/  (13_Badminton-01.wav)

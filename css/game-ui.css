@@ -1,0 +1,71 @@
+/* 노트북 게임 화면 공용 UI (index.html, collect.html) */
+:root { --ui-bg: rgba(12,16,26,.72); --ui-line: rgba(255,255,255,.1); --ui-text: #eef1f6; --ui-dim: #9aa5b8; --ui-accent: #4dabf7; --ui-ok: #38d97a; --ui-bad: #ff6b6b; --ui-orange: #e85d04; }
+html, body { margin: 0; height: 100%; background: #1d2330; color: var(--ui-text); font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", system-ui, sans-serif; overflow: hidden; }
+canvas { display: block; }
+.hidden { display: none !important; }
+.glass { background: var(--ui-bg); border: 1px solid var(--ui-line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+
+/* 중계 화면식 점수판 (왼쪽 위) */
+#score { position: fixed; top: 16px; left: 16px; pointer-events: none; min-width: 150px; font: 700 16px/1 system-ui, sans-serif; color: #141a26; border-radius: 8px; overflow: hidden; box-shadow: 0 6px 20px rgba(0,0,0,.45); }
+#score .t { background: linear-gradient(90deg, #17327d, #2852c4); color: #fff; font-size: 10px; font-weight: 800; padding: 5px 10px; letter-spacing: 1.2px; }
+#score .r { display: flex; align-items: stretch; background: rgba(248,249,252,.97); }
+#score .r + .r { border-top: 1px solid #dfe3ea; }
+#score .n { flex: 1; padding: 7px 10px; display: flex; align-items: center; gap: 7px; }
+#score .sv { width: 7px; height: 7px; border-radius: 50%; background: transparent; }
+#score .sv.on { background: var(--ui-orange); box-shadow: 0 0 0 3px rgba(232,93,4,.2); }
+#score .p { width: 40px; display: grid; place-items: center; font-size: 18px; background: var(--ui-orange); color: #fff; font-variant-numeric: tabular-nums; }
+#score .r + .r .p { background: #c44f03; }
+#diff { position: fixed; top: 104px; left: 16px; font-size: 11px; font-weight: 700; color: var(--ui-dim); padding: 4px 9px; border-radius: 999px; pointer-events: none; }
+
+/* 연결 상태 (오른쪽 위, 항상 보임) */
+#conn { position: fixed; top: 16px; right: 16px; display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 700; color: var(--ui-dim); padding: 6px 11px; border-radius: 999px; pointer-events: none; z-index: 4; }
+#conn i { width: 8px; height: 8px; border-radius: 50%; background: var(--ui-bad); }
+#conn.on { color: var(--ui-text); } #conn.on i { background: var(--ui-ok); box-shadow: 0 0 0 3px rgba(56,217,122,.2); }
+/* 상태 정보 (H 키, 기본 숨김) */
+#hud { position: fixed; right: 16px; top: 54px; font: 11px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; color: #c9d1de; padding: 8px 12px; border-radius: 10px; white-space: pre; pointer-events: none; z-index: 4; }
+
+/* 알림 */
+#toast { position: fixed; top: 26%; left: 50%; transform: translateX(-50%); max-width: 80vw; width: max-content; text-align: center; font-size: 22px; font-weight: 800; letter-spacing: -.3px;
+  padding: 10px 22px; border-radius: 14px; background: rgba(10,14,22,.62); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); text-shadow: none; pointer-events: none; opacity: 0; transition: opacity .2s; }
+
+/* 왼쪽 아래: 도움말 칩 + 공 속도 */
+#dock { position: fixed; left: 16px; bottom: 16px; display: flex; gap: 8px; align-items: center; z-index: 4; }
+.chip { height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 13px; border-radius: 999px; font: 600 13px system-ui, sans-serif; color: var(--ui-text); cursor: pointer; }
+button.chip { font-family: inherit; }
+.chip b { font-variant-numeric: tabular-nums; }
+#helpBtn .q { width: 18px; height: 18px; border-radius: 50%; background: rgba(255,255,255,.16); display: grid; place-items: center; font-size: 11px; font-weight: 800; }
+#helpBtn.on { background: rgba(77,171,247,.25); border-color: rgba(77,171,247,.5); }
+#spdBox { cursor: default; color: var(--ui-dim); }
+#spdBox input { width: 110px; accent-color: var(--ui-accent); margin: 0; }
+#spdBox b { color: var(--ui-text); min-width: 30px; }
+#helpPanel { position: fixed; left: 16px; bottom: 60px; width: 290px; padding: 14px 16px 12px; border-radius: 14px; font-size: 13px; z-index: 4; }
+#helpPanel h4 { margin: 0 0 8px; font-size: 11px; letter-spacing: .5px; color: var(--ui-dim); }
+#helpPanel h4 + .k { margin-top: 0; }
+#helpPanel .k { display: flex; align-items: center; gap: 10px; margin: 6px 0; color: #dde3ec; }
+#helpPanel .k span:last-child { color: var(--ui-dim); margin-left: auto; font-size: 12px; }
+#helpPanel .sep { height: 1px; background: var(--ui-line); margin: 10px 0; }
+#helpPanel .links { display: flex; gap: 14px; font-size: 12px; }
+#helpPanel a { color: #8cc8ff; text-decoration: none; }
+#helpPanel a:hover { text-decoration: underline; }
+kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; box-sizing: border-box; border-radius: 6px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.14); border-bottom-width: 2px; font: 700 11px ui-monospace, monospace; color: #fff; }
+
+/* QR 연결 카드 */
+#pair { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(8,11,18,.72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); z-index: 6; }
+#pair.hidden { display: none; }
+#pair .card { width: 340px; padding: 26px 26px 18px; border-radius: 22px; background: #141b29; border: 1px solid var(--ui-line); box-shadow: 0 30px 80px rgba(0,0,0,.55); text-align: center; }
+#pair .ttl { font-size: 21px; font-weight: 800; letter-spacing: -.4px; }
+#pair .sub { font-size: 13px; color: var(--ui-dim); margin-top: 6px; line-height: 1.5; }
+#qr { background: #fff; padding: 12px; border-radius: 14px; line-height: 0; width: 236px; height: 236px; margin: 18px auto 14px; box-sizing: border-box; }
+#qr svg { width: 100%; height: 100%; }
+#pairStatus { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: #ffd08a; }
+#pairStatus::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: uiPulse 1.2s infinite; flex: none; }
+@keyframes uiPulse { 50% { opacity: .3; } }
+#pairUrl { font: 11px ui-monospace, monospace; color: #6f7a8e; word-break: break-all; margin-top: 8px; -webkit-user-select: all; user-select: all; }
+#pair .rec { display: flex; align-items: center; gap: 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--ui-line); text-align: left; font-size: 12px; color: var(--ui-dim); line-height: 1.45; }
+#pair .rec b { color: #c9d1de; font-weight: 700; }
+#qrRec { background: #fff; padding: 4px; border-radius: 6px; line-height: 0; flex: none; }
+#qrRec svg { width: 52px; height: 52px; }
+#pair .foot { margin-top: 14px; font-size: 11px; color: #6f7a8e; }
+
+/* 큰 화면에서는 UI도 조금 크게 */
+@media (min-width: 1600px) { #score, #diff, #conn, #hud, #dock, #helpPanel, #toast, #pair .card { zoom: 1.2; } }

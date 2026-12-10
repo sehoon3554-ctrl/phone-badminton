@@ -13,7 +13,7 @@ const ANGLE = { up: 50, down: 8 };
 const SERVE_ANGLE = { up: 50, down: 15 };
 const LAT = { left: -2.2, center: 0, right: 2.2 };   // 내 타구 좌우 목표(z)
 const EARLY_WIN = 0.20, LATE_WIN = 0.16;
-const ME_HOME = window.PB_COLLECT ? { x: 2.0, z: 0 } : { x: 3.0, z: 0 }, AI_HOME = window.PB_COLLECT ? { x: 11.4, z: 0 } : { x: 10.4, z: 0 };
+const ME_HOME = window.PB_COLLECT ? { x: 2.0, z: 0 } : { x: 2.7, z: 0 }, AI_HOME = window.PB_COLLECT ? { x: 11.4, z: 0 } : { x: 10.7, z: 0 };   // 실제 선수 홈: 자기 베이스라인에서 2.7m
 // 셔틀 속도 배율: 실제 경기 영상에서 클리어 ≈1.4초, 스매시 ≈0.45초 → 물리 시간을 이만큼 빠르게 (V 키, 수집 모드는 1)
 // 화면 왼쪽 아래 슬라이더 또는 [ ] 키로 0.6~1.8배 (실제 프로 경기 ≈1.6)
 const SPD_MIN = 0.6, SPD_MAX = 1.8;
@@ -217,7 +217,7 @@ function showToast(text, color) { toastEl.textContent = text; toastEl.style.colo
 function updateScoreEl() {
   const row = (name, pts, who) => `<div class="r"><div class="n"><span class="sv${server === who ? ' on' : ''}"></span>${name}</div><div class="p">${pts}</div></div>`;
   document.getElementById('score').innerHTML = `<div class="t">PHONE BADMINTON OPEN · 단식</div>${row('나', score.me, 'me')}${row('AI', score.ai, 'ai')}`;
-  document.getElementById('diff').textContent = `난이도: ${DIFF[diffKey].name}  (D 변경 · R 점수 초기화)`;
+  document.getElementById('diff').textContent = `난이도 · ${DIFF[diffKey].name}`;
   if (arena) arena.setScore(score.me, score.ai);
 }
 updateScoreEl();
@@ -232,8 +232,8 @@ function resetRally() {
   const sz = (server === 'me' ? (score.me % 2 ? -1 : 1) : (score.ai % 2 ? 1 : -1)) * 0.8;
   serveSign = Math.sign(sz);
   // 서버는 숏 서비스 라인 바로 뒤 센터 가까이, 리시버는 서비스 코트 가운데 (실제 경기 영상)
-  const srvX = COLLECT ? [ME_HOME.x, AI_HOME.x] : server === 'me' ? [NET_X - 1.98 - 0.85, NET_X + 2.9] : [NET_X - 2.9, NET_X + 1.98 + 0.85];   // 서버 발끝이 숏 서비스 라인을 밟지 않게 85cm 뒤
-  const zS = COLLECT ? sz : sz * 0.6, zR = COLLECT ? sz : -sz * 1.3;   // 리시버는 대각선(서로 오른쪽 코트끼리 → z 부호 반대)
+  const srvX = COLLECT ? [ME_HOME.x, AI_HOME.x] : server === 'me' ? [NET_X - 1.98 - 1.0, NET_X + 3.6] : [NET_X - 3.6, NET_X + 1.98 + 1.0];   // 실제 경기: 서버는 숏 서비스 라인 1m 뒤(라인 안 밟음), 리시버는 베이스라인에서 3.1m
+  const zS = COLLECT ? sz : sz * 0.6, zR = COLLECT ? sz : -sz * 0.8;   // 리시버는 대각선(서로 오른쪽 코트끼리 → z 부호 반대)
   Object.assign(me, { tx: srvX[0], tz: server === 'me' ? zS : zR, contactAt: null, diveDone: false });
   Object.assign(ai, { tx: srvX[1], tz: server === 'me' ? zR : zS, hitAt: null, contactAt: null, diveAt: null, jumpy: false });
   Object.assign(sh, { trail: [], hist: [], netted: false, vx: 0, vy: 0, vz: 0, idealT: null, frozen: false });
@@ -258,12 +258,22 @@ function launch(s, hitter) {
     me.hitPt = p ? { x: p.x, y: p.y, z: p.z } : null; me.contactAt = null; me.diveDone = false;
     sh.land = predictLand(sh); sh.launchT = gameT;
     if (want) { showPrompt(); want.idealAt = p ? Date.now() + p.t * 1000 : null; want.hit = p ? { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2) } : null; }
-    ai.tx = AI_HOME.x - 0.6; ai.tz = 0;
+    ({ x: ai.tx, z: ai.tz } = homeFor('ai'));
   } else {
     sh.state = 'toAI';
-    me.tx = ME_HOME.x; me.tz = 0;
+    ({ x: me.tx, z: me.tz } = homeFor('me'));
     planAI();
   }
+}
+
+// 홈(기다리는 자리): 영상 트래킹 결과 — 상대가 뒤쪽에서 치면 0.25m 더 뒤, 네트 가까이면 0.15m 앞,
+// 좌우는 상대 위치의 0.25배만큼 같은 쪽으로 (직선으로 오는 공 대비)
+function homeFor(who) {
+  if (COLLECT) return who === 'me' ? { ...ME_HOME } : { ...AI_HOME };
+  const H = who === 'me' ? ME_HOME : AI_HOME, opp = who === 'me' ? ai : me, sgn = who === 'me' ? 1 : -1;
+  const oppD = who === 'me' ? COURT - opp.x : opp.x;   // 상대가 자기 베이스라인에서 얼마나 앞에 있나
+  const dd = oppD < 1.8 ? -0.25 : oppD > 4.0 ? 0.15 : 0;
+  return { x: H.x + sgn * dd, z: clamp(opp.z * 0.25, -0.6, 0.6) };
 }
 
 const COLLECT_AI = { move: 9, react: 0.05, miss: 0, aimErr: 0 };
@@ -311,19 +321,33 @@ function aiShot() {
   ai.contactAt = gameT; ai.hitPt = { x: sh.x, y: sh.y, z: sh.z }; ai.hitKind = null;
   if (COLLECT && prompt) { launch(feedShot({ x: sh.x, y: sh.y, z: sh.z }), 'ai'); ai.swingT = 0; ai.swingDir = 'up'; ai.swingH = 'center'; return; }
   const d = DIFF[diffKey];
-  let ang, tx, tz;
-  if (diffKey === 'easy') { ang = rand(42, 52); tx = rand(1.6, 3.6); tz = rand(-1.2, 1.2); }
-  else if (diffKey === 'normal') {
-    if (Math.random() < 0.6) { ang = rand(38, 55); tx = rand(1.0, 4.2); }
-    else { ang = rand(12, 22); tx = rand(2.0, 4.8); }
-    tz = rand(-2.3, 2.3);
-  } else {
-    const r = Math.random();
-    if (sh.y > 1.9 && sh.x < 10.8 && (ai.jumpy || r < 0.3)) { ang = rand(-12, -4); tx = rand(2.0, 5.0); }   // 스매시
-    else if (r < 0.7) { ang = rand(18, 30); tx = rand(4.6, 5.9); }                             // 드롭
-    else { ang = rand(45, 55); tx = rand(0.6, 1.6); }                                           // 깊은 클리어
-    tz = rand(-2.7, 2.7);
-  }
+  let ang, tx, tz = rand(-2.4, 2.4);
+  // 실제 경기 영상(랠리 32개) 분석으로 정한 상황별 구질 배합
+  //  · 뒤쪽 높은 공: 스매시 70% / 드롭 15% / 클리어 15% (클리어는 드묾)
+  //  · 네트 아래 낮은 공: 헤어핀 55% / 리프트 30% / 푸시 15%,  네트 위로 뜬 공: 킬·푸시 80%
+  //  · 스매시를 받을 때: 짧은 블록 60% / 리프트 30% / 드라이브 10%
+  //  쉬움은 스매시를 빼고 받기 쉬운 공 위주, 보통은 그 중간
+  const mix = (opts) => { let r = Math.random() * opts.reduce((t, o) => t + o[0], 0); for (const o of opts) { r -= o[0]; if (r <= 0) return o[1]; } return opts[opts.length - 1][1]; };
+  const lv = diffKey === 'easy' ? 0 : diffKey === 'normal' ? 1 : 2;
+  const spd = Math.hypot(sh.vx, sh.vy, sh.vz);
+  const SHOT = {
+    smash: () => { ang = rand(-13, -5); tx = rand(1.8, 4.8); tz = rand(-2.5, 2.5); },
+    drop:  () => { ang = rand(14, 26); tx = rand(4.6, 5.8); },
+    clear: () => { ang = rand(45, 55); tx = rand(0.5, 1.6); },
+    net:   () => { ang = rand(58, 66); tx = rand(5.1, 6.1); tz = rand(-2.2, 2.2); },
+    lift:  () => { ang = rand(54, 60); tx = rand(0.5, 1.6); },
+    push:  () => { ang = rand(-4, 4); tx = rand(2.6, 4.4); },
+    kill:  () => { ang = rand(-16, -7); tx = rand(3.2, 5.2); },
+    drive: () => { ang = rand(2, 7); tx = rand(1.2, 3.2); },
+    block: () => { ang = rand(10, 20); tx = rand(4.9, 6.0); tz = rand(-2.0, 2.0); },
+  };
+  let kind;
+  if (sh.x > 10.2 && sh.y > 1.8) kind = mix([[[0, 45, 70][lv] + (ai.jumpy ? 40 : 0), 'smash'], [[30, 25, 15][lv], 'drop'], [[70, 30, 15][lv], 'clear']]);
+  else if (sh.x < 8.9 && sh.y >= NET_H - 0.05) kind = mix([[[20, 60, 80][lv], lv ? 'kill' : 'push'], [[80, 40, 20][lv], 'net']]);
+  else if (sh.x < 8.9) kind = mix([[55, 'net'], [30, 'lift'], [[5, 15, 15][lv], 'push']]);
+  else if (spd > 14 && sh.vy < 0) kind = mix([[60, 'block'], [30, 'lift'], [10, 'drive']]);   // 내 스매시를 받음
+  else kind = mix([[[20, 40, 40][lv], 'drive'], [30, 'drop'], [[50, 30, 30][lv], 'clear']]);
+  SHOT[kind]();
   tx += rand(-d.aimErr, d.aimErr); tz += rand(-d.aimErr, d.aimErr);
   ai.contactAt = gameT; ai.hitPt = { x: sh.x, y: sh.y, z: sh.z };
   launch(solveShot({ x: sh.x, y: sh.y, z: sh.z }, { x: tx, z: tz }, ang), 'ai');
@@ -336,7 +360,7 @@ function aiServe() {
   if (COLLECT && prompt) { launch(feedShot(sp), 'ai'); ai.swingT = 0; ai.swingDir = 'up'; return; }
   // 규칙: 대각선 서비스 코트 안. 숏 서브(숏 서비스 라인 바로 앞) 또는 롱 서브(뒤 경계선 근처)
   let ang, tx;
-  const short = Math.random() < (diffKey === 'easy' ? 0.2 : diffKey === 'normal' ? 0.5 : 0.7);
+  const short = Math.random() < (diffKey === 'easy' ? 0.75 : diffKey === 'normal' ? 0.9 : 0.95);   // 실제 경기: 거의 전부 숏 서브
   if (short) { ang = rand(16, 22); tx = rand(NET_X - 1.98 - 0.6, NET_X - 1.98 - 0.25); }
   else { ang = rand(48, 56); tx = rand(0.3, diffKey === 'easy' ? 1.6 : 0.9); }
   const tz = -serveSign * rand(0.5, 2.2);
@@ -593,7 +617,7 @@ function applyCamMode() {
 applyCamMode();
 addEventListener('keydown', e => {
   if ((e.key === 'c' || e.key === 'C') && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
-    camMode = CAM_MODES[(CAM_MODES.indexOf(camMode) + 1) % CAM_MODES.length]; localStorage.setItem('pbCam', camMode); applyCamMode(); showToast(`카메라: ${CAM_NAME[camMode]} (C)`, '#e9ecef');
+    camMode = CAM_MODES[(CAM_MODES.indexOf(camMode) + 1) % CAM_MODES.length]; localStorage.setItem('pbCam', camMode); applyCamMode(); showToast(`카메라 · ${CAM_NAME[camMode]}`, '#e9ecef');
   }
 });
 const tmpV = new THREE.Vector3();
@@ -707,7 +731,7 @@ function startPeer() {
       // 폰이 몇 초 안에 스스로 다시 붙는 경우가 많아서, 바로 QR 화면을 띄우지 않고 6초 기다림
       showToast('폰 연결 끊김 — 다시 연결 중…', '#ff9a5a');
       clearTimeout(overlayTimer);
-      overlayTimer = setTimeout(() => { if (!conn) { pairEl.classList.remove('hidden'); pairStatus.textContent = '연결 끊김 — 폰 화면이 켜져 있는지 확인하거나 QR로 다시 접속하세요'; } }, 6000);
+      overlayTimer = setTimeout(() => { if (!conn) { pairEl.classList.remove('hidden'); pairStatus.textContent = '연결 끊김 — 폰 화면을 켜거나 QR로 다시 접속하세요'; } }, 6000);
     });
     c.on('error', e => { nlog('연결 오류: ' + (e && e.type || e)); console.warn('conn error', e); });
   });
@@ -788,14 +812,31 @@ addEventListener('keydown', e => {
   if (e.key === 'd' || e.key === 'D') {
     diffKey = DIFF_ORDER[(DIFF_ORDER.indexOf(diffKey) + 1) % DIFF_ORDER.length];
     localStorage.setItem('pbDiff', diffKey); updateScoreEl();
-    showToast(`난이도: ${DIFF[diffKey].name}`, '#e9ecef');
+    showToast(`난이도 · ${DIFF[diffKey].name}`, '#e9ecef');
   }
   if (!COLLECT && (e.key === '[' || e.key === ']')) {
     setSpeed(SPD + (e.key === ']' ? 0.1 : -0.1));
     showToast(`공 속도 ×${SPD.toFixed(1)}${SPD >= 1.6 ? ' (실제 프로 경기 수준)' : ''}`, '#e9ecef');
   }
   if (e.key === 'r' || e.key === 'R') { score.me = score.ai = 0; server = 'me'; sh.state = 'dead'; sh.timer = 0.3; updateScoreEl(); }
+  if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  if (e.key === 'h' || e.key === 'H') toggleHud();
+  if (e.key === '?' || e.key === '/') toggleHelp();
+  if (e.key === 'Escape') toggleHelp(false);
 });
+
+// ---------- 화면 UI: 상태 정보(H), 도움말(?) ----------
+// 상태 정보(연결 기록·fps·버전 등)는 기본 숨김. 켜고 끈 상태는 기억함
+function toggleHud(on = hud.classList.contains('hidden')) { hud.classList.toggle('hidden', !on); localStorage.setItem('pbHud', on ? 'on' : 'off'); }   // 내용은 0.1초마다 updateHud()가 채움
+toggleHud(localStorage.getItem('pbHud') === 'on');
+const helpPanel = document.getElementById('helpPanel'), helpBtn = document.getElementById('helpBtn');
+function toggleHelp(on = helpPanel && helpPanel.classList.contains('hidden')) {
+  if (!helpPanel) return;
+  helpPanel.classList.toggle('hidden', !on); if (helpBtn) helpBtn.classList.toggle('on', !!on);
+}
+if (helpBtn) helpBtn.addEventListener('click', e => { toggleHelp(); helpBtn.blur(); });
+addEventListener('pointerdown', e => { if (helpPanel && !e.target.closest('#helpPanel, #helpBtn')) toggleHelp(false); });
+const connEl = document.getElementById('conn');
 
 const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN;
 const med = a => { if (!a.length) return NaN; const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
@@ -820,7 +861,13 @@ function updateHud() {
     if (L.peak != null) lines.push(`  세기값 ${L.peak.toFixed(1)} · 수직속도 ${(L.vz || 0).toFixed(2)}m/s · 좌우각 ${(L.yaw || 0).toFixed(0)}° · 폰 대기 ${L.detect}ms · 판정 되돌림 ${L.ago}ms`);
   }
   lines.push(`키보드 세기: ${LABEL_S[kbStrength]}`);
-  hud.textContent = lines.join('\n');
+  // 항상 보이는 작은 연결 표시
+  if (connEl) {
+    const on = !!(conn && conn.open), txt = on ? (silent > 2 ? `폰 응답 없음 ${silent.toFixed(0)}초` : '폰 연결됨') : '폰 연결 안 됨';
+    connEl.classList.toggle('on', on && silent <= 2);
+    if (connEl.lastChild.textContent !== txt) connEl.lastChild.textContent = txt;
+  }
+  if (!hud.classList.contains('hidden')) hud.textContent = lines.join('\n');
 }
 setInterval(updateHud, 100);
 

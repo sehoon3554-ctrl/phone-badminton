@@ -2,18 +2,40 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  const statusEl = $('status'), startBtn = $('start'), live = $('live'), big = $('big'), bar = $('bar'), info = $('info'), msg = $('msg');
+  const statusEl = $('status'), startBtn = $('start'), live = $('live'), big = $('big'), bar = $('bar'), info = $('info');
+  const hero = $('hero'), headline = $('headline'), sub = $('sub'), warnEl = $('warn');
+
+  // ---------- 화면: 확대·스크롤 막기 ----------
+  // iOS는 user-scalable=no를 무시하므로 핀치·두 번 탭 확대를 직접 막음. 진단 패널 안에서만 스크롤 허용
+  document.addEventListener('gesturestart', e => e.preventDefault());
+  document.addEventListener('dblclick', e => e.preventDefault());
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1 || !e.target.closest('#sheet')) e.preventDefault(); }, { passive: false });
+
+  // 안내·오류 띠 (예전 #msg). 빈 문자열이면 숨김
+  const msg = {
+    set textContent(t) { warnEl.textContent = t; warnEl.classList.toggle('hidden', !t); },
+    get textContent() { return warnEl.textContent; },
+  };
+
+  // 연결 상태 표시: 위쪽 알약 + 시작 전 큰 제목
+  function setConn(state) {
+    const S = {
+      wait: { cls: 'busy', pill: '연결 중', head: '노트북에 연결 중', sub: '잠시만 기다려 주세요' },
+      ok:   { cls: 'ok', pill: '연결됨', head: '연결됨', sub: '폰을 라켓처럼 쥐고 시작하세요' },
+      lost: { cls: 'lost busy', pill: '끊김 · 재연결 중', head: '연결이 끊겼어요', sub: '다시 연결하는 중이에요' },
+      noid: { cls: 'lost', pill: '연결 안 됨', head: 'QR 코드로 접속하세요', sub: '노트북 게임 화면의 QR 코드를 폰 카메라로 찍어 주세요' },
+    }[state];
+    document.body.className = S.cls;
+    statusEl.textContent = S.pill; headline.textContent = S.head; sub.textContent = S.sub;
+  }
 
   const hostId = location.hash.slice(1);
-  if (!hostId) { statusEl.textContent = '노트북 화면의 QR 코드로 접속하세요'; return; }
+  if (!hostId) { setConn('noid'); startBtn.classList.add('hidden'); return; }
 
   // ---------- 연결 ----------
-  // 끊김 원인 확인용 기록: 화면 아래에 최근 연결 이벤트 표시
+  // 끊김 원인 확인용 기록: 진단 패널에 최근 연결 이벤트 표시
   const netLog = [];
-  const logEl = document.createElement('div');
-  logEl.style.cssText = 'position:fixed;left:6px;bottom:4px;font:11px/1.4 ui-monospace,monospace;color:#8a94a6;white-space:pre;pointer-events:none';
-  document.body.appendChild(logEl);
-  function nlog(t) { const d = new Date(); netLog.push(`${d.toTimeString().slice(0, 8)} ${t}`); if (netLog.length > 5) netLog.shift(); logEl.textContent = netLog.join('\n'); }
+  function nlog(t) { const d = new Date(); netLog.push(`${d.toTimeString().slice(0, 8)} ${t}`); if (netLog.length > 30) netLog.shift(); $('netlog').textContent = netLog.join('\n'); }
   document.addEventListener('visibilitychange', () => nlog(document.visibilityState === 'visible' ? '화면 다시 보임' : '화면 가려짐(다른 앱/잠금) — 연결이 끊길 수 있음'));
 
   let peer, conn = null, started = false, lastRecv = 0, tries = 0;
@@ -25,7 +47,7 @@
       peer.on('open', () => { nlog('중계 서버 접속'); openConn(); });
       peer.on('error', err => {
         nlog('오류: ' + err.type);
-        if (!isOpen()) { msg.textContent = err.type === 'peer-unavailable' ? '노트북을 찾을 수 없어요 — 노트북 화면이 열려 있는지 확인하세요' : '연결 오류: ' + err.type; retry(); }
+        if (!isOpen()) { msg.textContent = err.type === 'peer-unavailable' ? '노트북을 찾을 수 없어요. 노트북 게임 화면이 열려 있는지 확인하세요.' : '연결 오류: ' + err.type; retry(); }
       });
       peer.on('disconnected', () => { nlog('중계 서버 끊김(게임 연결은 유지)'); setTimeout(() => { try { if (!peer.destroyed && peer.disconnected) peer.reconnect(); } catch (e) {} }, 1000); });
     } else if (!peer.disconnected) openConn();
@@ -38,12 +60,12 @@
     c.on('open', () => {
       tries = 0; lastRecv = performance.now(); nlog('노트북과 연결됨');
       msg.textContent = '';
-      statusEl.textContent = '연결됨'; statusEl.className = 'ok';
-      startBtn.disabled = false;
+      setConn('ok');
+      startBtn.disabled = false; startBtn.textContent = '시작하기';
       if (started) startBtn.style.display = 'none';
     });
     c.on('data', d => { lastRecv = performance.now(); onData(d); });
-    c.on('close', () => { if (conn === c) { conn = null; nlog('연결 닫힘'); statusEl.textContent = '연결 끊김 — 다시 연결 중…'; statusEl.className = ''; retry(); } });
+    c.on('close', () => { if (conn === c) { conn = null; nlog('연결 닫힘'); setConn('lost'); retry(); } });
     c.on('error', e => nlog('연결 오류: ' + (e && e.type || e)));
   }
   let retryTimer = null;
@@ -53,8 +75,9 @@
   }
   // 노트북은 0.5초마다 ping을 보냄. 4초 넘게 아무것도 안 오면 연결이 멈춘 것 → 닫고 다시 연결
   setInterval(() => {
-    if (isOpen() && performance.now() - lastRecv > 4000) { nlog('4초간 응답 없음 → 다시 연결'); const c = conn; conn = null; try { c.close(); } catch (e) {} retry(); }
+    if (isOpen() && performance.now() - lastRecv > 4000) { nlog('4초간 응답 없음 → 다시 연결'); const c = conn; conn = null; setConn('lost'); try { c.close(); } catch (e) {} retry(); }
   }, 1000);
+  setConn('wait');
   connect();
 
   // ---- 손맛: 기술별 진동 + 타구음 ----
@@ -62,7 +85,7 @@
   const POWER = { smash: 1.0, clear: 0.8, lift: 0.75, longServe: 0.75, drive: 0.55, push: 0.45, drop: 0.2, hairpin: 0.12, shortServe: 0.15 };
   let actx = null;
   function unlockAudio() {
-    try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) {}
+    try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); window.PBHitSound && PBHitSound.load(actx); } catch (e) {}
   }
   addEventListener('touchstart', unlockAudio, { passive: true }); addEventListener('click', unlockAudio);
   function hitSound(p) {
@@ -92,12 +115,16 @@
     if (r === 'hit') {
       const p = POWER[tech] ?? 0.5;
       if (navigator.vibrate) navigator.vibrate(p >= 0.95 ? [90, 30, 50] : p >= 0.7 ? 70 : p >= 0.4 ? 40 : 15);
-      hitSound(p);
+      if (!(window.PBHitSound && PBHitSound.play(p))) hitSound(p);   // 실제 타구음 샘플, 없으면 합성음
     } else if (navigator.vibrate) navigator.vibrate(8);   // 헛스윙: 아주 짧게
   }
 
   function send(o) { if (conn && conn.open) conn.send(o); }
 
+  // 노트북 판정 결과 (맞힘·빠름·늦음·헛스윙): 화면 색 번쩍 + 결과 표시
+  const TECH_NAME = { clear: '클리어', drop: '드롭', smash: '스매시', drive: '드라이브', push: '푸시', hairpin: '헤어핀', lift: '리프트', shortServe: '숏 서브', longServe: '롱 서브' };
+  let lastResult = null;   // { r, tech }
+  const flashEl = $('flash');
   function onData(m) {
     if (m.t === 'config') {
       if (m.game && m.game !== game) setGame(m.game);
@@ -107,9 +134,11 @@
     else if (m.t === 'ping') send({ t: 'pong', a: m.a, b: Date.now(), hz });
     else if (m.t === 'result') {
       hitFeedback(m.r, m.tech);
-      const col = { hit: '#1f5f3a', early: '#5f3a1f', late: '#5f3a1f', none: '#333a48' }[m.r] || '#1d2330';
-      document.body.style.background = col;
-      setTimeout(() => { document.body.style.background = '#1d2330'; }, 180);
+      lastResult = { r: m.r, tech: m.tech };
+      flashEl.style.background = { hit: '#1f8a4c', early: '#9a5a17', late: '#9a5a17', none: '#2c3548' }[m.r] || '#2c3548';
+      flashEl.classList.add('go');
+      setTimeout(() => flashEl.classList.remove('go'), 60);
+      draw();
     }
   }
 
@@ -119,14 +148,14 @@
       if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
         const r = await DeviceMotionEvent.requestPermission();
         // iOS는 'granted'/'denied'. 최신 크롬은 이 함수가 있지만 'prompt' 등을 돌려줄 수 있어 'denied'만 실패로 봄
-        if (r === 'denied') { msg.textContent = '동작 센서 권한이 거부됐어요. Safari 설정에서 허용 후 새로고침하세요.'; return; }
+        if (r === 'denied') { msg.textContent = '동작 센서 권한이 거부됐어요. Safari 설정에서 허용한 뒤 새로고침하세요.'; return; }
       }
       if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') { try { await DeviceOrientationEvent.requestPermission(); } catch (e) {} }
     } catch (e) { console.warn('requestPermission', e); /* 실패해도 일단 진행 — 값이 안 들어오면 아래에서 안내 */ }
     window.addEventListener('devicemotion', onMotion);
     if (window.__pbStartHook) window.__pbStartHook();
     started = true;
-    startBtn.style.display = 'none'; live.style.display = 'block';
+    hero.classList.add('hidden'); live.classList.remove('hidden');
     keepAwake();
     setTimeout(() => { if (!samples) msg.textContent = '센서 값이 안 들어와요. HTTPS 주소인지, 폰 브라우저인지 확인하세요.'; }, 1500);
   });
@@ -134,7 +163,7 @@
   let wakeLock = null;
   async function keepAwake() {
     try { if ('wakeLock' in navigator) { wakeLock = await navigator.wakeLock.request('screen'); } }
-    catch (e) { msg.textContent = '화면 꺼짐 방지 실패(' + e.name + ') — 화면 자동 잠금을 늘려 주세요'; }
+    catch (e) { nlog('화면 꺼짐 방지 실패: ' + e.name); msg.textContent = '화면이 꺼지지 않게 자동 잠금 시간을 늘려 주세요'; }
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && started) keepAwake(); });
 
@@ -224,36 +253,72 @@
     }
     const ts = Date.now() - (performance.now() - d.peakT);   // 꼭짓점 순간의 시각(노트북 시계 비교용)
     send({ t: 'swing', s: d.s, d: d.d, h: d.h, side: d.side, gz: d.gz, pre: d.pre, dur: d.dur, vMag: d.vMag, gyroPk: d.gyroPk, pkG: d.pkG, gpost: d.gpost, orientSrc, scrH: d.scrH, lat: d.lat, peakT: epoch(d.peakT), fireT: epoch(d.fireT), mode: det.o.mode, peak: d.peak, vz: d.vUp, yaw: d.lat == null ? 0 : d.lat, ts, detect: d.lagMs, lagMs: d.lagMs });
-    last = d; draw();
+    last = d; lastResult = null; draw();
   };
 
-  // 모드: 정확(250ms 기다려 가장 큰 꼭짓점) / 빠름
+  // 모드: 정확(250ms 기다려 가장 큰 꼭짓점) / 빠름 — 진단 패널 안
   function setMode(m) {
     det.o.mode = m; localStorage.setItem('pbMode', m);
     document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
     draw();
   }
   document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
-  setMode(det.o.mode);
+
+  // 진단 패널 (기본 접힘): 센서 값·연결 기록·기기 정보
+  const diagEl = $('diag');
+  $('diagBtn').addEventListener('click', () => { diagEl.classList.remove('hidden'); draw(); });
+  $('diagClose').addEventListener('click', () => diagEl.classList.add('hidden'));
+  diagEl.addEventListener('click', e => { if (e.target === diagEl) diagEl.classList.add('hidden'); });
 
   const LSIDE = { fore: '포핸드', back: '백핸드' };
   const LS = { weak: '약', mid: '중', strong: '강' }, LD = { up: '올려치기 ↑', down: '내려치기 ↓' }, LH = { left: '← 왼쪽', center: '가운데', right: '오른쪽 →' };
+  const LR = { early: '빨랐어요', late: '늦었어요', none: '헛스윙' };
+  const strEls = [...document.querySelectorAll('#str > div')];
   function draw() {
+    // 정면 보정 카드: 단계 + 진행 막대
     const calEl = $('cal');
+    calEl.classList.toggle('hidden', !cal);
     if (cal) {
-      calEl.style.display = 'block';
       const step = G.steps[cal.i];
-      $('calText').textContent = `정면 보정: 노트북 쪽 정면으로 ${G.name[step]} ${cal.got[step].length + 1} / ${CAL_N}번째`;
-    } else calEl.style.display = 'none';
-    big.textContent = !last ? '휘둘러 보세요' : last.calNote ? last.calNote : game === 'pingpong' ? `${LSIDE[last.side]} · ${LS[last.s]} · ${last.d === 'up' ? '드라이브 ↑' : '커트 ↓'} · ${LH[last.h]}` : `${LS[last.s]} · ${LD[last.d]} · ${LH[last.h]}`;
+      $('calStep').textContent = `정면 보정 · ${cal.i + 1} / ${G.steps.length}단계`;
+      $('calText').textContent = `${G.name[step]} ${CAL_N}번`;
+      $('calProg').innerHTML = G.steps.map((k, si) => Array.from({ length: CAL_N }, (_, j) => {
+        const n = cal.got[k].length;
+        return `<i class="${si < cal.i || j < n ? 'done' : si === cal.i && j === n ? 'now' : ''}"></i>`;
+      }).join('')).join('<b></b>');
+      $('calNote').textContent = last && last.calNote ? last.calNote : '';
+    }
+    // 마지막 스윙: 노트북 판정 결과 + 방향 + 포/백·좌우 + 세기
+    const res = $('result');
+    if (!cal && last && lastResult) {
+      const r = lastResult.r;
+      res.className = r === 'hit' ? 'hit' : r === 'none' ? 'none' : 'miss';
+      res.textContent = r === 'hit' ? '맞힘' + (TECH_NAME[lastResult.tech] ? ' · ' + TECH_NAME[lastResult.tech] : '') : LR[r] || r;
+    } else res.className = 'wait';
+    big.className = last ? '' : 'idle';
+    big.textContent = !last ? '휘둘러 보세요' : game === 'pingpong' ? LSIDE[last.side] || '-' : LD[last.d] || '-';
+    const chips = [];
+    if (last) {
+      if (game === 'pingpong') chips.push(`<span>${last.d === 'up' ? '드라이브 ↑' : '커트 ↓'}</span>`);
+      else if (LSIDE[last.side]) chips.push(`<span class="${last.side}">${LSIDE[last.side]}</span>`);
+      if (LH[last.h]) chips.push(`<span>${LH[last.h]}</span>`);
+    }
+    $('chips').innerHTML = chips.join('');
+    strEls.forEach((el, i) => el.classList.toggle('on', !!last && ['weak', 'mid', 'strong'].indexOf(last.s) >= i));
+
+    // 진단 (열려 있을 때만 갱신)
+    if (diagEl.classList.contains('hidden')) return;
     const c = det.calib;
-    info.textContent = !last ? '' :
-      `세기값 ${last.peak.toFixed(0)}  (기준 ${det.o.strength[0]} / ${det.o.strength[1]})\n` +
+    $('calState').textContent = !calibrated() ? '보정 안 됨 → 좌우는 항상 가운데' :
+      `보정됨: ${G.steps.map(k => G.name[k] + ' ' + c[k].toFixed(0) + '°').join(', ')}`;
+    info.textContent = (!last || last.peak == null ? '아직 스윙 없음\n' :
+      `세기 ${LS[last.s] || '-'} · 세기값 ${last.peak.toFixed(0)}  (기준 ${det.o.strength[0]} / ${det.o.strength[1]})\n` +
       `수직속도 ${last.vUp.toFixed(2)} m/s   회전z ${last.side === 'fore' ? '+' : '−'}   좌우각 ${last.lat == null ? '-' : last.lat.toFixed(0) + '°'}\n` +
-      `꼭짓점→전송 ${last.lagMs}ms   센서 ${hz || '-'}Hz   방향센서 ${orientCount ? '○' : '× (좌우 판정 불가)'}`;
-    $('calState').textContent = !calibrated() ? '정면 보정 안 됨 → 좌우는 항상 가운데' :
-      `보정됨 (${G.steps.map(k => G.name[k] + ' ' + c[k].toFixed(0) + '°').join(', ')})`;
+      `꼭짓점→전송 ${last.lagMs}ms\n`) +
+      `센서 ${hz || '-'}Hz (${samples}개)   방향센서 ${orientCount ? '○ ' + orientSrc : '× (좌우 판정 불가)'}`;
+    $('dev').textContent = `노트북 ID  ${hostId}\n내 ID      ${peer && peer.id || '-'}\n연결       ${isOpen() ? '열림' : '닫힘'}\n게임       ${game} · 판정 ${det.o.mode}\n화면       ${screen.width}×${screen.height} @${devicePixelRatio}\n${navigator.userAgent}`;
   }
+  setMode(det.o.mode);
   setInterval(draw, 500);
 
   // 시작 버튼이 센서를 켠 뒤 처음이면 보정부터

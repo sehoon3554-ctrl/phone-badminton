@@ -1,0 +1,25 @@
+{
+ "strong": [
+  "hit_strong_1.mp3",
+  "hit_strong_2.mp3",
+  "hit_strong_3.mp3",
+  "hit_strong_4.mp3",
+  "hit_strong_5.mp3",
+  "hit_strong_6.mp3"
+ ],
+ "mid": [
+  "hit_mid_1.mp3",
+  "hit_mid_2.mp3",
+  "hit_mid_3.mp3",
+  "hit_mid_4.mp3",
+  "hit_mid_5.mp3"
+ ],
+ "soft": [
+  "hit_soft_1.mp3",
+  "hit_soft_2.mp3",
+  "hit_soft_3.mp3",
+  "hit_soft_4.mp3",
+  "hit_soft_5.mp3",
+  "hit_soft_6.mp3"
+ ]
+}
