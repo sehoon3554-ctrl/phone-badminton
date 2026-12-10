@@ -1,9 +1,9 @@
 // 노트북 쪽 3D 게임 화면 + PeerJS 호스트
 // 좌표(미터): x = 내 코트 끝(0) → AI 코트 끝(13.4), y = 위, z = 옆 (+z가 화면 오른쪽, 내 캐릭터의 오른손 쪽)
 import * as THREE from 'three';
-import { makeAthlete } from './athlete.js?v=20261210f';
-import { buildArena } from './arena.js?v=20261210f';
-import { makeShuttle } from './models.js?v=20261210f';
+import { makeAthlete } from './athlete.js?v=20261210g';
+import { buildArena } from './arena.js?v=20261210g';
+import { makeShuttle } from './models.js?v=20261210g';
 
 // ---------- 규칙·물리 상수 ----------
 const G = 9.81, DRAG = 0.21;                 // 셔틀콕 종단속도 ≈ 6.8 m/s
@@ -580,15 +580,20 @@ const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 40), ringMat); scene.
 
 const camPos = new THREE.Vector3(-2.6, 3.3, 0.55), camLook = new THREE.Vector3(9.5, 0.6, 0.3);
 // 중계 카메라: 실제 경기 중계 화면에서 코트 선 위치로 맞춘 값 (베이스라인 뒤 약 26m, 높이 7.4m, 망원)
-let camMode = localStorage.getItem('pbCam') || 'tv';
+// 카메라 모드: 중계(전체) → 중계 확대(공을 따라 망원 줌) → 1인칭(내 눈높이) → 선수 뒤
+const CAM_MODES = ['tv', 'zoom', 'fp', 'behind'];
+const CAM_NAME = { tv: '중계 화면', zoom: '중계 확대', fp: '1인칭', behind: '선수 뒤' };
+let camMode = CAM_MODES.includes(localStorage.getItem('pbCam')) ? localStorage.getItem('pbCam') : 'tv';
+const zoomLook = new THREE.Vector3(6.7, 0.9, 0);
 function applyCamMode() {
-  meAth.setOpacity(camMode === 'tv' ? 1 : 0.55);
-  const help = document.getElementById('camMode'); if (help) help.textContent = camMode === 'tv' ? '중계 화면' : '선수 뒤';
+  meAth.setOpacity(camMode === 'tv' || camMode === 'zoom' ? 1 : 0.55);
+  for (const m of meAth.parts) m.visible = camMode !== 'fp';   // 1인칭: 내 몸은 숨기고 라켓만
+  const help = document.getElementById('camMode'); if (help) help.textContent = CAM_NAME[camMode];
 }
 applyCamMode();
 addEventListener('keydown', e => {
   if ((e.key === 'c' || e.key === 'C') && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
-    camMode = camMode === 'tv' ? 'behind' : 'tv'; localStorage.setItem('pbCam', camMode); applyCamMode(); showToast(`카메라: ${camMode === 'tv' ? '중계 화면' : '선수 뒤'} (C)`, '#e9ecef');
+    camMode = CAM_MODES[(CAM_MODES.indexOf(camMode) + 1) % CAM_MODES.length]; localStorage.setItem('pbCam', camMode); applyCamMode(); showToast(`카메라: ${CAM_NAME[camMode]} (C)`, '#e9ecef');
   }
 });
 const tmpV = new THREE.Vector3();
@@ -626,13 +631,28 @@ function render(dt) {
 
   // 카메라: 내 캐릭터 뒤 위쪽에서 네트 너머를 봄 (부드럽게 따라감)
   const k = 1 - Math.exp(-dt * 4);
+  const setFov = v => { if (Math.abs(camera.fov - v) > 0.01) { camera.fov = v; camera.updateProjectionMatrix(); } };
   if (camMode === 'tv') {
     // 가로 화각을 고정해서 창 비율이 달라도 코트 폭이 다 보이게
-    const vf = 2 * Math.atan(0.183 / Math.min(camera.aspect, 1.786)) * 180 / Math.PI;
-    if (Math.abs(camera.fov - vf) > 0.01) { camera.fov = vf; camera.updateProjectionMatrix(); }
+    setFov(2 * Math.atan(0.183 / Math.min(camera.aspect, 1.786)) * 180 / Math.PI);
     camPos.set(-25.7, 7.4, 0); camLook.set(8.0, 0.77, 0);
+  } else if (camMode === 'zoom') {
+    // 같은 중계 위치에서 망원으로 당겨 공·선수 쪽을 따라감 (작은 화면용)
+    setFov(2 * Math.atan(0.112 / Math.min(camera.aspect, 1.786)) * 180 / Math.PI);
+    const live = sh.state === 'fly' || /serve/.test(sh.state);
+    const fx = live ? sh.x * 0.6 + (me.x + ai.x) * 0.2 : (me.x + ai.x) / 2;
+    const fz = live ? sh.z * 0.5 + (me.z + ai.z) * 0.25 : (me.z + ai.z) / 2;
+    zoomLook.lerp(tmpV.set(clamp(fx, 2.6, 10.6), 0.9, clamp(fz * 0.7, -1.6, 1.6)), 1 - Math.exp(-dt * 2.2));
+    camPos.set(-25.7, 7.4, zoomLook.z * 0.3); camLook.copy(zoomLook);
+  } else if (camMode === 'fp') {
+    // 1인칭: 내 선수 눈높이에서 상대 코트를 보고, 셔틀이 날아오면 시선이 따라감
+    setFov(72);
+    camPos.lerp(tmpV.set(me.x - 0.25, 1.62, me.z), 1 - Math.exp(-dt * 10));
+    const live = sh.state === 'fly';
+    const lx = live ? Math.max(sh.x, me.x + 2.5) : 11, ly = live ? clamp(sh.y, 0.6, 3.5) * 0.6 + 0.6 : 1.1, lz = live ? sh.z * 0.7 : ai.z * 0.4;
+    camLook.lerp(tmpV.set(lx, ly, lz), 1 - Math.exp(-dt * 5));
   } else {
-    if (camera.fov !== 60) { camera.fov = 60; camera.updateProjectionMatrix(); }
+    setFov(60);
     // 캐릭터를 화면 왼쪽 아래로 비켜서, 라켓 쪽(오른쪽) 타점과 상대 코트가 잘 보이게
     camPos.lerp(tmpV.set(me.x - 4.6, 3.3, me.z * 0.7 + 0.55), k);
     camLook.lerp(tmpV.set(me.x + 7.5, 0.6, me.z * 0.3 + 0.3), k);
@@ -784,7 +804,7 @@ function updateHud() {
   const silent = conn && conn.open ? (performance.now() - lastRecv) / 1000 : 0;
   lines.push(`연결: ${conn && conn.open ? '폰 연결됨 (' + net.ice + ')' + (silent > 2 ? ` ⚠ ${silent.toFixed(0)}초째 응답 없음` : '') : '없음'}`);
   for (const l of netLog) lines.push('  ' + l);
-  lines.push(`화면 ${fps}fps · 공 속도 ×${SPD.toFixed(1)} · v20261210f`);
+  lines.push(`화면 ${fps}fps · 공 속도 ×${SPD.toFixed(1)} · v20261210g`);
   if (r.length) {
     lines.push(`왕복(RTT): 최근 ${r[r.length - 1]}ms · 중앙 ${med(r)}ms · 최대 ${Math.max(...r)}ms`);
     lines.push(`편도 추정: ~${Math.round(med(r) / 2)}ms`);
