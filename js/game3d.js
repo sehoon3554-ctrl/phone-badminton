@@ -564,6 +564,8 @@ timeEl.style.cssText = 'position:fixed;inset:0;display:none;align-items:center;j
 timeEl.innerHTML = 'TIME<div style="font:500 18px system-ui,sans-serif;letter-spacing:0;color:#c3cad5"><kbd style="border:1px solid #c3cad5;border-radius:6px;padding:2px 8px">T</kbd> 를 누르면 계속해요</div>';
 document.body.append(timeEl);
 function togglePause(on = !paused) { paused = on; timeEl.style.display = paused ? 'flex' : 'none'; if (!paused) last = performance.now(); }
+// 한글 입력 상태에서도 단축키가 되게: e.key는 'ㄹ'이 되므로 물리 키(e.code: KeyF)로 글자를 구함
+function keyOf(e) { return e.code && /^Key[A-Z]$/.test(e.code) ? (e.shiftKey ? e.code[3] : e.code[3].toLowerCase()) : e.key; }
 function onSwing(s, d, h = 'center', ago = 0, meta = null) {
   if (paused) return 'paused';
   if (sh.state === 'serveMe' && !sh.ready) { showToast('제자리로 가는 중 — 둘 다 서면 서브', '#aaa'); return 'wait'; }
@@ -870,7 +872,7 @@ function applyCamMode() {
 }
 applyCamMode();
 addEventListener('keydown', e => {
-  if ((e.key === 'c' || e.key === 'C') && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
+  if ((keyOf(e) === 'c' || keyOf(e) === 'C') && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
     camMode = CAM_MODES[(CAM_MODES.indexOf(camMode) + 1) % CAM_MODES.length]; localStorage.setItem('pbCam', camMode); applyCamMode(); showToast(`카메라 · ${CAM_NAME[camMode]}`, '#e9ecef');
   }
 });
@@ -1068,16 +1070,16 @@ addEventListener('keydown', e => {
     lastSwing = { s: kbStrength, d, h, peak: null, result, kb: true };
   }
   if (e.key.startsWith('Arrow')) e.preventDefault();
-  if (e.key === 'q' || e.key === 'Q') pairEl.classList.toggle('hidden');
-  if (COLLECT && (e.key === 's' || e.key === 'S')) saveRecording();
-  if (COLLECT && (e.key === 'f' || e.key === 'F')) {
+  if (keyOf(e) === 'q' || keyOf(e) === 'Q') pairEl.classList.toggle('hidden');
+  if (COLLECT && (keyOf(e) === 's' || keyOf(e) === 'S')) saveRecording();
+  if (COLLECT && (keyOf(e) === 'f' || keyOf(e) === 'F')) {
     collectMode = CMODES[(CMODES.indexOf(collectMode) + 1) % CMODES.length]; localStorage.setItem('pbCMode', collectMode);
     freezeOn = collectMode === 'freeze'; labelOn = collectMode !== 'free'; sh.frozen = false;
     setSpeed(collectMode === 'live' ? loadSpd(diffKey) : 1);   // 실전 지시는 게임에서 쓰는 공 속도 그대로
     showToast({ live: '실전 지시 — 기술 지시 + 실제 게임 속도(멈춤 없음)', freeze: '멈춤 지시 — 기술·손 지시 + 칠 때 멈춤', free: '원만 노리기 — 기술은 자유' }[collectMode], '#e9ecef');
     updateCollectPanel();
   }
-  if (e.key === 'd' || e.key === 'D') {
+  if (keyOf(e) === 'd' || keyOf(e) === 'D') {
     diffKey = DIFF_ORDER[(DIFF_ORDER.indexOf(diffKey) + 1) % DIFF_ORDER.length];
     localStorage.setItem('pbDiff', diffKey); updateScoreEl();
     if (!COLLECT) setSpeed(loadSpd(diffKey));
@@ -1087,10 +1089,10 @@ addEventListener('keydown', e => {
     setSpeed(SPD + (e.key === ']' ? 0.1 : -0.1));
     showToast(`공 속도 ×${SPD.toFixed(1)}${SPD === 1 ? ' (실제 프로 경기 속도)' : SPD < 1 ? ' (실제보다 느리게)' : ' (실제보다 빠르게)'}`, '#e9ecef');
   }
-  if (e.key === 'r' || e.key === 'R') { score.me = score.ai = 0; server = 'me'; sh.state = 'dead'; sh.timer = 0.3; updateScoreEl(); }
+  if (keyOf(e) === 'r' || keyOf(e) === 'R') { score.me = score.ai = 0; server = 'me'; sh.state = 'dead'; sh.timer = 0.3; updateScoreEl(); }
   if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
-  if (e.key === 'h' || e.key === 'H') toggleHud();
-  if (!COLLECT && (e.key === 't' || e.key === 'T')) togglePause();
+  if (keyOf(e) === 'h' || keyOf(e) === 'H') toggleHud();
+  if (!COLLECT && (keyOf(e) === 't' || keyOf(e) === 'T')) togglePause();
   if (e.key === '?' || e.key === '/') toggleHelp();
   if (e.key === 'Escape') toggleHelp(false);
 });
@@ -1235,7 +1237,7 @@ function setQuality(lv) {
 if (!RECORD) setQuality(quality.mode === 'auto' ? (quality.soft ? 3 : 0) : quality.mode);
 if (!RECORD && quality.soft) setTimeout(() => showToast('그래픽 가속이 꺼져 있어 느려요 — 브라우저 설정에서 하드웨어 가속을 켜 주세요', '#ffd166'), 2500);
 addEventListener('keydown', e => {
-  if ((e.key === 'g' || e.key === 'G') && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
+  if ((keyOf(e) === 'g' || keyOf(e) === 'G') && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
     quality.mode = Q_MODES[(Q_MODES.indexOf(quality.mode) + 1) % Q_MODES.length]; localStorage.setItem('pbQual', quality.mode); quality.bad.clear();
     if (quality.mode !== 'auto') setQuality(quality.mode);
     showToast(`화질 · ${Q_MODE_NAME[quality.mode]}${quality.mode === 'auto' ? '' : ` (${QL[quality.level].name})`}`, '#e9ecef');
