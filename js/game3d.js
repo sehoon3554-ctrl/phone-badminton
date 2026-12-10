@@ -1,8 +1,8 @@
 // 노트북 쪽 3D 게임 화면 + PeerJS 호스트
 // 좌표(미터): x = 내 코트 끝(0) → AI 코트 끝(13.4), y = 위, z = 옆 (+z가 화면 오른쪽, 내 캐릭터의 오른손 쪽)
 import * as THREE from 'three';
-import { makeAthlete } from './athlete.js';
-import { buildArena } from './arena.js';
+import { makeAthlete } from './athlete.js?v=20261210c';
+import { buildArena } from './arena.js?v=20261210c';
 
 // ---------- 규칙·물리 상수 ----------
 const G = 9.81, DRAG = 0.21;                 // 셔틀콕 종단속도 ≈ 6.8 m/s
@@ -661,11 +661,15 @@ function randId() { return 'pb-' + Math.random().toString(36).slice(2, 8); }
   const el = document.getElementById('qrRec'); if (el) el.innerHTML = q.createSvgTag({ cellSize: 3, margin: 1, scalable: true });
 }
 let hostId = sessionStorage.getItem('pbHostId') || randId();
-let peer;
+let peer, everOpen = false, lastRecv = 0, overlayTimer = null;
+// 끊김 원인 확인용: 최근 연결 이벤트 (HUD에 표시)
+const netLog = [];
+function nlog(t) { netLog.push(`${new Date().toTimeString().slice(0, 8)} ${t}`); if (netLog.length > 4) netLog.shift(); }
 
 function startPeer() {
   peer = new Peer(hostId, { debug: 1 });
   peer.on('open', id => {
+    everOpen = true; nlog('중계 서버 접속');
     sessionStorage.setItem('pbHostId', id);
     const url = new URL('phone.html', location.href); url.hash = id;
     const qr = qrcode(0, 'M'); qr.addData(url.toString()); qr.make();
@@ -674,23 +678,35 @@ function startPeer() {
     pairStatus.textContent = '폰 연결 기다리는 중…';
   });
   peer.on('connection', c => {
-    if (conn) try { conn.close(); } catch (e) {}
+    if (conn && conn !== c) { nlog('새 연결이 와서 이전 연결 닫음'); try { conn.close(); } catch (e) {} }
     conn = c;
     c.on('open', () => {
+      nlog('폰 연결됨'); lastRecv = performance.now(); clearTimeout(overlayTimer);
       pairEl.classList.add('hidden');
       net.rtts = []; net.offset = null; net.bestRtt = Infinity;
       send({ t: 'config', game: 'badminton', raw: COLLECT });   // 수집 모드면 폰이 센서 원본을 실시간으로 보냄
       setTimeout(readIceType, 1500);
     });
-    c.on('data', onData);
-    c.on('close', () => { if (conn === c) { conn = null; pairEl.classList.remove('hidden'); pairStatus.textContent = '연결 끊김 — 폰에서 다시 접속하세요'; } });
-    c.on('error', e => console.warn('conn error', e));
+    c.on('data', d => { lastRecv = performance.now(); onData(d); });
+    c.on('close', () => {
+      if (conn !== c) return;
+      conn = null; nlog('폰 연결 닫힘');
+      // 폰이 몇 초 안에 스스로 다시 붙는 경우가 많아서, 바로 QR 화면을 띄우지 않고 6초 기다림
+      showToast('폰 연결 끊김 — 다시 연결 중…', '#ff9a5a');
+      clearTimeout(overlayTimer);
+      overlayTimer = setTimeout(() => { if (!conn) { pairEl.classList.remove('hidden'); pairStatus.textContent = '연결 끊김 — 폰 화면이 켜져 있는지 확인하거나 QR로 다시 접속하세요'; } }, 6000);
+    });
+    c.on('error', e => { nlog('연결 오류: ' + (e && e.type || e)); console.warn('conn error', e); });
   });
-  peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
+  // 중계 서버와의 연결만 끊긴 것: 게임 연결(폰↔노트북)은 그대로 살아 있음. 같은 ID로 다시 접속
+  peer.on('disconnected', () => { nlog('중계 서버 끊김(게임 연결은 유지)'); setTimeout(() => { try { if (!peer.destroyed && peer.disconnected) peer.reconnect(); } catch (e) {} }, 1000); });
   peer.on('error', err => {
-    console.warn('peer error', err.type, err);
-    if (err.type === 'unavailable-id') { hostId = randId(); peer.destroy(); startPeer(); }
-    else pairStatus.textContent = '연결 오류: ' + err.type;
+    console.warn('peer error', err.type, err); nlog('오류: ' + err.type);
+    if (err.type === 'unavailable-id') {
+      // 예전: 바로 새 ID로 바꾸면서 폰 연결까지 끊었음. 이미 쓰던 ID면 서버가 정리할 때까지 기다렸다 다시 시도
+      if (everOpen) { setTimeout(() => { try { if (peer.disconnected && !peer.destroyed) peer.reconnect(); } catch (e) {} }, 3000); return; }
+      hostId = randId(); peer.destroy(); startPeer();
+    } else if (!conn) pairStatus.textContent = '연결 오류: ' + err.type;
   });
 }
 startPeer();
@@ -772,8 +788,10 @@ const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN;
 const med = a => { if (!a.length) return NaN; const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
 function updateHud() {
   const r = net.rtts, lines = [];
-  lines.push(`연결: ${conn && conn.open ? '폰 연결됨 (' + net.ice + ')' : '없음'}`);
-  lines.push(`화면 ${fps}fps · 공 속도 ×${SPD.toFixed(1)}`);
+  const silent = conn && conn.open ? (performance.now() - lastRecv) / 1000 : 0;
+  lines.push(`연결: ${conn && conn.open ? '폰 연결됨 (' + net.ice + ')' + (silent > 2 ? ` ⚠ ${silent.toFixed(0)}초째 응답 없음` : '') : '없음'}`);
+  for (const l of netLog) lines.push('  ' + l);
+  lines.push(`화면 ${fps}fps · 공 속도 ×${SPD.toFixed(1)} · v20261210c`);
   if (r.length) {
     lines.push(`왕복(RTT): 최근 ${r[r.length - 1]}ms · 중앙 ${med(r)}ms · 최대 ${Math.max(...r)}ms`);
     lines.push(`편도 추정: ~${Math.round(med(r) / 2)}ms`);

@@ -8,29 +8,53 @@
   if (!hostId) { statusEl.textContent = '노트북 화면의 QR 코드로 접속하세요'; return; }
 
   // ---------- 연결 ----------
-  let peer, conn = null, started = false;
+  // 끊김 원인 확인용 기록: 화면 아래에 최근 연결 이벤트 표시
+  const netLog = [];
+  const logEl = document.createElement('div');
+  logEl.style.cssText = 'position:fixed;left:6px;bottom:4px;font:11px/1.4 ui-monospace,monospace;color:#8a94a6;white-space:pre;pointer-events:none';
+  document.body.appendChild(logEl);
+  function nlog(t) { const d = new Date(); netLog.push(`${d.toTimeString().slice(0, 8)} ${t}`); if (netLog.length > 5) netLog.shift(); logEl.textContent = netLog.join('\n'); }
+  document.addEventListener('visibilitychange', () => nlog(document.visibilityState === 'visible' ? '화면 다시 보임' : '화면 가려짐(다른 앱/잠금) — 연결이 끊길 수 있음'));
+
+  let peer, conn = null, started = false, lastRecv = 0, tries = 0;
+  const isOpen = () => conn && conn.open;
   function connect() {
+    if (isOpen()) return;                       // 이미 연결돼 있으면 새로 만들지 않음 (예전: 오류마다 새 연결 → 노트북이 옛 연결을 끊어서 깜빡임)
     if (!peer || peer.destroyed) {
       peer = new Peer({ debug: 1 });
-      peer.on('open', openConn);
-      peer.on('error', err => { msg.textContent = '연결 오류: ' + err.type; retry(); });
-      peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
-    } else openConn();
+      peer.on('open', () => { nlog('중계 서버 접속'); openConn(); });
+      peer.on('error', err => {
+        nlog('오류: ' + err.type);
+        if (!isOpen()) { msg.textContent = err.type === 'peer-unavailable' ? '노트북을 찾을 수 없어요 — 노트북 화면이 열려 있는지 확인하세요' : '연결 오류: ' + err.type; retry(); }
+      });
+      peer.on('disconnected', () => { nlog('중계 서버 끊김(게임 연결은 유지)'); setTimeout(() => { try { if (!peer.destroyed && peer.disconnected) peer.reconnect(); } catch (e) {} }, 1000); });
+    } else if (!peer.disconnected) openConn();
+    else { try { peer.reconnect(); } catch (e) {} retry(); }
   }
   function openConn() {
+    if (isOpen()) return;
     const c = peer.connect(hostId, { serialization: 'json', reliable: false });
     conn = c;
     c.on('open', () => {
+      tries = 0; lastRecv = performance.now(); nlog('노트북과 연결됨');
       msg.textContent = '';
       statusEl.textContent = '연결됨'; statusEl.className = 'ok';
       startBtn.disabled = false;
       if (started) startBtn.style.display = 'none';
     });
-    c.on('data', onData);
-    c.on('close', () => { if (conn === c) { conn = null; statusEl.textContent = '연결 끊김 — 다시 연결 중…'; statusEl.className = ''; retry(); } });
+    c.on('data', d => { lastRecv = performance.now(); onData(d); });
+    c.on('close', () => { if (conn === c) { conn = null; nlog('연결 닫힘'); statusEl.textContent = '연결 끊김 — 다시 연결 중…'; statusEl.className = ''; retry(); } });
+    c.on('error', e => nlog('연결 오류: ' + (e && e.type || e)));
   }
   let retryTimer = null;
-  function retry() { clearTimeout(retryTimer); retryTimer = setTimeout(connect, 2000); }
+  function retry() {   // 1, 2, 4, 8초 간격으로 다시 시도
+    clearTimeout(retryTimer); const wait = Math.min(8000, 1000 * 2 ** tries++);
+    retryTimer = setTimeout(connect, wait);
+  }
+  // 노트북은 0.5초마다 ping을 보냄. 4초 넘게 아무것도 안 오면 연결이 멈춘 것 → 닫고 다시 연결
+  setInterval(() => {
+    if (isOpen() && performance.now() - lastRecv > 4000) { nlog('4초간 응답 없음 → 다시 연결'); const c = conn; conn = null; try { c.close(); } catch (e) {} retry(); }
+  }, 1000);
   connect();
 
   function send(o) { if (conn && conn.open) conn.send(o); }
