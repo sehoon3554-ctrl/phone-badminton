@@ -1,8 +1,9 @@
 // 노트북 쪽 3D 게임 화면 + PeerJS 호스트
 // 좌표(미터): x = 내 코트 끝(0) → AI 코트 끝(13.4), y = 위, z = 옆 (+z가 화면 오른쪽, 내 캐릭터의 오른손 쪽)
 import * as THREE from 'three';
-import { makeAthlete } from './athlete.js?v=20261210d';
-import { buildArena } from './arena.js?v=20261210d';
+import { makeAthlete } from './athlete.js?v=20261210e';
+import { buildArena } from './arena.js?v=20261210e';
+import { makeShuttle } from './models.js?v=20261210e';
 
 // ---------- 규칙·물리 상수 ----------
 const G = 9.81, DRAG = 0.21;                 // 셔틀콕 종단속도 ≈ 6.8 m/s
@@ -540,16 +541,8 @@ function athleteInput(o, isMe) {
   return { x: o.x, z: o.z, facing, t: gameT, swing: u === null ? null : { u, kind, hit }, jump, dive, split, stance };
 }
 
-// 셔틀콕: 코르크(+z 앞) + 깃털 원뿔, 진행 방향을 바라보게
-const shMesh = new THREE.Group();
-{
-  const cork = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), new THREE.MeshStandardMaterial({ color: '#ffb703' }));
-  shMesh.add(cork);
-  const coneGeo = new THREE.ConeGeometry(0.09, 0.13, 16, 1, true); coneGeo.rotateX(Math.PI / 2);
-  const cone = new THREE.Mesh(coneGeo, new THREE.MeshStandardMaterial({ color: '#ffffff', side: THREE.DoubleSide }));
-  cone.position.z = -0.07; shMesh.add(cone);
-  scene.add(shMesh);
-}
+// 셔틀콕: models.js의 실제 모양 깃털 셔틀(로컬 +z = 코르크) — 중계 화면에서 잘 보이게 1.5배
+const shMesh = makeShuttle(); shMesh.scale.setScalar(1.5); scene.add(shMesh);
 const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.12, 20), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.5 }));
 shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
 const TRAIL_N = 40;
@@ -791,7 +784,7 @@ function updateHud() {
   const silent = conn && conn.open ? (performance.now() - lastRecv) / 1000 : 0;
   lines.push(`연결: ${conn && conn.open ? '폰 연결됨 (' + net.ice + ')' + (silent > 2 ? ` ⚠ ${silent.toFixed(0)}초째 응답 없음` : '') : '없음'}`);
   for (const l of netLog) lines.push('  ' + l);
-  lines.push(`화면 ${fps}fps · 공 속도 ×${SPD.toFixed(1)} · v20261210d`);
+  lines.push(`화면 ${fps}fps · 공 속도 ×${SPD.toFixed(1)} · v20261210e`);
   if (r.length) {
     lines.push(`왕복(RTT): 최근 ${r[r.length - 1]}ms · 중앙 ${med(r)}ms · 최대 ${Math.max(...r)}ms`);
     lines.push(`편도 추정: ~${Math.round(med(r) / 2)}ms`);

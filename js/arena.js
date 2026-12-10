@@ -1,5 +1,6 @@
 // 국제 대회 경기장: 초록 코트 매트, 광고판(LED), 관중석과 관중, 심판석·선심, 전광판, 조명(그림자)
 import * as THREE from 'three';
+import { makeNet } from './models.js?v=20261210e';
 
 export function buildArena(scene, renderer, C) {
   const { COURT, HALF_W, NET_X, NET_H } = C;
@@ -55,24 +56,8 @@ export function buildArena(scene, renderer, C) {
   const court = new THREE.Mesh(new THREE.PlaneGeometry(COURT, HALF_W * 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }));
   court.rotation.x = -Math.PI / 2; court.position.set(COURT / 2, 0, 0); court.receiveShadow = true; scene.add(court);
 
-  // ---- 네트: 그물 텍스처 + 흰 테이프 + 기둥
-  {
-    const nc = document.createElement('canvas'); nc.width = 64; nc.height = 64;
-    const g = nc.getContext('2d'); g.strokeStyle = 'rgba(20,20,20,0.95)'; g.lineWidth = 3;
-    g.beginPath(); g.moveTo(0, 1); g.lineTo(64, 1); g.moveTo(1, 0); g.lineTo(1, 64); g.stroke();
-    const nt = new THREE.CanvasTexture(nc); nt.wrapS = nt.wrapT = THREE.RepeatWrapping; nt.repeat.set((HALF_W * 2 + 0.1) / 0.02 / 1.6, 0.76 / 0.02 / 1.6);
-    const net = new THREE.Mesh(new THREE.PlaneGeometry(HALF_W * 2 + 0.1, 0.72),
-      new THREE.MeshBasicMaterial({ map: nt, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
-    net.rotation.y = Math.PI / 2; net.position.set(NET_X, NET_H - 0.4, 0); scene.add(net);
-    const tape = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.075, HALF_W * 2 + 0.1), new THREE.MeshStandardMaterial({ color: '#ffffff' }));
-    tape.position.set(NET_X, NET_H - 0.035, 0); scene.add(tape);
-    for (const z of [-HALF_W, HALF_W]) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, NET_H), new THREE.MeshStandardMaterial({ color: '#f2c400' }));
-      post.position.set(NET_X, NET_H / 2, z); post.castShadow = true; scene.add(post);
-      const base = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.2, 0.3), new THREE.MeshStandardMaterial({ color: '#f2c400' }));
-      base.position.set(NET_X, 0.1, z + Math.sign(z) * 0.2); scene.add(base);
-    }
-  }
+  // ---- 네트: models.js의 BWF 규격 네트(그물·테이프·대회용 기둥)
+  scene.add(makeNet({ x: NET_X, halfWidth: HALF_W, topY: NET_H }));
 
   // ---- LED 광고판 (이름은 가상의 대회)
   const boardTexts = ['PHONE BADMINTON OPEN 2026', 'SMASH WORLD TOUR', 'SWING · SENSE · SCORE', 'SHUTTLE LEAGUE', 'NET PLAY ARENA'];
