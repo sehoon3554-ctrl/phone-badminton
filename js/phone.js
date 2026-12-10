@@ -76,12 +76,16 @@
     document.querySelectorAll('[data-sens]').forEach(x => x.classList.toggle('on', x === b));
   }));
   $('flip').addEventListener('click', () => { flip = !flip; $('flip').textContent = '위/아래 반전: ' + (flip ? '켬' : '끔'); });
+  // 좌우: 스윙 동안 '위' 축 기준 회전(요) 각도를 적분. 이 각도보다 작으면 가운데.
+  const YAW_T = 25;
+  let flipH = false;
+  $('flipH').addEventListener('click', () => { flipH = !flipH; $('flipH').textContent = '좌/우 반전: ' + (flipH ? '켬' : '끔'); });
 
   let samples = 0, hz = null, hzCount = 0, hzT = performance.now();
   const grav = { x: 0, y: 0, z: 9.8 }; let gravInit = false;
-  const buf = [];                 // 최근 0.3초 표본 [t, ax, ay, az]
+  const buf = [];                 // 최근 0.3초 표본 [t, ax, ay, az, rx, ry, rz]
   let state = 'idle', trigT = 0, trigDate = 0, peak = 0, upAtTrig = null, cooldownUntil = 0;
-  let last = { peak: 0, s: '-', d: '-', vz: 0, detect: 0 };
+  let last = { peak: 0, s: '-', d: '-', h: 'center', vz: 0, yaw: 0, detect: 0 };
 
   function onMotion(e) {
     samples++; hzCount++;
@@ -101,7 +105,9 @@
     else { ax = gx - grav.x; ay = gy - grav.y; az = gz - grav.z; }
     const mag = Math.hypot(ax, ay, az);
 
-    buf.push([now, ax, ay, az]);
+    // 회전속도(도/초): alpha=z축, beta=x축, gamma=y축
+    const rr = e.rotationRate || {};
+    buf.push([now, ax, ay, az, rr.beta || 0, rr.gamma || 0, rr.alpha || 0]);
     while (buf.length && now - buf[0][0] > 300) buf.shift();
 
     bar.style.width = Math.min(100, mag / (BASE.strong * sens * 1.3) * 100) + '%';
@@ -121,30 +127,34 @@
 
   function fire(now) {
     // 트리거 100ms 전부터 지금까지 '위' 방향 가속도를 적분 → 수직 속도 부호로 올려/내려 판정
-    let vz = 0;
+    let vz = 0, yaw = 0;
+    const U = upAtTrig;
     for (let i = 1; i < buf.length; i++) {
-      const [t, ax, ay, az] = buf[i];
-      if (t < trigT - 100) continue;
+      const [t, ax, ay, az, rx, ry, rz] = buf[i];
+      if (t < trigT - 150) continue;
       const dt = (t - buf[i - 1][0]) / 1000;
-      vz += (ax * upAtTrig.x + ay * upAtTrig.y + az * upAtTrig.z) * dt;
+      if (t >= trigT - 100) vz += (ax * U.x + ay * U.y + az * U.z) * dt;
+      yaw += (rx * U.x + ry * U.y + rz * U.z) * dt;   // +: 위에서 봤을 때 반시계 = 왼쪽으로 돎
     }
     if (flip) vz = -vz;
+    if (flipH) yaw = -yaw;
     const d = vz >= 0 ? 'up' : 'down';
+    const h = yaw > YAW_T ? 'left' : yaw < -YAW_T ? 'right' : 'center';
     const s = peak >= BASE.strong * sens ? 'strong' : peak >= BASE.mid * sens ? 'mid' : 'weak';
     const detect = Math.round(now - trigT);
-    send({ t: 'swing', s, d, peak, vz, ts: trigDate, detect });
+    send({ t: 'swing', s, d, h, peak, vz, yaw, ts: trigDate, detect });
     if (navigator.vibrate) navigator.vibrate({ weak: 20, mid: 35, strong: 60 }[s]);
-    last = { peak, s, d, vz, detect };
+    last = { peak, s, d, h, vz, yaw, detect };
     state = 'idle'; cooldownUntil = now + 350;
     draw();
   }
 
-  const LS = { weak: '약', mid: '중', strong: '강', '-': '-' }, LD = { up: '올려치기 ↑', down: '내려치기 ↓', '-': '' };
+  const LS = { weak: '약', mid: '중', strong: '강', '-': '-' }, LD = { up: '올려치기 ↑', down: '내려치기 ↓', '-': '' }, LH = { left: '← 왼쪽', center: '가운데', right: '오른쪽 →' };
   function draw() {
-    big.textContent = last.s === '-' ? '휘둘러 보세요' : `${LS[last.s]} · ${LD[last.d]}`;
+    big.textContent = last.s === '-' ? '휘둘러 보세요' : `${LS[last.s]} · ${LD[last.d]} · ${LH[last.h]}`;
     info.textContent =
       `세기값 ${last.peak.toFixed(1)}  (기준: 감지 ${(BASE.trigger * sens).toFixed(0)} / 중 ${(BASE.mid * sens).toFixed(0)} / 강 ${(BASE.strong * sens).toFixed(0)})\n` +
-      `수직속도 ${last.vz.toFixed(2)} m/s   감지 소요 ${last.detect}ms\n` +
+      `수직속도 ${last.vz.toFixed(2)} m/s   회전 ${last.yaw.toFixed(0)}° (좌우 기준 ±${YAW_T}°)\n감지 소요 ${last.detect}ms\n` +
       `센서 주기 ${hz || '-'}Hz   진동 ${navigator.vibrate ? '지원' : '미지원'}   화면유지 ${wakeLock ? '켬' : '-'}`;
   }
   setInterval(draw, 500);

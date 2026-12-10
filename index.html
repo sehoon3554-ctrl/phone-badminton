@@ -3,22 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>폰 배드민턴 — 게임 화면</title>
+<title>폰 배드민턴 3D — 게임 화면</title>
 <style>
   html, body { margin: 0; height: 100%; background: #1d2330; color: #eee; font-family: system-ui, sans-serif; overflow: hidden; }
-  canvas { display: block; width: 100vw; height: 100vh; }
-  #pair { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(20,24,34,.92); }
+  canvas { display: block; }
+  #pair { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(20,24,34,.92); z-index: 5; }
   #pair.hidden { display: none; }
   #qr { background: #fff; padding: 12px; border-radius: 8px; line-height: 0; }
   #qr svg { width: 260px; height: 260px; }
   #pairUrl { font-size: 12px; color: #9ab; word-break: break-all; max-width: 420px; text-align: center; }
   #pairStatus { font-size: 15px; }
   #hud { position: fixed; right: 10px; top: 10px; font: 12px/1.5 ui-monospace, monospace; background: rgba(0,0,0,.45); padding: 6px 10px; border-radius: 6px; white-space: pre; pointer-events: none; }
-  #help { position: fixed; left: 10px; bottom: 8px; font-size: 12px; color: #8a96a8; }
+  #score { position: fixed; top: 12px; left: 0; right: 0; text-align: center; font-size: 40px; font-weight: 800; text-shadow: 0 2px 6px #000; pointer-events: none; }
+  #diff { position: fixed; top: 62px; left: 0; right: 0; text-align: center; font-size: 14px; color: #c3cad5; text-shadow: 0 1px 3px #000; pointer-events: none; }
+  #toast { position: fixed; top: 28%; left: 0; right: 0; text-align: center; font-size: 34px; font-weight: 700; text-shadow: 0 2px 8px #000; pointer-events: none; transition: opacity .2s; }
+  #help { position: fixed; left: 10px; bottom: 8px; font-size: 12px; color: #c3cad5; text-shadow: 0 1px 3px #000; }
+  #help a { color: #9ad; }
 </style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+</script>
 </head>
 <body>
-<canvas id="c"></canvas>
+<div id="score">나 0 : 0 AI</div>
+<div id="diff"></div>
+<div id="toast"></div>
 <div id="pair">
   <div style="font-size:20px;font-weight:600">폰 카메라로 QR을 찍어 라켓으로 연결하세요</div>
   <div id="qr"></div>
@@ -26,9 +35,9 @@
   <div id="pairStatus">연결 서버 접속 중…</div>
 </div>
 <div id="hud"></div>
-<div id="help">폰 없이 테스트: ↑ 올려치기 / ↓ 내려치기 (1·2·3 세기) · D 난이도 · R 점수 초기화 · Q QR 다시 보기</div>
+<div id="help">폰 없이: ↑ 올려치기 / ↓ 내려치기 (←·→ 누른 채로 치면 좌우, 1·2·3 세기) · D 난이도 · R 점수 초기화 · Q QR · <a href="2d.html">2D 버전</a></div>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="js/game.js"></script>
+<script type="module" src="js/game3d.js"></script>
 </body>
 </html>

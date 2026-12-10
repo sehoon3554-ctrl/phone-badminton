@@ -1,0 +1,510 @@
+// 노트북 쪽 3D 게임 화면 + PeerJS 호스트
+// 좌표(미터): x = 내 코트 끝(0) → AI 코트 끝(13.4), y = 위, z = 옆 (+z가 화면 오른쪽, 내 캐릭터의 오른손 쪽)
+import * as THREE from 'three';
+
+// ---------- 규칙·물리 상수 ----------
+const G = 9.81, DRAG = 0.21;                 // 셔틀콕 종단속도 ≈ 6.8 m/s
+const COURT = 13.4, HALF_W = 3.05, NET_X = 6.7, NET_H = 1.55;
+const SPEED = { weak: 14, mid: 22, strong: 32 };
+const ANGLE = { up: 50, down: 8 };
+const SERVE_ANGLE = { up: 50, down: 15 };
+const LAT = { left: -2.2, center: 0, right: 2.2 };   // 내 타구 좌우 목표(z)
+const EARLY_WIN = 0.20, LATE_WIN = 0.16;
+const ME_HOME = { x: 2.0, z: 0 }, AI_HOME = { x: 11.4, z: 0 };
+const LABEL_S = { weak: '약', mid: '중', strong: '강' };
+const LABEL_D = { up: '올려치기↑', down: '내려치기↓' };
+const LABEL_H = { left: '←왼쪽', center: '가운데', right: '오른쪽→' };
+
+const DIFF = {
+  easy:   { name: '쉬움',   move: 6.0, react: 0.15, miss: 0,    aimErr: 0 },
+  normal: { name: '보통',   move: 4.5, react: 0.25, miss: 0.05, aimErr: 0.35 },
+  hard:   { name: '어려움', move: 5.5, react: 0.10, miss: 0.03, aimErr: 0.2 },
+};
+const DIFF_ORDER = ['easy', 'normal', 'hard'];
+let diffKey = DIFF[localStorage.getItem('pbDiff')] ? localStorage.getItem('pbDiff') : 'easy';
+
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+function step(b, dt) {
+  const v = Math.hypot(b.vx, b.vy, b.vz);
+  b.vx += -DRAG * v * b.vx * dt;
+  b.vy += (-G - DRAG * v * b.vy) * dt;
+  b.vz += -DRAG * v * b.vz * dt;
+  b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+}
+const hitsNet = (px, b) => (px - NET_X) * (b.x - NET_X) <= 0 && b.y < NET_H && Math.abs(b.z) <= HALF_W + 0.3;
+const copy = b => ({ x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz });
+
+function predictLand(b0) {
+  const b = copy(b0);
+  let crossY = Infinity;   // 네트 지날 때 높이
+  for (let i = 0, t = 0; i < 2400; i++) {
+    const px = b.x; step(b, 1 / 240); t += 1 / 240;
+    if ((px - NET_X) * (b.x - NET_X) <= 0) crossY = Math.min(crossY, b.y);
+    if (hitsNet(px, b)) return { x: NET_X, z: b.z, t, net: true, crossY };
+    if (b.y <= 0) return { x: b.x, z: b.z, t, crossY };
+  }
+  return { x: b.x, z: b.z, t: 10, crossY };
+}
+
+// from에서 target(x,z)에 떨어지도록, 각도 ang(도)로 칠 때의 속도
+function solveShot(from, target, ang) {
+  const dx = target.x - from.x, dz = target.z - from.z, d = Math.hypot(dx, dz) || 1;
+  const hx = dx / d, hz = dz / d;
+  for (let tries = 0; tries < 8; tries++) {
+    const a = ang * Math.PI / 180;
+    const mk = v => ({ x: from.x, y: from.y, z: from.z, vx: v * Math.cos(a) * hx, vy: v * Math.sin(a), vz: v * Math.cos(a) * hz });
+    const dist = v => { const p = predictLand(mk(v)); return p.net ? -1 : (p.x - from.x) * hx + (p.z - from.z) * hz; };
+    let lo = 2, hi = 70;
+    for (let i = 0; i < 26; i++) { const m = (lo + hi) / 2; if (dist(m) < d) lo = m; else hi = m; }
+    const s = mk(hi), p = predictLand(s);
+    if (!p.net && p.crossY >= NET_H + 0.15) return s;   // 프레임 간격 오차로 걸리지 않게 여유 15cm
+    ang += 6;
+  }
+  return { ...from, vx: 8 * hx, vy: 8, vz: 8 * hz };
+}
+
+// 칠 지점: 자기 코트 안, 칠 수 있는 높이의 궤적 점 중 제시간에 도착 가능한 가장 이른 점
+function planIntercept(b0, side, who, speed, react) {
+  const b = copy(b0);
+  const offX = side === 'me' ? -0.6 : 0.6, offZ = side === 'me' ? -0.45 : 0.45; // 라켓 든 손이 공 쪽으로
+  const [lo, hi] = side === 'me' ? [0.3, 5.9] : [7.4, 13.3];
+  let t = 0, lastPt = null;
+  for (let i = 0; i < 2400; i++) {
+    const px = b.x; step(b, 1 / 240); t += 1 / 240;
+    if (hitsNet(px, b)) return null;
+    if (b.y <= 0.3) break;
+    const mine = side === 'me' ? b.x <= 6.3 : b.x >= 7.1;
+    if (!mine || b.y > 2.5 || Math.abs(b.z) > HALF_W + 0.6) continue;
+    const sx = clamp(b.x + offX, lo, hi), sz = clamp(b.z + offZ, -3.4, 3.4);
+    const pt = { t, x: b.x, y: b.y, z: b.z, sx, sz };
+    if (react + Math.hypot(sx - who.x, sz - who.z) / speed <= t && Math.abs(sx - (b.x + offX)) < 0.5) return { ...pt, reachable: true };
+    lastPt = pt;
+  }
+  return lastPt ? { ...lastPt, reachable: false } : null;
+}
+
+// ---------- 게임 상태 ----------
+const sh = { x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, state: 'dead', timer: 0.5, trail: [], lastHitter: null, netted: false, idealT: null };
+const me = { x: ME_HOME.x, z: 0, tx: ME_HOME.x, tz: 0, swingT: 1, swingDir: 'up', swingH: 'center' };
+const ai = { x: AI_HOME.x, z: 0, tx: AI_HOME.x, tz: 0, swingT: 1, swingDir: 'down', swingH: 'center', hitAt: null, willHit: false, reactAt: 0 };
+const score = { me: 0, ai: 0 };
+let server = 'me', gameT = 0, lastSwing = null, kbStrength = 'mid';
+
+const toastEl = document.getElementById('toast');
+let toastT = 0;
+function showToast(text, color) { toastEl.textContent = text; toastEl.style.color = color; toastEl.style.opacity = 1; toastT = 1.4; }
+function updateScoreEl() {
+  document.getElementById('score').textContent = `나 ${score.me} : ${score.ai} AI`;
+  document.getElementById('diff').textContent = `난이도: ${DIFF[diffKey].name}  (D 변경 · R 점수 초기화)`;
+}
+updateScoreEl();
+
+function resetRally() {
+  Object.assign(me, { x: ME_HOME.x, z: 0, tx: ME_HOME.x, tz: 0 });
+  Object.assign(ai, { x: AI_HOME.x, z: 0, tx: AI_HOME.x, tz: 0, hitAt: null });
+  Object.assign(sh, { trail: [], netted: false, vx: 0, vy: 0, vz: 0, idealT: null });
+  if (server === 'me') { sh.state = 'serveMe'; showToast('내 서브 — 휘두르세요', '#e9ecef'); }
+  else { sh.state = 'serveAI'; sh.timer = 1.0; }
+}
+
+function launch(s, hitter) {
+  Object.assign(sh, { x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, lastHitter: hitter, netted: false, trail: [] });
+  if (hitter === 'ai') {
+    sh.state = 'toMe';
+    const p = planIntercept(sh, 'me', me, 7, 0);    // 내 캐릭터는 자동 이동
+    if (p) { sh.idealT = gameT + p.t; me.tx = p.sx; me.tz = p.sz; } else sh.idealT = null;
+    ai.tx = AI_HOME.x - 0.6; ai.tz = 0;
+  } else {
+    sh.state = 'toAI';
+    me.tx = ME_HOME.x; me.tz = 0;
+    planAI();
+  }
+}
+
+function planAI() {
+  const d = DIFF[diffKey];
+  const land = predictLand(sh);
+  ai.hitAt = null;
+  if (land.net || land.x < NET_X) return;
+  if (land.x > COURT + 0.15 || Math.abs(land.z) > HALF_W + 0.15) { ai.tx = AI_HOME.x; ai.tz = 0; return; } // 아웃은 그냥 둠
+  const p = planIntercept(sh, 'ai', ai, d.move, d.react);
+  if (!p) return;
+  ai.hitAt = gameT + p.t; ai.tx = p.sx; ai.tz = p.sz;
+  ai.reactAt = gameT + d.react;
+  ai.willHit = p.reachable && Math.random() >= d.miss;
+}
+
+function aiShot() {
+  const d = DIFF[diffKey];
+  let ang, tx, tz;
+  if (diffKey === 'easy') { ang = rand(42, 52); tx = rand(1.6, 3.6); tz = rand(-1.2, 1.2); }
+  else if (diffKey === 'normal') {
+    if (Math.random() < 0.6) { ang = rand(38, 55); tx = rand(1.0, 4.2); }
+    else { ang = rand(12, 22); tx = rand(2.0, 4.8); }
+    tz = rand(-2.3, 2.3);
+  } else {
+    const r = Math.random();
+    if (sh.y > 1.9 && sh.x < 10.8 && r < 0.5) { ang = rand(-12, -4); tx = rand(2.0, 5.0); }   // 스매시
+    else if (r < 0.7) { ang = rand(18, 30); tx = rand(4.6, 5.9); }                             // 드롭
+    else { ang = rand(45, 55); tx = rand(0.6, 1.6); }                                           // 깊은 클리어
+    tz = rand(-2.7, 2.7);
+  }
+  tx += rand(-d.aimErr, d.aimErr); tz += rand(-d.aimErr, d.aimErr);
+  launch(solveShot({ x: sh.x, y: sh.y, z: sh.z }, { x: tx, z: tz }, ang), 'ai');
+  ai.swingT = 0; ai.swingDir = ang < 0 ? 'down' : 'up'; ai.swingH = 'center';
+}
+
+function aiServe() {
+  let ang, tx;
+  if (diffKey === 'hard' && Math.random() < 0.4) { ang = rand(18, 24); tx = rand(4.6, 5.4); }
+  else if (diffKey === 'easy') { ang = 45; tx = rand(2.2, 3.4); }
+  else { ang = rand(40, 55); tx = rand(1.0, 3.5); }
+  const tz = diffKey === 'easy' ? rand(-0.8, 0.8) : rand(-2, 2);
+  launch(solveShot({ x: ai.x - 0.5, y: 1.1, z: ai.z - 0.45 }, { x: tx, z: tz }, ang), 'ai');
+  ai.swingT = 0; ai.swingDir = 'up';
+}
+
+// 내 타구 속도: 좌우(h)는 약 8m 앞의 z 목표를 향하도록
+function myShot(from, sp, angDeg, h) {
+  const a = angDeg * Math.PI / 180;
+  const dx = 8, dz = LAT[h] - from.z, d = Math.hypot(dx, dz);
+  return { ...from, vx: sp * Math.cos(a) * dx / d, vy: sp * Math.sin(a), vz: sp * Math.cos(a) * dz / d };
+}
+
+function onSwing(s, d, h = 'center') {
+  me.swingT = 0; me.swingDir = d; me.swingH = h;
+  const tag = `${LABEL_S[s]} ${LABEL_D[d]} ${LABEL_H[h]}`;
+  if (sh.state === 'serveMe') {
+    launch(myShot({ x: me.x + 0.5, y: 1.1, z: me.z + 0.45 }, SPEED[s] * 0.85, SERVE_ANGLE[d], h), 'me');
+    showToast(`서브: ${tag}`, '#7dff9a');
+    return 'hit';
+  }
+  if (sh.state !== 'toMe' || sh.idealT === null) { showToast('헛스윙 (칠 공 없음)', '#aaa'); return 'none'; }
+  const dtErr = sh.idealT - gameT;
+  if (dtErr > EARLY_WIN || sh.x > NET_X) { showToast('너무 이름 — 헛스윙', '#ff9a5a'); return 'early'; }
+  if (dtErr < -LATE_WIN) { showToast('너무 늦음 — 헛스윙', '#ff9a5a'); return 'late'; }
+  const quality = 1 - 0.3 * Math.min(1, Math.abs(dtErr) / 0.2);
+  launch(myShot({ x: sh.x, y: sh.y, z: sh.z }, SPEED[s] * quality, ANGLE[d], h), 'me');
+  const ms = Math.round(dtErr * 1000);
+  const timing = Math.abs(dtErr) < 0.05 ? '완벽!' : dtErr > 0 ? `조금 이름 (${ms}ms)` : `조금 늦음 (${-ms}ms)`;
+  showToast(`${tag} — ${timing}`, '#7dff9a');
+  return 'hit';
+}
+
+function resolvePoint() {
+  const h = sh.lastHitter, other = h === 'me' ? 'ai' : 'me';
+  const [lo, hi] = h === 'me' ? [NET_X, COURT] : [0, NET_X];
+  let winner, why;
+  if (sh.netted) { winner = other; why = '네트'; }
+  else if (sh.x >= lo && sh.x <= hi && Math.abs(sh.z) <= HALF_W) { winner = h; why = h === 'me' ? '들어감' : '놓침'; }
+  else { winner = other; why = '아웃'; }
+  score[winner]++; server = winner; updateScoreEl();
+  showToast(`${why} — ${winner === 'me' ? '내 점수!' : 'AI 점수'}`, winner === 'me' ? '#7dd3ff' : '#ff6b6b');
+  sh.state = 'dead'; sh.timer = 1.4;
+}
+
+function moveToward(o, speed, dt) {
+  const dx = o.tx - o.x, dz = o.tz - o.z, dist = Math.hypot(dx, dz), m = speed * dt;
+  if (dist <= m || dist < 1e-9) { o.x = o.tx; o.z = o.tz; } else { o.x += dx / dist * m; o.z += dz / dist * m; }
+}
+
+function update(dt) {
+  gameT += dt;
+  if (me.swingT < 1) me.swingT = Math.min(1, me.swingT + dt / 0.18);
+  if (ai.swingT < 1) ai.swingT = Math.min(1, ai.swingT + dt / 0.18);
+  if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.style.opacity = 0; }
+
+  moveToward(me, 7, dt);
+  if (gameT >= ai.reactAt) moveToward(ai, DIFF[diffKey].move, dt);
+
+  if (sh.state === 'dead') { sh.timer -= dt; if (sh.timer <= 0) resetRally(); return; }
+  if (sh.state === 'serveMe') { sh.x = me.x + 0.5; sh.y = 1.1; sh.z = me.z + 0.45; return; }
+  if (sh.state === 'serveAI') { sh.x = ai.x - 0.5; sh.y = 1.1; sh.z = ai.z - 0.45; sh.timer -= dt; if (sh.timer <= 0) aiServe(); return; }
+
+  if (sh.state === 'toAI' && ai.hitAt !== null && gameT >= ai.hitAt) {
+    ai.hitAt = null;
+    if (ai.willHit && Math.hypot(ai.x - ai.tx, ai.z - ai.tz) < 0.2 && !sh.netted) aiShot();
+    else { ai.swingT = 0; ai.swingDir = 'up'; ai.willHit = false; }
+  }
+
+  const px = sh.x;
+  for (let i = 0; i < 4; i++) step(sh, dt / 4);
+  sh.trail.push({ x: sh.x, y: sh.y, z: sh.z }); if (sh.trail.length > 40) sh.trail.shift();
+  if (!sh.netted && hitsNet(px, sh)) {
+    sh.netted = true; sh.x = NET_X + (sh.vx > 0 ? -0.05 : 0.05); sh.vx = 0; sh.vz = 0; sh.vy = Math.min(sh.vy, 0);
+  }
+  if (sh.y <= 0) { sh.y = 0; resolvePoint(); }
+}
+
+// ---------- 3D 장면 ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.setSize(innerWidth, innerHeight);
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#1d2330');
+scene.fog = new THREE.Fog('#1d2330', 18, 40);
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.05, 100);
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+});
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x334455, 1.4));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(-4, 10, 5); scene.add(sun);
+
+// 바닥 + 코트 (라인은 캔버스 텍스처로)
+{
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 40), new THREE.MeshStandardMaterial({ color: '#26303f' }));
+  floor.rotation.x = -Math.PI / 2; floor.position.set(COURT / 2, -0.01, 0); scene.add(floor);
+
+  const PX = 100, cv = document.createElement('canvas');
+  cv.width = COURT * PX; cv.height = HALF_W * 2 * PX;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#2d7a55'; c.fillRect(0, 0, cv.width, cv.height);
+  c.strokeStyle = '#fff'; c.lineWidth = 5;
+  const L = (x1, z1, x2, z2) => { c.beginPath(); c.moveTo(x1 * PX, (z1 + HALF_W) * PX); c.lineTo(x2 * PX, (z2 + HALF_W) * PX); c.stroke(); };
+  c.strokeRect(2.5, 2.5, cv.width - 5, cv.height - 5);                     // 복식 바깥선
+  L(0, -2.59, COURT, -2.59); L(0, 2.59, COURT, 2.59);                       // 단식 옆줄
+  for (const x of [NET_X - 1.98, NET_X + 1.98, 0.76, COURT - 0.76]) L(x, -HALF_W, x, HALF_W); // 숏/롱 서비스 라인
+  L(0, 0, NET_X - 1.98, 0); L(NET_X + 1.98, 0, COURT, 0);                    // 센터 라인
+  const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 8; tex.colorSpace = THREE.SRGBColorSpace;
+  const court = new THREE.Mesh(new THREE.PlaneGeometry(COURT, HALF_W * 2), new THREE.MeshStandardMaterial({ map: tex }));
+  // PlaneGeometry의 u(가로)=x, v(세로)=z가 되도록: 바닥에 눕히면 텍스처 위쪽(v=1)이 -z 쪽
+  court.rotation.x = -Math.PI / 2; court.position.set(COURT / 2, 0, 0); scene.add(court);
+
+  // 네트
+  const netMesh = new THREE.Mesh(new THREE.PlaneGeometry(HALF_W * 2 + 0.2, 0.76),
+    new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.28, side: THREE.DoubleSide }));
+  netMesh.rotation.y = Math.PI / 2; netMesh.position.set(NET_X, NET_H - 0.38, 0); scene.add(netMesh);
+  const tape = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, HALF_W * 2 + 0.2), new THREE.MeshStandardMaterial({ color: '#ffffff' }));
+  tape.position.set(NET_X, NET_H, 0); scene.add(tape);
+  for (const z of [-HALF_W - 0.1, HALF_W + 0.1]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, NET_H), new THREE.MeshStandardMaterial({ color: '#cfd6df' }));
+    post.position.set(NET_X, NET_H / 2, z); scene.add(post);
+  }
+}
+
+// 캐릭터: 오른쪽(+z)을 오른손으로 하는 +x 방향 기준으로 만들고, AI는 180° 돌림
+function makePlayer(color, opacity) {
+  const mat = new THREE.MeshStandardMaterial({ color, transparent: opacity < 1, opacity });
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.75, 6, 12), mat); body.position.y = 0.95; g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), mat); head.position.y = 1.62; g.add(head);
+  for (const z of [-0.12, 0.12]) { const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.5, 4, 8), mat); leg.position.set(0, 0.32, z); g.add(leg); }
+  const pivot = new THREE.Group(); pivot.position.set(0, 1.38, 0.28); pivot.rotation.order = 'YZX'; g.add(pivot);
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.55), mat); arm.rotation.z = -Math.PI / 2; arm.position.x = 0.275; pivot.add(arm);
+  const rmat = new THREE.MeshStandardMaterial({ color: '#cfd6df' });
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.4), rmat); handle.rotation.z = -Math.PI / 2; handle.position.x = 0.75; pivot.add(handle);
+  const headMat = new THREE.MeshStandardMaterial({ color: '#e9ecef', emissive: '#000000' });
+  const rhead = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.012, 8, 24), headMat);
+  // 라켓 면이 휘두르는 방향을 보도록(면이 xz 평면), 라켓 방향(x)으로 길쭉하게
+  rhead.rotation.x = Math.PI / 2; rhead.scale.set(1.35, 1, 1); rhead.position.x = 1.08;
+  pivot.add(rhead);
+  scene.add(g);
+  return { g, pivot, headMat };
+}
+const meMesh = makePlayer('#e9ecef', 0.45);   // 카메라가 뒤에 있어서 반투명
+const aiMesh = makePlayer('#ff8f8f', 1); aiMesh.g.rotation.y = Math.PI;
+
+function poseSwing(P, o) {
+  const e = 1 - Math.pow(1 - o.swingT, 3);
+  const [a0, a1] = o.swingDir === 'up' ? [-70, 75] : [115, -15];
+  const deg = o.swingT >= 1 ? 60 : a0 + (a1 - a0) * e;
+  P.pivot.rotation.z = deg * Math.PI / 180;
+  const yaw = o.swingT >= 1 ? 0 : ({ left: 0.6, center: 0, right: -0.6 }[o.swingH] || 0) * e;
+  P.pivot.rotation.y = yaw;
+  P.headMat.emissive.set(o.swingT < 1 ? '#2f8f4f' : '#000000');
+}
+
+// 셔틀콕: 코르크(+z 앞) + 깃털 원뿔, 진행 방향을 바라보게
+const shMesh = new THREE.Group();
+{
+  const cork = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), new THREE.MeshStandardMaterial({ color: '#ffb703' }));
+  shMesh.add(cork);
+  const coneGeo = new THREE.ConeGeometry(0.09, 0.13, 16, 1, true); coneGeo.rotateX(Math.PI / 2);
+  const cone = new THREE.Mesh(coneGeo, new THREE.MeshStandardMaterial({ color: '#ffffff', side: THREE.DoubleSide }));
+  cone.position.z = -0.07; shMesh.add(cone);
+  scene.add(shMesh);
+}
+const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.12, 20), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.5 }));
+shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
+const TRAIL_N = 40;
+const trailGeo = new THREE.BufferGeometry();
+const trailPos = new THREE.BufferAttribute(new Float32Array(TRAIL_N * 3), 3);
+trailPos.setUsage(THREE.DynamicDrawUsage);
+trailGeo.setAttribute('position', trailPos);
+const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.35 }));
+trail.frustumCulled = false; scene.add(trail);
+const ringMat = new THREE.MeshBasicMaterial({ color: '#7dff9a', transparent: true, opacity: 0.85, side: THREE.DoubleSide });
+const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 40), ringMat); scene.add(ring);
+
+const camPos = new THREE.Vector3(-2.6, 3.3, 0.55), camLook = new THREE.Vector3(9.5, 0.6, 0.3);
+const tmpV = new THREE.Vector3();
+
+function render(dt) {
+  meMesh.g.position.set(me.x, 0, me.z); poseSwing(meMesh, me);
+  aiMesh.g.position.set(ai.x, 0, ai.z); poseSwing(aiMesh, ai);
+
+  shMesh.position.set(sh.x, Math.max(sh.y, 0.03), sh.z);
+  if (sh.vx || sh.vy || sh.vz) shMesh.lookAt(tmpV.set(sh.x + sh.vx, sh.y + sh.vy, sh.z + sh.vz));
+  else shMesh.lookAt(tmpV.set(sh.x, sh.y + 1, sh.z));
+  shadow.position.set(sh.x, 0.01, sh.z);
+  const sc = clamp(1 - sh.y * 0.08, 0.5, 1); shadow.scale.set(sc, sc, 1);
+  sh.trail.forEach((v, i) => trailPos.setXYZ(i, v.x, v.y, v.z));
+  trailPos.needsUpdate = true; trailGeo.setDrawRange(0, sh.trail.length);
+  trail.visible = sh.trail.length > 1;
+
+  ring.visible = false;
+  if (sh.state === 'toMe' && sh.idealT !== null) {
+    const left = sh.idealT - gameT;
+    if (left < 0.6 && left > -LATE_WIN) {
+      ring.visible = true;
+      ring.position.copy(shMesh.position); ring.quaternion.copy(camera.quaternion);
+      const r = 0.15 + Math.max(0, left) * 1.0; ring.scale.set(r, r, r);
+      ringMat.color.set(left <= EARLY_WIN ? '#7dff9a' : '#ffffff'); ringMat.opacity = left <= EARLY_WIN ? 0.9 : 0.4;
+    }
+  }
+
+  // 카메라: 내 캐릭터 뒤 위쪽에서 네트 너머를 봄 (부드럽게 따라감)
+  const k = 1 - Math.exp(-dt * 4);
+  // 캐릭터를 화면 왼쪽 아래로 비켜서, 라켓 쪽(오른쪽) 타점과 상대 코트가 잘 보이게
+  camPos.lerp(tmpV.set(me.x - 4.6, 3.3, me.z * 0.7 + 0.55), k);
+  camLook.lerp(tmpV.set(me.x + 7.5, 0.6, me.z * 0.3 + 0.3), k);
+  camera.position.copy(camPos); camera.lookAt(camLook);
+  renderer.render(scene, camera);
+}
+
+// ---------- 연결 (PeerJS / WebRTC DataChannel) ----------
+const pairEl = document.getElementById('pair');
+const pairStatus = document.getElementById('pairStatus');
+const hud = document.getElementById('hud');
+let conn = null;
+const net = { rtts: [], offset: null, bestRtt: Infinity, swingDelays: [], hz: null, ice: '-' };
+
+function randId() { return 'pb-' + Math.random().toString(36).slice(2, 8); }
+let hostId = sessionStorage.getItem('pbHostId') || randId();
+let peer;
+
+function startPeer() {
+  peer = new Peer(hostId, { debug: 1 });
+  peer.on('open', id => {
+    sessionStorage.setItem('pbHostId', id);
+    const url = new URL('phone.html', location.href); url.hash = id;
+    const qr = qrcode(0, 'M'); qr.addData(url.toString()); qr.make();
+    document.getElementById('qr').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+    document.getElementById('pairUrl').textContent = url.toString();
+    pairStatus.textContent = '폰 연결 기다리는 중…';
+  });
+  peer.on('connection', c => {
+    if (conn) try { conn.close(); } catch (e) {}
+    conn = c;
+    c.on('open', () => {
+      pairEl.classList.add('hidden');
+      net.rtts = []; net.offset = null; net.bestRtt = Infinity;
+      setTimeout(readIceType, 1500);
+    });
+    c.on('data', onData);
+    c.on('close', () => { if (conn === c) { conn = null; pairEl.classList.remove('hidden'); pairStatus.textContent = '연결 끊김 — 폰에서 다시 접속하세요'; } });
+    c.on('error', e => console.warn('conn error', e));
+  });
+  peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
+  peer.on('error', err => {
+    console.warn('peer error', err.type, err);
+    if (err.type === 'unavailable-id') { hostId = randId(); peer.destroy(); startPeer(); }
+    else pairStatus.textContent = '연결 오류: ' + err.type;
+  });
+}
+startPeer();
+
+async function readIceType() {
+  try {
+    const pc = conn && conn.peerConnection; if (!pc) return;
+    const st = await pc.getStats();
+    let pair = null;
+    st.forEach(r => { if (r.type === 'candidate-pair' && r.state === 'succeeded' && (r.nominated || r.selected)) pair = r; });
+    if (!pair) return;
+    const loc = st.get(pair.localCandidateId), rem = st.get(pair.remoteCandidateId);
+    net.ice = `${loc ? loc.candidateType : '?'}↔${rem ? rem.candidateType : '?'}`;
+  } catch (e) {}
+}
+
+function send(o) { if (conn && conn.open) conn.send(o); }
+setInterval(() => send({ t: 'ping', a: Date.now() }), 500);
+
+function onData(m) {
+  const now = Date.now();
+  if (m.t === 'pong') {
+    const rtt = now - m.a;
+    net.rtts.push(rtt); if (net.rtts.length > 40) net.rtts.shift();
+    if (rtt <= net.bestRtt || net.offset === null || net.rtts.length % 40 === 0) { net.bestRtt = rtt; net.offset = m.b - (m.a + rtt / 2); }
+    if (m.hz) net.hz = m.hz;
+  } else if (m.t === 'swing') {
+    const h = LAT[m.h] !== undefined ? m.h : 'center';
+    const result = onSwing(m.s, m.d, h);
+    let delay = null;
+    if (net.offset !== null) { delay = now - (m.ts - net.offset); net.swingDelays.push(delay); if (net.swingDelays.length > 20) net.swingDelays.shift(); }
+    lastSwing = { s: m.s, d: m.d, h, peak: m.peak, vz: m.vz, yaw: m.yaw, detect: m.detect, delay, result };
+    send({ t: 'result', r: result });
+  }
+}
+
+// 키보드 테스트: ←/→ 누른 채로 ↑/↓
+const held = new Set();
+addEventListener('keyup', e => held.delete(e.key));
+addEventListener('keydown', e => {
+  held.add(e.key);
+  if (e.key === '1') kbStrength = 'weak';
+  if (e.key === '2') kbStrength = 'mid';
+  if (e.key === '3') kbStrength = 'strong';
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    const d = e.key === 'ArrowUp' ? 'up' : 'down';
+    const h = held.has('ArrowLeft') ? 'left' : held.has('ArrowRight') ? 'right' : 'center';
+    const result = onSwing(kbStrength, d, h);
+    lastSwing = { s: kbStrength, d, h, peak: null, result, kb: true };
+  }
+  if (e.key.startsWith('Arrow')) e.preventDefault();
+  if (e.key === 'q' || e.key === 'Q') pairEl.classList.toggle('hidden');
+  if (e.key === 'd' || e.key === 'D') {
+    diffKey = DIFF_ORDER[(DIFF_ORDER.indexOf(diffKey) + 1) % DIFF_ORDER.length];
+    localStorage.setItem('pbDiff', diffKey); updateScoreEl();
+    showToast(`난이도: ${DIFF[diffKey].name}`, '#e9ecef');
+  }
+  if (e.key === 'r' || e.key === 'R') { score.me = score.ai = 0; server = 'me'; sh.state = 'dead'; sh.timer = 0.3; updateScoreEl(); }
+});
+
+const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN;
+const med = a => { if (!a.length) return NaN; const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
+function updateHud() {
+  const r = net.rtts, lines = [];
+  lines.push(`연결: ${conn && conn.open ? '폰 연결됨 (' + net.ice + ')' : '없음'}`);
+  if (r.length) {
+    lines.push(`왕복(RTT): 최근 ${r[r.length - 1]}ms · 중앙 ${med(r)}ms · 최대 ${Math.max(...r)}ms`);
+    lines.push(`편도 추정: ~${Math.round(med(r) / 2)}ms`);
+  }
+  if (net.swingDelays.length) {
+    const d = net.swingDelays;
+    lines.push(`센서→화면: 최근 ${Math.round(d[d.length - 1])}ms · 평균 ${Math.round(avg(d))}ms (n=${d.length})`);
+  }
+  if (net.hz) lines.push(`폰 센서 주기: ${net.hz}Hz`);
+  if (lastSwing) {
+    const L = lastSwing;
+    lines.push(`마지막 스윙: ${LABEL_S[L.s]} / ${LABEL_D[L.d]} / ${LABEL_H[L.h]}${L.kb ? ' (키보드)' : ''}`);
+    if (L.peak != null) lines.push(`  세기값 ${L.peak.toFixed(1)} · 수직속도 ${(L.vz || 0).toFixed(2)}m/s · 회전 ${(L.yaw || 0).toFixed(0)}° · 폰 감지 ${L.detect}ms`);
+  }
+  lines.push(`키보드 세기: ${LABEL_S[kbStrength]}`);
+  hud.textContent = lines.join('\n');
+}
+setInterval(updateHud, 100);
+
+window.__pb = { net, sh, me, ai, score, onSwing, dbg: { renderer, camera, scene }, get gameT() { return gameT; }, get conn() { return conn; } };
+
+let last = performance.now();
+function frame(t) {
+  const dt = clamp((t - last) / 1000, 0, 0.05); last = t;   // 첫 프레임엔 음수가 나올 수 있음
+  update(dt); render(dt);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
