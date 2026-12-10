@@ -14,8 +14,15 @@ const LAT = { left: -2.2, center: 0, right: 2.2 };   // 내 타구 좌우 목표
 const EARLY_WIN = 0.20, LATE_WIN = 0.16;
 const ME_HOME = window.PB_COLLECT ? { x: 2.0, z: 0 } : { x: 3.0, z: 0 }, AI_HOME = window.PB_COLLECT ? { x: 11.4, z: 0 } : { x: 10.4, z: 0 };
 // 셔틀 속도 배율: 실제 경기 영상에서 클리어 ≈1.4초, 스매시 ≈0.45초 → 물리 시간을 이만큼 빠르게 (V 키, 수집 모드는 1)
-const SPEEDS = [1.0, 1.3, 1.6];
-let SPD = window.PB_COLLECT ? 1 : (SPEEDS.includes(+localStorage.getItem('pbSpd')) ? +localStorage.getItem('pbSpd') : 1.6);
+// 화면 왼쪽 아래 슬라이더 또는 [ ] 키로 0.6~1.8배 (실제 프로 경기 ≈1.6)
+const SPD_MIN = 0.6, SPD_MAX = 1.8;
+const savedSpd = parseFloat(localStorage.getItem('pbSpd2'));
+let SPD = window.PB_COLLECT ? 1 : (savedSpd >= SPD_MIN && savedSpd <= SPD_MAX ? savedSpd : 1.1);
+function setSpeed(v) {
+  SPD = Math.round(clamp(v, SPD_MIN, SPD_MAX) * 10) / 10; localStorage.setItem('pbSpd2', SPD);
+  const sl = document.getElementById('spd'), lb = document.getElementById('spdVal');
+  if (sl) sl.value = SPD; if (lb) lb.textContent = `×${SPD.toFixed(1)}`;
+}
 const moveK = () => 0.5 + 0.5 * SPD;   // 공이 빨라진 만큼 선수도 빠르게
 const LABEL_S = { weak: '약', mid: '중', strong: '강' };
 const LABEL_D = { up: '올려치기↑', down: '내려치기↓' };
@@ -754,9 +761,9 @@ addEventListener('keydown', e => {
     localStorage.setItem('pbDiff', diffKey); updateScoreEl();
     showToast(`난이도: ${DIFF[diffKey].name}`, '#e9ecef');
   }
-  if (!COLLECT && (e.key === 'v' || e.key === 'V')) {
-    SPD = SPEEDS[(SPEEDS.indexOf(SPD) + 1) % SPEEDS.length]; localStorage.setItem('pbSpd', SPD);
-    showToast(`공 속도 ×${SPD}${SPD === 1.6 ? ' (실제 경기와 비슷)' : ''}`, '#e9ecef');
+  if (!COLLECT && (e.key === '[' || e.key === ']')) {
+    setSpeed(SPD + (e.key === ']' ? 0.1 : -0.1));
+    showToast(`공 속도 ×${SPD.toFixed(1)}${SPD >= 1.6 ? ' (실제 프로 경기 수준)' : ''}`, '#e9ecef');
   }
   if (e.key === 'r' || e.key === 'R') { score.me = score.ai = 0; server = 'me'; sh.state = 'dead'; sh.timer = 0.3; updateScoreEl(); }
 });
@@ -766,7 +773,7 @@ const med = a => { if (!a.length) return NaN; const s = [...a].sort((x, y) => x 
 function updateHud() {
   const r = net.rtts, lines = [];
   lines.push(`연결: ${conn && conn.open ? '폰 연결됨 (' + net.ice + ')' : '없음'}`);
-  lines.push(`화면 ${fps}fps · 공 속도 ×${SPD}${COLLECT ? '' : ' (V)'}`);
+  lines.push(`화면 ${fps}fps · 공 속도 ×${SPD.toFixed(1)}`);
   if (r.length) {
     lines.push(`왕복(RTT): 최근 ${r[r.length - 1]}ms · 중앙 ${med(r)}ms · 최대 ${Math.max(...r)}ms`);
     lines.push(`편도 추정: ~${Math.round(med(r) / 2)}ms`);
@@ -840,7 +847,16 @@ function saveRecording() {
 window.__pb = { startDive, net, sh, me, ai, score, onSwing, rec, TECH, predictLand, solveShot, get prompt() { return prompt; }, saveRecording, dbg: { renderer, camera, scene }, get gameT() { return gameT; }, get conn() { return conn; } };
 
 let last = performance.now(), fps = 0, fpsAcc = 0, fpsN = 0;
+// ?record: 영상 녹화용 — 실시간 대신 __pb.tick(dt)로 정해진 간격만큼씩 진행
+const RECORD = new URLSearchParams(location.search).has('record');
+{
+  const sl = document.getElementById('spd');
+  if (sl) { sl.min = SPD_MIN; sl.max = SPD_MAX; sl.step = 0.1; sl.addEventListener('input', () => setSpeed(+sl.value)); sl.addEventListener('keydown', e => e.stopPropagation()); }
+  setSpeed(SPD);
+}
+window.__pb.tick = (dt, n = 1) => { for (let i = 0; i < n; i++) update(dt); render(dt * n); };
 function frame(t) {
+  if (RECORD) return;
   const dt = clamp((t - last) / 1000, 0, 0.1); last = t; fpsAcc += dt; fpsN++; if (fpsAcc > 1) { fps = Math.round(fpsN / fpsAcc); fpsAcc = fpsN = 0; }   // 첫 프레임엔 음수가 나올 수 있음
   update(dt); render(dt);
   requestAnimationFrame(frame);

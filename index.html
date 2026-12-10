@@ -25,6 +25,8 @@
   #score .p { width: 34px; text-align: center; padding: 6px 0; background: #e85d04; color: #fff; }
   #diff { position: fixed; top: 92px; left: 14px; font-size: 12px; color: #c3cad5; text-shadow: 0 1px 3px #000; pointer-events: none; }
   #toast { position: fixed; top: 28%; left: 0; right: 0; text-align: center; font-size: 34px; font-weight: 700; text-shadow: 0 2px 8px #000; pointer-events: none; transition: opacity .2s; }
+  #spdBox { position: fixed; left: 10px; bottom: 30px; font-size: 13px; color: #e9ecef; background: rgba(0,0,0,.45); padding: 4px 10px; border-radius: 6px; z-index: 4; }
+  #spdBox input { vertical-align: middle; width: 160px; }
   #help { position: fixed; left: 10px; bottom: 8px; font-size: 12px; color: #c3cad5; text-shadow: 0 1px 3px #000; }
   #help a { color: #9ad; }
 </style>
@@ -47,7 +49,8 @@
   </div>
 </div>
 <div id="hud"></div>
-<div id="help">폰 없이: ↑ 올려치기 / ↓ 내려치기 (←·→ 누른 채로 치면 좌우, 1·2·3 세기) · D 난이도 · R 점수 초기화 · C 카메라(<span id="camMode"></span>) · Q QR · <a href="2d.html">2D 버전</a> · <a href="pingpong.html">탁구</a> · <a href="collect.html">실전 데이터 수집</a></div>
+<div id="spdBox">공 속도 <input id="spd" type="range" min="0.6" max="1.8" step="0.1" value="1.1"> <b id="spdVal">×1.1</b> <span style="color:#9aa">([ ] 키 · 실제 프로 ≈1.6)</span></div>
+<div id="help">폰 없이: ↑ 올려치기 / ↓ 내려치기 (←·→ 누른 채로 치면 좌우, 1·2·3 세기) · D 난이도 · R 점수 초기화 · C 카메라(<span id="camMode"></span>) · [ ] 공 속도 · Q QR · <a href="2d.html">2D 버전</a> · <a href="pingpong.html">탁구</a> · <a href="collect.html">실전 데이터 수집</a></div>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="js/swing-v2.js"></script>
