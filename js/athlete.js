@@ -24,6 +24,7 @@ const HIP_TWIST = 0.8;   // 골반 회전 / 어깨 회전 (영상 오버헤드: 
 const ARM_MAX = 0.545;   // 어깨→손목 최대 거리 = 팔꿈치 약 153° (영상 타격 순간 팔꿈치 139~154°, 이전 게임 170°로 곧게 폄)
 const ARM_MIN = 0.15;    // 어깨→손목 최소 거리 = 팔꿈치 최대 굽힘 약 150° (사람 한계 145~150°)
 const OVER_RISE = 0.08, OVER_SIDE_LEAN = 0.32;
+const DIVE_REACH = 0.7;   // 다이빙으로 받아 낼 때 몸통을 셔틀 쪽으로 더 내미는 최대(m)
 const BH_HOP = [0, 0.22, 0.8, 0.5];   // 머리 위 백핸드: [뛰기 시작 여유(m), 최대 뜀(m), 뜀/모자란 거리, 골반 옮김 최대(m)]
 const REACH_LEN = 1.0, REACH_SHIFT = 0.3, REACH_TILT = 0.4;   // 어깨→라켓 헤드 닿는 거리, 먼 타점으로 골반 옮김·상체 기울임 최대   // 오버헤드 타격 때 골반 올림(m), 라켓 반대쪽 옆 기울임(≈18°)
 
@@ -1028,6 +1029,14 @@ export function makeAthlete(scene, o = {}) {
         if (inp.swing && inp.swing.hit && Math.abs(inp.swing.u) < 0.18) {
           reachW = 1 - sstep(Math.abs(inp.swing.u) / 0.18); reachHit.copy(inp.swing.hit);
           handT[1].lerp(reachHit, reachW); D.lerp(tmp.copy(reachHit).sub(P).normalize(), reachW).normalize();
+          // 어깨에서 셔틀이 팔+라켓보다 멀면 몸통을 셔틀 쪽으로 더 내밂(최대 DIVE_REACH). 이전: 몸이 거의 바닥에 엎어진 채
+          //   1.0~1.4m 높이 셔틀을 쳐 라켓 헤드가 0.6~1.5m 떨어졌음
+          tmp.copy(P).addScaledVector(U, 0.46).addScaledVector(Rt, 0.19).sub(reachHit).negate();
+          const dl = tmp.length(), short = dl - (ARM_MAX + HEAD_OFF - 0.05);
+          if (short > 0 && dl > 1e-3) {
+            const sh0 = tmp.multiplyScalar(Math.min(DIVE_REACH, short) * reachW / dl);
+            P.add(sh0); handT[0].add(sh0);
+          }
         }
         useLegPole = true; placeBody(handT[1], handT[0], D); useLegPole = false; reachW = 0;
         return;
