@@ -1,7 +1,7 @@
 // 노트북 쪽 3D 게임 화면 + PeerJS 호스트
 // 좌표(미터): x = 내 코트 끝(0) → AI 코트 끝(13.4), y = 위, z = 옆 (+z가 화면 오른쪽, 내 캐릭터의 오른손 쪽)
 import * as THREE from 'three';
-import { makeAthlete } from './athlete.js?v=20261210s';
+import { makeAthlete } from './athlete.js?v=20261210t';
 import { buildArena } from './arena.js?v=20261210r';
 import { loadPeople } from './assets/people.js?v=20261210m';
 import { loadVenue } from './assets/venue.js?v=20261210j';
@@ -143,9 +143,11 @@ function feedShot(from) {
 const MOVE = {
   easy:   { vF: 4.0, vB: 4.2, vS: 2.9, acc: 7.0, dec: 8.0, vMin: 2.3, vRec: 2.6, react: 0.12, split: 1.3, reach: [1.5, 1.3, 1.0], lunge: 1.2, diveSave: 0.8, carry: 0.15 },
   normal: { vF: 4.3, vB: 4.5, vS: 3.0, acc: 7.5, dec: 8.5, vMin: 2.5, vRec: 2.8, react: 0.09, split: 1.3, reach: [1.55, 1.35, 1.05], lunge: 1.25, diveSave: 0.7, carry: 0.15 },
-  hard:   { vF: 4.6, vB: 4.8, vS: 3.2, acc: 8.5, dec: 9.5, vMin: 2.7, vRec: 3.0, react: 0.05, split: 1.3, reach: [1.6, 1.4, 1.1], lunge: 1.3, diveSave: 0.7, carry: 0.15 },
+  // 어려움: 영상 이동 최고 속도 중앙 2.6·상위10% 4.1m/s, 가속 상위5% 6.9m/s²(10fps 평활값) — 이전 값(앞 4.6·가속 8.5)은 같은 방법으로 재면 2.2·3.2m/s, 5.8m/s²
+  hard:   { vF: 5.8, vB: 5.6, vS: 4.0, acc: 12, dec: 13, vMin: 3.0, vRec: 3.0, react: 0.05, split: 1.3, reach: [1.6, 1.4, 1.1], lunge: 1.3, diveSave: 0.7, carry: 0.15, yHi: 2.85 },
+  me:     { vF: 4.6, vB: 4.8, vS: 3.2, acc: 8.5, dec: 9.5, vMin: 2.7, vRec: 3.0, react: 0.05, split: 1.3, reach: [1.6, 1.4, 1.1], lunge: 1.3, diveSave: 0.7, carry: 0.15 },
 };
-const MOVE_ME = MOVE.hard;   // 내 캐릭터(자동 이동)도 프로처럼
+const MOVE_ME = MOVE.me;   // 내 캐릭터(자동 이동): 프로처럼 움직이되, 더 일찍 끊어 쳐서 스윙할 시간이 줄지 않게 예전 어려움 값 그대로
 const DIFF = {
   // win: 타이밍 판정 창 배율(쉬울수록 넓게), miss: AI가 닿는 공도 놓칠 확률, spread: AI 타구 좌우 폭(쉬울수록 가운데로)
   easy:   { name: '쉬움',   miss: 0.15, aimErr: 0,    mv: MOVE.easy,   win: 1.7,  spread: 0.55 },
@@ -262,8 +264,11 @@ function travelTime(P, f, who, dx, dz) {
 function planMove(b0, side, who, P, band = null, backhand = false) {
   const b = copy(b0), f = side === 'me' ? 1 : -1;
   const offX = -0.6 * f, offZ = -0.45 * f * (backhand ? -0.9 : 1);
-  const yLo = band ? band[0] : 0.3, yHi = band ? band[1] : 2.5;
+  // yHi: 점프해서 치는 높이까지(어려움 AI 2.85m — 영상 점프 스매시 타점, 리프트를 0.65초 만에 받아침. 이전 2.5m면 1.2초)
+  const yLo = band ? band[0] : 0.3, yHi = band ? band[1] : (P.yHi || 2.5);
   const [lo, hi] = side === 'me' ? [-1.3, 5.9] : [7.5, 14.7];
+  // 스매시(빠르게 내리꽂히는 공)는 앞으로 마중 나가지 않고 제자리에서 받음 (영상: 수비 위치 네트에서 3.4~4.6m, 이전 게임 2.5~3.5m)
+  const smash = Math.hypot(b0.vx, b0.vy, b0.vz) > 45 && b0.vy < 0;
   let t = 0, lastPt = null, dive = null, best = null, tFirst = null;
   for (let i = 0; i < 2400; i++) {
     const px = b.x; step(b, 1 / 240); t += 1 / 240;
@@ -272,6 +277,7 @@ function planMove(b0, side, who, P, band = null, backhand = false) {
     if (best && t > tFirst + 0.15) break;   // 가장 이른 점에서 0.15초 안이면 덜 뻗고 치는 점을 고름
     const mine = side === 'me' ? b.x <= 6.3 : b.x >= 7.1;
     if (!mine || b.y > yHi || b.y < yLo || Math.abs(b.z) > HALF_W + 1.0) continue;
+    if (smash && (b.x - who.x) * f > 0.7) continue;
     const pt = { t, x: b.x, y: b.y, z: b.z };
     const tAv = Math.max(0, t - P.react), R = P.reach[b.y < 1.1 ? 0 : b.y < 1.9 ? 1 : 2];
     const lowNet = b.y < 1.1 && Math.abs(b.x - NET_X) < 1.6;
@@ -381,7 +387,14 @@ function homeFor(who) {
   if (COLLECT) return who === 'me' ? { ...ME_HOME } : { ...AI_HOME };
   const H = who === 'me' ? ME_HOME : AI_HOME, opp = who === 'me' ? ai : me, sgn = who === 'me' ? 1 : -1;
   const oppD = who === 'me' ? COURT - opp.x : opp.x;   // 상대가 자기 베이스라인에서 얼마나 앞에 있나
-  const dd = oppD < 1.8 ? -0.25 : oppD > 4.0 ? 0.15 : 0;
+  let dd = oppD < 1.8 ? -0.25 : oppD > 4.0 ? 0.15 : 0;
+  // 방금 납작하고 빠른 공(드라이브·푸시)을 쳤으면 물러나지 않고 앞에서 다음 공을 노림 (영상: 그런 공 뒤 상대가 칠 때 위치 3.4m, 다른 공 뒤 2.7m)
+  //   네트 앞에 짧게 떨어뜨린 공(헤어핀·드롭·블록) 뒤에도 네트 쪽에 남아 다음 네트 싸움을 준비 (영상: 네트샷 → 받아치기 0.3초, 물러날 틈이 없음)
+  if (sh.lastHitter === who) {
+    const hv = Math.hypot(sh.vx, sh.vz);
+    if (hv > 22 && Math.abs(sh.vy) < 0.3 * hv) dd += 0.5;
+    else if (hv < 22) { const L = predictLand(sh); if (!L.net && Math.abs(L.x - NET_X) < 2.3) dd += 0.3; }
+  }
   return { x: H.x + sgn * dd, z: clamp(opp.z * 0.25, -0.6, 0.6) };
 }
 
@@ -416,7 +429,7 @@ function planAI(elapsed = 0) {
   ai.willHit = COLLECT || (p.reachable && Math.random() >= d.miss);
   if (ai.willHit && !COLLECT) { me.splitFrom = ai.hitAt - 0.25; me.splitTo = ai.hitAt; }
   ai.hitPt = { x: p.x, y: p.y, z: p.z };
-  ai.jumpy = !COLLECT && diffKey !== 'easy' && p.y > 2.1 && Math.random() < (diffKey === 'hard' ? 0.6 : 0.3);   // 점프 스매시 — 영상: 오버헤드 57개 중 36개가 뒤코트 포함 점프 (이전: 미드 코트에서만)
+  ai.jumpy = !COLLECT && (p.y > 2.55 || (diffKey !== 'easy' && p.y > 2.1 && Math.random() < (diffKey === 'hard' ? 0.6 : 0.3)));   // 점프 스매시 — 영상: 오버헤드 57개 중 36개가 뒤코트 포함 점프 (이전: 미드 코트에서만)
   if (!ai.willHit) planDive(land);
 }
 // 못 받는 공: 떨어지기 직전에 몸을 던짐 (너무 멀면 포기)
@@ -465,8 +478,8 @@ function aiShot() {
     smash: () => { vel = 80; ang = -2; tx = rand(0.4, 2.0); tz = rand(-2.5, 2.5); },
     drop:  () => { ang = -6; clr = 0.1; tx = rand(4.2, 5.4); },
     clear: () => { ang = rand(16, 20); tx = rand(0.2, 1.4); },
-    net:   () => { ang = 40; clr = 0.04; tx = rand(5.6, 6.4); tz = rand(-2.2, 2.2); },
-    lift:  () => { ang = rand(34, 38); tx = rand(0.2, 1.2); },
+    net:   () => { ang = lv === 2 && sh.y > 1.2 ? 12 : lv === 2 && sh.y > 0.8 ? 28 : 40; clr = 0.04; tx = rand(5.6, 6.4); tz = rand(-2.2, 2.2); },   // 어려움: 타점이 높으면 낮고 빠르게 (영상 네트샷 → 받아치기 0.3~0.6초)
+    lift:  () => { ang = lv === 2 ? rand(27, 31) : rand(34, 38); tx = rand(0.2, 1.2); },   // 어려움: 영상 리프트는 0.8~1.1초 만에 뒤코트 도착(꼭대기 ≈3m)
     push:  () => { vel = 30; ang = 10; clr = 0.04; tx = rand(1.2, 2.6); },
     kill:  () => { vel = 35; ang = -5; clr = 0.06; tx = rand(1.4, 2.8); },
     drive: () => { vel = 45; ang = 10; clr = 0.08; tx = rand(0.2, 1.5); },
@@ -732,7 +745,7 @@ function athleteInput(o, isMe) {
     kind = serving ? 'serve' : o.contactAt !== null && o.hitKind ? o.hitKind : hit ? strokeKind(o, hit, facing) : 'drive';
   }
   // 점프: AI 점프 스매시, 수집 모드에서 스매시 지시
-  const jumpOn = kind === 'over' && u !== null && (isMe ? COLLECT && prompt && prompt.tech === 'smash' : ai.jumpy);
+  const jumpOn = (kind === 'over' || (kind === 'back' && hit && hit.y > 2.55)) && u !== null && (isMe ? COLLECT && prompt && prompt.tech === 'smash' : ai.jumpy);
   let jump = jumpOn && u > -0.3 && u < 0.25 ? Math.sin(Math.PI * (u + 0.3) / 0.55) : 0;
   // 내 선수: 뒤코트 높은 공은 낮게 뛰어 가위차기로 침 (영상: 뒤코트 오버헤드 대부분 발이 뜸). 스윙을 기다리는 동안 공중에 멈추지 않게 실제 시각 기준
   if (isMe && !COLLECT && kind === 'over' && hit && hit.y > 2.3 && o.x < 3.4 && sh.idealT !== null && (sh.state === 'toMe' || u > 0)) {
