@@ -244,6 +244,7 @@
   $('calSkip').addEventListener('click', () => { cal = null; draw(); });
 
   det.onSwing = d => {
+    if (d.soft && cal) return;   // 보정은 제대로 휘두른 스윙만
     // 진동·소리는 노트북이 판정한 결과(기술)를 받은 뒤 hitFeedback()에서 세기별로 냄
     if (cal) {
       const step = G.steps[cal.i];
@@ -267,7 +268,7 @@
       last = d; draw(); return;
     }
     const ts = Date.now() - (performance.now() - d.peakT);   // 꼭짓점 순간의 시각(노트북 시계 비교용)
-    send({ t: 'swing', s: d.s, d: d.d, h: d.h, side: d.side, gz: d.gz, pre: d.pre, dur: d.dur, vMag: d.vMag, gyroPk: d.gyroPk, pkG: d.pkG, gpost: d.gpost, orientSrc, scrH: d.scrH, lat: d.lat, peakT: epoch(d.peakT), fireT: epoch(d.fireT), mode: det.o.mode, peak: d.peak, vz: d.vUp, yaw: d.lat == null ? 0 : d.lat, ts, detect: d.lagMs, lagMs: d.lagMs });
+    send({ t: 'swing', s: d.s, d: d.d, h: d.h, side: d.side, gz: d.gz, pre: d.pre, dur: d.dur, vMag: d.vMag, gyroPk: d.gyroPk, pkG: d.pkG, gpost: d.gpost, soft: d.soft, orientSrc, scrH: d.scrH, lat: d.lat, peakT: epoch(d.peakT), fireT: epoch(d.fireT), mode: det.o.mode, peak: d.peak, vz: d.vUp, yaw: d.lat == null ? 0 : d.lat, ts, detect: d.lagMs, lagMs: d.lagMs });
     last = d; lastResult = null; draw();
   };
 

@@ -24,6 +24,9 @@
     holdMs: { accurate: 250, fast: 150 },
     sureGz: 0.7, sureA: 60, sureBig: 160,  // 빠름 모드에서 바로 쏘는 조건
     cooldownMs: 450,
+    // 반동 없이 스윽 미는 스윙(드롭·헤어핀·푸시·숏 서브): 가속이 trigger보다 작아도 softTrigger를 softMinMs 넘게 이어지면 약한 스윙(soft)으로
+    //   0.25초 안에 진짜 스윙이 오면 그쪽이 이김(held). 게임은 칠 공이 판정 창 안에 있을 때만 받고 아니면 조용히 무시
+    soft: true, softTrigger: 9, softMinMs: 80, softHoldMs: 350,
     // 강한 스윙 뒤 라켓을 제자리로 돌리는 작은 동작은 무시 (실전 기록: 강한 타구 0.7~1.3초 뒤 세기 23~41)
     recoveryMs: 1400, recoveryAfter: 130, recoveryBelow: 45,
     strength: [73, 183],
@@ -76,7 +79,15 @@
     if (this.held && t >= this.holdUntil && this.st === 'idle') this._fire(this.held, t);
     if (t < this.cool) return;
 
-    if (this.st === 'idle') { if (mag > o.trigger) { this.st = 'rise'; this.pk = { t, a: mag, t0: t }; } return; }
+    if (this.st === 'idle') {
+      if (mag > o.trigger) { this.sp = null; this.st = 'rise'; this.pk = { t, a: mag, t0: t }; return; }
+      if (o.soft && mag > o.softTrigger) { if (!this.sp) this.sp = { t, a: mag, t0: t }; else if (mag > this.sp.a) { this.sp.t = t; this.sp.a = mag; } }
+      else if (this.sp) {
+        const sp = this.sp; this.sp = null;
+        if (t - sp.t0 >= o.softMinMs && !this.held) { sp.soft = true; this.held = sp; this.holdUntil = sp.t + o.softHoldMs; }   // 백스윙일 수 있어 진짜 스윙을 더 오래 기다림
+      }
+      return;
+    }
     if (mag > this.pk.a) { this.pk.t = t; this.pk.a = mag; }
     if (mag < this.pk.a * 0.75 || t - this.pk.t0 > 120) {
       this.st = 'idle';
@@ -99,9 +110,9 @@
     const o = this.o;
     if (this.lastStrongT != null && pk.t - this.lastStrongT < o.recoveryMs && pk.a < o.recoveryBelow) return;   // 제자리 동작
     if (pk.a >= o.recoveryAfter) this.lastStrongT = pk.t;
-    this.cool = now + o.cooldownMs;
+    if (!pk.soft) this.cool = now + o.cooldownMs;   // 약한 스윙 뒤에 바로 오는 진짜 스윙은 막지 않음
     const f = this.features(pk.t, now);
-    const det = Object.assign({ peakT: pk.t, fireT: now, lagMs: Math.round(now - pk.t), peak: pk.a }, f, this.classify(pk.a, f));
+    const det = Object.assign({ peakT: pk.t, fireT: now, lagMs: Math.round(now - pk.t), peak: pk.a, soft: !!pk.soft }, f, this.classify(pk.a, f));
     if (this.onSwing) this.onSwing(det);
   };
 
@@ -152,7 +163,8 @@
     return f.peak >= 232 || f.pre >= 115;
   };
   SwingV2.badmintonTech = function (f, hitY, isServe) {
-    if (isServe) return f.peak < 55 ? 'shortServe' : 'longServe';
+    if (isServe) return f.soft || f.peak < 55 ? 'shortServe' : 'longServe';
+    if (f.soft) return hitY >= 1.9 ? 'drop' : hitY >= 1.1 ? 'push' : 'hairpin';   // 반동 없이 스윽 민 스윙
     if (hitY >= 1.9) return f.peak < 117 ? 'drop' : SwingV2.isSmash(f) ? 'smash' : 'clear';
     if (hitY >= 1.1) return f.vMag >= 6.4 ? 'drive' : 'push';
     return f.peak < 115 ? 'hairpin' : 'lift';   // 12-11 실전 기록: 헤어핀 세기 27~100, 리프트 129~205 (예전 63은 실전 헤어핀 7개 중 3개만) → 세 기록 73번 중 71번

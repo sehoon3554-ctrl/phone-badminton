@@ -350,6 +350,12 @@ function togglePause(on = !paused) { paused = on; timeEl.style.display = paused 
 function keyOf(e) { return e.code && /^Key[A-Z]$/.test(e.code) ? (e.shiftKey ? e.code[3] : e.code[3].toLowerCase()) : e.key; }
 function onSwing(s, d, h = 'center', ago = 0, meta = null) {
   if (paused) return 'paused';
+  // 스윽 민 약한 스윙(soft): 칠 공이 판정 창 안이거나 내 서브일 때만 받음. 아니면 손이 흔들린 것으로 보고 조용히 무시
+  if (meta && meta.soft) {
+    const e = sh.idealT === null ? null : sh.idealT - (gameT - ago);   // +: 이름, -: 늦음
+    const inWin = (sh.state === 'toMe' || sh.state === 'landing') && e !== null && e <= EW() && e >= -LW();
+    if (!(inWin || (sh.state === 'serveMe' && sh.ready))) return 'ignored';
+  }
   if (sh.state === 'serveMe' && !sh.ready) { showToast('GET READY', '#aaa'); return 'wait'; }
   const r = swingCore(s, d, h, ago, meta);
   if (COLLECT) {
@@ -852,6 +858,7 @@ function onData(m) {
     // 되돌릴 시간: 시계 보정이 있으면 실제 측정값, 없으면 폰 대기 + 왕복/2
     const agoMs = delay !== null && delay > 0 && delay < 1500 ? delay : (m.lagMs || 0) + (net.rtts.length ? med(net.rtts) / 2 : 0);
     const result = onSwing(m.s, m.d, h, agoMs / 1000, m);
+    if (result === 'ignored') return;
     lastSwing = { s: m.s, d: m.d, h, peak: m.peak, vz: m.vz, yaw: m.yaw, detect: m.detect, delay, ago: Math.round(agoMs), result };
     send({ t: 'result', r: result, tech: result === 'hit' ? lastTech : null });   // 폰이 기술별로 진동·소리 세기를 다르게
   }
