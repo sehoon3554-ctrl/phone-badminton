@@ -348,7 +348,13 @@ let server = 'me', gameT = 0, lastSwing = null, kbStrength = 'mid', lastTech = n
 
 const toastEl = document.getElementById('toast');
 let toastT = 0;
-function showToast(text, color) { toastEl.textContent = text; toastEl.style.color = color; toastEl.style.opacity = 1; toastT = 1.4; }
+// 중계 자막처럼: 왼쪽 색 띠 + 짧은 키워드(굵게) + 작은 보조 글
+const escH = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function showToast(text, color, sub) {
+  toastEl.className = 'cap'; toastEl.style.color = ''; toastEl.style.setProperty('--acc', color || '#e9ecef');
+  toastEl.innerHTML = `<b>${escH(text)}</b>${sub ? `<span>${escH(sub)}</span>` : ''}`;
+  void toastEl.offsetWidth; toastEl.classList.add('in'); toastEl.style.opacity = 1; toastT = 1.4;
+}
 function updateScoreEl() {
   const row = (name, pts, who) => `<div class="r"><div class="n"><span class="sv${server === who ? ' on' : ''}"></span>${name}</div><div class="p">${pts}</div></div>`;
   document.getElementById('score').innerHTML = `<div class="t">PHONE BADMINTON OPEN · 단식</div>${row('나', score.me, 'me')}${row('AI', score.ai, 'ai')}`;
@@ -581,7 +587,7 @@ function togglePause(on = !paused) { paused = on; timeEl.style.display = paused 
 function keyOf(e) { return e.code && /^Key[A-Z]$/.test(e.code) ? (e.shiftKey ? e.code[3] : e.code[3].toLowerCase()) : e.key; }
 function onSwing(s, d, h = 'center', ago = 0, meta = null) {
   if (paused) return 'paused';
-  if (sh.state === 'serveMe' && !sh.ready) { showToast('제자리로 가는 중 — 둘 다 서면 서브', '#aaa'); return 'wait'; }
+  if (sh.state === 'serveMe' && !sh.ready) { showToast('GET READY', '#aaa', '제자리로 가는 중'); return 'wait'; }
   const r = swingCore(s, d, h, ago, meta);
   if (COLLECT) {
     const now = Date.now();
@@ -623,15 +629,15 @@ function swingCore(s, d, h, ago, meta = null) {
     lastTech = tech;
     return { result: 'hit', tech, from };
   }
-  if ((sh.state !== 'toMe' && sh.state !== 'landing') || sh.idealT === null) { showToast('헛스윙 (칠 공 없음)', '#aaa'); return { result: 'none' }; }
+  if ((sh.state !== 'toMe' && sh.state !== 'landing') || sh.idealT === null) { showToast('WHIFF', '#aaa', 'no shuttle'); return { result: 'none' }; }
   const swingT = gameT - ago;
   // 멈춰 있는 셔틀콕: 멈춘 뒤(또는 멈추기 직전 창 안)에 휘두르면 타이밍 상관없이 그 자리에서 침
   const frozenHit = sh.frozen && swingT >= sh.idealT - EW();
   const frozenWait = frozenHit ? Math.round((swingT - sh.frozenAt) * 1000) : null;
   const dtErr = frozenHit ? 0 : sh.idealT - swingT;
-  if (sh.frozen && !frozenHit) { showToast('셔틀이 멈춘 뒤에 치세요', '#ff9a5a'); return { result: 'early', dtErr: sh.idealT - swingT }; }
-  if (dtErr > EW() || sh.x > NET_X) { showToast('너무 이름 — 헛스윙', '#ff9a5a'); return { result: 'early', dtErr }; }
-  if (dtErr < -LW()) { showToast('너무 늦음 — 헛스윙', '#ff9a5a'); return { result: 'late', dtErr }; }
+  if (sh.frozen && !frozenHit) { showToast('WAIT', '#ff9a5a', '셔틀이 멈춘 뒤 스윙'); return { result: 'early', dtErr: sh.idealT - swingT }; }
+  if (dtErr > EW() || sh.x > NET_X) { showToast('WHIFF', '#ff9a5a', 'too early'); return { result: 'early', dtErr }; }
+  if (dtErr < -LW()) { showToast('WHIFF', '#ff9a5a', 'too late'); return { result: 'late', dtErr }; }
   // 스윙 순간의 셔틀콕 위치에서 쳐 내고, 지난 시간만큼 앞으로 돌려서 지금 위치로
   let past = sh.hist.length ? sh.hist[0] : { t: gameT, x: sh.x, y: sh.y, z: sh.z };
   for (const p of sh.hist) if (Math.abs(p.t - swingT) < Math.abs(past.t - swingT)) past = p;
@@ -662,13 +668,14 @@ function resolvePoint() {
   const h = sh.lastHitter, other = h === 'me' ? 'ai' : 'me';
   const [lo, hi] = h === 'me' ? [NET_X, COURT] : [0, NET_X];
   let winner, why;
-  if (sh.netted) { winner = other; why = '네트'; }
-  else if (sh.isServe && !inServiceCourt(sh.x, sh.z, h)) { winner = other; why = '서브 폴트(대각선 서비스 코트 밖)'; }
-  else if (sh.x >= lo && sh.x <= hi && Math.abs(sh.z) <= HALF_W) { winner = h; why = h === 'me' ? '들어감' : 'MISS'; }
-  else { winner = other; why = '아웃'; }
+  if (sh.netted) { winner = other; why = 'NET'; }
+  else if (sh.isServe && !inServiceCourt(sh.x, sh.z, h)) { winner = other; why = 'SERVICE FAULT'; }
+  else if (sh.x >= lo && sh.x <= hi && Math.abs(sh.z) <= HALF_W) { winner = h; why = h === 'me' ? 'WINNER' : 'MISS'; }
+  else { winner = other; why = 'OUT'; }
   score[winner]++; server = winner; updateScoreEl();
   if (arena) arena.cheer(winner === 'me' ? 1 : 0.5);
-  showToast(`${why} — ${winner === 'me' ? '내 점수!' : 'AI 점수'}`, winner === 'me' ? '#7dd3ff' : '#ff6b6b');
+  showToast(`POINT  ${winner === 'me' ? 'YOU' : 'AI'}`, winner === 'me' ? '#7dd3ff' : '#ff6b6b', `${why}   ${score.me} – ${score.ai}`);
+  const scEl = document.getElementById('score'); scEl.classList.remove('pulse'); void scEl.offsetWidth; scEl.classList.add('pulse');
   sh.state = 'dead'; sh.timer = 1.4;
   if (COLLECT) { rec.points.push({ at: Date.now(), winner, why, lastHitter: h, promptId: prompt ? prompt.id : null }); prompt = null; promptEl.style.opacity = 0; }
 }
@@ -731,7 +738,7 @@ function update(dt) {
     const near = o => Math.hypot(o.x - o.tx, o.z - o.tz) < 0.1 && Math.hypot(o.vx || 0, o.vz || 0) < 0.25;
     if (near(me) && near(ai)) {   // 둘 다 제자리에 섰음 → 서브 준비
       sh.ready = true; me.walkBack = ai.walkBack = false;
-      if (sh.state === 'serveMe') showToast('내 서브 — 휘두르세요', '#e9ecef'); else sh.timer = 0.9;
+      if (sh.state === 'serveMe') showToast('YOUR SERVE', '#e9ecef', 'swing'); else sh.timer = 0.9;
     }
   }
   if (sh.state === 'dead') { sh.timer -= dt; if (sh.timer <= 0) resetRally(); return; }
@@ -751,7 +758,7 @@ function update(dt) {
       const rem = sh.idealT - (gameT - dt);
       for (let t = 0; t < rem - 1e-6; t += 1 / 240) step(sh, Math.min(1 / 240, rem - t));
       sh.hist.push({ t: sh.idealT, x: sh.x, y: sh.y, z: sh.z });
-      sh.frozen = true; sh.frozenAt = sh.idealT; if (prompt) prompt.frozenAt = Date.now(); showToast('지금 치세요!', '#7dff9a');
+      sh.frozen = true; sh.frozenAt = sh.idealT; if (prompt) prompt.frozenAt = Date.now(); showToast('HIT NOW', '#7dff9a');
     }
     return;   // 스윙할 때까지 셔틀콕 정지
   }
@@ -1016,7 +1023,7 @@ function startPeer() {
       if (conn !== c) return;
       conn = null; nlog('폰 연결 닫힘');
       // 폰이 몇 초 안에 스스로 다시 붙는 경우가 많아서, 바로 QR 화면을 띄우지 않고 6초 기다림
-      showToast('폰 연결 끊김 — 다시 연결 중…', '#ff9a5a');
+      showToast('PHONE LOST', '#ff9a5a', 'reconnecting…');
       clearTimeout(overlayTimer);
       overlayTimer = setTimeout(() => { if (!conn) { pairEl.classList.remove('hidden'); pairStatus.textContent = '연결 끊김 — 폰 화면을 켜거나 QR로 다시 접속하세요'; } }, 6000);
     });
