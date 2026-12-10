@@ -357,7 +357,9 @@ function resetRally() {
   Object.assign(ai, { tx: srvX[1], tz: server === 'me' ? zR : zS, hitAt: null, contactAt: null, diveAt: null, jumpy: false, pend: null, arriveAt: null, saveDive: false });
   Object.assign(sh, { trail: [], hist: [], netted: false, vx: 0, vy: 0, vz: 0, idealT: null, frozen: false });
   if (COLLECT) { prompt = choosePrompt(server === 'me' ? 'serve' : 'rally'); if (server === 'me') showPrompt(); }
-  if (server === 'me') { sh.state = 'serveMe'; showToast('내 서브 — 휘두르세요', '#e9ecef'); }
+  // 점수가 난 뒤: 두 선수가 서브 자리로 걸어 들어가고, 둘 다 서야 서브 시작 (수집 모드는 바로)
+  sh.ready = COLLECT; me.walkBack = ai.walkBack = !COLLECT;
+  if (server === 'me') { sh.state = 'serveMe'; if (COLLECT) showToast('내 서브 — 휘두르세요', '#e9ecef'); }
   else { sh.state = 'serveAI'; sh.timer = Math.max(COLLECT ? 1.6 : 1.0, (COLLECT ? Math.hypot(ai.x - ai.tx, ai.z - ai.tz) / (aiDiff().move * moveK()) : travelTime(aiDiff().mv, -1, ai, ai.tx - ai.x, ai.tz - ai.z) * aiDiff().mv.vF / aiDiff().mv.vRec) + 0.4 + (ai.dive ? 1.5 : 0)); }
 }
 
@@ -562,6 +564,7 @@ document.body.append(timeEl);
 function togglePause(on = !paused) { paused = on; timeEl.style.display = paused ? 'flex' : 'none'; if (!paused) last = performance.now(); }
 function onSwing(s, d, h = 'center', ago = 0, meta = null) {
   if (paused) return 'paused';
+  if (sh.state === 'serveMe' && !sh.ready) { showToast('제자리로 가는 중 — 둘 다 서면 서브', '#aaa'); return 'wait'; }
   const r = swingCore(s, d, h, ago, meta);
   if (COLLECT) {
     const now = Date.now();
@@ -665,6 +668,7 @@ function moveModel(o, P, dt) {
     let cap = vmaxDir(P, f, ux, uz);
     const T = o.arriveAt != null ? o.arriveAt - gameT : null;
     if (T === null) cap = Math.min(cap, P.vRec * moveK());
+    if (o.walkBack) cap = Math.min(cap, 1.5);   // 점수 뒤 서브 자리로: 걷는 속도 (영상: 랠리 사이 1.2~1.6m/s)
     else if (T > 0.05) {   // 이 시간 안에 멈춰 서려면 필요한 최고 속도 (가속·감속 포함) — 시간이 남아도 vMin 이상으로는 달림
       const k = 1 / (2 * P.acc * K2) + 1 / (2 * P.dec * K2), disc = T * T - 4 * k * dist;
       if (disc > 0) cap = Math.min(cap, Math.max(P.vMin * moveK(), 1.12 * (T - Math.sqrt(disc)) / (2 * k)));
@@ -701,10 +705,17 @@ function update(dt) {
     me.diveDone = true; missReach(me, sh.land.x - 0.3, sh.land.z, true);
   }
 
+  if ((sh.state === 'serveMe' || sh.state === 'serveAI') && !sh.ready) {
+    const near = o => Math.hypot(o.x - o.tx, o.z - o.tz) < 0.1 && Math.hypot(o.vx || 0, o.vz || 0) < 0.25;
+    if (near(me) && near(ai)) {   // 둘 다 제자리에 섰음 → 서브 준비
+      sh.ready = true; me.walkBack = ai.walkBack = false;
+      if (sh.state === 'serveMe') showToast('내 서브 — 휘두르세요', '#e9ecef'); else sh.timer = 0.9;
+    }
+  }
   if (sh.state === 'dead') { sh.timer -= dt; if (sh.timer <= 0) resetRally(); return; }
   if (sh.state === 'serveMe') { Object.assign(sh, servePt(me, true)); return; }
   if (sh.state === 'landing') { sh.timer -= dt; if (sh.timer <= 0) resolvePoint(); return; }
-  if (sh.state === 'serveAI') { Object.assign(sh, servePt(ai, false)); sh.timer -= dt; if (sh.timer <= 0) aiServe(); return; }
+  if (sh.state === 'serveAI') { Object.assign(sh, servePt(ai, false)); if (sh.ready) sh.timer -= dt; if (sh.timer <= 0) aiServe(); return; }
 
   if (sh.state === 'toAI' && ai.hitAt !== null && gameT >= ai.hitAt) {
     ai.hitAt = null;
@@ -781,9 +792,9 @@ function athleteInput(o, isMe) {
   let u = null, hit = o.hitPt, kind = 'drive';
   if (o.contactAt !== null && gameT - o.contactAt < 0.6) u = gameT - o.contactAt;
   else if (isMe && sh.state === 'toMe' && sh.idealT !== null && o.hitPt) u = Math.min(gameT - sh.idealT, -0.12);   // 백스윙에서 기다림
-  else if (isMe && sh.state === 'serveMe') { u = -0.01; hit = { x: sh.x, y: sh.y, z: sh.z, serveR: !COLLECT && serveSign > 0 }; }   // 서브 준비: 라켓 면을 셔틀 바로 뒤에 대고 기다림(백핸드 숏 서브)
+  else if (isMe && sh.state === 'serveMe' && sh.ready) { u = -0.01; hit = { x: sh.x, y: sh.y, z: sh.z, serveR: !COLLECT && serveSign > 0 }; }   // 서브 준비: 라켓 면을 셔틀 바로 뒤에 대고 기다림(백핸드 숏 서브)
   else if (!isMe && sh.state === 'toAI' && ai.hitAt !== null && ai.willHit && o.hitPt) u = Math.min(gameT - ai.hitAt, -0.12);
-  else if (!isMe && sh.state === 'serveAI') { u = -0.01; hit = { x: sh.x, y: sh.y, z: sh.z }; }
+  else if (!isMe && sh.state === 'serveAI' && sh.ready) { u = -0.01; hit = { x: sh.x, y: sh.y, z: sh.z }; }
   if (u !== null) {
     const serving = (isMe && sh.state === 'serveMe') || (!isMe && sh.state === 'serveAI');
     kind = serving ? 'serve' : o.contactAt !== null && o.hitKind ? o.hitKind : hit ? strokeKind(o, hit, facing) : 'drive';
@@ -802,8 +813,8 @@ function athleteInput(o, isMe) {
   const sp = oppT !== null && u === null ? (gameT - oppT + 0.18) / 0.24 : -1;
   const split = sp > 0 && sp < 1 ? Math.sin(Math.PI * sp) : 0;
   // 상대가 서브하려고 기다리는 동안은 리시브 자세
-  const stance = u === null && ((isMe && sh.state === 'serveAI') || (!isMe && sh.state === 'serveMe')) ? 'receive' : u !== null && kind === 'serve' ? 'serve' : null;
-  return { x: o.x, z: o.z, tx: o.tx, tz: o.tz, facing, t: gameT, swing: u === null ? null : { u, kind, hit }, jump, dive, split, stance };
+  const stance = u === null && sh.ready && ((isMe && sh.state === 'serveAI') || (!isMe && sh.state === 'serveMe')) ? 'receive' : u !== null && kind === 'serve' ? 'serve' : null;
+  return { x: o.x, z: o.z, tx: o.tx, tz: o.tz, facing, walk: !!o.walkBack, t: gameT, swing: u === null ? null : { u, kind, hit }, jump, dive, split, stance };
 }
 
 // 셔틀콕: models.js의 실제 모양 깃털 셔틀(로컬 +z = 코르크) — 중계 화면에서 잘 보이게 1.5배
