@@ -113,7 +113,9 @@ function choosePrompt(kind) {
   const h = ['left', 'center', 'right'][Math.floor(Math.random() * 3)];
   const [a, b] = TECH[tech].zone, [l0, l1] = LANES[h];
   const narrow = tech === 'hairpin' || tech === 'shortServe' ? 0.8 : 1;
-  return { id: rec.prompts.length + 1, tech, side, h, target: { x: rand(a, b), z: rand(l0, l1) * narrow }, createdAt: Date.now(), shownAt: null, idealAt: null, hit: null };
+  // 서브는 규칙대로 대각선 서비스 코트 안을 노림 (serveSign: 서버 쪽 z 부호 → 리시버 코트는 반대)
+  const tz = kind === 'serve' ? -serveSign * clamp(1.3 + (h === 'left' ? -0.6 : h === 'right' ? 0.6 : 0) * -serveSign, 0.5, 2.3) : rand(l0, l1) * narrow;
+  return { id: rec.prompts.length + 1, tech, side, h, target: { x: rand(a, b), z: tz }, createdAt: Date.now(), shownAt: null, idealAt: null, hit: null };
 }
 function showPrompt() {
   if (!prompt || prompt.shownAt) return;
@@ -353,8 +355,8 @@ function resetRally() {
   const sz = (server === 'me' ? (score.me % 2 ? -1 : 1) : (score.ai % 2 ? 1 : -1)) * 0.8;
   serveSign = Math.sign(sz);
   // 서버는 숏 서비스 라인 바로 뒤 센터 가까이, 리시버는 서비스 코트 가운데 (실제 경기 영상)
-  const srvX = COLLECT ? [ME_HOME.x, AI_HOME.x] : server === 'me' ? [NET_X - 1.98 - 1.0, NET_X + 3.6] : [NET_X - 3.6, NET_X + 1.98 + 1.0];   // 실제 경기: 서버는 숏 서비스 라인 1m 뒤(라인 안 밟음), 리시버는 베이스라인에서 3.1m
-  const zS = COLLECT ? sz : sz * 0.6, zR = COLLECT ? sz : -sz * 0.8;   // 리시버는 대각선(서로 오른쪽 코트끼리 → z 부호 반대)
+  const srvX = server === 'me' ? [NET_X - 1.98 - 1.0, NET_X + 3.6] : [NET_X - 3.6, NET_X + 1.98 + 1.0];   // 실제 경기: 서버는 숏 서비스 라인 1m 뒤(라인 안 밟음), 리시버는 베이스라인에서 3.1m
+  const zS = sz * 0.6, zR = -sz * 0.8;   // 수집 모드도 실제 규칙대로 대각선   // 리시버는 대각선(서로 오른쪽 코트끼리 → z 부호 반대)
   Object.assign(me, { tx: srvX[0], tz: server === 'me' ? zS : zR, contactAt: null, diveDone: false, pend: null, arriveAt: null });
   Object.assign(ai, { tx: srvX[1], tz: server === 'me' ? zR : zS, hitAt: null, contactAt: null, diveAt: null, jumpy: false, pend: null, arriveAt: null, saveDive: false });
   Object.assign(sh, { trail: [], hist: [], netted: false, vx: 0, vy: 0, vz: 0, idealT: null, frozen: false });
