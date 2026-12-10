@@ -247,8 +247,12 @@
     // 진동·소리는 노트북이 판정한 결과(기술)를 받은 뒤 hitFeedback()에서 세기별로 냄
     if (cal) {
       const step = G.steps[cal.i];
-      if (G.of(d) !== step || d.scrH == null) { last = Object.assign({ calNote: `지금은 ${G.name[step]} 차례예요` }, d); draw(); return; }
+      if (G.of(d) !== step || d.scrH == null) { if (navigator.vibrate) navigator.vibrate([30, 60, 30]); last = Object.assign({ calNote: `지금은 ${G.name[step]} 차례예요` }, d); draw(); return; }
       cal.got[step].push(d.scrH);
+      // 한 번 인식될 때마다 진동 (단계 끝은 두 번, 보정 끝은 길게)
+      const nDone = cal.got[step].length, lastStep = cal.i === G.steps.length - 1;
+      if (navigator.vibrate) navigator.vibrate(nDone < CAL_N ? 60 : lastStep ? [120, 80, 120, 80, 250] : [80, 60, 80]);
+      { const ce = $('cal'); ce.classList.remove('ok'); void ce.offsetWidth; ce.classList.add('ok'); }
       if (cal.got[step].length >= CAL_N) {
         if (cal.i < G.steps.length - 1) cal.i++;
         else {
@@ -293,6 +297,13 @@
       const step = G.steps[cal.i];
       $('calStep').textContent = `정면 보정 · ${cal.i + 1} / ${G.steps.length}단계`;
       $('calText').textContent = `${G.name[step]} ${CAL_N}번`;
+      // 동작 애니메이션 (배드민턴만): 올려치기 = 아래에서 위로, 내려치기 = 머리 위에서 아래로
+      const an = $('calAnim');
+      if (an) {
+        an.style.display = game === 'badminton' ? '' : 'none';
+        an.className = step === 'down' ? 'down' : 'up';
+        $('calTip').innerHTML = step === 'down' ? '폰을 라켓처럼 쥐고<br><b style="color:#ffd166">머리 위에서 앞-아래로</b><br>내려치세요' : '폰을 라켓처럼 쥐고<br><b style="color:#7dff9a">허리 아래에서 앞-위로</b><br>올려치세요';
+      }
       $('calProg').innerHTML = G.steps.map((k, si) => Array.from({ length: CAL_N }, (_, j) => {
         const n = cal.got[k].length;
         return `<i class="${si < cal.i || j < n ? 'done' : si === cal.i && j === n ? 'now' : ''}"></i>`;

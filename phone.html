@@ -62,6 +62,18 @@
   #calStep { font-size: 13px; font-weight: 800; color: var(--accent); letter-spacing: .2px; }
   #calText { font-size: 28px; font-weight: 900; margin: 8px 0 6px; letter-spacing: -.7px; }
   #calHow { font-size: 14px; color: var(--dim); line-height: 1.5; }
+  /* 보정 동작 애니메이션: 옆에서 본 사람이 폰을 쥐고 휘두름 */
+  #calAnim { display: flex; align-items: center; gap: 12px; margin: 6px 0 10px; }
+  #calAnim svg { width: 150px; height: 112px; flex: none; }
+  #calAnim .tip { font-size: 15px; font-weight: 700; line-height: 1.45; }
+  #calAnim .arm { transform-box: view-box; transform-origin: 62px 44px; }
+  #calAnim.up .arm { animation: calUp 1.8s cubic-bezier(.5,0,.3,1) infinite; }
+  #calAnim.down .arm { animation: calDown 1.8s cubic-bezier(.5,0,.3,1) infinite; }
+  #calAnim .arcUp, #calAnim .arcDown { display: none; }
+  #calAnim.up .arcUp, #calAnim.down .arcDown { display: inline; }
+  @keyframes calUp { 0%, 20% { transform: rotate(125deg); } 55% { transform: rotate(-50deg); } 75% { transform: rotate(-50deg); } 100% { transform: rotate(125deg); } }
+  @keyframes calDown { 0%, 20% { transform: rotate(-130deg); } 55% { transform: rotate(50deg); } 75% { transform: rotate(50deg); } 100% { transform: rotate(-130deg); } }
+  #cal.ok { animation: calOk .35s; } @keyframes calOk { 0% { box-shadow: 0 0 0 0 #7dff9a; } 100% { box-shadow: 0 0 0 14px transparent; } }
   #calProg { display: flex; gap: 6px; margin: 20px 0 12px; }
   #calProg i { flex: 1; height: 8px; border-radius: 4px; background: var(--card2); transition: background .2s; }
   #calProg i.done { background: var(--ok); }
@@ -145,6 +157,26 @@
     <div id="cal" class="hidden">
       <div id="calStep">정면 보정</div>
       <div id="calText"></div>
+      <div id="calAnim" class="up">
+        <svg viewBox="0 0 150 112" aria-hidden="true">
+          <!-- 노트북(정면) 쪽 표시 -->
+          <text x="146" y="12" font-size="10" fill="#8b95a5" text-anchor="end">노트북 →</text>
+          <!-- 휘두르는 길 -->
+          <path class="arcUp" d="M 38 70 A 34 34 0 0 0 92 24" fill="none" stroke="#7dff9a" stroke-width="2.5" stroke-dasharray="4 4"/>
+          <path class="arcUp" d="M 92 24 l -9 -1 M 92 24 l -3 8" stroke="#7dff9a" stroke-width="2.5" fill="none"/>
+          <path class="arcDown" d="M 36 18 A 34 34 0 0 1 92 70" fill="none" stroke="#ffd166" stroke-width="2.5" stroke-dasharray="4 4"/>
+          <path class="arcDown" d="M 92 70 l -2 -9 M 92 70 l -9 -1" stroke="#ffd166" stroke-width="2.5" fill="none"/>
+          <!-- 사람 (옆모습, 오른쪽이 앞) -->
+          <circle cx="60" cy="26" r="8" fill="none" stroke="#e9ecef" stroke-width="3"/>
+          <path d="M 60 35 L 60 72 M 60 72 L 50 104 M 60 72 L 74 104" stroke="#e9ecef" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+          <!-- 팔 + 폰 (어깨를 중심으로 돎) -->
+          <g class="arm">
+            <path d="M 62 44 L 92 44" stroke="#e9ecef" stroke-width="3.5" stroke-linecap="round"/>
+            <rect x="90" y="38" width="20" height="12" rx="3" fill="#7dd3ff"/>
+          </g>
+        </svg>
+        <div class="tip" id="calTip"></div>
+      </div>
       <div id="calHow">노트북 쪽을 보고 평소처럼 휘두르세요.<br>보정 스윙은 게임에 들어가지 않아요.</div>
       <div id="calProg"></div>
       <div id="calFoot"><div id="calNote"></div><button id="calSkip">건너뛰기</button></div>
@@ -185,6 +217,6 @@
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="js/swing-v2.js?v=20261210h"></script>
 <script src="js/hitsound.js?v=20261210x5"></script>
-<script src="js/phone.js?v=20261210x6"></script>
+<script src="js/phone.js?v=20261210x7"></script>
 </body>
 </html>
