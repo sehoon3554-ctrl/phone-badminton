@@ -75,6 +75,7 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 #toast.cap span { font-size: 13px; font-weight: 700; letter-spacing: .08em; color: rgba(255,255,255,.66); font-variant-numeric: tabular-nums; white-space: pre; text-transform: uppercase; }
 #toast.cap.in { animation: capIn .26s cubic-bezier(.2,.8,.2,1); }
 @keyframes capIn { from { opacity: 0; transform: translateX(-50%) translateY(10px); } to { transform: translateX(-50%); } }
+#watchChip { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); padding: 6px 14px; border-radius: 3px; border-left: 4px solid #7dff9a; background: rgba(8,12,20,.75); color: #fff; font: 800 12px system-ui, sans-serif; letter-spacing: .1em; pointer-events: none; z-index: 4; display: none; }
 #score.pulse { animation: scorePulse .7s ease-out; }
 @keyframes scorePulse { 30% { transform: scale(1.08); box-shadow: 0 0 0 3px rgba(255,255,255,.55), 0 6px 20px rgba(0,0,0,.45); } }
 #score { transform-origin: top left; }

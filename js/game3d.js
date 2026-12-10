@@ -10,6 +10,7 @@ import { loadEquipment } from './assets/equipment.js?v=20261210k';
 import { G, DRAG, COURT, HALF_W, NET_X, NET_H, SPEED, ANGLE, SERVE_ANGLE, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261211a';
 import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planMove } from './badminton/physics.js?v=20261211a';
 import { techFromSwing, techTarget } from './badminton/shots.js?v=20261211a';
+import { showResult, hideResult } from './badminton/result.js?v=20261211a';
 
 // ---------- 규칙·물리 상수 ----------
 // 셔틀 속도 배율: 물리 시간을 이만큼 빠르게/느리게 (수집 모드는 1)
@@ -107,6 +108,12 @@ function inServiceCourt(x, z, by) {
   return xOk && z * zs >= 0 && Math.abs(z) <= 2.59;
 }
 const score = { me: 0, ai: 0 }, games = { me: 0, ai: 0 };   // games: 이긴 판 수
+// 경기 기록(결과 화면용): 판별 점수, 맞힌 샷·헛스윙, 최장 랠리(타 수), 내 최고 타구 속도, 기술별 횟수
+const newStats = () => ({ games: [], hits: 0, misses: 0, rally: 0, longest: 0, maxSpeed: 0, techs: {} });
+let mstat = newStats(), overAt = 0;
+function restartMatch() {
+  hideResult(); games.me = games.ai = 0; score.me = score.ai = 0; mstat = newStats(); updateScoreEl(); resetRally();
+}
 let server = 'me', gameT = 0, lastSwing = null, kbStrength = 'mid', lastTech = null;
 
 const toastEl = document.getElementById('toast');
@@ -151,6 +158,8 @@ function resetRally() {
 }
 
 function launch(s, hitter) {
+  mstat.rally++;
+  if (hitter === 'me') mstat.maxSpeed = Math.max(mstat.maxSpeed, Math.hypot(s.vx, s.vy, s.vz) * 3.6);
   Object.assign(sh, { x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, lastHitter: hitter, netted: false, trail: [], hist: [], frozen: false, isServe: false });
   if (hitter === 'ai') {
     sh.state = 'toMe';
@@ -356,8 +365,11 @@ function onSwing(s, d, h = 'center', ago = 0, meta = null) {
     const inWin = (sh.state === 'toMe' || sh.state === 'landing') && e !== null && e <= EW() && e >= -LW();
     if (!(inWin || (sh.state === 'serveMe' && sh.ready))) return 'ignored';
   }
+  if (sh.state === 'over') { if (gameT - overAt > 1.5 && !(meta && meta.soft)) restartMatch(); return 'ignored'; }   // 결과 화면: 폰으로 스윙하면 다시 시작
   if (sh.state === 'serveMe' && !sh.ready) { showToast('GET READY', '#aaa'); return 'wait'; }
   const r = swingCore(s, d, h, ago, meta);
+  if (r.result === 'hit') { mstat.hits++; if (r.tech) mstat.techs[r.tech] = (mstat.techs[r.tech] || 0) + 1; }
+  else if (r.result === 'early' || r.result === 'late') mstat.misses++;
   if (COLLECT) {
     const now = Date.now();
     rec.swings.push({ recvAt: now, swingAt: Math.round(now - ago * 1000), ago: Math.round(ago * 1000), promptId: prompt ? prompt.id : null,
@@ -443,6 +455,7 @@ function resolvePoint() {
   else if (sh.x >= lo && sh.x <= hi && Math.abs(sh.z) <= HALF_W) { winner = h; why = h === 'me' ? 'WINNER' : 'MISS'; }
   else { winner = other; why = 'OUT'; }
   score[winner]++; server = winner; updateScoreEl();
+  mstat.longest = Math.max(mstat.longest, mstat.rally); mstat.rally = 0;
   if (arena) arena.cheer(winner === 'me' ? 1 : 0.5);
   showToast(`POINT  ${winner === 'me' ? 'YOU' : 'AI'}`, winner === 'me' ? '#7dd3ff' : '#ff6b6b', (why === 'MISS' || why === 'WINNER') ? '' : why);   // 아웃·네트·폴트만 이유를 보여 줌
   const scEl = document.getElementById('score'); scEl.classList.remove('pulse'); void scEl.offsetWidth; scEl.classList.add('pulse');
@@ -450,9 +463,9 @@ function resolvePoint() {
   // 한 판 11점(사용자 요청, 듀스 없음): 먼저 11점 → 판 끝. 잠깐 보여 주고 0:0으로 새 판, 이긴 쪽이 먼저 서브
   // 3판 2선승(사용자 요청): 2판 먼저 이기면 경기 끝 → MATCH 자막 뒤 판 수·점수 모두 0으로 새 경기
   if (!COLLECT && score[winner] >= GAME_PTS) {
-    games[winner]++;
+    games[winner]++; mstat.games.push([score.me, score.ai]);
     const who = winner === 'me' ? 'YOU' : 'AI', col = winner === 'me' ? '#7dd3ff' : '#ff6b6b';
-    if (games[winner] >= GAMES_WIN) { showToast(`MATCH  ${who}`, col, `${games.me} – ${games.ai}`, 4.6); sh.timer = 4.8; sh.newGame = 'match'; }
+    if (games[winner] >= GAMES_WIN) { showToast(`MATCH  ${who}`, col, `${games.me} – ${games.ai}`, 2.6); sh.timer = 2.6; sh.newGame = 'match'; sh.matchWinner = winner; }
     else { showToast(`GAME  ${who}`, col, `${score.me} – ${score.ai}`, 3.2); sh.timer = 3.4; sh.newGame = 'game'; }
     arena && arena.cheer(1); updateScoreEl();
   }
@@ -493,6 +506,34 @@ function moveModel(o, P, dt) {
   if (dist < 0.01 && Math.hypot(o.vx, o.vz) < 0.08) { o.x = o.tx; o.z = o.tz; o.vx = o.vz = 0; }
 }
 
+// ---------- 관전 모드 (?watch 또는 V 키): 남색 선수도 컴퓨터가 쳐서 두 선수 움직임을 구경 ----------
+let WATCH = !COLLECT && (new URLSearchParams(location.search).has('watch') || localStorage.getItem('pbWatch') === '1');
+let autoPlan = null;
+const watchEl = document.createElement('div'); watchEl.id = 'watchChip'; watchEl.textContent = '관전 모드 · V 끄기'; document.body.append(watchEl);
+function setWatch(on) { WATCH = on && !COLLECT; localStorage.setItem('pbWatch', WATCH ? '1' : '0'); watchEl.style.display = WATCH ? 'block' : 'none'; autoPlan = null; }
+setWatch(WATCH);
+const pick = a => a[Math.random() * a.length | 0];
+function autoPlay() {
+  if (!WATCH || paused) return;
+  if (sh.state === 'over') { if (gameT - overAt > 6) restartMatch(); return; }
+  if (sh.state === 'serveMe' && sh.ready) {
+    if (!autoPlan || !autoPlan.serve) autoPlan = { serve: true, at: gameT + rand(0.7, 1.3) };
+    if (gameT >= autoPlan.at) { autoPlan = null; if (Math.random() < 0.6) onSwing('weak', 'down', 'center'); else onSwing('strong', 'up', pick(['left', 'center', 'right'])); }
+    return;
+  }
+  if ((sh.state === 'toMe' || sh.state === 'landing') && sh.idealT !== null) {
+    // 가끔(7%) 늦게 휘둘러 랠리가 끝나게
+    if (!autoPlan || autoPlan.idealT !== sh.idealT) autoPlan = { idealT: sh.idealT, at: sh.idealT + (Math.random() < 0.07 ? 0.4 : rand(-0.04, 0.03)) };
+    if (gameT >= autoPlan.at) {
+      autoPlan.at = Infinity;
+      const y = me.hitPt ? me.hitPt.y : sh.y, r = Math.random(), h = pick(['left', 'center', 'right']);
+      if (y >= 1.9) r < 0.35 ? onSwing('strong', 'down', h) : r < 0.65 ? onSwing('weak', 'down', h) : onSwing('mid', 'up', h);        // 스매시·드롭·클리어
+      else if (y >= 1.1) r < 0.5 ? onSwing('mid', 'up', h) : onSwing('mid', 'down', h);                                                 // 드라이브·푸시
+      else r < 0.55 ? onSwing('strong', 'up', h) : onSwing('weak', 'down', h);                                                           // 리프트·헤어핀
+    }
+  } else if (!(sh.state === 'serveMe')) autoPlan = null;
+}
+
 function update(dt) {
   gameT += dt;
   if (me.swingT < 1) me.swingT = Math.min(1, me.swingT + dt / 0.18);
@@ -517,10 +558,17 @@ function update(dt) {
     const near = o => Math.hypot(o.x - o.tx, o.z - o.tz) < 0.1 && Math.hypot(o.vx || 0, o.vz || 0) < 0.25;
     if (near(me) && near(ai)) {   // 둘 다 제자리에 섰음 → 서브 준비
       sh.ready = true; me.walkBack = ai.walkBack = false;
-      if (sh.state === 'serveMe') showToast('YOUR SERVE', '#e9ecef'); else sh.timer = 0.9;
+      if (sh.state === 'serveMe') showToast(WATCH ? 'SERVE' : 'YOUR SERVE', '#e9ecef'); else sh.timer = 0.9;
     }
   }
-  if (sh.state === 'dead') { sh.timer -= dt; if (sh.timer <= 0) { if (sh.newGame) { if (sh.newGame === 'match') games.me = games.ai = 0; sh.newGame = false; score.me = score.ai = 0; updateScoreEl(); } resetRally(); } return; }
+  autoPlay();
+  if (sh.state === 'over') return;   // 결과 화면
+  if (sh.state === 'dead') { sh.timer -= dt; if (sh.timer <= 0) { if (sh.newGame === 'match') {   // 경기 끝 → 결과 화면, 다시 하기 전까지 멈춤
+      sh.newGame = false; sh.state = 'over'; overAt = gameT;
+      showResult({ winner: sh.matchWinner, names: { me: '나', ai: 'AI' }, games: mstat.games, stats: mstat, techNames: Object.fromEntries(Object.entries(TECH).map(([k, v]) => [k, v.name])) }, restartMatch);
+      return;
+    }
+    if (sh.newGame) { sh.newGame = false; score.me = score.ai = 0; updateScoreEl(); } resetRally(); } return; }
   if (sh.state === 'serveMe') { Object.assign(sh, servePt(me, true)); return; }
   if (sh.state === 'landing') { sh.timer -= dt; if (sh.timer <= 0) resolvePoint(); return; }
   if (sh.state === 'serveAI') { Object.assign(sh, servePt(ai, false)); if (sh.ready) sh.timer -= dt; if (sh.timer <= 0) aiServe(); return; }
@@ -677,6 +725,8 @@ function applyCamMode() {
 applyCamMode();
 addEventListener('keydown', e => {
   if (e.target && e.target.closest && e.target.closest('input, textarea, select')) return;   // 메모 입력 중엔 단축키 안 씀
+  if (e.key === 'Enter' && sh.state === 'over') { restartMatch(); return; }
+  if (keyOf(e) === 'v' && !COLLECT) { setWatch(!WATCH); showToast(WATCH ? 'WATCH MODE' : 'PLAY MODE', '#e9ecef', WATCH ? '두 선수 모두 자동' : ''); return; }
   if ((keyOf(e) === 'c' || keyOf(e) === 'C') && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
     camMode = CAM_MODES[(CAM_MODES.indexOf(camMode) + 1) % CAM_MODES.length]; localStorage.setItem('pbCam', camMode); applyCamMode(); showToast(`카메라 · ${CAM_NAME[camMode]}`, '#e9ecef');
   }
@@ -902,7 +952,7 @@ addEventListener('keydown', e => {
     setSpeed(SPD + (e.key === ']' ? 0.1 : -0.1));
     showToast(`공 속도 ×${SPD.toFixed(1)}${SPD === 1 ? ' (실제 프로 경기 속도)' : SPD < 1 ? ' (실제보다 느리게)' : ' (실제보다 빠르게)'}`, '#e9ecef');
   }
-  if (keyOf(e) === 'r' || keyOf(e) === 'R') { score.me = score.ai = 0; server = 'me'; sh.state = 'dead'; sh.timer = 0.3; updateScoreEl(); }
+  if (keyOf(e) === 'r' || keyOf(e) === 'R') { hideResult(); score.me = score.ai = 0; games.me = games.ai = 0; mstat = newStats(); sh.newGame = false; server = 'me'; sh.state = 'dead'; sh.timer = 0.3; updateScoreEl(); }
   if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
   if (keyOf(e) === 'h' || keyOf(e) === 'H') toggleHud();
   if (keyOf(e) === 't' || keyOf(e) === 'T') togglePause();
@@ -1013,7 +1063,7 @@ function saveRecording() {
   showToast(`저장: ${name}`, '#7dd3ff');
 }
 
-window.__pb = { startDive, resetRally, net, sh, me, ai, score, games, onSwing, rec, TECH, predictLand, solveShot, planIntercept, MOVE, get prompt() { return prompt; }, saveRecording, dbg: { renderer, camera, scene }, get gameT() { return gameT; }, get conn() { return conn; } };
+window.__pb = { startDive, resetRally, net, sh, me, ai, score, games, setWatch, mstat: () => mstat, onSwing, rec, TECH, predictLand, solveShot, planIntercept, MOVE, get prompt() { return prompt; }, saveRecording, dbg: { renderer, camera, scene }, get gameT() { return gameT; }, get conn() { return conn; } };
 
 let last = performance.now(), fps = 0, fpsAcc = 0, fpsN = 0;
 // ?record: 영상 녹화용 — 실시간 대신 __pb.tick(dt)로 정해진 간격만큼씩 진행
