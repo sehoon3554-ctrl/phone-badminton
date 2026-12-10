@@ -696,6 +696,7 @@ export function makeAthlete(scene, o = {}) {
     pPrevW.copy(P);
   }
   const reachHit = V(), _rd = V(), _rv = V(), _rh = V(); let reachW = 0;
+  const footYaw = [V(1, 0, 0), V(1, 0, 0)], footYawOn = [false, false], FOOT_PIVOT = 100 * Math.PI / 180;
   function placeBody(handTarget, leftTarget, racketDir) {
     const fdt = stepDt;
     if (fdt) {   // 손 목표도 골반이 부드럽게 옮겨진 만큼 같이 (라켓 손은 타격 순간엔 셔틀에 그대로). 이전: 런지가 풀리는 순간(lungeAmt 0.3)
@@ -806,6 +807,14 @@ export function makeAthlete(scene, o = {}) {
       tmp.copy(f).addScaledVector(r, (i ? 1 : -1) * (0.22 + 0.18 * shufW)).addScaledVector(Ft, 0.4); tmp.y = 0; tmp.normalize();
       if (i === 1 && lungeAmt > 0.2) tmp.lerp(tmp2.copy(feet[1].p).sub(G).setY(0).normalize(), lungeAmt * 0.7).normalize();
       if (wasWalk) tmp.copy(footF[i]);   // 걷는 중: 디딘 발은 몸이 돌아도 바닥에서 돌지 않음
+      // 디딘 발(바닥에 붙은 발)은 몸통·런지 방향이 바뀌어도 발끝이 바닥에서 빙글 돌지 않게: 초당 100°까지만(앞꿈치로 비비는 정도).
+      //   이전: 신발 방향이 매 프레임 몸통 방향을 따라 런지에서 돌아올 때 디딘 발이 초당 300~700°로 돌았음
+      else if (fdt > 0 && !useLegPole && feet[i].t >= 1 && ankle[i].y < 0.1 && airY <= 0.03 && footYawOn[i]) {   // 다이빙(useLegPole) 중엔 그대로
+        const a0 = Math.atan2(footYaw[i].z, footYaw[i].x), a1 = Math.atan2(tmp.z, tmp.x);
+        const da = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)), lim = FOOT_PIVOT * fdt;
+        if (Math.abs(da) > lim) { const a2 = a0 + Math.sign(da) * lim; tmp.set(Math.cos(a2), 0, Math.sin(a2)); }
+      }
+      footYaw[i].copy(tmp); footYawOn[i] = true;
       shoe[i].position.copy(ankle[i]).addScaledVector(tmp, 0.06); shoe[i].position.y = Math.max(0.043, ankle[i].y - 0.04);
       shoe[i].rotation.set(0, Math.atan2(-tmp.z, tmp.x), wasWalk ? footPitch[i] : 0);
       toeDir[i].copy(tmp);
