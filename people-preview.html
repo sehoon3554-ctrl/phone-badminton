@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>관중·심판 모델 미리보기</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0f17; overflow: hidden; font-family: system-ui, sans-serif; }
+  #help { position: fixed; left: 12px; top: 10px; color: #cfd8e3; font-size: 13px; line-height: 1.5; background: #0008; padding: 8px 12px; border-radius: 8px; }
+  #stat { position: fixed; right: 12px; top: 10px; color: #9fe8b0; font: 12px ui-monospace, monospace; background: #0008; padding: 6px 10px; border-radius: 8px; white-space: pre; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="help">1: 자세 모음 · 2: 관중석 · 3: TV 거리 · 4: 심판 · 5: 얼굴 클로즈업<br>C: 응원(박수/만세) · 드래그: 돌려 보기</div>
+<div id="stat"></div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { loadPeople } from './js/assets/people.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#1a2230');
+const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.05, 200);
+const controls = new OrbitControls(camera, renderer.domElement);
+
+scene.add(new THREE.HemisphereLight('#dfe8ff', '#3a3a40', 1.3));
+const sun = new THREE.DirectionalLight('#fff6e8', 2.4); sun.position.set(4, 9, 7); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 40 });
+scene.add(sun);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: '#2c3440', roughness: 0.9 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+
+// 경기장 모델(있으면 의자·심판 의자 사용)
+let V = null;
+try { V = await (await import('./js/assets/venue.js')).loadVenue(); } catch (e) { console.warn('venue 없음', e); }
+const P = await loadPeople();
+
+// 좌석 기준점 → 앉는 면 앞 모서리 거리(좌석 모델에서 측정)
+let seatFront = 0.2;
+if (V) {
+  const pos = V.seatGeometry.attributes.position; let mz = -1e9;
+  for (let i = 0; i < pos.count; i++) if (pos.getY(i) > 0.38 && pos.getY(i) < 0.47) mz = Math.max(mz, pos.getZ(i));
+  seatFront = mz;
+}
+
+// ---- 1) 자세 모음(가까이) : x = 0 근처, z = 0
+const box = (w, h, d, c) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 }));
+const rowNames = ['spectator_sit', 'spectator_clap', 'spectator_cheer', 'spectator_phone', 'spectator_lean', 'official_umpire_sit', 'official_judge_sit'];
+const rowCols = [
+  { jacket: '#c0392b', pants: '#2b3442', skin: '#e0ac69', hair: '#2a1b12' },
+  { jacket: '#f1f1ee', pants: '#3a4a6b', skin: '#f3cfa8', hair: '#6b4423', hairStyle: 'long' },
+  { jacket: '#1f4e8c', pants: '#1d1d22', skin: '#8d5524', hair: '#111111' },
+  { jacket: '#f2c14e', pants: '#26303d', skin: '#ffdbac', hair: '#b5884f', hairStyle: 'pony' },
+  { jacket: '#2f8f5b', pants: '#5b4a3a', skin: '#c68642', hair: '#0d0d0d', hairStyle: 'cap' },
+  { skin: '#e0ac69', hair: '#2a2420' }, { skin: '#c68642', hair: '#151515' },
+];
+rowNames.forEach((n, i) => {
+  const x = (i - 3) * 0.8;
+  const o = P.makeOfficial(n, { seed: i + 1, ...rowCols[i] }); o.position.set(x, 0.45, 0); scene.add(o);
+  const seat = box(0.44, 0.45, 0.42, '#3b4656'); seat.position.set(x, 0.225, -0.21); seat.receiveShadow = seat.castShadow = true; scene.add(seat);
+});
+
+// ---- 2) 관중석 블록(약 400명) : z = -6 부터 뒤로, 코트(+z) 를 봄
+const ROWS = 10, PER = 40, SP = 0.55, RD = 0.85, RH = 0.45, Z0 = -6, X0 = -PER * SP / 2;
+const slots = [];
+for (let r = 0; r < ROWS; r++) {
+  const y = 0.3 + r * RH, z = Z0 - r * RD;
+  const tread = box(PER * SP + 1, y, RD, r % 2 ? '#2a3a4c' : '#304257'); tread.position.set(0, y / 2, z); tread.receiveShadow = true; scene.add(tread);
+  for (let s = 0; s < PER; s++) slots.push({ x: X0 + (s + 0.5) * SP, y, z: z + 0.05, rot: 0 });
+}
+if (V) scene.add(V.seats(slots));
+const seats = slots.filter(() => Math.random() < 0.97).map(s => ({ x: s.x, y: s.y + 0.44, z: s.z, rotY: s.rot }));
+const crowd = P.makeCrowd(scene, seats, { seatFront, seed: 7, camera });
+
+// ---- 4) 심판 : x = 8 근처
+const OX = 9;
+if (V) {
+  const uc = V.umpireChair(OX, -0.05); uc.rotation.y = 0; scene.add(uc);
+  const ump = P.makeOfficial('umpire', { seed: 3 }); ump.position.set(OX, uc.userData.seatY, -0.05 + 0.25); scene.add(ump);
+  for (const [dx, kind] of [[-1.6, 'judge'], [1.6, 'judge']]) {
+    const ch = V.judgeChair(); ch.rotation.y = -Math.PI / 2; ch.position.set(OX + dx, 0, 0.6); scene.add(ch);   // 로컬 +x → 월드 +z
+    const j = P.makeOfficial(kind, { seed: 5 + dx }); j.position.set(OX + dx, ch.userData.seatY, 0.6 + 0.22); scene.add(j);
+  }
+} else {
+  const ump = P.makeOfficial('umpire'); ump.position.set(OX, 0.45, 0); scene.add(ump);
+}
+
+// ---- 시점
+const VIEWS = [
+  { p: [0, 1.0, 5.6], t: [0, 0.35, 0] },                    // 1 자세 모음
+  { p: [3, 3.2, 3.5], t: [0, 2.3, -9] },                    // 2 관중석
+  { p: [0, 8, 22], t: [0, 2.6, -9], fov: 22 },              // 3 TV 거리(약 25 m)
+  { p: [OX + 2.2, 2.4, 4.6], t: [OX, 1.2, 0.2] },            // 4 심판
+  { p: [-2.15, 1.3, 0.95], t: [-2.4, 1.15, 0] },               // 5 얼굴 클로즈업
+];
+function setView(i) { const v = VIEWS[i]; camera.position.set(...v.p); controls.target.set(...v.t); camera.fov = v.fov || 35; camera.updateProjectionMatrix(); controls.update(); crowd?.refresh?.(); }
+setView(0);
+
+let t = 0, paused = false;
+addEventListener('keydown', (e) => {
+  if (e.key >= '1' && e.key <= '5') setView(+e.key - 1);
+  if (e.key === 'c' || e.key === 'C') crowd.cheer(1);
+});
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+const stat = document.getElementById('stat');
+function frame(dt) { t += dt; crowd.update(dt, t); renderer.render(scene, camera); }
+let last = performance.now();
+renderer.setAnimationLoop((now) => {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (!paused) frame(dt);
+  stat.textContent = `draw calls ${renderer.info.render.calls}\ntris ${renderer.info.render.triangles.toLocaleString()}\ncrowd ${crowd.count}`;
+});
+window.preview = {
+  setView, cheer: (a) => crowd.cheer(a), pause: (p) => { paused = p; },
+  tick(dt, n = 1) { for (let i = 0; i < n; i++) frame(dt); },
+  info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, crowd: crowd.count, seatFront,
+    crowdCalls: crowd.meshes.filter(m => m.count > 0).length }),
+};
+</script>
+</body>
+</html>

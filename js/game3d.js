@@ -2,7 +2,8 @@
 // 좌표(미터): x = 내 코트 끝(0) → AI 코트 끝(13.4), y = 위, z = 옆 (+z가 화면 오른쪽, 내 캐릭터의 오른손 쪽)
 import * as THREE from 'three';
 import { makeAthlete } from './athlete.js?v=20261210m';
-import { buildArena } from './arena.js?v=20261210k';
+import { buildArena } from './arena.js?v=20261210m';
+import { loadPeople } from './assets/people.js?v=20261210m';
 import { loadVenue } from './assets/venue.js?v=20261210j';
 import { makeShuttle } from './models.js?v=20261210h';
 import { loadEquipment } from './assets/equipment.js?v=20261210k';
@@ -533,7 +534,9 @@ addEventListener('resize', () => {
 let venue = null, equip = null;
 try { equip = await loadEquipment(); } catch (e) { console.warn('장비 모델 불러오기 실패 → 기본 모델', e); }
 try { venue = await loadVenue({ COURT, HALF_W, NET_X }); } catch (e) { console.warn('경기장 모델 불러오기 실패 → 기본 모델', e); }
-arena = buildArena(scene, renderer, { COURT, HALF_W, NET_X, NET_H, makeNet: equip && equip.makeNet }, venue);
+let people = null;
+try { people = await loadPeople(); } catch (e) { console.warn('관중 모델 불러오기 실패 → 기본 모델', e); }
+arena = buildArena(scene, renderer, { COURT, HALF_W, NET_X, NET_H, makeNet: equip && equip.makeNet }, venue, people, camera);
 updateScoreEl();
 
 // 선수: 나(카메라가 뒤에 있어서 반투명), AI

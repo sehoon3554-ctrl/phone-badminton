@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { makeNet } from './models.js?v=20261210e';
 
 // V: venue.js의 블렌더 모델(loadVenue 결과). 없으면(불러오기 실패) 예전 코드 모델로 그림
-export function buildArena(scene, renderer, C, V = null) {
+export function buildArena(scene, renderer, C, V = null, P = null, camera = null) {
   const { COURT, HALF_W, NET_X, NET_H } = C;
   const rnd = (a, b) => a + Math.random() * (b - a);
   scene.background = new THREE.Color('#0b0f17');
@@ -117,39 +117,52 @@ export function buildArena(scene, renderer, C, V = null) {
     stand(COURT / 2, BZ, BX1 - BX0 + 4, 0, 11, 3.0);            // 오른쪽
     stand(BX1, 0, BZ * 2 + 4, Math.PI / 2, 11, 4.0);            // 먼 쪽 끝
   }
-  const n = seats.length;
-  const bodyI = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.17, 0.32, 3, 8), new THREE.MeshStandardMaterial({ roughness: 1 }), n);
-  const headI = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshStandardMaterial({ roughness: 1 }), n);
-  const shirts = ['#222831', '#f1faee', '#3a506b', '#1d3557', '#8d99ae', '#e9e9e9', '#5c4d3c', '#111', '#b23a48', '#ffffff', '#2b2d42', '#d9d9d9'];
-  const skins = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
-  const crowd = seats.map(s => ({ ...s, ph: rnd(0, 6.28), excite: 0 }));
-  const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), col = new THREE.Color();
-  crowd.forEach((s, i) => {
-    bodyI.setColorAt(i, col.set(shirts[i % shirts.length]).offsetHSL(0, 0, rnd(-0.08, 0.08)));
-    headI.setColorAt(i, col.set(skins[Math.floor(rnd(0, skins.length))]));
-  });
-  function placeCrowd(t, cheer) {
+  let people = null, placeCrowd = () => {};
+  if (P) people = P.makeCrowd(scene, seats, { seatFront: V ? 0.24 : 0, camera, lodDistance: 13, seed: 2026 });
+  else {
+    const n = seats.length;
+    const bodyI = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.17, 0.32, 3, 8), new THREE.MeshStandardMaterial({ roughness: 1 }), n);
+    const headI = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshStandardMaterial({ roughness: 1 }), n);
+    const shirts = ['#222831', '#f1faee', '#3a506b', '#1d3557', '#8d99ae', '#e9e9e9', '#5c4d3c', '#111', '#b23a48', '#ffffff', '#2b2d42', '#d9d9d9'];
+    const skins = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
+    const crowd = seats.map(s => ({ ...s, ph: rnd(0, 6.28), excite: 0 }));
+    const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), col = new THREE.Color();
     crowd.forEach((s, i) => {
-      const jump = cheer > 0 ? Math.max(0, Math.sin(t * 9 + s.ph)) * 0.18 * cheer : 0;
-      const sway = Math.sin(t * 1.3 + s.ph) * 0.015;
-      q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, s.rot);
-      pos.set(s.x + sway, s.y + 0.33 + jump, s.z); mtx.compose(pos, q, one); bodyI.setMatrixAt(i, mtx);
-      pos.y += 0.38; mtx.compose(pos, q, one); headI.setMatrixAt(i, mtx);
+      bodyI.setColorAt(i, col.set(shirts[i % shirts.length]).offsetHSL(0, 0, rnd(-0.08, 0.08)));
+      headI.setColorAt(i, col.set(skins[Math.floor(rnd(0, skins.length))]));
     });
-    bodyI.instanceMatrix.needsUpdate = headI.instanceMatrix.needsUpdate = true;
+    placeCrowd = function (t, cheer) {
+      crowd.forEach((s, i) => {
+        const jump = cheer > 0 ? Math.max(0, Math.sin(t * 9 + s.ph)) * 0.18 * cheer : 0;
+        const sway = Math.sin(t * 1.3 + s.ph) * 0.015;
+        q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, s.rot);
+        pos.set(s.x + sway, s.y + 0.33 + jump, s.z); mtx.compose(pos, q, one); bodyI.setMatrixAt(i, mtx);
+        pos.y += 0.38; mtx.compose(pos, q, one); headI.setMatrixAt(i, mtx);
+      });
+      bodyI.instanceMatrix.needsUpdate = headI.instanceMatrix.needsUpdate = true;
+    };
+    placeCrowd(0, 0); scene.add(bodyI, headI);
   }
-  placeCrowd(0, 0); scene.add(bodyI, headI);
 
   // ---- 심판(주심 높은 의자, 서비스 심판, 선심)
   const blazer = new THREE.MeshStandardMaterial({ color: '#1b2a4a' }), pants = new THREE.MeshStandardMaterial({ color: '#222831' }), skin = new THREE.MeshStandardMaterial({ color: '#e0ac69' });
   function official(x, y, z, faceX, faceZ, withChair = true) {
     const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.38, 3, 8), blazer); body.position.y = 0.78; g.add(body);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), skin); head.position.y = 1.2; g.add(head);
-    const legs = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.3), pants); legs.position.set(0.18, 0.5, 0); g.add(legs);
-    const shins = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.45, 0.28), pants); shins.position.set(0.36, 0.23, 0); g.add(shins);
-    if (V) { if (withChair) { const chair = V.judgeChair(); chair.position.set(0.05, 0, 0); g.add(chair); } }
-    else { const chair = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, 0.45), new THREE.MeshStandardMaterial({ color: '#333' })); chair.position.set(0.05, 0.42, 0); g.add(chair); }
+    if (P) {
+      const umpire = !withChair;
+      const o = P.makeOfficial(umpire ? 'umpire' : 'judge', { seed: Math.round(x * 17 + z * 31) });
+      o.rotation.y = Math.PI / 2;
+      if (umpire) o.position.set(0.25, 0.45, 0); else o.position.set(0.27, 0.46, 0);
+      g.add(o);
+      if (V && withChair) { const chair = V.judgeChair(); chair.position.set(0.05, 0, 0); g.add(chair); }
+    } else {
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.38, 3, 8), blazer); body.position.y = 0.78; g.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), skin); head.position.y = 1.2; g.add(head);
+      const legs = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.3), pants); legs.position.set(0.18, 0.5, 0); g.add(legs);
+      const shins = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.45, 0.28), pants); shins.position.set(0.36, 0.23, 0); g.add(shins);
+      if (V) { if (withChair) { const chair = V.judgeChair(); chair.position.set(0.05, 0, 0); g.add(chair); } }
+      else { const chair = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, 0.45), new THREE.MeshStandardMaterial({ color: '#333' })); chair.position.set(0.05, 0.42, 0); g.add(chair); }
+    }
     g.position.set(x, y, z); g.rotation.y = Math.atan2(-faceZ, faceX);
     g.traverse(m => { if (m.isMesh) m.castShadow = true; });
     scene.add(g);
@@ -187,10 +200,11 @@ export function buildArena(scene, renderer, C, V = null) {
   let cheer = 0, t = 0, crowdT = 0;
   return {
     setScore,
-    cheer(amount = 1) { cheer = Math.max(cheer, amount); },
+    cheer(amount = 1) { cheer = Math.max(cheer, amount); if (people) people.cheer(amount); },
     update(dt) {
       t += dt;
       for (const b of boards) b.offset.x = (b.offset.x + dt * 0.012) % 1;
+      if (people) { people.update(dt, t); return; }
       cheer = Math.max(0, cheer - dt * 0.5);
       crowdT += dt;
       if (crowdT > (cheer > 0 ? 0.033 : 0.25)) { crowdT = 0; placeCrowd(t, cheer); }   // 평소엔 가끔만 갱신(가벼움)
