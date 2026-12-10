@@ -448,3 +448,5 @@
 - 알림 글자를 중계 자막 스타일로 (사용자 선택): 왼쪽 색 띠 + 짧은 영어 키워드(굵게, 자간 넓게) + 작은 보조 글. "내 서브 — 휘두르세요" → YOUR SERVE · SWING, "MISS — AI 점수" → POINT AI · MISS 3 – 5, 헛스윙 → WHIFF · TOO EARLY/LATE 등. 점수 날 때 왼쪽 위 점수판이 잠깐 커졌다 돌아옴. 아래에서 살짝 올라오며 나타남 (css/game-ui.css #toast.cap)
 - 코드 나누기 (로드맵 10번): game3d.js 1291줄 → 1056줄. 상태 없는 부분을 js/badminton/으로 뺌 — config.js(코트 치수·TECH·DIFF·MOVE·문구), physics.js(셔틀 물리 step/predictLand/solveShot + 이동 계획 planIntercept/planMove, 공 속도 배율은 phys.spd), shots.js(스윙 → 기술 판정 techFromSwing·목표 techTarget). 같은 시드 봇 경기(hard 시드4 30초)에서 나누기 전과 기록이 완전히 같음, 4개 페이지 오류 0
 - 자막 줄임 (사용자 요청 "다 아는건 빼"): 헛스윙 WHIFF → MISS (늦음/이름만 TOO LATE/EARLY 보조 글), POINT AI/YOU 뒤 MISS·WINNER·점수 숫자 뺌(아웃·네트·폴트만 이유 표시), YOUR SERVE 뒤 SWING 뺌, GET READY 보조 글 뺌
+- 서브 때 셔틀을 서버 왼손에 쥠 (사용자 요청: 공중에 떠 있으면 이상함): render에서 서브 상태면 셔틀을 서버 왼쪽 손목+팔뚝 방향 7cm, 5cm 아래에 둠(athlete.joints). 걸어가는 동안에도 손에 들고 감. 1인칭 내 서브는 예전 위치
+- 한 판 11점 (사용자 요청, 듀스 없음): 먼저 11점 → GAME YOU/AI 자막(점수 함께, 3.2초) → 0:0 새 판, 이긴 쪽이 먼저 서브. 수집 모드는 끝없이 그대로

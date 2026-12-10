@@ -113,10 +113,10 @@ const toastEl = document.getElementById('toast');
 let toastT = 0;
 // 중계 자막처럼: 왼쪽 색 띠 + 짧은 키워드(굵게) + 작은 보조 글
 const escH = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-function showToast(text, color, sub) {
+function showToast(text, color, sub, dur = 1.4) {
   toastEl.className = 'cap'; toastEl.style.color = ''; toastEl.style.setProperty('--acc', color || '#e9ecef');
   toastEl.innerHTML = `<b>${escH(text)}</b>${sub ? `<span>${escH(sub)}</span>` : ''}`;
-  void toastEl.offsetWidth; toastEl.classList.add('in'); toastEl.style.opacity = 1; toastT = 1.4;
+  void toastEl.offsetWidth; toastEl.classList.add('in'); toastEl.style.opacity = 1; toastT = dur;
 }
 function updateScoreEl() {
   const row = (name, pts, who) => `<div class="r"><div class="n"><span class="sv${server === who ? ' on' : ''}"></span>${name}</div><div class="p">${pts}</div></div>`;
@@ -427,6 +427,7 @@ function swingCore(s, d, h, ago, meta = null) {
   return { result: 'hit', dtErr, tech, techY, frozenWait, from: { x: +from.x.toFixed(2), y: +from.y.toFixed(2), z: +from.z.toFixed(2) } };
 }
 
+const GAME_PTS = 11;   // 한 판 점수
 function resolvePoint() {
   const h = sh.lastHitter, other = h === 'me' ? 'ai' : 'me';
   const [lo, hi] = h === 'me' ? [NET_X, COURT] : [0, NET_X];
@@ -440,6 +441,11 @@ function resolvePoint() {
   showToast(`POINT  ${winner === 'me' ? 'YOU' : 'AI'}`, winner === 'me' ? '#7dd3ff' : '#ff6b6b', (why === 'MISS' || why === 'WINNER') ? '' : why);   // 아웃·네트·폴트만 이유를 보여 줌
   const scEl = document.getElementById('score'); scEl.classList.remove('pulse'); void scEl.offsetWidth; scEl.classList.add('pulse');
   sh.state = 'dead'; sh.timer = 1.4;
+  // 한 판 11점(사용자 요청, 듀스 없음): 먼저 11점 → 판 끝. 잠깐 보여 주고 0:0으로 새 판, 이긴 쪽이 먼저 서브
+  if (!COLLECT && score[winner] >= GAME_PTS) {
+    showToast(`GAME  ${winner === 'me' ? 'YOU' : 'AI'}`, winner === 'me' ? '#7dd3ff' : '#ff6b6b', `${score.me} – ${score.ai}`, 3.2);
+    arena && arena.cheer(1); sh.timer = 3.4; sh.newGame = true;
+  }
   if (COLLECT) { rec.points.push({ at: Date.now(), winner, why, lastHitter: h, promptId: prompt ? prompt.id : null }); prompt = null; promptEl.style.opacity = 0; }
 }
 
@@ -504,7 +510,7 @@ function update(dt) {
       if (sh.state === 'serveMe') showToast('YOUR SERVE', '#e9ecef'); else sh.timer = 0.9;
     }
   }
-  if (sh.state === 'dead') { sh.timer -= dt; if (sh.timer <= 0) resetRally(); return; }
+  if (sh.state === 'dead') { sh.timer -= dt; if (sh.timer <= 0) { if (sh.newGame) { sh.newGame = false; score.me = score.ai = 0; updateScoreEl(); } resetRally(); } return; }
   if (sh.state === 'serveMe') { Object.assign(sh, servePt(me, true)); return; }
   if (sh.state === 'landing') { sh.timer -= dt; if (sh.timer <= 0) resolvePoint(); return; }
   if (sh.state === 'serveAI') { Object.assign(sh, servePt(ai, false)); if (sh.ready) sh.timer -= dt; if (sh.timer <= 0) aiServe(); return; }
@@ -677,6 +683,13 @@ function render(dt, draw = true) {
     // 서브 준비: 깃털 끝을 손가락으로 잡고, 코르크는 아래로 + 라켓 면 쪽으로 살짝 기울임. 라켓 면보다 조금 네트 쪽
     const f = sh.state === 'serveMe' ? 1 : -1;
     shMesh.position.set(sh.x + 0.07 * f, sh.y + 0.03, sh.z);
+    // 서버의 왼손에 쥠(사용자 요청: 공중에 떠 있으면 이상함). 1인칭 내 서브는 손이 안 보여서 예전처럼 라켓 앞에
+    const srvAth = f > 0 ? meAth : aiAth;
+    if (!(f > 0 && camMode === 'fp') && srvAth.joints) {
+      const j = srvAth.joints(), w = j.wrist[0], e = j.elbow[0];
+      const ex = w[0] - e[0], ey = w[1] - e[1], ez = w[2] - e[2], el = Math.hypot(ex, ey, ez) || 1;
+      shMesh.position.set(w[0] + ex / el * 0.07, w[1] + ey / el * 0.07 - 0.05, w[2] + ez / el * 0.07);   // 손바닥 끝에서 깃털을 집고 코르크는 아래로
+    }
     shMesh.lookAt(tmpV.set(shMesh.position.x - 0.45 * f, shMesh.position.y - 1, shMesh.position.z));
   } else if (sh.vx || sh.vy || sh.vz) shMesh.lookAt(tmpV.set(sh.x + sh.vx, sh.y + sh.vy, sh.z + sh.vz));
   else shMesh.lookAt(tmpV.set(sh.x, sh.y - 1, sh.z));   // 바닥에 멈춘 셔틀: 코르크가 아래
