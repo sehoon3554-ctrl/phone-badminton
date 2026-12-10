@@ -689,7 +689,7 @@ export function makeAthlete(scene, o = {}) {
   //   바로 타격 자세로, 서브 준비 시작, 걷기·다이빙이 끝남 등) 그 차이를 오프셋으로 흡수해 약 0.05초에 걸쳐 따라가게 함.
   //   이전: 몸통·머리가 한 프레임에 50~70°, 라켓 손이 160~180° 뒤집혀 "몸과 얼굴이 반대로 돌아가는" 장면이 생김.
   //   보통 움직임(속도가 한계 아래)은 그대로 통과.
-  let swU0 = null, swPrevU = null, swKind = null;   // 이번 스윙이 시작된 u, 직전 u·종류 (늦게 시작한 스윙 압축)
+  let swU0 = null, swPrevU = null, swKind = null, swNew = false;   // 이번 스윙이 시작된 u, 직전 u·종류 (늦게 시작한 스윙 압축), 이번 프레임에 새 스윙 시작
   let stepDt = 0, poseDt = 0, exactHit = false;   // poseDt: 이번 placeBody 의 시간 간격(poseSkin 에서 씀), exactHit: 이번 프레임이 타격 순간(라켓 헤드를 셔틀에 정확히)
   const _bq = new THREE.Quaternion(), _bq2 = new THREE.Quaternion(), _bm2 = new THREE.Matrix4(), _QI = new THREE.Quaternion();
   const sm = {
@@ -711,8 +711,11 @@ export function makeAthlete(scene, o = {}) {
       const thrP = 0.05 + 30 * dt;   // 손: 30m/s 넘게 건너뛰면 끊김
       if (exact) { sm.oH.set(0, 0, 0); sm.oD.identity(); }   // 타격 순간: 라켓은 정확히 셔틀에 (내 선수가 백스윙에서 기다리다 바로 치는 경우)
       else {
-        if (sm.rH.distanceTo(hT) > thrP) sm.oH.add(sm.rH).sub(hT);
-        if (sm.rD.angleTo(Dv) > 0.1 + 70 * dt) sm.oD.multiply(_bq2.setFromUnitVectors(Dv, sm.rD)).normalize();   // 라켓 방향: 70rad/s
+        // 새 스윙이 시작되는 프레임(앞 스윙의 팔로스루 도중 다음 스윙 등): 손·라켓 목표가 건너뛰면 문턱 없이 흡수해 이어지게.
+        //   이전: 팔로스루(u 0.25)에서 다음 스윙 준비 자세로 손이 한 프레임에 0.4m(24m/s) 건너뜀
+        const nw = swNew && sm.rH.distanceTo(hT) > 0.05 + 8 * dt;
+        if (nw || sm.rH.distanceTo(hT) > thrP) sm.oH.add(sm.rH).sub(hT);
+        if ((swNew && sm.rD.angleTo(Dv) > 0.1 + 15 * dt) || sm.rD.angleTo(Dv) > 0.1 + 70 * dt) sm.oD.multiply(_bq2.setFromUnitVectors(Dv, sm.rD)).normalize();   // 라켓 방향: 70rad/s
       }
       // 왼손: 라켓 손만큼 빠를 일이 없어 문턱을 낮춤(14m/s). 이전: 걷기가 끝나고 리시브·서브 자세로 바뀌는 프레임에 왼손이 0.3m 건너뜀(매 랠리 시작)
       if (sm.rL.distanceTo(lT) > 0.04 + 12 * dt) sm.oL.add(sm.rL).sub(lT);
@@ -1053,9 +1056,10 @@ export function makeAthlete(scene, o = {}) {
       // 스윙이 늦게 시작되면(빠른 공: 준비 → 백스윙 앞부분에 쓸 시간 0.8초가 없음) 남은 시간에 맞춰 앞부분을 압축해서 재생.
       //   이전: u=-0.4 처럼 중간에서 시작하면 첫 프레임에 손이 준비 자세에서 백스윙 자리로 0.3~0.5m 건너뛰고 팔꿈치가 따라 튐
       //   (타격 직전 마지막 0.12초는 그대로 → 타격 순간 시각·자세는 같음)
+      swNew = false;
       if (inp.swing) {
         const u = inp.swing.u;
-        if (swU0 === null || swPrevU === null || u < swPrevU - 0.02 || inp.swing.kind !== swKind) swU0 = u;
+        if (swU0 === null || swPrevU === null || u < swPrevU - 0.02 || inp.swing.kind !== swKind) { swU0 = u; swNew = true; }
         swPrevU = u; swKind = inp.swing.kind;
       } else { swU0 = null; swPrevU = null; }
       let uPose = inp.swing ? inp.swing.u : 0;
