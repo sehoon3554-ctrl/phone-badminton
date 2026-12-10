@@ -19,7 +19,7 @@ canvas { display: block; }
 #diff { position: fixed; top: 104px; left: 16px; font-size: 11px; font-weight: 700; color: var(--ui-dim); padding: 4px 9px; border-radius: 999px; pointer-events: none; }
 
 /* 연결 상태 (오른쪽 위, 항상 보임) */
-#conn { position: fixed; top: 16px; right: 16px; display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 700; color: var(--ui-dim); padding: 6px 11px; border-radius: 999px; pointer-events: none; z-index: 4; }
+#conn { position: fixed; top: 16px; right: 16px; display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 700; color: var(--ui-dim); padding: 6px 11px; border-radius: 999px; pointer-events: auto; cursor: pointer; z-index: 4; }
 #conn i { width: 8px; height: 8px; border-radius: 50%; background: var(--ui-bad); }
 #conn.on { color: var(--ui-text); } #conn.on i { background: var(--ui-ok); box-shadow: 0 0 0 3px rgba(56,217,122,.2); }
 /* 상태 정보 (H 키, 기본 숨김) */
@@ -67,6 +67,8 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 #qrRec { background: #fff; padding: 4px; border-radius: 6px; line-height: 0; flex: none; }
 #qrRec svg { width: 52px; height: 52px; }
 #pair .foot { margin-top: 14px; font-size: 11px; color: #6f7a8e; }
+#pairClose { margin-top: 14px; width: 100%; padding: 11px; border: 0; border-radius: 10px; background: #2a3448; color: #fff; font: 700 14px system-ui, sans-serif; cursor: pointer; }
+#pairClose:hover { background: #34405a; }
 
 /* 큰 화면에서는 UI도 조금 크게 */
 #toast.cap { display: flex; align-items: baseline; gap: 14px; color: #fff; font-size: 19px; padding: 8px 20px 8px 14px; border-radius: 3px;

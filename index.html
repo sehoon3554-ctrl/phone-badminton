@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>폰 배드민턴 3D — 게임 화면</title>
-<link rel="stylesheet" href="css/game-ui.css?v=20261211c">
+<link rel="stylesheet" href="css/game-ui.css?v=20261211d">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
@@ -24,7 +24,8 @@
     <div id="pairStatus">연결 서버 접속 중…</div>
     <div id="pairUrl"></div>
     <div class="rec"><div id="qrRec"></div><div><b>스윙 기록 모드</b><br>폰만 사용 · 노트북 연결 없음</div></div>
-    <div class="foot"><kbd>Q</kbd> 닫기 · 폰 없이 키보드로도 칠 수 있어요</div>
+    <button id="pairClose" type="button">닫기</button>
+    <div class="foot"><kbd>Q</kbd> 또는 닫기 · 폰 없이 키보드로도 칠 수 있어요 · 오른쪽 위 연결 표시를 누르면 다시 열림</div>
   </div>
 </div>
 
@@ -55,6 +56,16 @@
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="js/swing-v2.js?v=20261211c"></script>
 <script src="js/hitsound.js?v=20261210x5"></script>
+<script>
+// 키보드 없는 폰·태블릿: 닫기 버튼, 바깥 누르기로 QR 창 닫기 / 오른쪽 위 연결 표시 누르면 다시 열기. 관전 모드면 처음부터 닫음
+(() => {
+  const pair = document.getElementById('pair'), close = () => pair.classList.add('hidden');
+  document.getElementById('pairClose').addEventListener('click', close);
+  pair.addEventListener('click', e => { if (e.target === pair) close(); });
+  document.getElementById('conn').addEventListener('click', () => pair.classList.toggle('hidden'));
+  if (new URLSearchParams(location.search).has('watch') || localStorage.getItem('pbWatch') === '1') close();
+})();
+</script>
 <script type="module" src="js/game3d.js?v=20261211n"></script>
 </body>
 </html>
