@@ -7,7 +7,7 @@ window.PBHitSound = (() => {
   function load(actx) {
     ctx = actx;
     if (loading) return loading;
-    loading = fetch(new URL('manifest.json', base)).then(r => r.json()).then(async man => {
+    loading = fetch(new URL('manifest.json?v=20261210x2', base)).then(r => r.json()).then(async man => {
       const get = files => Promise.all(files.map(f => fetch(new URL(f, base)).then(r => r.arrayBuffer())
           .then(b => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).catch(() => null))).then(a => a.filter(Boolean));
       const out = { tech: {} };

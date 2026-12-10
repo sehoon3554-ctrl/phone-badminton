@@ -23,62 +23,67 @@
   "hit_soft_6.mp3"
  ],
  "tech": {
-  "hairpin": [
-   "hit_S01.mp3",
-   "hit_S02.mp3",
-   "hit_S03.mp3"
-  ],
-  "shortServe": [
-   "hit_S01.mp3",
-   "hit_S02.mp3",
-   "hit_S03.mp3"
-  ],
-  "drop": [
-   "hit_S01.mp3",
-   "hit_S02.mp3",
-   "hit_S03.mp3"
-  ],
-  "drive": [
-   "hit_S07.mp3",
-   "hit_S08.mp3",
-   "hit_S09.mp3"
-  ],
-  "push": [
-   "hit_S07.mp3",
-   "hit_S08.mp3",
-   "hit_S09.mp3"
+  "smash": [
+   "hit_S12.mp3",
+   "hit_S13.mp3",
+   "hit_S15.mp3",
+   "hit_S17.mp3",
+   "hit_S20.mp3"
   ],
   "clear": [
+   "hit_S06.mp3",
+   "hit_S08.mp3",
+   "hit_S12.mp3",
    "hit_S13.mp3",
-   "hit_S14.mp3",
-   "hit_S15.mp3"
+   "hit_S15.mp3",
+   "hit_S17.mp3",
+   "hit_S20.mp3"
   ],
   "lift": [
+   "hit_S06.mp3",
+   "hit_S08.mp3",
    "hit_S13.mp3",
-   "hit_S14.mp3",
-   "hit_S15.mp3"
+   "hit_S15.mp3",
+   "hit_S17.mp3",
+   "hit_S20.mp3"
   ],
   "longServe": [
+   "hit_S06.mp3",
+   "hit_S08.mp3",
    "hit_S13.mp3",
-   "hit_S14.mp3",
-   "hit_S15.mp3"
-  ],
-  "smash": [
-   "hit_S18.mp3",
-   "hit_S19.mp3",
+   "hit_S15.mp3",
+   "hit_S17.mp3",
    "hit_S20.mp3"
+  ],
+  "drive": [
+   "hit_S02.mp3",
+   "hit_S11.mp3",
+   "hit_S12.mp3"
+  ],
+  "push": [
+   "hit_S02.mp3",
+   "hit_S11.mp3"
+  ],
+  "drop": [
+   "hit_S01.mp3"
+  ],
+  "hairpin": [
+   "hit_S01.mp3"
+  ],
+  "shortServe": [
+   "hit_S01.mp3"
   ]
  },
  "vib": {
-  "smash": 80,
-  "clear": 66,
-  "lift": 63,
-  "longServe": 63,
-  "drive": 49,
-  "push": 42,
-  "drop": 24,
-  "hairpin": 18,
-  "shortServe": 21
+  "smash": 100,
+  "clear": 85,
+  "lift": 80,
+  "longServe": 80,
+  "drive": 85,
+  "push": 75,
+  "drop": 35,
+  "hairpin": 30,
+  "shortServe": 30
  },
  "candidates": [
   {
