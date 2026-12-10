@@ -7,9 +7,9 @@ window.PBHitSound = (() => {
   function load(actx) {
     ctx = actx;
     if (loading) return loading;
-    loading = fetch(new URL('manifest.json?v=20261210x2', base)).then(r => r.json()).then(async man => {
+    loading = fetch(new URL('manifest.json?v=20261210x3', base)).then(r => r.json()).then(async man => {
       const get = files => Promise.all(files.map(f => fetch(new URL(f, base)).then(r => r.arrayBuffer())
-          .then(b => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).catch(() => null))).then(a => a.filter(Boolean));
+          .then(b => new Promise((ok, no) => { const pr = ctx.decodeAudioData(b, ok, no); if (pr && pr.catch) pr.catch(() => {}); })).catch(() => null))).then(a => a.filter(Boolean));
       const out = { tech: {} };
       for (const [cat, files] of Object.entries(man)) if (Array.isArray(files)) out[cat] = await get(files);
       // 기술별 소리(사운드 고르기 페이지에서 정한 것): { "tech": { "smash": ["a.mp3", ...], ... } }

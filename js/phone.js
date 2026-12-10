@@ -114,7 +114,7 @@
   // 기술별 진동 세기 0~100 (assets/sounds/manifest.json의 "vib", 타격음·진동 고르기 페이지에서 정함)
   // 폰 진동은 세기(진폭)를 못 바꿔서 길이(최대 260ms)와 횟수로 세기를 냄. 값이 없으면 기술 세기로 기본값
   let VIB = {};
-  fetch('assets/sounds/manifest.json?v=20261210x2').then(r => r.json()).then(m => { VIB = m.vib || {}; }).catch(() => {});
+  fetch('assets/sounds/manifest.json?v=20261210x3').then(r => r.json()).then(m => { VIB = m.vib || {}; }).catch(() => {});
   function vib(p, tech) {
     if (!navigator.vibrate) return;
     const v = VIB[tech] ?? Math.round(p * 70 + 10);

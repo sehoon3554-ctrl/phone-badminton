@@ -461,6 +461,20 @@ function aiCanReach() {
   const P = aiDiff().mv, h = ai.hitPt; if (!h || ai.saveDive) return Math.hypot(ai.x - ai.tx, ai.z - ai.tz) < 0.3;
   return Math.hypot(ai.x - h.x, ai.z - h.z) <= P.reach[h.y < 1.1 ? 0 : h.y < 1.9 ? 1 : 2] + 0.5;
 }
+// 상대(노란 선수) 타격음: 폰과 같은 기술별 소리(사운드 고르기에서 정한 것)를 노트북 스피커로
+const AI_SND = { block: 'drop', kill: 'smash', net: 'hairpin' };
+const SND_POWER = { smash: 1.0, clear: 0.8, lift: 0.75, longServe: 0.75, drive: 0.55, push: 0.45, drop: 0.2, hairpin: 0.12, shortServe: 0.15 };
+let sndCtx = null;
+function unlockSnd() {   // 브라우저는 클릭·키 입력 뒤에만 소리를 허용
+  if (RECORD) return;
+  try { if (!sndCtx) sndCtx = new (window.AudioContext || window.webkitAudioContext)(); if (sndCtx.state === 'suspended') sndCtx.resume(); window.PBHitSound && PBHitSound.load(sndCtx); } catch (e) {}
+}
+addEventListener('pointerdown', unlockSnd); addEventListener('keydown', unlockSnd);
+function aiHitSound(kind) {
+  if (!sndCtx || !window.PBHitSound || COLLECT) return;
+  const tech = AI_SND[kind] || kind;
+  PBHitSound.play((SND_POWER[tech] ?? 0.5) * 0.85, tech);
+}
 function aiShot() {
   ai.contactAt = gameT; ai.hitPt = { x: sh.x, y: sh.y, z: sh.z }; ai.hitKind = null;
   if (COLLECT && prompt) { launch(feedShot({ x: sh.x, y: sh.y, z: sh.z }), 'ai'); ai.swingT = 0; ai.swingDir = 'up'; ai.swingH = 'center'; return; }
@@ -498,6 +512,7 @@ function aiShot() {
   else if (sh.x < 8.9) kind = mix([[[50, 55, 55][lv], 'net'], [[45, 30, 25][lv], 'lift'], [[5, 15, 20][lv], 'push']]);
   else kind = mix([[[20, 40, 45][lv], 'drive'], [[30, 30, 35][lv], 'drop'], [[50, 30, 20][lv], 'clear']]);
   ai.shotKind = kind;
+  aiHitSound(kind);   // 상대 타구음은 노트북(화면)에서, 내 타구음은 폰(라켓)에서
   SHOT[kind]();
   tx += rand(-d.aimErr, d.aimErr); tz = tz * d.spread + rand(-d.aimErr, d.aimErr);
   ai.contactAt = gameT; ai.hitPt = { x: sh.x, y: sh.y, z: sh.z };
@@ -517,6 +532,7 @@ function aiServe() {
   else { ang = rand(38, 42); tx = rand(0.3, diffKey === 'easy' ? 1.6 : 0.9); }
   const tz = -serveSign * rand(0.5, 2.2);
   launch(solveShot(sp, { x: tx, z: tz }, ang, short ? 0.06 : 0.15), 'ai'); sh.isServe = true;
+  aiHitSound(short ? 'shortServe' : 'longServe');
   ai.swingT = 0; ai.swingDir = 'up';
 }
 
@@ -708,7 +724,9 @@ function update(dt) {
 }
 
 // ---------- 3D 장면 ----------
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+// 소프트웨어 렌더링(하드웨어 가속 꺼짐)이거나 화질을 낮음 이하로 고른 경우 계단 현상 보정(MSAA)을 끔: 픽셀 계산이 크게 줄어듦
+const SOFT_GL = (() => { try { const g = document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl'); const e = g && g.getExtension('WEBGL_debug_renderer_info'); return /swiftshader|llvmpipe|software|basic render/i.test(g ? g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER) : ''); } catch (e) { return false; } })();
+const renderer = new THREE.WebGLRenderer({ antialias: !SOFT_GL && !(+localStorage.getItem('pbQual') >= 3), powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
 renderer.setSize(innerWidth, innerHeight);
 document.body.prepend(renderer.domElement);
@@ -1067,7 +1085,8 @@ function updateHud() {
   const silent = conn && conn.open ? (performance.now() - lastRecv) / 1000 : 0;
   lines.push(`연결: ${conn && conn.open ? '폰 연결됨 (' + net.ice + ')' + (silent > 2 ? ` ⚠ ${silent.toFixed(0)}초째 응답 없음` : '') : '없음'}`);
   for (const l of netLog) lines.push('  ' + l);
-  lines.push(`화면 ${fps}fps · 가장 느린 프레임 ${quality.worstShown}ms · 해상도 ×${quality.pr}${quality.shadowLow ? ' · 그림자 낮춤' : ''} · 공 속도 ×${SPD.toFixed(1)}`);
+  lines.push(`화면 ${fps}fps · 가장 느린 프레임 ${quality.worstShown}ms · 화질 ${QL[quality.level] ? QL[quality.level].name : '-'}(${Q_MODE_NAME[quality.mode]}, G 키) · 공 속도 ×${SPD.toFixed(1)}`);
+  lines.push(`그래픽: ${quality.gpu}${quality.soft ? ' ⚠ 하드웨어 가속 꺼짐' : ''}`);
   if (r.length) {
     lines.push(`왕복(RTT): 최근 ${r[r.length - 1]}ms · 중앙 ${med(r)}ms · 최대 ${Math.max(...r)}ms`);
     lines.push(`편도 추정: ~${Math.round(med(r) / 2)}ms`);
@@ -1155,18 +1174,48 @@ const RECORD = new URLSearchParams(location.search).has('record');
   setSpeed(SPD);
 }
 window.__pb.tick = (dt, n = 1, draw = true) => { for (let i = 0; i < n; i++) update(dt); render(dt * n, draw); };   // draw=false: 상태만 진행(GPU 그리기 생략)
-// 자동 화질: 프레임이 모자라면 렌더 해상도(픽셀 비율)부터 낮추고, 그래도 모자라면 그림자를 줄임. 여유가 생기면 천천히 되돌림
+// 화질 단계: 0 최고 → 4 최저. 자동이면 프레임이 모자랄 때 한 단계씩 낮추고(해상도 → 그림자 → 관중), 여유가 오래 이어지면 다시 올림
+// G 키: 자동 → 높음 → 중간 → 낮음 → 최저
 const PR_MAX = Math.min(devicePixelRatio || 1, 2);
-const quality = { pr: Math.min(PR_MAX, 1.5), lowFor: 0, goodFor: 0, shadowLow: false, worst: 0, worstShown: 0 };
-function setPR(v) { quality.pr = v; renderer.setPixelRatio(v); renderer.setSize(innerWidth, innerHeight); }
-if (!RECORD) setPR(quality.pr);
+const QL = [
+  { name: '최고', pr: Math.min(PR_MAX, 1.5), shadow: 'soft', crowd: true },
+  { name: '높음', pr: Math.min(PR_MAX, 1.0), shadow: 'soft', crowd: true },
+  { name: '중간', pr: 0.75, shadow: 'basic', crowd: true },
+  { name: '낮음', pr: 0.75, shadow: 'off', crowd: false },
+  { name: '최저', pr: 0.4, shadow: 'off', crowd: false },
+];
+const Q_MODES = ['auto', 1, 2, 3, 4], Q_MODE_NAME = { auto: '자동', 1: '높음', 2: '중간', 3: '낮음', 4: '최저' };
+const quality = { level: -1, mode: Q_MODES.includes(localStorage.getItem('pbQual')) ? localStorage.getItem('pbQual') : 'auto', bad: new Set(), lowFor: 0, goodFor: 0, worst: 0, worstShown: 0, pr: 1, gpu: '-', soft: false };
+if (Q_MODES.includes(+localStorage.getItem('pbQual'))) quality.mode = +localStorage.getItem('pbQual');
+{ // 그래픽 칩 이름: 소프트웨어 렌더링이면(하드웨어 가속 꺼짐) 아무리 낮춰도 느림 → 알려 줌
+  const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
+  quality.gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+  quality.soft = /swiftshader|llvmpipe|software|basic render/i.test(quality.gpu);
+}
+function setQuality(lv) {
+  lv = clamp(lv, 0, QL.length - 1); if (lv === quality.level) return; const q = QL[lv], prev = QL[quality.level] || {};
+  quality.level = lv; quality.pr = q.pr; renderer.setPixelRatio(q.pr); renderer.setSize(innerWidth, innerHeight);
+  if (q.shadow !== prev.shadow) {
+    renderer.shadowMap.enabled = q.shadow !== 'off'; renderer.shadowMap.type = q.shadow === 'basic' ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
+    renderer.shadowMap.needsUpdate = true; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); });
+  }
+  if (q.crowd !== prev.crowd) scene.traverse(o => { if (/^crowd_/.test(o.name)) o.layers.set(q.crowd ? 0 : 1); });   // 관중을 카메라가 안 보는 층으로
+  quality.lowFor = quality.goodFor = 0;
+}
+if (!RECORD) setQuality(quality.mode === 'auto' ? (quality.soft ? 3 : 0) : quality.mode);
+if (!RECORD && quality.soft) setTimeout(() => showToast('그래픽 가속이 꺼져 있어 느려요 — 브라우저 설정에서 하드웨어 가속을 켜 주세요', '#ffd166'), 2500);
+addEventListener('keydown', e => {
+  if ((e.key === 'g' || e.key === 'G') && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
+    quality.mode = Q_MODES[(Q_MODES.indexOf(quality.mode) + 1) % Q_MODES.length]; localStorage.setItem('pbQual', quality.mode); quality.bad.clear();
+    if (quality.mode !== 'auto') setQuality(quality.mode);
+    showToast(`화질 · ${Q_MODE_NAME[quality.mode]}${quality.mode === 'auto' ? '' : ` (${QL[quality.level].name})`}`, '#e9ecef');
+  }
+});
 function adaptQuality(curFps) {
-  if (curFps < 50) { quality.lowFor++; quality.goodFor = 0; } else if (curFps >= 58) { quality.goodFor++; quality.lowFor = 0; } else quality.lowFor = quality.goodFor = 0;
-  if (quality.lowFor >= 2) {
-    quality.lowFor = 0;
-    if (quality.pr > 0.75) setPR(Math.max(0.75, quality.pr - 0.25));
-    else if (!quality.shadowLow) { quality.shadowLow = true; renderer.shadowMap.type = THREE.BasicShadowMap; renderer.shadowMap.needsUpdate = true; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); }
-  } else if (quality.goodFor >= 8 && quality.pr < Math.min(PR_MAX, 1.5)) { quality.goodFor = 0; setPR(Math.min(PR_MAX, 1.5, quality.pr + 0.25)); }
+  if (quality.mode !== 'auto') return;
+  if (curFps < 45) { quality.lowFor++; quality.goodFor = 0; } else if (curFps >= 58) { quality.goodFor++; quality.lowFor = 0; } else quality.lowFor = quality.goodFor = 0;
+  if (quality.lowFor >= 2 && quality.level < QL.length - 1) { quality.bad.add(quality.level); setQuality(quality.level + 1); }
+  else if (quality.goodFor >= 10 && quality.level > 0 && !quality.bad.has(quality.level - 1)) setQuality(quality.level - 1);
 }
 function frame(t) {
   if (RECORD) return;
