@@ -7,79 +7,22 @@ import { loadPeople } from './assets/people.js?v=20261210m';
 import { loadVenue } from './assets/venue.js?v=20261210j';
 import { makeShuttle } from './models.js?v=20261210h';
 import { loadEquipment } from './assets/equipment.js?v=20261210k';
+import { G, DRAG, COURT, HALF_W, NET_X, NET_H, SPEED, ANGLE, SERVE_ANGLE, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261211a';
+import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planMove } from './badminton/physics.js?v=20261211a';
+import { techFromSwing, techTarget } from './badminton/shots.js?v=20261211a';
 
 // ---------- 규칙·물리 상수 ----------
-const G = 9.81, DRAG = 0.21;                 // 셔틀콕 종단속도 ≈ 6.8 m/s
-const COURT = 13.4, HALF_W = 3.05, NET_X = 6.7, NET_H = 1.55;
-const SPEED = { weak: 14, mid: 22, strong: 32 };
-const ANGLE = { up: 50, down: 8 };
-const SERVE_ANGLE = { up: 50, down: 15 };
-const LAT = { left: -2.2, center: 0, right: 2.2 };   // 내 타구 좌우 목표(z)
-const EARLY_WIN0 = 0.20, LATE_WIN0 = 0.16;   // 어려움 기준. 난이도별 배율은 DIFF.win
-const ME_HOME = { x: 2.7, z: 0 }, AI_HOME = { x: 10.7, z: 0 };   // 실제 선수 홈: 자기 베이스라인에서 2.7m
 // 셔틀 속도 배율: 물리 시간을 이만큼 빠르게/느리게 (수집 모드는 1)
 // ×1.0 = 실제 프로 경기 영상과 같은 속도 (구질별 첫 속도·각도를 영상 셔틀 추적 값에 맞춤: 스매시→수비 ≈0.4초, 리프트·클리어 ≈1초)
 // 화면 왼쪽 아래 슬라이더 또는 [ ] 키로 0.5~1.5배. 예전 배율(pbSpd2)은 의미가 달라서 새 키로 처음부터
-const SPD_MIN = 0.5, SPD_MAX = 1.5;
-// 난이도마다 따로 기억 (기본: 쉬움 ×0.8, 보통·어려움 ×1.3)
-const SPD_DEF = { easy: 0.8, normal: 1.3, hard: 1.3 };
 function loadSpd(k) { const v = parseFloat(localStorage.getItem('pbSpd4_' + k)); return v >= SPD_MIN && v <= SPD_MAX ? v : SPD_DEF[k] ?? 1.3; }
 let SPD = 1.3;   // 난이도를 읽은 뒤 loadSpd로 정함
 function setSpeed(v) {
-  SPD = Math.round(clamp(v, SPD_MIN, SPD_MAX) * 10) / 10; localStorage.setItem('pbSpd4_' + diffKey, SPD);
+  SPD = Math.round(clamp(v, SPD_MIN, SPD_MAX) * 10) / 10; phys.spd = SPD; localStorage.setItem('pbSpd4_' + diffKey, SPD);
   const sl = document.getElementById('spd'), lb = document.getElementById('spdVal');
   if (sl) sl.value = SPD; if (lb) lb.textContent = `×${SPD.toFixed(1)}`;
 }
-const moveK = () => 0.5 + 0.5 * SPD;   // 공이 빨라진 만큼 선수도 빠르게
-const LABEL_S = { weak: '약', mid: '중', strong: '강' };
-const LABEL_D = { up: '올려치기↑', down: '내려치기↓' };
-const LABEL_H = { left: '←왼쪽', center: '가운데', right: '오른쪽→' };
 
-// ---------- 기술 ----------
-// ang: 치는 각도(도), zone: 상대 코트에서 떨어질 x 범위(내 쪽 기준 좌표), cat: 칠 때 셔틀 높이 구간
-// v: 첫 속도(m/s) — 있으면 속도를 고정하고 각도를 찾음(빠른 공). clear: 네트 위 여유(m)
-// 실제 경기 영상(셔틀 3D 추적, 공 속도 ×1.0 기준): 스매시 첫 속도 ≈70~90m/s·수비까지 0.35~0.45초,
-// 리프트·클리어 꼭대기 3.3~4.3m·받을 때까지 0.8~1.1초, 드라이브·푸시 0.35~0.55초, 네트샷·숏 서브는 네트 위 5~20cm
-const TECH = {
-  clear:      { name: '클리어', en: 'CLEAR',   ang: 18,  zone: [11.6, 12.7], cat: 'high' },
-  drop:       { name: '드롭', en: 'DROP',     ang: -6, clear: 0.1, zone: [8.0, 9.2],   cat: 'high' },
-  smash:      { name: '스매시', en: 'SMASH',   ang: -2, v: 80, zone: [11.4, 13.0],  cat: 'high' },
-  drive:      { name: '드라이브', en: 'DRIVE', ang: 10, v: 45, clear: 0.08, zone: [11.9, 13.2],  cat: 'mid' },
-  push:       { name: '푸시', en: 'PUSH',     ang: 10, v: 30, clear: 0.04, zone: [10.8, 12.2],  cat: 'push' },
-  hairpin:    { name: '헤어핀', en: 'NET SHOT',   ang: 40, clear: 0.04,  zone: [7.0, 7.8],   cat: 'net' },
-  lift:       { name: '리프트', en: 'LIFT',   ang: 36,  zone: [12.2, 13.2], cat: 'net' },
-  shortServe: { name: '숏 서브', en: 'SHORT SERVE',  ang: 4, clear: 0.06,  zone: [8.8, 9.4],   cat: 'serve' },
-  longServe:  { name: '롱 서브', en: 'LONG SERVE',  ang: 40,  zone: [12.2, 13.1], cat: 'serve' },
-};
-// 이 높이 구간에서 치도록 내 캐릭터가 자리를 잡음
-const BAND = { high: [1.9, 2.6], mid: [1.2, 1.7], push: [1.25, 1.8], net: [0.3, 1.0] };   // 판정 구간(1.1m/1.9m)과 겹치지 않게 여유
-const LABEL_SIDE = { fore: '포핸드', back: '백핸드' };
-// 지시 아래 한 줄 동작 설명 (헷갈리는 기술끼리 차이가 보이게)
-const GUIDE = {
-  clear: '머리 위 공 — 공 던지듯 크게, 라켓 면을 위로 → 높고 깊게 (끝선까지)',
-  drop: '머리 위 공 — 크게 휘두르는 척하다 힘을 빼고 살짝 → 네트 앞',
-  smash: '머리 위 공 — 위에서 아래로 최대한 세게 내리꽂기 → 빠르게 아래로',
-  drive: '어깨·가슴 높이 공 — 몸 옆에서 크게, 바닥과 평행하게 빠르고 길게 (상대 코트 뒤쪽까지)',
-  push: '네트 앞 가슴 높이 공 — 라켓을 앞에 든 채 백스윙 없이 짧게 툭 밀기 → 상대 코트 가운데',
-  hairpin: '네트 앞 낮은 공 — 손목만으로 살짝 들어 네트 바로 넘기기',
-  lift: '네트 앞 낮은 공 — 아래에서 위로 크게 퍼 올려 → 높고 깊게',
-  shortServe: '짧게 툭 — 네트 바로 넘겨 앞쪽에',
-  longServe: '아래에서 크게 올려 — 높고 깊게',
-};
-
-// 폰 판정(세기·위아래)과 타점 높이로 기술 고르기 (기술을 직접 판정하기 전까지의 임시 규칙)
-function techFromSwing(s, d, y, x, f = null) {
-  // 폰이 보낸 스윙 특징이 있으면 실전 기록으로 만든 규칙(js/swing-v2.js의 badmintonTech)
-  if (f && f.vMag != null && window.SwingV2 && SwingV2.badmintonTech) return SwingV2.badmintonTech(f, y, false);
-  if (y >= 1.9) return d === 'up' ? 'clear' : s === 'strong' ? 'smash' : 'drop';
-  if (y >= 1.1) return d === 'up' ? 'drive' : 'push';
-  if (x > 4.2) return d === 'up' && s !== 'weak' ? 'lift' : 'hairpin';
-  return d === 'up' ? 'lift' : 'drive';
-}
-function techTarget(tech, s, h) {
-  const [a, b] = TECH[tech].zone, k = { weak: 0.4, mid: 0.5, strong: 0.65 }[s];   // 게임: 세기가 약해도 거의 제대로 날아가게 보정
-  return { x: a + (b - a) * k, z: LAT[h] * (tech === 'hairpin' || tech === 'shortServe' ? 0.8 : 1) };
-}
 
 // ---------- 데이터 수집 모드 (collect.html) ----------
 const COLLECT = !!window.PB_COLLECT;
@@ -139,193 +82,13 @@ function feedShot(from) {
   return solveShot(from, { x: tx, z: tz }, nearNet ? Math.max(ang, 60) : ang, nearNet ? 0.03 : 0.15);
 }
 
-// 선수 이동 모델 (프로 남자 단식 영상 트래킹 10fps · 랠리 33개로 맞춤, 어려움 = 프로)
-//  vF/vB/vS: 앞(네트 쪽)·뒤·옆 최고 속도 m/s (영상 p95: 앞 3.7, 뒤 4.0, 옆 사이드 스텝 2.6)
-//  acc/dec: 가속·감속 m/s² (영상 p95 ≈7 / 7.4), vRec: 친 뒤 홈으로 돌아갈 때 최고 속도 (영상 복귀 최고 중앙값 ≈2.5)
-//  vMin: 칠 자리로 갈 때 시간이 남아도 이 속도까지는 냄 (영상: 0.6–1.2m 이동도 최고 ≈2.3m/s)
-//  react: 상대가 친 뒤 새 방향으로 첫발까지(초), split: 상대가 치기 직전 스플릿 스텝 동안 속도 상한
-//  reach: 몸 중심(두 발 가운데) → 타점 최대 수평 거리 [낮은 공 런지, 허리~어깨 높이, 머리 위]
-//         (영상: 네트 앞 런지 때 몸 중심이 네트에서 1.9–2.2m → 타점까지 ≈1.5m, 옆 ≈1.2m, 머리 위 ≈0.8m)
-//  lunge: 네트 앞 낮은 공은 시간이 남아도 이만큼 떨어져 런지로 침, diveSave: 런지로도 안 닿을 때 몸 던져 받아 낼 확률
-//  carry: 움직이면서 침 — 칠 때 아직 달리는 중이고 이 시간 뒤에 멈춤 (영상: 이동 평균 속도 2.5 ≈ 최고 2.6, 도착 후 기다림 0.05초)
-const MOVE = {
-  easy:   { vF: 4.0, vB: 4.2, vS: 2.9, acc: 7.0, dec: 8.0, vMin: 2.3, vRec: 2.6, react: 0.12, split: 1.3, reach: [1.5, 1.3, 1.0], lunge: 1.2, diveSave: 0.8, antic: 0.12, carry: 0.15 },
-  normal: { vF: 4.3, vB: 4.5, vS: 3.0, acc: 7.5, dec: 8.5, vMin: 2.5, vRec: 2.8, react: 0.09, split: 1.3, reach: [1.55, 1.35, 1.05], lunge: 1.25, diveSave: 0.7, antic: 0.15, carry: 0.15 },
-  // 어려움: 영상 이동 최고 속도 중앙 2.6·상위10% 4.1m/s, 가속 상위5% 6.9m/s²(10fps 평활값) — 이전 값(앞 4.6·가속 8.5)은 같은 방법으로 재면 2.2·3.2m/s, 5.8m/s²
-  hard:   { vF: 5.8, vB: 5.6, vS: 4.0, acc: 12, dec: 13, vMin: 3.0, vRec: 3.0, react: 0.05, split: 1.3, reach: [1.6, 1.4, 1.1], lunge: 1.3, diveSave: 0.7, antic: 0.2, carry: 0.15, yHi: 2.85 },
-  me:     { vF: 4.6, vB: 4.8, vS: 3.2, acc: 8.5, dec: 9.5, vMin: 2.7, vRec: 3.0, react: 0.05, split: 1.3, reach: [1.6, 1.4, 1.1], lunge: 1.3, diveSave: 0.7, carry: 0.15 },
-};
-const MOVE_ME = MOVE.me;   // 내 캐릭터(자동 이동): 프로처럼 움직이되, 더 일찍 끊어 쳐서 스윙할 시간이 줄지 않게 예전 어려움 값 그대로
-const DIFF = {
-  // win: 타이밍 판정 창 배율(쉬울수록 넓게), miss: AI가 닿는 공도 놓칠 확률, spread: AI 타구 좌우 폭(쉬울수록 가운데로)
-  easy:   { name: '쉬움',   miss: 0.15, aimErr: 0,    mv: MOVE.easy,   win: 1.7,  spread: 0.55 },
-  normal: { name: '보통',   miss: 0.06, aimErr: 0.35, mv: MOVE.normal, win: 1.3,  spread: 0.8 },
-  hard:   { name: '어려움', miss: 0.03, aimErr: 0.2,  mv: MOVE.hard,   win: 1.0,  spread: 1.0 },
-};
-const DIFF_ORDER = ['easy', 'normal', 'hard'];
 let diffKey = DIFF[localStorage.getItem('pbDiff')] ? localStorage.getItem('pbDiff') : 'easy';
-SPD = loadSpd(diffKey);
+SPD = loadSpd(diffKey); phys.spd = SPD;
 const winK = () => DIFF[diffKey].win;
 const EW = () => EARLY_WIN0 * winK(), LW = () => LATE_WIN0 * winK();
 
-const rand = (a, b) => a + Math.random() * (b - a);
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-function step(b, dt) {
-  dt *= SPD;
-  const v = Math.hypot(b.vx, b.vy, b.vz);
-  b.vx += -DRAG * v * b.vx * dt;
-  b.vy += (-G - DRAG * v * b.vy) * dt;
-  b.vz += -DRAG * v * b.vz * dt;
-  b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
-}
-const hitsNet = (px, b) => (px - NET_X) * (b.x - NET_X) <= 0 && b.y < NET_H && Math.abs(b.z) <= HALF_W + 0.3;
-const copy = b => ({ x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz });
 
-function predictLand(b0) {
-  const b = copy(b0);
-  let crossY = Infinity, top = b.y;   // 네트 지날 때 높이, 가장 높은 곳
-  for (let i = 0, t = 0; i < 2400; i++) {
-    const px = b.x; step(b, 1 / 240); t += 1 / 240; top = Math.max(top, b.y);
-    if ((px - NET_X) * (b.x - NET_X) <= 0) crossY = Math.min(crossY, b.y);
-    if (hitsNet(px, b)) return { x: NET_X, z: b.z, t, net: true, crossY, top };
-    if (b.y <= 0) return { x: b.x, z: b.z, t, crossY, top };
-  }
-  return { x: b.x, z: b.z, t: 10, crossY, top };
-}
-
-// from에서 target(x,z)에 떨어지도록, 각도 ang(도)로 칠 때의 속도
-// v(m/s)를 주면 그 첫 속도로 고정하고 각도를 찾음(스매시·드라이브·푸시처럼 빠른 공: 영상에서 잰 첫 속도). 이때 ang은 각도 위쪽 한계
-function solveShot(from, target, ang, clear = 0.15, v = 0) {
-  const dx = target.x - from.x, dz = target.z - from.z;
-  let d = Math.hypot(dx, dz) || 1;
-  const hx = dx / d, hz = dz / d;
-  const mkA = (sp, deg) => { const a = deg * Math.PI / 180; return { x: from.x, y: from.y, z: from.z, vx: sp * Math.cos(a) * hx, vy: sp * Math.sin(a), vz: sp * Math.cos(a) * hz }; };
-  const along = p => (p.x - from.x) * hx + (p.z - from.z) * hz;
-  if (v > 0) {
-    for (let tries = 0; tries < 12; tries++) {
-      const dist = deg => { const p = predictLand(mkA(v, deg)); return p.net ? -1 : along(p); };
-      let lo = -35, hi = Math.max(ang, -30);
-      if (dist(hi) < d && !predictLand(mkA(v, hi)).net) { v *= 1.12; continue; }   // 이 속도로는 못 미침
-      for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; if (dist(m) < d) lo = m; else hi = m; }
-      const s = mkA(v, hi), p = predictLand(s);
-      if (!p.net && p.crossY >= NET_H + clear && Math.abs(along(p) - d) < 0.4) return s;
-      v *= 0.88;   // 네트에 걸리거나 너무 멀리 감 → 조금 느리게, 조금 더 띄워서
-    }
-  }
-  const ang0 = ang; let ok = null;
-  for (let tries = 0; tries < 16; tries++) {
-    const mk = sp => mkA(sp, ang);
-    const dist = sp => { const p = predictLand(mk(sp)); return p.net ? -1 : along(p); };
-    let lo = 2, hi = 70;
-    for (let i = 0; i < 26; i++) { const m = (lo + hi) / 2; if (dist(m) < d) lo = m; else hi = m; }
-    const s = mk(hi), p = predictLand(s);
-    if (!p.net && p.crossY >= NET_H + clear) {   // 프레임 간격 오차로 걸리지 않게 여유(기본 15cm)
-      // 영상: 가장 높은 리프트·클리어도 꼭대기 ≈4.5m. 네트 바로 앞 낮은 공이라 너무 높이 떠야 하면 조금 짧게 보냄
-      if (p.top <= 5.2) return s;
-      if (!ok || p.top < predictLand(ok).top) ok = s;
-      if (d < 3) break;   // 짧게 해도 너무 높음 → 아래에서 낮게 넘기는 공 찾기
-      d -= 0.7; ang = ang0; continue;
-    }
-    if (ang >= 84) break;
-    ang = Math.min(84, ang + 6);
-  }
-  if (ok && predictLand(ok).top <= 5.2) return ok;
-  // 네트 바로 앞 낮은 공(네트 높이 아래에서 0.2m 앞 등): 각도만 올리면 꼭대기 9~10m까지 떴음.
-  //   네트 여유를 조금 줄이고 (각도, 속도) 중 꼭대기 4.5m 이하로 넘어가는 공을 찾아 목표와 가장 가까운 곳으로. 없으면 가장 낮게 뜨는 공
-  const clr2 = Math.min(clear, 0.05), sideX = from.x < NET_X ? 1 : -1;
-  let best = null, bestS = Infinity;
-  for (let a = 20; a <= 88; a += 2) for (let sp = 3; sp <= 30; sp += 0.5) {
-    const s = mkA(sp, a), p = predictLand(s);
-    if (p.net || !(p.crossY >= NET_H + clr2)) continue;
-    const inX = sideX > 0 ? p.x > NET_X + 0.3 && p.x < COURT - 0.2 : p.x < NET_X - 0.3 && p.x > 0.2;
-    if (!inX || Math.abs(p.z) > HALF_W - 0.2) continue;
-    const sc = Math.abs(along(p) - d) + 3 * Math.max(0, p.top - 4.5);
-    if (sc < bestS) { bestS = sc; best = s; }
-  }
-  return best || ok || { ...from, vx: 8 * hx, vy: 8, vz: 8 * hz };
-}
-
-// 칠 지점: 자기 코트 안, 칠 수 있는 높이의 궤적 점 중 제시간에 도착 가능한 가장 이른 점
-function planIntercept(b0, side, who, speed, react, band = null, backhand = false) {
-  if (typeof speed === 'object') return planMove(b0, side, who, speed, band, backhand);   // 이동 모델(MOVE) — 수집 모드는 아래 예전 방식
-  const b = copy(b0);
-  // 라켓 든 손이 공 쪽으로: 포핸드면 몸이 공 왼쪽, 백핸드면 오른쪽
-  const offX = side === 'me' ? -0.6 : 0.6, offZ = (side === 'me' ? -0.45 : 0.45) * (backhand ? -0.9 : 1);
-  const yLo = band ? band[0] : 0.3, yHi = band ? band[1] : 2.5;
-  const [lo, hi] = side === 'me' ? [-1.3, 5.9] : [7.5, 14.7];   // 깊은 공은 라인 밖에서도 침
-  let t = 0, lastPt = null;
-  for (let i = 0; i < 2400; i++) {
-    const px = b.x; step(b, 1 / 240); t += 1 / 240;
-    if (hitsNet(px, b)) return null;
-    if (b.y <= 0.3) break;
-    const mine = side === 'me' ? b.x <= 6.3 : b.x >= 7.1;
-    if (!mine || b.y > yHi || b.y < yLo || Math.abs(b.z) > HALF_W + 1.0) continue;
-    const sx = clamp(b.x + offX, lo, hi), sz = clamp(b.z + offZ, -4.2, 4.2);
-    const pt = { t, x: b.x, y: b.y, z: b.z, sx, sz };
-    if (react + Math.hypot(sx - who.x, sz - who.z) / speed <= t && Math.abs(sx - (b.x + offX)) < 0.5) return { ...pt, reachable: true };
-    lastPt = pt;
-  }
-  return lastPt ? { ...lastPt, reachable: false } : null;
-}
-
-// ---- 이동 모델 (MOVE) ----
-// 방향별 최고 속도: 앞(네트 쪽)·뒤·옆을 방향 코사인²로 섞음 (f: 내 쪽 +1, AI 쪽 -1)
-function vmaxDir(P, f, ux, uz) { const c2 = ux * ux; return ((ux * f >= 0 ? P.vF : P.vB) * c2 + P.vS * (1 - c2)) * moveK(); }
-const accK = () => moveK() * moveK();
-// L만큼 가서 멈추는 시간(가속 → 최고 속도 → 감속). 지금 반대 방향으로 달리는 중이면 멈추는 시간을 더함
-function travelTime(P, f, who, dx, dz) {
-  const L = Math.hypot(dx, dz); if (L < 1e-3) return 0;
-  const ux = dx / L, uz = dz / L, vmax = vmaxDir(P, f, ux, uz);
-  const a = P.acc * accK(), d = P.dec * accK(), k = 1 / (2 * a) + 1 / (2 * d);
-  const back = Math.max(0, -((who.vx || 0) * ux + (who.vz || 0) * uz)) / d;
-  if (L <= vmax * vmax * k) { const vp = Math.sqrt(L / k); return back + vp / a + vp / d; }
-  return back + vmax / a + vmax / d + (L - vmax * vmax * k) / vmax;
-}
-// 칠 지점과 몸이 설 자리: 편한 자리(타점 0.75m 뒤·옆)에 제때 못 가면 팔·런지를 뻗어(reach) 더 멀리서 침.
-// 네트 앞 낮은 공은 프로처럼 늘 런지 거리(lunge)에서 침. 런지로도 안 되면 다이빙으로 닿는 점(dive)을 같이 돌려줌
-function planMove(b0, side, who, P, band = null, backhand = false) {
-  const b = copy(b0), f = side === 'me' ? 1 : -1;
-  const offX = -0.6 * f, offZ = -0.45 * f * (backhand ? -0.9 : 1);
-  // yHi: 점프해서 치는 높이까지(어려움 AI 2.85m — 영상 점프 스매시 타점, 리프트를 0.65초 만에 받아침. 이전 2.5m면 1.2초)
-  const yLo = band ? band[0] : 0.3, yHi = band ? band[1] : (P.yHi || 2.5);
-  const [lo, hi] = side === 'me' ? [-1.3, 5.9] : [7.5, 14.7];
-  // 스매시(빠르게 내리꽂히는 공)는 앞으로 마중 나가지 않고 제자리에서 받음 (영상: 수비 위치 네트에서 3.4~4.6m, 이전 게임 2.5~3.5m)
-  const smash = Math.hypot(b0.vx, b0.vy, b0.vz) > 45 && b0.vy < 0;
-  let t = 0, lastPt = null, dive = null, best = null, tFirst = null;
-  for (let i = 0; i < 2400; i++) {
-    const px = b.x; step(b, 1 / 240); t += 1 / 240;
-    if (hitsNet(px, b)) return null;
-    if (b.y <= 0.3) break;
-    if (best && t > tFirst + 0.15) break;   // 가장 이른 점에서 0.15초 안이면 덜 뻗고 치는 점을 고름
-    const mine = side === 'me' ? b.x <= 6.3 : b.x >= 7.1;
-    if (!mine || b.y > yHi || b.y < yLo || Math.abs(b.z) > HALF_W + 1.0) continue;
-    if (smash && (b.x - who.x) * f > 0.7) continue;
-    const pt = { t, x: b.x, y: b.y, z: b.z };
-    const tAv = Math.max(0, t - P.react), R = P.reach[b.y < 1.1 ? 0 : b.y < 1.9 ? 1 : 2];
-    const lowNet = b.y < 1.1 && Math.abs(b.x - NET_X) < 1.6;
-    let gx = who.x - b.x, gz = who.z - b.z; const gl = Math.hypot(gx, gz) || 1; gx /= gl; gz /= gl;
-    const comfort = { x: clamp(b.x + offX, lo, hi), z: clamp(b.z + offZ, -4.2, 4.2) };
-    const at = r => gl <= r ? (gl < 0.7 ? comfort : { x: who.x, z: who.z }) : { x: clamp(b.x + gx * r, lo, hi), z: b.z + gz * r };
-    const cands = lowNet ? [] : [comfort];
-    for (let r = lowNet ? Math.min(P.lunge, R) : 0.9; r < R + 0.07; r += 0.15) cands.push(at(Math.min(r, R)));
-    for (let ci = 0; ci < cands.length && (!best || ci < best.ci); ci++) {
-      const B = cands[ci];
-      if (travelTime(P, f, who, B.x - who.x, B.z - who.z) <= tAv + P.carry) {
-        const reach = Math.hypot(B.x - b.x, B.z - b.z);
-        best = { ...pt, sx: B.x, sz: B.z, reachable: true, reach, ci, late: ci > 0 && reach > R - 0.1 };   // late: 끝까지 뻗어야 닿음
-        if (tFirst === null) tFirst = t;
-        break;
-      }
-    }
-    if (best && best.ci === 0) break;
-    if (best) continue;
-    if (!dive) { const B = at(R + 1.2); if (travelTime(P, f, who, B.x - who.x, B.z - who.z) <= tAv + P.carry) dive = { ...pt, sx: B.x, sz: B.z }; }
-    lastPt = { ...pt, sx: comfort.x, sz: comfort.z };
-  }
-  if (best) return best;
-  return lastPt ? { ...lastPt, reachable: false, dive } : null;
-}
 // 목표 자리로: at(반응 시각)부터 움직이기 시작, arriveAt(칠 시각)에 맞춰 도착하도록 속도 조절 (null = 홈 복귀 속도)
 function goTo(o, x, z, at = gameT, arriveAt = null) {
   if (at <= gameT) { o.tx = x; o.tz = z; o.arriveAt = arriveAt; o.pend = null; }
