@@ -283,7 +283,7 @@
 
   const LSIDE = { fore: '포핸드', back: '백핸드' };
   const LS = { weak: '약', mid: '중', strong: '강' }, LD = { up: '올려치기 ↑', down: '내려치기 ↓' }, LH = { left: '← 왼쪽', center: '가운데', right: '오른쪽 →' };
-  const LR = { early: '빨랐어요', late: '늦었어요', none: '헛스윙' };
+  const LR = { paused: '타임 중 (멈춤)', early: '빨랐어요', late: '늦었어요', none: '헛스윙' };
   const strEls = [...document.querySelectorAll('#str > div')];
   function draw() {
     // 정면 보정 카드: 단계 + 진행 막대

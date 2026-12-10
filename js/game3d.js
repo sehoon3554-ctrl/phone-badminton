@@ -519,7 +519,15 @@ function aiServe() {
 
 // ago: 실제 스윙(꼭짓점)이 몇 초 전에 있었는지. 폰 감지 대기 + 전송 지연만큼 되돌려 판정함
 const GRACE = 0.45;   // 내 코트에 떨어진 뒤에도 늦게 도착한 스윙을 받아 주는 시간(초)
+// 타임(일시정지): T 키. 멈춘 동안은 경기 시계가 서고 스윙도 받지 않음
+let paused = false;
+const timeEl = document.createElement('div');
+timeEl.style.cssText = 'position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;background:rgba(8,12,20,.45);color:#fff;font:800 64px/1 system-ui,sans-serif;letter-spacing:6px;z-index:50;pointer-events:none';
+timeEl.innerHTML = 'TIME<div style="font:500 18px system-ui,sans-serif;letter-spacing:0;color:#c3cad5"><kbd style="border:1px solid #c3cad5;border-radius:6px;padding:2px 8px">T</kbd> 를 누르면 계속해요</div>';
+document.body.append(timeEl);
+function togglePause(on = !paused) { paused = on; timeEl.style.display = paused ? 'flex' : 'none'; if (!paused) last = performance.now(); }
 function onSwing(s, d, h = 'center', ago = 0, meta = null) {
+  if (paused) return 'paused';
   const r = swingCore(s, d, h, ago, meta);
   if (COLLECT) {
     const now = Date.now();
@@ -1030,6 +1038,7 @@ addEventListener('keydown', e => {
   if (e.key === 'r' || e.key === 'R') { score.me = score.ai = 0; server = 'me'; sh.state = 'dead'; sh.timer = 0.3; updateScoreEl(); }
   if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
   if (e.key === 'h' || e.key === 'H') toggleHud();
+  if (!COLLECT && (e.key === 't' || e.key === 'T')) togglePause();
   if (e.key === '?' || e.key === '/') toggleHelp();
   if (e.key === 'Escape') toggleHelp(false);
 });
@@ -1159,7 +1168,7 @@ function frame(t) {
   if (RECORD) return;
   const dt = clamp((t - last) / 1000, 0, 0.1); last = t; fpsAcc += dt; fpsN++; quality.worst = Math.max(quality.worst, dt);
   if (fpsAcc > 1) { fps = Math.round(fpsN / fpsAcc); fpsAcc = fpsN = 0; quality.worstShown = Math.round(quality.worst * 1000); quality.worst = 0; if (t > 4000) adaptQuality(fps); }   // 첫 프레임엔 음수가 나올 수 있음. 로딩 직후 4초는 건너뜀
-  update(dt); render(dt);
+  if (paused) render(0); else { update(dt); render(dt); }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
