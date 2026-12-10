@@ -1,8 +1,8 @@
 // 노트북 쪽 3D 게임 화면 + PeerJS 호스트
 // 좌표(미터): x = 내 코트 끝(0) → AI 코트 끝(13.4), y = 위, z = 옆 (+z가 화면 오른쪽, 내 캐릭터의 오른손 쪽)
 import * as THREE from 'three';
-import { makeAthlete } from './athlete.js?v=20261210c';
-import { buildArena } from './arena.js?v=20261210c';
+import { makeAthlete } from './athlete.js?v=20261210d';
+import { buildArena } from './arena.js?v=20261210d';
 
 // ---------- 규칙·물리 상수 ----------
 const G = 9.81, DRAG = 0.21;                 // 셔틀콕 종단속도 ≈ 6.8 m/s
@@ -791,7 +791,7 @@ function updateHud() {
   const silent = conn && conn.open ? (performance.now() - lastRecv) / 1000 : 0;
   lines.push(`연결: ${conn && conn.open ? '폰 연결됨 (' + net.ice + ')' + (silent > 2 ? ` ⚠ ${silent.toFixed(0)}초째 응답 없음` : '') : '없음'}`);
   for (const l of netLog) lines.push('  ' + l);
-  lines.push(`화면 ${fps}fps · 공 속도 ×${SPD.toFixed(1)} · v20261210c`);
+  lines.push(`화면 ${fps}fps · 공 속도 ×${SPD.toFixed(1)} · v20261210d`);
   if (r.length) {
     lines.push(`왕복(RTT): 최근 ${r[r.length - 1]}ms · 중앙 ${med(r)}ms · 최대 ${Math.max(...r)}ms`);
     lines.push(`편도 추정: ~${Math.round(med(r) / 2)}ms`);

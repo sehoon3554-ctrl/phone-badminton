@@ -137,7 +137,7 @@ export function makeAthlete(scene, o = {}) {
   // 상태
   const G = V(), prevG = V(), vel = V(), f = V(), r = V();
   const feet = [0, 1].map(() => ({ p: V(), from: V(), to: V(), t: 1, dur: 0.15, slide: V(), slideT: 0, lastSkid: V() }));
-  let inited = false, lungeAmt = 0, airY = 0, splitW = 0, stance = null;
+  let inited = false, shufW = 0, lungeAmt = 0, airY = 0, splitW = 0, stance = null;
   const P = V(), U = V(), Ft = V(), Rt = V(), chest = V(), headP = V();
   const sh = [V(), V()], hipJ = [V(), V()], knee = [V(), V()], ankle = [V(), V()], elbow = [V(), V()], wrist = [V(), V()];
   const handT = [V(), V()], D = V(), N = V(), tmp = V(), tmp2 = V(), pole = V();
@@ -168,11 +168,22 @@ export function makeAthlete(scene, o = {}) {
     return lerp(A.tw, B.tw, s);
   }
 
+  // 옆 이동(사이드 스텝, chassé): 넓은 기본 자세 → 진행 방향 발이 먼저 벌리고 → 뒷발이 따라붙음.
+  // 두 발은 교대로만 딛고 절대 교차하지 않으며, 발은 낮게 끌듯이 옮김.
   function stepFeet(dt, speed, lungeFoot, lungeTarget, airborne) {
+    const latV = vel.dot(r), fwdV = vel.dot(f);
+    const wantShuf = !lungeTarget && !airborne && Math.abs(latV) > 0.5 && Math.abs(latV) > 1.1 * Math.abs(fwdV) ? 1 : 0;
+    shufW += (wantShuf - shufW) * (1 - Math.exp(-dt * 10));
+    const lead = latV > 0 ? 1 : 0, sg = latV > 0 ? 1 : -1;
     for (let i = 0; i < 2; i++) {
       const ft = feet[i], other = feet[1 - i];
       const fwd = stance === 'receive' ? (i ? -0.32 : 0.3) : stance === 'serve' ? (i ? 0.22 : -0.2) : (i ? 0.06 : -0.04);
-      const home = tmp.copy(G).addScaledVector(r, (i ? 0.17 : -0.17) * (1 + splitW)).addScaledVector(f, fwd).addScaledVector(vel, 0.13);
+      const hw = 0.17 * (1 + splitW) + 0.1 * shufW;   // 이동 중엔 스탠스를 넓게
+      const home = tmp.copy(G).addScaledVector(r, i ? hw : -hw).addScaledVector(f, fwd).addScaledVector(vel, 0.13);
+      if (shufW > 0.5) {   // 앞발은 진행 방향으로 크게, 뒷발은 몸 쪽으로 모음
+        home.copy(G).addScaledVector(f, fwd * 0.5).addScaledVector(vel, 0.2)
+          .addScaledVector(r, i === lead ? sg * (hw + 0.06) : -sg * hw * 0.35);
+      }
       if (i === lungeFoot && lungeTarget) home.copy(lungeTarget);
       home.y = 0;
       if (airborne) {   // 점프 중: 몸을 따라감
@@ -189,10 +200,18 @@ export function makeAthlete(scene, o = {}) {
         ft.slideT -= dt; ft.p.addScaledVector(ft.slide, dt); ft.slide.multiplyScalar(Math.exp(-dt * 7));
         if (ft.p.distanceTo(ft.lastSkid) > 0.05) { skids.add(ft.p.x, ft.p.z, Math.atan2(-ft.slide.z, ft.slide.x)); ft.lastSkid.copy(ft.p); }
       }
-      const dist = ft.p.distanceTo(home), thr = i === lungeFoot && lungeTarget ? 0.15 : 0.26 + speed * 0.02;
-      if (dist > thr && (other.t >= 1 || other.t > 0.6 || dist > 0.7)) {
-        ft.from.copy(ft.p); ft.to.copy(home).addScaledVector(vel, 0.1); ft.to.y = 0;
-        ft.dur = i === lungeFoot && lungeTarget ? 0.17 : clamp(0.24 - speed * 0.02, 0.12, 0.24); ft.t = 0; ft.slideT = 0;
+      const isLunge = i === lungeFoot && lungeTarget, shuf = shufW > 0.5 && !isLunge;
+      const dist = ft.p.distanceTo(home), thr = isLunge ? 0.15 : shuf ? 0.1 : 0.26 + speed * 0.02;
+      // 사이드 스텝은 엄격히 교대(다른 발이 완전히 디딘 뒤), 보통 걸음은 약간 겹쳐도 됨
+      const otherOk = shuf ? other.t >= 1 && other.slideT <= 0.15 : (other.t >= 1 || other.t > 0.6 || dist > 0.7);
+      if (dist > thr && otherOk) {
+        ft.from.copy(ft.p); ft.to.copy(home).addScaledVector(vel, shuf ? 0.05 : 0.1); ft.to.y = 0;
+        if (!isLunge) {   // 발이 서로 교차하지 않게: 오른발(i=1)은 항상 왼발보다 r 쪽
+          const side = i ? 1 : -1, gap = (ft.to.dot(r) - other.p.dot(r)) * side, minGap = shuf ? 0.3 : 0.2;
+          if (gap < minGap) ft.to.addScaledVector(r, side * (minGap - gap));
+        }
+        ft.dur = isLunge ? 0.17 : shuf ? clamp(0.17 - Math.abs(latV) * 0.012, 0.11, 0.17) : clamp(0.24 - speed * 0.02, 0.12, 0.24);
+        ft.t = 0; ft.slideT = 0; ft.shuf = shuf;
       }
     }
   }
@@ -206,7 +225,7 @@ export function makeAthlete(scene, o = {}) {
     hipJ[0].copy(P).addScaledVector(Rt, -0.1).addScaledVector(U, -0.05);
     // 다리
     for (let i = 0; i < 2; i++) {
-      pole.copy(Ft).multiplyScalar(1).addScaledVector(Rt, i ? 0.25 : -0.25);
+      pole.copy(f).multiplyScalar(1).addScaledVector(r, (i ? 1 : -1) * (0.3 + 0.25 * shufW));
       ik(hipJ[i], ankle[i], L_TH, L_SH, pole, knee[i], tmp2); ankle[i].copy(tmp2);
       placeBetween(thigh[i], hipJ[i], knee[i]);
       tmp.lerpVectors(hipJ[i], knee[i], 0.3); placeBetween(shortLeg[i], hipJ[i], tmp);
@@ -232,7 +251,7 @@ export function makeAthlete(scene, o = {}) {
     head.position.copy(headP); hair.position.copy(headP).addScaledVector(Ft, -0.012); orient(hair, Ft, U, Rt);
     // 발(신발): 발끝은 몸 앞쪽
     for (let i = 0; i < 2; i++) {
-      tmp.copy(Ft); tmp.y = 0; if (tmp.lengthSq() < 1e-4) tmp.copy(f); tmp.normalize();
+      tmp.copy(f).addScaledVector(r, (i ? 1 : -1) * (0.22 + 0.18 * shufW)).addScaledVector(Ft, 0.4); tmp.y = 0; tmp.normalize();
       if (i === 1 && lungeAmt > 0.2) tmp.lerp(tmp2.copy(feet[1].p).sub(G).setY(0).normalize(), lungeAmt * 0.7).normalize();
       shoe[i].position.copy(ankle[i]).addScaledVector(tmp, 0.06); shoe[i].position.y = Math.max(0.043, ankle[i].y - 0.04);
       shoe[i].rotation.set(0, Math.atan2(-tmp.z, tmp.x), 0);
@@ -322,11 +341,11 @@ export function makeAthlete(scene, o = {}) {
       // 상체는 비틀고, 다리 쪽 기준은 덜 비틀어진 방향
       P.copy(G).addScaledVector(f, -0.02);
       if (lungeTarget) P.addScaledVector(tmp.copy(lungeTarget).sub(G).setY(0), 0.42 * lungeAmt);
-      P.y = (stance === 'receive' ? 0.82 : stance === 'serve' ? 0.9 : 0.86) - Math.min(speed, 5) * 0.012 + bob + airY;
+      P.y = (stance === 'receive' ? 0.82 : stance === 'serve' ? 0.9 : 0.86) - Math.min(speed, 5) * 0.012 - shufW * 0.06 + bob + airY;
       stepFeet(dt, speed, 1, lungeAmt > 0.15 ? lungeTarget : null, airY > 0.03);
       for (let i = 0; i < 2; i++) {
         ankle[i].copy(feet[i].p); ankle[i].y = 0.08;
-        if (feet[i].t < 1) ankle[i].y += Math.sin(Math.PI * feet[i].t) * (0.09 + speed * 0.012);
+        if (feet[i].t < 1) ankle[i].y += Math.sin(Math.PI * feet[i].t) * (feet[i].shuf ? 0.035 : 0.09 + speed * 0.012);
         if (airY > 0.03) { ankle[i].y = airY * 0.75 + 0.08; if (inp.jump) ankle[i].addScaledVector(f, i ? 0.05 : -0.15); }
       }
       // 다리 길이에 맞춰 골반 높이 제한 (발을 멀리 벌리면 자동으로 낮아짐)
