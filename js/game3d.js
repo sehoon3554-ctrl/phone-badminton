@@ -416,7 +416,7 @@ function swingCore(s, d, h, ago, meta = null) {
     me.hitPt = from;
     launch(solveShot(from, target, TECH[tech].ang, TECH[tech].clear, TECH[tech].v), 'me'); sh.isServe = true;
     showToast(TECH[tech].en, '#7dff9a');
-    lastTech = tech;
+    lastTech = tech; if (WATCH) aiHitSound(tech);   // 관전 모드: 폰이 없으니 내 선수 타구음도 노트북에서
     return { result: 'hit', tech, from };
   }
   if ((sh.state !== 'toMe' && sh.state !== 'landing') || sh.idealT === null) { showToast('MISS', '#aaa'); return { result: 'none' }; }
@@ -452,7 +452,7 @@ function swingCore(s, d, h, ago, meta = null) {
   for (let t = 0; t < ff; t += 1 / 240) { const px = sh.x; step(sh, 1 / 240); if (!sh.netted && hitsNet(px, sh)) { sh.netted = true; sh.vx = sh.vz = 0; sh.vy = Math.min(sh.vy, 0); } if (sh.y <= 0) { sh.y = 0.01; break; } }
   planAI(ff);   // AI는 실제 타구 시각부터 반응
   showToast(TECH[tech].en, '#7dff9a');   // 게임: 기술 이름만 영어로
-  lastTech = tech;
+  lastTech = tech; if (WATCH) aiHitSound(tech);
   return { result: 'hit', dtErr, tech, techY, frozenWait, from: { x: +from.x.toFixed(2), y: +from.y.toFixed(2), z: +from.z.toFixed(2) } };
 }
 
@@ -520,7 +520,8 @@ function moveModel(o, P, dt) {
 // ---------- 관전 모드 (?watch 또는 V 키): 남색 선수도 컴퓨터가 쳐서 두 선수 움직임을 구경 ----------
 let WATCH = !COLLECT && (new URLSearchParams(location.search).has('watch') || localStorage.getItem('pbWatch') === '1');
 let autoPlan = null;
-const watchEl = document.createElement('div'); watchEl.id = 'watchChip'; watchEl.textContent = '관전 모드 · V 끄기'; document.body.append(watchEl);
+const watchEl = document.createElement('div'); watchEl.id = 'watchChip'; watchEl.textContent = '관전 모드 · V 끄기 · 화면을 한 번 누르면 소리';
+addEventListener('pointerdown', () => { watchEl.textContent = '관전 모드 · V 끄기'; }, { once: true }); document.body.append(watchEl);
 function setWatch(on) { WATCH = on && !COLLECT; localStorage.setItem('pbWatch', WATCH ? '1' : '0'); watchEl.style.display = WATCH ? 'block' : 'none'; autoPlan = null; }
 setWatch(WATCH);
 const pick = a => a[Math.random() * a.length | 0];
