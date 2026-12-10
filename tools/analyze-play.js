@@ -18,7 +18,9 @@ for (const r of j.motion) {
   while (oi < O.length && O[oi][0] <= r[0]) { det.orient(O[oi][0], O[oi][1], O[oi][2], O[oi][3]); oi++; }
   det.motion(r[0], r[1] == null ? null : [r[1], r[2], r[3]], [r[4], r[5], r[6]], [r[7], r[8], r[9]]);
 }
-const hits = j.swings.filter(w => w.result === 'hit' && w.prompt && w.from);
+const hits = j.swings.filter(w => w.result === 'hit' && w.prompt && w.from && !w.targetOnly);   // 목표만(실제 속도) 스윙은 기술 정답이 없음
+const freeHits = j.swings.filter(w => w.result === 'hit' && w.targetOnly);
+if (freeHits.length) console.log(`실제 속도(목표만) 스윙 ${freeHits.length}번 — 기술 정답 없음, 좌우·세기 분포만 참고`);
 const others = j.swings.filter(w => w.result !== 'hit');
 const near = t => got.find(d => Math.abs(d.peakT - t) < 60);
 let found = 0, sideOk = 0, techOk = 0; const conf = {}, lat = [];

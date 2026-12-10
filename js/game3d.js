@@ -75,6 +75,7 @@ function choosePrompt(kind) {
 function showPrompt() {
   if (!prompt || prompt.shownAt) return;
   prompt.shownAt = Date.now();
+  prompt.techShown = freezeOn;   // 실제 속도(목표만)에선 기술·손 지시를 안 보여 줌 → 이 기술은 정답이 아님(AI가 공을 보낸 방식일 뿐)
   promptCounts[prompt.tech + '/' + prompt.side] = (promptCounts[prompt.tech + '/' + prompt.side] || 0) + 1;
   rec.prompts.push(prompt);
   updateCollectPanel();
@@ -273,10 +274,12 @@ function onSwing(s, d, h = 'center', ago = 0, meta = null) {
       prompt: prompt ? { tech: prompt.tech, side: prompt.side, h: prompt.h, target: prompt.target } : null,
       detected: { s, d, h }, result: r.result,
       // 지시와 비교용: 이 스윙을 일반 게임 규칙으로 판정했다면 어떤 기술이었을지
-      predTech: meta && meta.vMag != null && r.from && window.SwingV2 ? SwingV2.badmintonTech(meta, r.from.y, /Serve/.test(r.tech || '')) : null, frozen: freezeOn, frozenWait: r.frozenWait ?? null, dtErr: r.dtErr == null ? null : Math.round(r.dtErr * 1000), tech: r.tech || null, from: r.from || null, phone: meta });
+      predTech: meta && meta.vMag != null && r.from && window.SwingV2 ? SwingV2.badmintonTech(meta, r.from.y, /Serve/.test(r.tech || '')) : null, frozen: freezeOn, targetOnly: !freezeOn, frozenWait: r.frozenWait ?? null, dtErr: r.dtErr == null ? null : Math.round(r.dtErr * 1000), tech: r.tech || null, from: r.from || null, phone: meta });
     // 정확도 확인: 지시(정답)와 폰 판정을 바로 비교해서 보여 줌
     const w = rec.swings[rec.swings.length - 1];
-    if (r.result === 'hit' && w.prompt && w.predTech) {
+    if (r.result === 'hit' && w.predTech && w.targetOnly) {
+      showToast(`판정: ${TECH[w.predTech].name}${meta.side ? ' · ' + LABEL_SIDE[meta.side] : ''}`, '#7dd3ff');   // 목표만 모드: 정답 없음
+    } else if (r.result === 'hit' && w.prompt && w.predTech) {
       w.techOk = w.predTech === w.prompt.tech;
       w.sideOk = meta.side ? meta.side === w.prompt.side : null;
       const ok = w.techOk && w.sideOk !== false;
@@ -291,7 +294,7 @@ function swingCore(s, d, h, ago, meta = null) {
   const f = meta && meta.vMag != null ? meta : null;
   me.swingT = 0; me.swingDir = d; me.swingH = h;
   if (sh.state === 'serveMe') {
-    const tech = COLLECT && prompt ? prompt.tech : f && window.SwingV2 ? SwingV2.badmintonTech(f, 1.1, true) : d === 'up' ? 'longServe' : 'shortServe';
+    const tech = COLLECT && prompt && freezeOn ? prompt.tech : f && window.SwingV2 ? SwingV2.badmintonTech(f, 1.1, true) : d === 'up' ? 'longServe' : 'shortServe';
     const target = COLLECT && prompt ? prompt.target : techTarget(tech, s, h);
     const from = { x: me.x + 0.5, y: 1.1, z: me.z + 0.45 };
     launch(solveShot(from, target, TECH[tech].ang, TECH[tech].clear), 'me');
@@ -312,7 +315,7 @@ function swingCore(s, d, h, ago, meta = null) {
   let past = sh.hist.length ? sh.hist[0] : { t: gameT, x: sh.x, y: sh.y, z: sh.z };
   for (const p of sh.hist) if (Math.abs(p.t - swingT) < Math.abs(past.t - swingT)) past = p;
   if (past.y <= 0.05 || past.x > NET_X || frozenHit) past = { t: gameT, x: sh.x, y: Math.max(sh.y, 0.3), z: sh.z };
-  const tech = COLLECT && prompt ? prompt.tech : techFromSwing(s, d, past.y, past.x, f);
+  const tech = COLLECT && prompt && freezeOn ? prompt.tech : techFromSwing(s, d, past.y, past.x, f);
   const tgt = COLLECT && prompt ? { ...prompt.target } : techTarget(tech, s, h);
   // 타이밍이 어긋날수록 떨어지는 곳이 흩어짐 (수집 모드는 덜)
   const miss = Math.min(1, Math.abs(dtErr) / 0.2) * (COLLECT ? 0.4 : 1.0);
@@ -510,10 +513,10 @@ function renderPrompt() {
   if (!on) return;
   targetMesh.position.x = prompt.target.x; targetMesh.position.z = prompt.target.z;
   targetMesh.scale.setScalar(1 + 0.08 * Math.sin(gameT * 6));
-  const txt = `${TECH[prompt.tech].name} · ${LABEL_SIDE[prompt.side]}`;
+  const txt = freezeOn ? `${TECH[prompt.tech].name} · ${LABEL_SIDE[prompt.side]}` : 'target-only';
   if (promptEl.dataset.t !== txt) {
     promptEl.dataset.t = txt;
-    promptEl.innerHTML = `<b>${TECH[prompt.tech].name}</b> · <span style="color:${prompt.side === 'fore' ? '#7dd3ff' : '#ffd166'}">${LABEL_SIDE[prompt.side]}</span><div style="font-size:15px;font-weight:400;color:#e9ecef">주황 원을 노려서 치세요</div>`;
+    promptEl.innerHTML = !freezeOn ? `<b>원을 노리세요</b><div style="font-size:15px;font-weight:400;color:#e9ecef">기술은 자유 — 폰이 판정한 기술로 날아가요</div>` : `<b>${TECH[prompt.tech].name}</b> · <span style="color:${prompt.side === 'fore' ? '#7dd3ff' : '#ffd166'}">${LABEL_SIDE[prompt.side]}</span><div style="font-size:15px;font-weight:400;color:#e9ecef">주황 원을 노려서 치세요</div>`;
   }
 }
 const ringMat = new THREE.MeshBasicMaterial({ color: '#7dff9a', transparent: true, opacity: 0.85, side: THREE.DoubleSide });
@@ -666,7 +669,7 @@ addEventListener('keydown', e => {
   if (COLLECT && (e.key === 's' || e.key === 'S')) saveRecording();
   if (COLLECT && (e.key === 'f' || e.key === 'F')) {
     freezeOn = !freezeOn; localStorage.setItem('pbFreeze', freezeOn ? 'on' : 'off'); sh.frozen = false;
-    showToast(freezeOn ? '멈춤 모드 켬 — 칠 타이밍에 셔틀이 멈춰요' : '멈춤 모드 끔 — 실제 속도', '#e9ecef');
+    showToast(freezeOn ? '멈춤 모드 — 기술·손 지시 + 칠 때 멈춤' : '실제 속도 — 원만 보고 치세요 (기술은 자유)', '#e9ecef');
     updateCollectPanel();
   }
   if (e.key === 'd' || e.key === 'D') {
@@ -708,7 +711,7 @@ function updateCollectPanel() {
   const el = document.getElementById('collectStats'); if (!el) return;
   const hits = rec.swings.filter(w => w.result === 'hit').length;
   const by = {};
-  for (const w of rec.swings) if (w.prompt) {
+  for (const w of rec.swings) if (w.prompt && !w.targetOnly) {
     const k = w.prompt.tech; by[k] = by[k] || { fore: 0, back: 0, ok: 0, n: 0 }; by[k][w.prompt.side]++;
     if (w.techOk != null) { by[k].n++; if (w.techOk) by[k].ok++; }
   }
@@ -720,9 +723,14 @@ function updateCollectPanel() {
     const t = a.filter(w => w.techOk).length, sd = a.filter(w => w.sideOk != null), so = sd.filter(w => w.sideOk).length;
     acc.push(`${label}: 기술 ${t}/${a.length} (${Math.round(t / a.length * 100)}%) · 포/백 ${so}/${sd.length} (${sd.length ? Math.round(so / sd.length * 100) : 0}%)`);
   }
+  const free = rec.swings.filter(w => w.targetOnly && w.predTech);
+  if (free.length) {
+    const c = {}; for (const w of free) c[w.predTech] = (c[w.predTech] || 0) + 1;
+    acc.push(`실제 속도(목표만) ${free.length}번: ` + Object.entries(c).map(([k, n]) => `${TECH[k].name} ${n}`).join(' · '));
+  }
   if (acc.length) rows.unshift('판정 정확도 — ' + acc.join(' | '));
   const mins = ((Date.now() - Date.parse(rec.startedAt)) / 60000).toFixed(1);
-  el.textContent = `[${freezeOn ? '멈춤 모드 (F로 끄기)' : '실제 속도 (F로 멈춤 모드)'}]\n스윙 ${rec.swings.length}번 (맞힘 ${hits}) · ${mins}분 · 센서 ${rec.motion.length}줄${rec.phone ? '' : ' · 폰 정보 없음'}\n` + rows.join('\n');
+  el.textContent = `[${freezeOn ? '멈춤 모드: 기술·손 지시 (F → 실제 속도)' : '실제 속도: 원만 노리기 (F → 멈춤 모드)'}]\n스윙 ${rec.swings.length}번 (맞힘 ${hits}) · ${mins}분 · 센서 ${rec.motion.length}줄${rec.phone ? '' : ' · 폰 정보 없음'}\n` + rows.join('\n');
 }
 if (COLLECT) {
   setInterval(updateCollectPanel, 1000);
