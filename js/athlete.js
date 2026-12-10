@@ -111,7 +111,10 @@ function orient(m, X, Y, Z) { _m4.makeBasis(X, Y, Z); m.quaternion.setFromRotati
 const KT_ALL = [-0.45, -0.12, 0, 0.22, 0.55];
 // 종류별 시각: 오버헤드 팔로스루는 영상에서 타격 후 0.43초까지 이어짐 (이전 0.22초에 팔로스루 끝)
 const KT_KIND = { over: [-0.45, -0.12, 0, 0.3, 0.56] };
-const RECEIVE = { h: [0.12, 1.72, 0.32], d: [0.15, 0.97, 0.1], l: [0.4, 1.3, -0.25] };
+// 받기(서브 리시브) 자세: 라켓은 머리 위, 헤드는 뒤·왼쪽(몸 안쪽)으로 약 50° 기울임. 팔꿈치가 바깥으로 들린 이 팔 모양에서
+//   라켓이 아래팔에서 팔꿈치 반대쪽(안쪽)으로 꺾여야 손이 아래팔을 크게 비틀지 않고 쥠. 이전: 라켓을 거의 수직(d 0.15,0.97,0.1)으로
+//   세워 아래팔이 준비 자세 기준 110° 한계까지 비틀린 채(손목 메시 94° 꼬임) 받기 내내 머물렀음
+const RECEIVE = { h: [0.12, 1.72, 0.32], d: [-0.35, 0.6, -0.72], l: [0.4, 1.3, -0.25] };
 // 준비 자세 라켓 손: 영상(상대가 칠 때) 손목 높이 1.07m·어깨→손목 고도 -18° → 몸 앞으로 더 내밂 (x 0.32 → 0.45)
 const READY = { h: [0.45, 1.12, 0.3], d: [0.35, 0.85, 0.2], l: [0.32, 1.0, -0.28], tw: 0 };
 // 왼팔(l): 영상 런지·수비 타격 때 왼팔은 뒤·아래로 뻗어 균형(어깨→손목 고도 -45~-49°), 준비 자세 -55°,
@@ -336,6 +339,7 @@ export function makeAthlete(scene, o = {}) {
   const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _qi = new THREE.Quaternion();
   const sv = { a: V(), b: V(), c: V(), hand: V(), fd: V(), ref: V() };
   const twPrev = [null, null], TW_N = [0, 1.36], TW_LIM = 110 * Math.PI / 180;   // twPrev: 아래팔 비틀림 각(rad, 이어지게 푼 값), TW_N: 준비 자세에서 손-아래팔 비틀림(rad)
+  const twShown = [null, null], TW_RATE = 1800 * Math.PI / 180;   // twShown: 지난 프레임에 보인(한계·빠르기 제한 뒤) 비틀림
   const armT = V(), _pa = V(), _pb = V(), _pc = V();   // 팔 IK 목표(손 목표를 다듬은 것)
   function setBone(n, pos, dir, ref) {
     const x = skin.by[n]; x.wp.copy(pos);
@@ -389,8 +393,18 @@ export function makeAthlete(scene, o = {}) {
       //   이전: ±210°에서 한 바퀴 되돌려 forearmtw 뼈가 한 프레임에 180° 뒤집힘(오버헤드 스윙마다, 손목 메시가 꼬였다 풀림)
       //   twPrev 는 실제(제한 전) 각을 이어서 기억 — 한계에서 멈춘 손이 다시 움직일 때도 튀지 않음
       if (th - TW_N[i] > 3 * Math.PI) th -= 2 * Math.PI; else if (th - TW_N[i] < -3 * Math.PI) th += 2 * Math.PI;
+      // 한 바퀴 감긴 채 한계 밖에 머무르지 않게: 한 바퀴 되돌린 값이 한계를 20° 넘게 덜 벗어나면 그쪽으로.
+      //   이전: 스윙 뒤 손이 한 바퀴 감긴 상태(-282° = 준비 자세 78° - 360°)가 남아, 받기·준비 자세에서도 비틀림이 한계(-32°)에
+      //   붙은 채 몇 초씩 손이 라켓에서 110° 돌아가 손목 메시가 찢어져 보였음(두 선수 모두)
+      {
+        const over = v => Math.max(0, Math.abs(v - TW_N[i]) - TW_LIM), o0 = over(th);
+        if (o0 > 0) for (const d of [-2 * Math.PI, 2 * Math.PI]) if (over(th + d) < o0 - 0.35) { th += d; break; }
+      }
       twPrev[i] = th;
-      const thc = clamp(th, TW_N[i] - TW_LIM, TW_N[i] + TW_LIM);
+      let thc = clamp(th, TW_N[i] - TW_LIM, TW_N[i] + TW_LIM);
+      // 보이는 비틀림의 빠르기 제한(초당 1800°): 위처럼 한 바퀴 되돌리거나 손 목표가 한 프레임에 크게 바뀌어도 손목이 한 프레임에 뒤집히지 않음
+      if (twShown[i] !== null && poseDt > 0) thc = twShown[i] + clamp(thc - twShown[i], -TW_RATE * poseDt, TW_RATE * poseDt);
+      twShown[i] = thc;
       if (thc !== th) {   // 손 회전에서 넘친 비틀림만큼 아래팔 축 둘레로 되돌림
         _qi.multiply(_q2.setFromAxisAngle(ax, thc - th));
         hx.wq.copy(_q).multiply(_qi).multiply(hx.rq);
@@ -674,7 +688,7 @@ export function makeAthlete(scene, o = {}) {
   //   이전: 몸통·머리가 한 프레임에 50~70°, 라켓 손이 160~180° 뒤집혀 "몸과 얼굴이 반대로 돌아가는" 장면이 생김.
   //   보통 움직임(속도가 한계 아래)은 그대로 통과.
   let swU0 = null, swPrevU = null, swKind = null;   // 이번 스윙이 시작된 u, 직전 u·종류 (늦게 시작한 스윙 압축)
-  let stepDt = 0, exactHit = false;   // exactHit: 이번 프레임이 타격 순간(라켓 헤드를 셔틀에 정확히)
+  let stepDt = 0, poseDt = 0, exactHit = false;   // poseDt: 이번 placeBody 의 시간 간격(poseSkin 에서 씀), exactHit: 이번 프레임이 타격 순간(라켓 헤드를 셔틀에 정확히)
   const _bq = new THREE.Quaternion(), _bq2 = new THREE.Quaternion(), _bm2 = new THREE.Matrix4(), _QI = new THREE.Quaternion();
   const sm = {
     on: false, rH: V(), rL: V(), rD: V(), rB: new THREE.Quaternion(), rHip: 0,   // 직전 프레임 원래 입력
@@ -791,6 +805,7 @@ export function makeAthlete(scene, o = {}) {
   const footYaw = [V(1, 0, 0), V(1, 0, 0)], footYawOn = [false, false], FOOT_PIVOT = 100 * Math.PI / 180;
   function placeBody(handTarget, leftTarget, racketDir) {
     const fdt = stepDt;
+    poseDt = fdt;
     if (fdt) {   // 손 목표도 골반이 부드럽게 옮겨진 만큼 같이 (라켓 손은 타격 순간엔 셔틀에 그대로). 이전: 런지가 풀리는 순간(lungeAmt 0.3)
       //   원래 골반 목표가 0.45m 건너뛰어 두 손이 한 프레임에 0.45m 튐
       _rh.copy(P); smoothPelvis(fdt); _rh.subVectors(P, _rh);
