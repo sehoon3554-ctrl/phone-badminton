@@ -52,8 +52,10 @@
         // iOS는 'granted'/'denied'. 최신 크롬은 이 함수가 있지만 'prompt' 등을 돌려줄 수 있어 'denied'만 실패로 봄
         if (r === 'denied') { msg.textContent = '동작 센서 권한이 거부됐어요. Safari 설정에서 허용 후 새로고침하세요.'; return; }
       }
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') { try { await DeviceOrientationEvent.requestPermission(); } catch (e) {} }
     } catch (e) { console.warn('requestPermission', e); /* 실패해도 일단 진행 — 값이 안 들어오면 아래에서 안내 */ }
     window.addEventListener('devicemotion', onMotion);
+    if (window.__pbStartHook) window.__pbStartHook();
     started = true;
     startBtn.style.display = 'none'; live.style.display = 'block';
     keepAwake();
@@ -67,95 +69,78 @@
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && started) keepAwake(); });
 
-  // ---------- 스윙 감지 ----------
-  // 기준(m/s², 중력 뺀 가속도 크기). 감도 버튼으로 전체 배율 조정.
-  const BASE = { trigger: 13, mid: 22, strong: 34 };
-  let sens = 1.4, flip = false;   // 기본값: 둔하게 (첫 실기기 테스트에서 가장 잘 맞았음)
-  document.querySelectorAll('[data-sens]').forEach(b => b.addEventListener('click', () => {
-    sens = +b.dataset.sens; draw();
-    document.querySelectorAll('[data-sens]').forEach(x => x.classList.toggle('on', x === b));
-  }));
-  $('flip').addEventListener('click', () => { flip = !flip; $('flip').textContent = '위/아래 반전: ' + (flip ? '켬' : '끔'); });
-  // 좌우: 스윙 동안 '위' 축 기준 회전(요) 각도를 적분. 이 각도보다 작으면 가운데.
-  const YAW_T = 25;
-  let flipH = false;
-  $('flipH').addEventListener('click', () => { flipH = !flipH; $('flipH').textContent = '좌/우 반전: ' + (flipH ? '켬' : '끔'); });
-
-  let samples = 0, hz = null, hzCount = 0, hzT = performance.now();
-  const grav = { x: 0, y: 0, z: 9.8 }; let gravInit = false;
-  const buf = [];                 // 최근 0.3초 표본 [t, ax, ay, az, rx, ry, rz]
-  let state = 'idle', trigT = 0, trigDate = 0, peak = 0, upAtTrig = null, cooldownUntil = 0;
-  let last = { peak: 0, s: '-', d: '-', h: 'center', vz: 0, yaw: 0, detect: 0 };
+  // ---------- 스윙 감지 (v2: js/swing-v2.js) ----------
+  const det = new SwingV2({ mode: localStorage.getItem('pbMode') === 'fast' ? 'fast' : 'accurate' });
+  let samples = 0, hz = null, hzCount = 0, hzT = performance.now(), orientCount = 0;
+  let last = null;
 
   function onMotion(e) {
     samples++; hzCount++;
     const now = performance.now();
     if (now - hzT >= 1000) { hz = Math.round(hzCount * 1000 / (now - hzT)); hzCount = 0; hzT = now; }
-
-    const g = e.accelerationIncludingGravity || { x: 0, y: 0, z: 0 };
-    const gx = g.x || 0, gy = g.y || 0, gz = g.z || 0;
-    // 중력 방향: 저역통과 (스윙 중에는 갱신 멈춤)
-    if (!gravInit) { grav.x = gx; grav.y = gy; grav.z = gz; gravInit = true; }
-    else if (state === 'idle') { const k = 0.08; grav.x += (gx - grav.x) * k; grav.y += (gy - grav.y) * k; grav.z += (gz - grav.z) * k; }
-
-    // 중력 뺀 가속도 (기기가 주면 그걸 사용)
-    let ax, ay, az;
-    const la = e.acceleration;
-    if (la && la.x != null) { ax = la.x; ay = la.y; az = la.z; }
-    else { ax = gx - grav.x; ay = gy - grav.y; az = gz - grav.z; }
-    const mag = Math.hypot(ax, ay, az);
-
-    // 회전속도(도/초): alpha=z축, beta=x축, gamma=y축
-    const rr = e.rotationRate || {};
-    buf.push([now, ax, ay, az, rr.beta || 0, rr.gamma || 0, rr.alpha || 0]);
-    while (buf.length && now - buf[0][0] > 300) buf.shift();
-
-    bar.style.width = Math.min(100, mag / (BASE.strong * sens * 1.3) * 100) + '%';
-
-    if (state === 'idle') {
-      if (now > cooldownUntil && mag > BASE.trigger * sens) {
-        state = 'rising'; trigT = now; trigDate = Date.now(); peak = mag;
-        const gl = Math.hypot(grav.x, grav.y, grav.z) || 1;
-        upAtTrig = { x: grav.x / gl, y: grav.y / gl, z: grav.z / gl }; // accelerationIncludingGravity는 정지 시 '위'를 가리킴
-      }
-    } else if (state === 'rising') {
-      if (mag > peak) peak = mag;
-      // 꼭짓점을 지나 떨어지기 시작했거나 120ms 지나면 확정
-      if (mag < peak * 0.75 || now - trigT > 120) fire(now);
-    }
+    const la = e.acceleration, g = e.accelerationIncludingGravity || {}, rr = e.rotationRate || {};
+    const a = la && la.x != null ? [la.x, la.y, la.z] : null;
+    det.motion(now, a, [g.x || 0, g.y || 0, g.z || 0], [rr.beta || 0, rr.gamma || 0, rr.alpha || 0]);
+    const mag = a ? Math.hypot(a[0], a[1], a[2]) : 0;
+    bar.style.width = Math.min(100, mag / 200 * 100) + '%';
   }
+  function onOrient(e) { orientCount++; det.orient(performance.now(), e.alpha, e.beta, e.gamma); }
 
-  function fire(now) {
-    // 트리거 100ms 전부터 지금까지 '위' 방향 가속도를 적분 → 수직 속도 부호로 올려/내려 판정
-    let vz = 0, yaw = 0;
-    const U = upAtTrig;
-    for (let i = 1; i < buf.length; i++) {
-      const [t, ax, ay, az, rx, ry, rz] = buf[i];
-      if (t < trigT - 150) continue;
-      const dt = (t - buf[i - 1][0]) / 1000;
-      if (t >= trigT - 100) vz += (ax * U.x + ay * U.y + az * U.z) * dt;
-      yaw += (rx * U.x + ry * U.y + rz * U.z) * dt;   // +: 위에서 봤을 때 반시계 = 왼쪽으로 돎
+  // ---------- 정면 보정: 올려치기 3번 → 내려치기 3번 ----------
+  const CAL_N = 3;
+  let cal = null;   // { step: 'up'|'down', got: { up: [], down: [] } } — 보정 중일 때만
+  const saved = JSON.parse(sessionStorage.getItem('pbCalib') || 'null');
+  if (saved) det.calib = saved;
+  function startCalib() { cal = { step: 'up', got: { up: [], down: [] } }; draw(); }
+  $('calBtn').addEventListener('click', startCalib);
+  $('calSkip').addEventListener('click', () => { cal = null; draw(); });
+
+  det.onSwing = d => {
+    if (navigator.vibrate) navigator.vibrate({ weak: 20, mid: 35, strong: 60 }[d.s]);
+    if (cal) {
+      if (d.d !== cal.step || d.scrH == null) { last = Object.assign({ calNote: `지금은 ${cal.step === 'up' ? '올려치기' : '내려치기'} 차례예요` }, d); draw(); return; }
+      cal.got[cal.step].push(d.scrH);
+      if (cal.got[cal.step].length >= CAL_N) {
+        if (cal.step === 'up') cal.step = 'down';
+        else {
+          det.calib = { up: SwingV2.circMean(cal.got.up), down: SwingV2.circMean(cal.got.down) };
+          sessionStorage.setItem('pbCalib', JSON.stringify(det.calib));
+          cal = null;
+        }
+      }
+      last = d; draw(); return;
     }
-    if (flip) vz = -vz;
-    if (flipH) yaw = -yaw;
-    const d = vz >= 0 ? 'up' : 'down';
-    const h = yaw > YAW_T ? 'left' : yaw < -YAW_T ? 'right' : 'center';
-    const s = peak >= BASE.strong * sens ? 'strong' : peak >= BASE.mid * sens ? 'mid' : 'weak';
-    const detect = Math.round(now - trigT);
-    send({ t: 'swing', s, d, h, peak, vz, yaw, ts: trigDate, detect });
-    if (navigator.vibrate) navigator.vibrate({ weak: 20, mid: 35, strong: 60 }[s]);
-    last = { peak, s, d, h, vz, yaw, detect };
-    state = 'idle'; cooldownUntil = now + 350;
+    const ts = Date.now() - (performance.now() - d.peakT);   // 꼭짓점 순간의 시각(노트북 시계 비교용)
+    send({ t: 'swing', s: d.s, d: d.d, h: d.h, peak: d.peak, vz: d.vUp, yaw: d.lat == null ? 0 : d.lat, ts, detect: d.lagMs, lagMs: d.lagMs });
+    last = d; draw();
+  };
+
+  // 모드: 정확(250ms 기다려 가장 큰 꼭짓점) / 빠름
+  function setMode(m) {
+    det.o.mode = m; localStorage.setItem('pbMode', m);
+    document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
     draw();
   }
+  document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  setMode(det.o.mode);
 
-  const LS = { weak: '약', mid: '중', strong: '강', '-': '-' }, LD = { up: '올려치기 ↑', down: '내려치기 ↓', '-': '' }, LH = { left: '← 왼쪽', center: '가운데', right: '오른쪽 →' };
+  const LS = { weak: '약', mid: '중', strong: '강' }, LD = { up: '올려치기 ↑', down: '내려치기 ↓' }, LH = { left: '← 왼쪽', center: '가운데', right: '오른쪽 →' };
   function draw() {
-    big.textContent = last.s === '-' ? '휘둘러 보세요' : `${LS[last.s]} · ${LD[last.d]} · ${LH[last.h]}`;
-    info.textContent =
-      `세기값 ${last.peak.toFixed(1)}  (기준: 감지 ${(BASE.trigger * sens).toFixed(0)} / 중 ${(BASE.mid * sens).toFixed(0)} / 강 ${(BASE.strong * sens).toFixed(0)})\n` +
-      `수직속도 ${last.vz.toFixed(2)} m/s   회전 ${last.yaw.toFixed(0)}° (좌우 기준 ±${YAW_T}°)\n감지 소요 ${last.detect}ms\n` +
-      `센서 주기 ${hz || '-'}Hz   진동 ${navigator.vibrate ? '지원' : '미지원'}   화면유지 ${wakeLock ? '켬' : '-'}`;
+    const calEl = $('cal');
+    if (cal) {
+      calEl.style.display = 'block';
+      $('calText').textContent = `정면 보정: 노트북 쪽 정면으로 ${cal.step === 'up' ? '올려치기' : '내려치기'} ${cal.got[cal.step].length + 1} / ${CAL_N}번째`;
+    } else calEl.style.display = 'none';
+    big.textContent = !last ? '휘둘러 보세요' : last.calNote ? last.calNote : `${LS[last.s]} · ${LD[last.d]} · ${LH[last.h]}`;
+    const c = det.calib;
+    info.textContent = !last ? '' :
+      `세기값 ${last.peak.toFixed(0)}  (기준 ${det.o.strength[0]} / ${det.o.strength[1]})\n` +
+      `수직속도 ${last.vUp.toFixed(2)} m/s   좌우각 ${last.lat == null ? '-' : last.lat.toFixed(0) + '°'}\n` +
+      `꼭짓점→전송 ${last.lagMs}ms   센서 ${hz || '-'}Hz   방향센서 ${orientCount ? '○' : '× (좌우 판정 불가)'}`;
+    $('calState').textContent = c.up == null ? '정면 보정 안 됨 → 좌우는 항상 가운데' : `보정됨 (올려 ${c.up.toFixed(0)}°, 내려 ${c.down.toFixed(0)}°)`;
   }
   setInterval(draw, 500);
+
+  // 시작 버튼이 센서를 켠 뒤 처음이면 보정부터
+  window.__pbStartHook = () => { addEventListener('deviceorientation', onOrient); if (!det.calib.up) startCalib(); else draw(); };
 })();

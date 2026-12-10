@@ -86,7 +86,7 @@ function planIntercept(b0, side, who, speed, react) {
 }
 
 // ---------- 게임 상태 ----------
-const sh = { x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, state: 'dead', timer: 0.5, trail: [], lastHitter: null, netted: false, idealT: null };
+const sh = { x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, state: 'dead', timer: 0.5, trail: [], hist: [], lastHitter: null, netted: false, idealT: null };
 const me = { x: ME_HOME.x, z: 0, tx: ME_HOME.x, tz: 0, swingT: 1, swingDir: 'up', swingH: 'center' };
 const ai = { x: AI_HOME.x, z: 0, tx: AI_HOME.x, tz: 0, swingT: 1, swingDir: 'down', swingH: 'center', hitAt: null, willHit: false, reactAt: 0 };
 const score = { me: 0, ai: 0 };
@@ -104,13 +104,13 @@ updateScoreEl();
 function resetRally() {
   Object.assign(me, { x: ME_HOME.x, z: 0, tx: ME_HOME.x, tz: 0 });
   Object.assign(ai, { x: AI_HOME.x, z: 0, tx: AI_HOME.x, tz: 0, hitAt: null });
-  Object.assign(sh, { trail: [], netted: false, vx: 0, vy: 0, vz: 0, idealT: null });
+  Object.assign(sh, { trail: [], hist: [], netted: false, vx: 0, vy: 0, vz: 0, idealT: null });
   if (server === 'me') { sh.state = 'serveMe'; showToast('내 서브 — 휘두르세요', '#e9ecef'); }
   else { sh.state = 'serveAI'; sh.timer = 1.0; }
 }
 
 function launch(s, hitter) {
-  Object.assign(sh, { x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, lastHitter: hitter, netted: false, trail: [] });
+  Object.assign(sh, { x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, lastHitter: hitter, netted: false, trail: [], hist: [] });
   if (hitter === 'ai') {
     sh.state = 'toMe';
     const p = planIntercept(sh, 'me', me, 7, 0);    // 내 캐릭터는 자동 이동
@@ -173,7 +173,9 @@ function myShot(from, sp, angDeg, h) {
   return { ...from, vx: sp * Math.cos(a) * dx / d, vy: sp * Math.sin(a), vz: sp * Math.cos(a) * dz / d };
 }
 
-function onSwing(s, d, h = 'center') {
+// ago: 실제 스윙(꼭짓점)이 몇 초 전에 있었는지. 폰 감지 대기 + 전송 지연만큼 되돌려 판정함
+const GRACE = 0.45;   // 내 코트에 떨어진 뒤에도 늦게 도착한 스윙을 받아 주는 시간(초)
+function onSwing(s, d, h = 'center', ago = 0) {
   me.swingT = 0; me.swingDir = d; me.swingH = h;
   const tag = `${LABEL_S[s]} ${LABEL_D[d]} ${LABEL_H[h]}`;
   if (sh.state === 'serveMe') {
@@ -181,12 +183,20 @@ function onSwing(s, d, h = 'center') {
     showToast(`서브: ${tag}`, '#7dff9a');
     return 'hit';
   }
-  if (sh.state !== 'toMe' || sh.idealT === null) { showToast('헛스윙 (칠 공 없음)', '#aaa'); return 'none'; }
-  const dtErr = sh.idealT - gameT;
+  if ((sh.state !== 'toMe' && sh.state !== 'landing') || sh.idealT === null) { showToast('헛스윙 (칠 공 없음)', '#aaa'); return 'none'; }
+  const swingT = gameT - ago;
+  const dtErr = sh.idealT - swingT;
   if (dtErr > EARLY_WIN || sh.x > NET_X) { showToast('너무 이름 — 헛스윙', '#ff9a5a'); return 'early'; }
   if (dtErr < -LATE_WIN) { showToast('너무 늦음 — 헛스윙', '#ff9a5a'); return 'late'; }
   const quality = 1 - 0.3 * Math.min(1, Math.abs(dtErr) / 0.2);
-  launch(myShot({ x: sh.x, y: sh.y, z: sh.z }, SPEED[s] * quality, ANGLE[d], h), 'me');
+  // 스윙 순간의 셔틀콕 위치에서 쳐 내고, 지난 시간만큼 앞으로 돌려서 지금 위치로
+  let past = sh.hist.length ? sh.hist[0] : { t: gameT, x: sh.x, y: sh.y, z: sh.z };
+  for (const p of sh.hist) if (Math.abs(p.t - swingT) < Math.abs(past.t - swingT)) past = p;
+  if (past.y <= 0.05 || past.x > NET_X) past = { t: gameT, x: sh.x, y: Math.max(sh.y, 0.3), z: sh.z };
+  launch(myShot({ x: past.x, y: past.y, z: past.z }, SPEED[s] * quality, ANGLE[d], h), 'me');
+  const ff = Math.max(0, gameT - past.t);
+  for (let t = 0; t < ff; t += 1 / 240) { const px = sh.x; step(sh, 1 / 240); if (!sh.netted && hitsNet(px, sh)) { sh.netted = true; sh.vx = sh.vz = 0; sh.vy = Math.min(sh.vy, 0); } if (sh.y <= 0) { sh.y = 0.01; break; } }
+  planAI();
   const ms = Math.round(dtErr * 1000);
   const timing = Math.abs(dtErr) < 0.05 ? '완벽!' : dtErr > 0 ? `조금 이름 (${ms}ms)` : `조금 늦음 (${-ms}ms)`;
   showToast(`${tag} — ${timing}`, '#7dff9a');
@@ -221,6 +231,7 @@ function update(dt) {
 
   if (sh.state === 'dead') { sh.timer -= dt; if (sh.timer <= 0) resetRally(); return; }
   if (sh.state === 'serveMe') { sh.x = me.x + 0.5; sh.y = 1.1; sh.z = me.z + 0.45; return; }
+  if (sh.state === 'landing') { sh.timer -= dt; if (sh.timer <= 0) resolvePoint(); return; }
   if (sh.state === 'serveAI') { sh.x = ai.x - 0.5; sh.y = 1.1; sh.z = ai.z - 0.45; sh.timer -= dt; if (sh.timer <= 0) aiServe(); return; }
 
   if (sh.state === 'toAI' && ai.hitAt !== null && gameT >= ai.hitAt) {
@@ -232,10 +243,15 @@ function update(dt) {
   const px = sh.x;
   for (let i = 0; i < 4; i++) step(sh, dt / 4);
   sh.trail.push({ x: sh.x, y: sh.y, z: sh.z }); if (sh.trail.length > 40) sh.trail.shift();
+  sh.hist.push({ t: gameT, x: sh.x, y: sh.y, z: sh.z }); while (sh.hist.length && gameT - sh.hist[0].t > 1.0) sh.hist.shift();
   if (!sh.netted && hitsNet(px, sh)) {
     sh.netted = true; sh.x = NET_X + (sh.vx > 0 ? -0.05 : 0.05); sh.vx = 0; sh.vz = 0; sh.vy = Math.min(sh.vy, 0);
   }
-  if (sh.y <= 0) { sh.y = 0; resolvePoint(); }
+  if (sh.y <= 0) {
+    sh.y = 0;
+    if (sh.state === 'toMe' && !sh.netted) { sh.state = 'landing'; sh.timer = GRACE; }   // 늦게 도착하는 스윙을 잠깐 기다림
+    else resolvePoint();
+  }
 }
 
 // ---------- 3D 장면 ----------
@@ -447,10 +463,12 @@ function onData(m) {
     if (m.hz) net.hz = m.hz;
   } else if (m.t === 'swing') {
     const h = LAT[m.h] !== undefined ? m.h : 'center';
-    const result = onSwing(m.s, m.d, h);
     let delay = null;
     if (net.offset !== null) { delay = now - (m.ts - net.offset); net.swingDelays.push(delay); if (net.swingDelays.length > 20) net.swingDelays.shift(); }
-    lastSwing = { s: m.s, d: m.d, h, peak: m.peak, vz: m.vz, yaw: m.yaw, detect: m.detect, delay, result };
+    // 되돌릴 시간: 시계 보정이 있으면 실제 측정값, 없으면 폰 대기 + 왕복/2
+    const agoMs = delay !== null && delay > 0 && delay < 1500 ? delay : (m.lagMs || 0) + (net.rtts.length ? med(net.rtts) / 2 : 0);
+    const result = onSwing(m.s, m.d, h, agoMs / 1000);
+    lastSwing = { s: m.s, d: m.d, h, peak: m.peak, vz: m.vz, yaw: m.yaw, detect: m.detect, delay, ago: Math.round(agoMs), result };
     send({ t: 'result', r: result });
   }
 }
@@ -496,7 +514,7 @@ function updateHud() {
   if (lastSwing) {
     const L = lastSwing;
     lines.push(`마지막 스윙: ${LABEL_S[L.s]} / ${LABEL_D[L.d]} / ${LABEL_H[L.h]}${L.kb ? ' (키보드)' : ''}`);
-    if (L.peak != null) lines.push(`  세기값 ${L.peak.toFixed(1)} · 수직속도 ${(L.vz || 0).toFixed(2)}m/s · 회전 ${(L.yaw || 0).toFixed(0)}° · 폰 감지 ${L.detect}ms`);
+    if (L.peak != null) lines.push(`  세기값 ${L.peak.toFixed(1)} · 수직속도 ${(L.vz || 0).toFixed(2)}m/s · 좌우각 ${(L.yaw || 0).toFixed(0)}° · 폰 대기 ${L.detect}ms · 판정 되돌림 ${L.ago}ms`);
   }
   lines.push(`키보드 세기: ${LABEL_S[kbStrength]}`);
   hud.textContent = lines.join('\n');

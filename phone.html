@@ -29,13 +29,20 @@
   <div id="big">휘둘러 보세요</div>
   <div id="meter"><div id="bar"></div></div>
   <div id="info"></div>
-  <div class="row">감도
-    <button data-sens="1.4" class="on">둔하게</button><button data-sens="1">보통</button><button data-sens="0.7">예민하게</button>
+  <div id="cal" style="display:none;background:#2b3a55;border-radius:10px;padding:10px;margin:10px 0">
+    <div id="calText" style="font-size:16px;font-weight:700"></div>
+    <div style="font-size:12px;color:#c3cad5;margin-top:4px">좌우 판정의 기준을 잡는 단계예요. 기준 그립(세로, 화면이 몸 안쪽)으로 평소처럼 휘두르세요. 이 스윙은 게임에 전달되지 않아요.</div>
+    <div class="row"><button id="calSkip">보정 건너뛰기</button></div>
   </div>
-  <div class="row"><button id="flip">위/아래 반전: 끔</button><button id="flipH">좌/우 반전: 끔</button></div>
+  <div class="row">판정
+    <button data-mode="accurate">정확 우선</button><button data-mode="fast">빠름 우선</button>
+  </div>
+  <div class="row"><button id="calBtn">정면 보정 다시</button></div>
+  <div id="calState" style="font-size:12px;color:#9ab;text-align:center;margin-top:6px"></div>
 </div>
 <div id="msg"></div>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="js/swing-v2.js"></script>
 <script src="js/phone.js"></script>
 </body>
 </html>

@@ -12,7 +12,11 @@
     left: '왼쪽으로 보내려는 느낌으로', center: '정면으로 똑바로', right: '오른쪽으로 보내려는 느낌으로',
     weak: '살살', mid: '보통 세기', strong: '세게',
   };
-  const CASES = [];
+  // 앞의 두 개는 '정면 보정'(좌우 판정 기준) — 게임 시작 때와 같은 절차
+  const CASES = [
+    { id: 'calib-up', strength: 'mid', vertical: 'up', lateral: 'center', calib: true },
+    { id: 'calib-down', strength: 'mid', vertical: 'down', lateral: 'center', calib: true },
+  ];
   for (const v of ['up', 'down']) for (const h of ['left', 'center', 'right']) for (const s of ['weak', 'mid', 'strong'])
     CASES.push({ id: `${s}-${v}-${h}`, strength: s, vertical: v, lateral: h });
 
@@ -24,7 +28,8 @@
     motionCols: ['t', 'ax', 'ay', 'az', 'gx', 'gy', 'gz', 'rx', 'ry', 'rz'],
     motionNote: 'a=중력 뺀 가속도(m/s², 기기가 안 주면 null), g=중력 포함 가속도, r=회전속도(도/초) x=beta y=gamma z=alpha. t=녹화 시작 기준 ms',
     orientCols: ['t', 'alpha', 'beta', 'gamma'],
-    detector: 'v1 (게임 phone.js와 같은 로직): 가속도 크기>13×감도 시작, 꼭짓점 확정, 세기 22/34×감도, 위아래=수직속도 부호, 좌우=요 회전 ±25°, 쿨다운 350ms',
+    detector: 'v2 (js/swing-v2.js, 정확 모드). detections의 trigT=꼭짓점 시각, vz=지구 기준 수직속도, yaw=보정 기준 좌우각',
+    calib: null,
     cases: [],
   };
 
@@ -80,60 +85,21 @@
       rec.motion.push([Math.round((now - rec.t0) * 10) / 10, r3(la.x), r3(la.y), r3(la.z), r3(sample.gx), r3(sample.gy), r3(sample.gz), r3(sample.rx), r3(sample.ry), r3(sample.rz)]);
       if (e.interval) rec.interval = e.interval;
     }
-    detect(sample);
+    det.motion(now, la.x != null ? [la.x, la.y, la.z] : null, [sample.gx, sample.gy, sample.gz], [sample.rx, sample.ry, sample.rz]);
   }
   function onOrient(e) {
+    det.orient(performance.now(), e.alpha, e.beta, e.gamma);
     if (rec) rec.orient.push([Math.round((performance.now() - rec.t0) * 10) / 10, r3(e.alpha), r3(e.beta), r3(e.gamma)]);
   }
 
-  // ---------- 현재 감지기(v1) — 게임과 같은 로직, 결과만 기록 ----------
-  const BASE = { trigger: 13, mid: 22, strong: 34 }, SENS = 1.4, YAW_T = 25;
-  const grav = { x: 0, y: 0, z: 9.8 }; let gravInit = false;
-  const buf = [];
-  let st = 'idle', trigT = 0, peak = 0, up = null, cooldownUntil = 0;
-  function detect(s) {
-    const { now, gx, gy, gz } = s;
-    if (!gravInit) { grav.x = gx; grav.y = gy; grav.z = gz; gravInit = true; }
-    else if (st === 'idle') { const k = 0.08; grav.x += (gx - grav.x) * k; grav.y += (gy - grav.y) * k; grav.z += (gz - grav.z) * k; }
-    let ax, ay, az;
-    if (s.ax != null) { ax = s.ax; ay = s.ay; az = s.az; } else { ax = gx - grav.x; ay = gy - grav.y; az = gz - grav.z; }
-    const mag = Math.hypot(ax, ay, az);
-    buf.push([now, ax, ay, az, s.rx, s.ry, s.rz]);
-    while (buf.length && now - buf[0][0] > 300) buf.shift();
-    if (st === 'idle') {
-      if (now > cooldownUntil && mag > BASE.trigger * SENS) {
-        st = 'rising'; trigT = now; peak = mag;
-        const gl = Math.hypot(grav.x, grav.y, grav.z) || 1;
-        up = { x: grav.x / gl, y: grav.y / gl, z: grav.z / gl };
-      }
-    } else if (st === 'rising') {
-      if (mag > peak) peak = mag;
-      if (mag < peak * 0.75 || now - trigT > 120) fire(now);
-    }
-  }
-  function fire(now) {
-    let vz = 0, yaw = 0;
-    for (let i = 1; i < buf.length; i++) {
-      const [t, ax, ay, az, rx, ry, rz] = buf[i];
-      if (t < trigT - 150) continue;
-      const dt = (t - buf[i - 1][0]) / 1000;
-      if (t >= trigT - 100) vz += (ax * up.x + ay * up.y + az * up.z) * dt;
-      yaw += (rx * up.x + ry * up.y + rz * up.z) * dt;
-    }
-    const det = {
-      s: peak >= BASE.strong * SENS ? 'strong' : peak >= BASE.mid * SENS ? 'mid' : 'weak',
-      d: vz >= 0 ? 'up' : 'down',
-      h: yaw > YAW_T ? 'left' : yaw < -YAW_T ? 'right' : 'center',
-      peak: r3(peak), vz: r3(vz), yaw: r3(yaw),
-      up: [r3(up.x), r3(up.y), r3(up.z)],
-    };
-    if (rec) {
-      det.trigT = Math.round(trigT - rec.t0); det.fireT = Math.round(now - rec.t0);
-      rec.detections.push(det);
-      flash('#2b3a55');
-    }
-    st = 'idle'; cooldownUntil = now + 350;
-  }
+  // ---------- 감지기 v2 (게임과 같은 js/swing-v2.js) ----------
+  const det = new SwingV2({ mode: 'accurate' });
+  det.onSwing = d => {
+    if (!rec) return;
+    rec.detections.push({ s: d.s, d: d.d, h: d.h, peak: r3(d.peak), vz: r3(d.vUp), yaw: d.lat == null ? null : r3(d.lat), scrH: d.scrH == null ? null : r3(d.scrH),
+      trigT: Math.round(d.peakT - rec.t0), fireT: Math.round(d.fireT - rec.t0), lagMs: d.lagMs });
+    flash('#2b3a55');
+  };
 
   // ---------- 케이스 진행 ----------
   let idx = 0;
@@ -141,15 +107,15 @@
   function showCase() {
     const c = CASES[idx];
     $('progress').textContent = `케이스 ${idx + 1} / ${CASES.length} · 완료 ${done.size}`;
-    $('caseName').textContent = `${LS[c.strength]} · ${LD[c.vertical]} · ${LH[c.lateral]}`;
+    $('caseName').textContent = c.calib ? `정면 보정 · ${LD[c.vertical]}` : `${LS[c.strength]} · ${LD[c.vertical]} · ${LH[c.lateral]}`;
     $('caseDesc').textContent = `${DESC[c.strength]}, ${DESC[c.vertical]}, ${DESC[c.lateral]}`;
-    $('cue').textContent = ''; $('cueSub').textContent = `${data.settings.reps}번 휘두릅니다`;
+    $('cue').textContent = ''; $('cueSub').textContent = c.calib ? '정면 보정: 노트북 쪽 정면으로 3번 (좌우 기준)' : `${data.settings.reps}번 휘두릅니다`;
     $('recBtn').disabled = false; $('redoBtn').disabled = true; $('nextBtn').disabled = true;
     $('result').textContent = '녹화하면 여기 현재 감지 결과가 나옵니다.';
   }
 
   $('recBtn').addEventListener('click', () => {
-    const c = CASES[idx], reps = data.settings.reps;
+    const c = CASES[idx], reps = c.calib ? 3 : data.settings.reps;
     $('recBtn').disabled = true; $('skipBtn').disabled = true; $('saveNowBtn').disabled = true;
     rec = { ...c, recordedAt: new Date().toISOString(), t0: performance.now(), cues: [], motion: [], orient: [], detections: [], interval: null };
     const timers = [];
@@ -175,6 +141,10 @@
     const i = data.cases.findIndex(x => x.id === r.id);
     if (i >= 0) data.cases[i] = r; else data.cases.push(r);
     done.add(r.id);
+    if (r.calib) {
+      const hs = r.cues.map(cue => r.detections.find(d => d.trigT >= cue - 200 && d.trigT <= cue + 1500 && d.d === r.vertical && d.scrH != null)).filter(Boolean).map(d => d.scrH);
+      if (hs.length) { det.calib[r.vertical] = SwingV2.circMean(hs); data.calib = Object.assign({}, det.calib); }
+    }
     $('cue').textContent = '끝'; $('cueSub').textContent = '';
     $('result').textContent = summarize(r);
     $('progress').textContent = `케이스 ${idx + 1} / ${CASES.length} · 완료 ${done.size}`;
@@ -191,8 +161,8 @@
       if (!cands.length) { lines.push(`${k + 1}번: 감지 안 됨`); return; }
       const first = cands[0]; used.add(first.j);
       const d = first.d;
-      const ok = (d.s === r.strength ? '○' : '×') + (d.d === r.vertical ? '○' : '×') + (d.h === r.lateral ? '○' : '×');
-      lines.push(`${k + 1}번: ${LS[d.s]}·${d.d === 'up' ? '올려' : '내려'}·${{ left: '왼', center: '가운데', right: '오른' }[d.h]}  [세기/위아래/좌우 ${ok}]  세기값 ${d.peak.toFixed(0)} 회전 ${d.yaw.toFixed(0)}°`);
+      const ok = r.calib ? (d.d === r.vertical ? '위아래○' : '위아래×') : (d.s === r.strength ? '○' : '×') + (d.d === r.vertical ? '○' : '×') + (d.yaw == null ? '-' : d.h === r.lateral ? '○' : '×');
+      lines.push(`${k + 1}번: ${LS[d.s]}·${d.d === 'up' ? '올려' : '내려'}·${{ left: '왼', center: '가운데', right: '오른' }[d.h]}  [세기/위아래/좌우 ${ok}]  세기값 ${d.peak.toFixed(0)} 좌우각 ${d.yaw == null ? '-' : d.yaw.toFixed(0) + '°'}`);
       cands.slice(1).forEach(({ d: e, j }) => { used.add(j); lines.push(`   ↳ 중복 감지 +${e.trigT - d.trigT}ms (세기값 ${e.peak.toFixed(0)})`); });
     });
     const stray = r.detections.filter((_, j) => !used.has(j));

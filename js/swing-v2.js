@@ -1,0 +1,139 @@
+// 스윙 감지기 v2 — 2026-12-10 실기기 기록(18케이스×5회, 갤럭시) 분석으로 만든 규칙
+//
+// v1의 문제: 백스윙(작은 가속)에서 먼저 발동 → 진짜 스윙은 0.45~0.9초 뒤 '중복'으로 나옴. 그래서 위아래/세기가 자주 틀림.
+// v2:
+//  1) 스윙 선택: 가속도 꼭짓점을 찾은 뒤 holdMs 동안 기다려서 '가장 큰 꼭짓점'을 진짜 스윙으로 고름 (백스윙은 평균 0.38배 크기)
+//     - 정확 모드: 250ms 대기 (기록 데이터 88/88 정답)
+//     - 빠름 모드: 확실한 스윙(회전축 z+ 이고 60↑, 또는 160↑)은 바로, 나머지는 150ms 대기 (80/88)
+//     게임은 lagMs(꼭짓점→전송 지연)만큼 되돌려서 타이밍을 판정하므로 판정은 공정함
+//  2) 위아래: 폰 방향(deviceorientation)으로 가속도를 지구 좌표로 바꿔, 꼭짓점 전 150ms~후 30ms의 수직 속도 부호 (100%)
+//  3) 세기: 꼭짓점 가속도 크기 73 / 183 m/s² 경계 (81%)
+//  4) 좌우: 꼭짓점 순간 '화면이 바라보는 수평 방향'을 보정값(정면 스윙 평균)과 비교. 위아래별로 기준이 다름 (올려 84%, 내려 96%)
+//     올려치기 오른쪽은 이 사용자의 경우 화면이 왼쪽보다 더 많이 돌아감(백핸드처럼) → 순서가 오른쪽 < 왼쪽 < 가운데
+//  5) 중복 방지: 발동 후 450ms 쿨다운 (팔로우스윙은 최대 0.65배, 250~350ms 뒤)
+(function (root) {
+  'use strict';
+  const DEG = Math.PI / 180;
+  const wrap = a => ((a % 360) + 540) % 360 - 180;
+
+  const DEFAULTS = {
+    trigger: 22,           // 꼭짓점 후보 시작 (m/s²)
+    mode: 'accurate',      // 'accurate' | 'fast'
+    holdMs: { accurate: 250, fast: 150 },
+    sureGz: 0.7, sureA: 60, sureBig: 160,  // 빠름 모드에서 바로 쏘는 조건
+    cooldownMs: 450,
+    strength: [73, 183],
+    lateral: {
+      down: { left: -20, right: 25 },              // x<-20 왼쪽, x>25 오른쪽
+      up: { right: -50, left: -20 },               // x<-50 오른쪽, x<-20 왼쪽, 나머지 가운데
+    },
+  };
+
+  // W3C deviceorientation → 기기→지구 회전행렬 (지구: x=동, y=북, z=위)
+  function rotM(al, be, ga) {
+    const ca = Math.cos(al * DEG), sa = Math.sin(al * DEG), cb = Math.cos(be * DEG), sb = Math.sin(be * DEG), cg = Math.cos(ga * DEG), sg = Math.sin(ga * DEG);
+    return [[ca * cg - sa * sb * sg, -cb * sa, ca * sg + cg * sa * sb],
+            [cg * sa + ca * sb * sg, ca * cb, sa * sg - ca * cg * sb],
+            [-cb * sg, sb, cb * cg]];
+  }
+  const mul = (M, v) => [M[0][0] * v[0] + M[0][1] * v[1] + M[0][2] * v[2], M[1][0] * v[0] + M[1][1] * v[1] + M[1][2] * v[2], M[2][0] * v[0] + M[2][1] * v[1] + M[2][2] * v[2]];
+
+  function SwingV2(opts) {
+    this.o = Object.assign({}, DEFAULTS, opts || {});
+    this.calib = { up: null, down: null };   // 정면 스윙의 화면 수평방향(도)
+    this.onSwing = null;
+    this.rows = [];      // [t, ax, ay, az, rx, ry, rz]  (최근 1초)
+    this.orients = [];   // [t, alpha, beta, gamma]       (최근 1초)
+    this.grav = null;
+    this.st = 'idle'; this.pk = null; this.held = null; this.holdUntil = 0; this.cool = 0;
+  }
+
+  SwingV2.prototype.orient = function (t, alpha, beta, gamma) {
+    if (alpha == null) return;
+    this.orients.push([t, alpha, beta, gamma]);
+    while (this.orients.length && t - this.orients[0][0] > 1000) this.orients.shift();
+  };
+
+  SwingV2.prototype._orientAt = function (t) {
+    let best = null, bd = 1e9;
+    for (const o of this.orients) { const d = Math.abs(o[0] - t); if (d < bd) { bd = d; best = o; } }
+    return best;
+  };
+
+  // t: ms(단조 증가), a: 중력 뺀 가속도(없으면 null), g: 중력 포함, r: 회전속도 [beta, gamma, alpha] = 기기 x,y,z축
+  SwingV2.prototype.motion = function (t, a, g, r) {
+    const o = this.o;
+    if (!this.grav) this.grav = g.slice();
+    if (!a || a[0] == null) { const k = 0.08; this.grav = this.grav.map((x, i) => x + (g[i] - x) * k); a = g.map((x, i) => x - this.grav[i]); }
+    this.rows.push([t, a[0], a[1], a[2], r[0], r[1], r[2]]);
+    while (this.rows.length && t - this.rows[0][0] > 1000) this.rows.shift();
+    const mag = Math.hypot(a[0], a[1], a[2]);
+
+    if (this.held && t >= this.holdUntil && this.st === 'idle') this._fire(this.held, t);
+    if (t < this.cool) return;
+
+    if (this.st === 'idle') { if (mag > o.trigger) { this.st = 'rise'; this.pk = { t, a: mag, t0: t }; } return; }
+    if (mag > this.pk.a) { this.pk.t = t; this.pk.a = mag; }
+    if (mag < this.pk.a * 0.75 || t - this.pk.t0 > 120) {
+      this.st = 'idle';
+      const pk = this.pk;
+      let sure = false;
+      if (o.mode === 'fast') {
+        let gs = [0, 0, 0];
+        for (let i = this.rows.length - 1; i >= 0 && this.rows[i][0] > pk.t - 60; i--) for (let j = 0; j < 3; j++) gs[j] += this.rows[i][4 + j];
+        const gz = gs[2] / (Math.hypot(gs[0], gs[1], gs[2]) || 1);
+        sure = (gz > o.sureGz && pk.a >= o.sureA) || pk.a >= o.sureBig;
+      }
+      if (this.held && this.held.a >= pk.a && !sure) return;     // 들고 있는 게 더 크면 무시
+      if (sure) this._fire(pk, t);
+      else { this.held = pk; this.holdUntil = pk.t + o.holdMs[o.mode]; }
+    }
+  };
+
+  SwingV2.prototype._fire = function (pk, now) {
+    this.held = null; this.cool = now + this.o.cooldownMs;
+    const f = this.features(pk.t, now);
+    const det = Object.assign({ peakT: pk.t, fireT: now, lagMs: Math.round(now - pk.t), peak: pk.a }, f, this.classify(pk.a, f));
+    if (this.onSwing) this.onSwing(det);
+  };
+
+  // 꼭짓점 주변 특징값
+  SwingV2.prototype.features = function (tp, now) {
+    let v = [0, 0, 0];
+    for (let i = 1; i < this.rows.length; i++) {
+      const r = this.rows[i]; if (r[0] < tp - 150 || r[0] > Math.min(tp + 30, now)) continue;
+      const o = this._orientAt(r[0]); if (!o) continue;
+      const aw = mul(rotM(o[1], o[2], o[3]), [r[1], r[2], r[3]]);
+      const dt = (r[0] - this.rows[i - 1][0]) / 1000;
+      v = [v[0] + aw[0] * dt, v[1] + aw[1] * dt, v[2] + aw[2] * dt];
+    }
+    const o = this._orientAt(tp);
+    let scrH = null;
+    if (o) { const z = mul(rotM(o[1], o[2], o[3]), [0, 0, 1]); scrH = Math.atan2(z[0], z[1]) / DEG; }
+    return { vUp: v[2], vH: Math.hypot(v[0], v[1]), scrH, hasOrient: !!o };
+  };
+
+  SwingV2.prototype.classify = function (peak, f) {
+    const o = this.o;
+    const s = peak < o.strength[0] ? 'weak' : peak < o.strength[1] ? 'mid' : 'strong';
+    const d = f.vUp >= 0 ? 'up' : 'down';
+    let h = 'center', lat = null;
+    const ref = this.calib[d];
+    if (ref != null && f.scrH != null) {
+      lat = wrap(f.scrH - ref);
+      if (d === 'down') h = lat < o.lateral.down.left ? 'left' : lat > o.lateral.down.right ? 'right' : 'center';
+      else h = lat < o.lateral.up.right ? 'right' : lat < o.lateral.up.left ? 'left' : 'center';
+    }
+    return { s, d, h, lat };
+  };
+
+  // 보정: 정면 스윙들의 화면 방향 원형 평균
+  SwingV2.circMean = function (degs) {
+    let sx = 0, sy = 0; degs.forEach(a => { sx += Math.cos(a * DEG); sy += Math.sin(a * DEG); });
+    return Math.atan2(sy, sx) / DEG;
+  };
+  SwingV2.wrap = wrap;
+  SwingV2.DEFAULTS = DEFAULTS;
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = SwingV2; else root.SwingV2 = SwingV2;
+})(typeof window !== 'undefined' ? window : globalThis);

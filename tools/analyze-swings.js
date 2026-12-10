@@ -39,7 +39,7 @@ console.log(`  → 평균 중력 방향 (${gMean.map(f1).join(',')}). 케이스 
 console.log('② 현재 감지기(v1) 결과: 신호마다 첫 감지 / ③ 중복 감지');
 let tot = 0, miss = 0, okS = 0, okV = 0, okH = 0, dup = 0, stray = 0;
 const dupGaps = [], feats = [];
-for (const c of D.cases) {
+for (const c of D.cases.filter(c => !c.calib)) {
   const used = new Set();
   let line = `  ${(LS[c.strength] + LV[c.vertical] + LH[c.lateral]).padEnd(8)} `;
   c.cues.forEach(cue => {
@@ -47,7 +47,7 @@ for (const c of D.cases) {
     const cands = c.detections.map((d, j) => ({ d, j })).filter(({ d }) => d.trigT >= cue - 200 && d.trigT <= cue + 1500);
     if (!cands.length) { miss++; line += ' [없음]'; return; }
     const d = cands[0].d; used.add(cands[0].j);
-    const s = d.s === c.strength, v = d.d === c.vertical, h = d.h === c.lateral;
+    const s = d.s === c.strength, v = d.d === c.vertical, h = d.yaw !== null && d.h === c.lateral;
     okS += s; okV += v; okH += h;
     line += ` [${s ? '○' : '×'}${v ? '○' : '×'}${h ? '○' : '×'}]`;
     feats.push({ c, d, cue });
@@ -70,10 +70,11 @@ console.log('');
 console.log('④ 의도(라벨)별 특징값 평균±표준편차 — 겹치면 그 기준으로는 구분 불가');
 const group = (key, field) => {
   const by = {};
-  feats.forEach(({ c, d }) => (by[c[key]] = by[c[key]] || []).push(d[field]));
+  feats.forEach(({ c, d }) => { if (d[field] != null) (by[c[key]] = by[c[key]] || []).push(d[field]); });
   return Object.entries(by).map(([k, a]) => `${k} ${mean(a).toFixed(1)}±${sd(a).toFixed(1)} (n=${a.length})`).join('  |  ');
 };
 console.log(`  세기값(peak)  by 세기:  ${group('strength', 'peak')}`);
 console.log(`  수직속도(vz)  by 위아래: ${group('vertical', 'vz')}`);
-console.log(`  회전각(yaw)   by 좌우:  ${group('lateral', 'yaw')}`);
+console.log(`  좌우각(yaw)   by 좌우:  ${group('lateral', 'yaw')}`);
+if (D.calib) console.log(`  보정값: ${JSON.stringify(D.calib)}`);
 console.log('\n원시 파형 분석(축별 피크 시점, 그립 기준 좌표 변환 등)은 이 결과를 보고 이어서 진행.');
