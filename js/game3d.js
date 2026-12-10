@@ -274,6 +274,14 @@ function onSwing(s, d, h = 'center', ago = 0, meta = null) {
       detected: { s, d, h }, result: r.result,
       // 지시와 비교용: 이 스윙을 일반 게임 규칙으로 판정했다면 어떤 기술이었을지
       predTech: meta && meta.vMag != null && r.from && window.SwingV2 ? SwingV2.badmintonTech(meta, r.from.y, /Serve/.test(r.tech || '')) : null, frozen: freezeOn, frozenWait: r.frozenWait ?? null, dtErr: r.dtErr == null ? null : Math.round(r.dtErr * 1000), tech: r.tech || null, from: r.from || null, phone: meta });
+    // 정확도 확인: 지시(정답)와 폰 판정을 바로 비교해서 보여 줌
+    const w = rec.swings[rec.swings.length - 1];
+    if (r.result === 'hit' && w.prompt && w.predTech) {
+      w.techOk = w.predTech === w.prompt.tech;
+      w.sideOk = meta.side ? meta.side === w.prompt.side : null;
+      const ok = w.techOk && w.sideOk !== false;
+      showToast(`판정: ${TECH[w.predTech].name}${meta.side ? ' · ' + LABEL_SIDE[meta.side] : ''}  ${ok ? '✓ 맞음' : `✗ (정답 ${TECH[w.prompt.tech].name} · ${LABEL_SIDE[w.prompt.side]})`}`, ok ? '#7dff9a' : '#ff6b6b');
+    }
     if (r.result === 'hit' && sh.lastHitter === 'me') prompt = choosePrompt('rally');   // 다음 지시는 AI가 칠 때 보여 줌
     updateCollectPanel();
   }
@@ -700,8 +708,19 @@ function updateCollectPanel() {
   const el = document.getElementById('collectStats'); if (!el) return;
   const hits = rec.swings.filter(w => w.result === 'hit').length;
   const by = {};
-  for (const w of rec.swings) if (w.prompt) { const k = w.prompt.tech; by[k] = by[k] || { fore: 0, back: 0 }; by[k][w.prompt.side]++; }
-  const rows = Object.keys(TECH).map(k => `${TECH[k].name.padEnd(5, '　')} 포 ${(by[k] || {}).fore || 0}  백 ${(by[k] || {}).back || 0}`);
+  for (const w of rec.swings) if (w.prompt) {
+    const k = w.prompt.tech; by[k] = by[k] || { fore: 0, back: 0, ok: 0, n: 0 }; by[k][w.prompt.side]++;
+    if (w.techOk != null) { by[k].n++; if (w.techOk) by[k].ok++; }
+  }
+  const rows = Object.keys(TECH).map(k => { const b = by[k] || {}; return `${TECH[k].name.padEnd(5, '　')} 포 ${b.fore || 0}  백 ${b.back || 0}${b.n ? `   판정 ${b.ok}/${b.n}` : ''}`; });
+  // 판정 정확도 (멈춤 모드 / 실제 속도 따로)
+  const acc = [];
+  for (const [label, fr] of [['멈춤', true], ['실제 속도', false]]) {
+    const a = rec.swings.filter(w => w.techOk != null && !!w.frozen === fr); if (!a.length) continue;
+    const t = a.filter(w => w.techOk).length, sd = a.filter(w => w.sideOk != null), so = sd.filter(w => w.sideOk).length;
+    acc.push(`${label}: 기술 ${t}/${a.length} (${Math.round(t / a.length * 100)}%) · 포/백 ${so}/${sd.length} (${sd.length ? Math.round(so / sd.length * 100) : 0}%)`);
+  }
+  if (acc.length) rows.unshift('판정 정확도 — ' + acc.join(' | '));
   const mins = ((Date.now() - Date.parse(rec.startedAt)) / 60000).toFixed(1);
   el.textContent = `[${freezeOn ? '멈춤 모드 (F로 끄기)' : '실제 속도 (F로 멈춤 모드)'}]\n스윙 ${rec.swings.length}번 (맞힘 ${hits}) · ${mins}분 · 센서 ${rec.motion.length}줄${rec.phone ? '' : ' · 폰 정보 없음'}\n` + rows.join('\n');
 }
