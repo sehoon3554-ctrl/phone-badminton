@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>폰 배드민턴 — 스윙 데이터 기록</title>
+<style>
+  html, body { margin: 0; min-height: 100%; background: #1d2330; color: #eee; font-family: system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
+  body { padding: 18px; box-sizing: border-box; transition: background .06s; }
+  h1 { font-size: 20px; margin: 4px 0 12px; }
+  .screen { display: none; }
+  .screen.on { display: block; }
+  .card { background: #262e3d; border-radius: 12px; padding: 14px; margin-bottom: 12px; line-height: 1.6; font-size: 15px; }
+  .card b { color: #ffd166; }
+  ol { padding-left: 20px; margin: 6px 0; }
+  button { font-size: 18px; padding: 14px 18px; border-radius: 12px; border: 0; background: #4dabf7; color: #fff; font-weight: 700; width: 100%; margin-top: 8px; }
+  button.sub { background: #445; font-weight: 500; font-size: 15px; }
+  button:disabled { background: #556; color: #aaa; }
+  label { display: block; margin: 8px 0 4px; font-size: 14px; color: #c3cad5; }
+  select, input { font-size: 16px; width: 100%; padding: 10px; border-radius: 8px; border: 0; background: #334; color: #eee; box-sizing: border-box; }
+  #caseName { font-size: 30px; font-weight: 800; text-align: center; margin: 6px 0; }
+  #caseDesc { text-align: center; color: #c3cad5; font-size: 14px; min-height: 40px; }
+  #progress { text-align: center; color: #9ab; font-size: 13px; }
+  #cue { font-size: 64px; font-weight: 900; text-align: center; min-height: 90px; line-height: 90px; }
+  #cueSub { text-align: center; font-size: 16px; color: #c3cad5; min-height: 24px; }
+  #result { font: 13px/1.6 ui-monospace, monospace; white-space: pre-wrap; color: #c3cad5; }
+  .row2 { display: flex; gap: 8px; }
+  .row2 button { flex: 1; }
+  svg text { font-family: system-ui, sans-serif; }
+  #msg { color: #ffb4a2; font-size: 13px; margin-top: 8px; }
+</style>
+</head>
+<body>
+
+<!-- 1. 그립 안내 + 설정 -->
+<div class="screen on" id="s1">
+  <h1>스윙 데이터 기록</h1>
+  <div class="card">
+    <b>기준 그립 (모든 기록을 이 그립으로)</b>
+    <svg viewBox="0 0 300 150" width="100%" height="150" aria-hidden="true">
+      <rect x="120" y="10" width="60" height="120" rx="10" fill="#334" stroke="#9ab" stroke-width="3"/>
+      <rect x="128" y="20" width="44" height="88" rx="4" fill="#4dabf7" opacity=".35"/>
+      <text x="150" y="68" text-anchor="middle" fill="#fff" font-size="13">화면</text>
+      <circle cx="150" cy="120" r="4" fill="#9ab"/>
+      <path d="M110 92 q-20 10 -12 34 l82 0 q8 -24 -12 -34 z" fill="#f4c7a1" opacity=".85"/>
+      <text x="150" y="146" text-anchor="middle" fill="#c3cad5" font-size="11">아래쪽 1/3을 악수하듯 쥠</text>
+      <text x="188" y="24" fill="#ffd166" font-size="11">↑ 윗부분 = 라켓 머리</text>
+      <text x="20" y="60" fill="#ffd166" font-size="12">화면 → 몸 안쪽</text>
+    </svg>
+    <ol>
+      <li>폰을 <b>세로로</b>, 윗부분이 라켓 머리 쪽을 향하게</li>
+      <li><b>화면이 몸 안쪽</b>(오른손이면 왼쪽)을 보게 세워서</li>
+      <li>아래쪽 1/3을 라켓 손잡이처럼 <b>악수하듯</b> 쥐기</li>
+      <li>준비 자세: 팔꿈치를 살짝 굽혀 <b>폰 윗부분이 위·앞쪽</b>을 향하게</li>
+    </ol>
+    평소에 다르게 쥐었다면 그 방식도 메모에 적어 주세요.
+  </div>
+  <div class="card">
+    <label>치는 손</label>
+    <select id="hand"><option value="right">오른손</option><option value="left">왼손</option></select>
+    <label>메모 (선택: 평소 그립, 특이사항)</label>
+    <input id="note" placeholder="예: 평소엔 화면이 위를 보게 잡았음">
+    <label>한 케이스에 휘두를 횟수</label>
+    <select id="reps"><option>5</option><option>3</option><option>8</option></select>
+  </div>
+  <div class="card">
+    <b>진행 방법</b><br>
+    18가지 케이스(세기 3 × 좌우 3 × 위아래 2)를 차례대로 기록합니다.<br>
+    「녹화」를 누르면 <b>3초 동안 준비 자세로 가만히</b> → 이후 <b>삑 소리 + 진동 + 화면 깜빡임</b>이 올 때마다 <b>딱 한 번</b> 휘두르고 준비 자세로 돌아오세요.
+    팔로우스윙은 평소처럼 하셔도 됩니다(중복 인식 분석용).
+    소리가 나도록 무음을 꺼 주세요. 전체 5~10분.
+  </div>
+  <button id="startBtn">센서 켜고 시작</button>
+  <div id="msg"></div>
+</div>
+
+<!-- 2. 케이스 기록 -->
+<div class="screen" id="s2">
+  <div id="progress"></div>
+  <div id="caseName"></div>
+  <div id="caseDesc"></div>
+  <div id="cue"></div>
+  <div id="cueSub"></div>
+  <button id="recBtn">녹화</button>
+  <div class="row2">
+    <button class="sub" id="redoBtn" disabled>이 케이스 다시</button>
+    <button id="nextBtn" disabled style="margin-top:8px">다음 케이스</button>
+  </div>
+  <div class="row2">
+    <button class="sub" id="skipBtn">건너뛰기</button>
+    <button class="sub" id="saveNowBtn">지금까지 파일 저장</button>
+  </div>
+  <div class="card" style="margin-top:12px"><div id="result">녹화하면 여기 현재 감지 결과가 나옵니다.</div></div>
+</div>
+
+<!-- 3. 끝 -->
+<div class="screen" id="s3">
+  <h1>기록 끝 👍</h1>
+  <div class="card" id="summary"></div>
+  <button id="saveBtn">파일 저장 (JSON)</button>
+  <button class="sub" id="shareBtn">공유하기 (카톡·드라이브 등으로 보내기)</button>
+  <div class="card" style="margin-top:12px">
+    저장한 파일을 Claude 대화에 첨부해서 보내 주세요.<br>
+    폰의 Claude 앱에서 바로 첨부해도 되고, 노트북으로 옮겨서 첨부해도 됩니다.
+  </div>
+</div>
+
+<script src="js/record.js"></script>
+</body>
+</html>

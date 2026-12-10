@@ -385,6 +385,10 @@ let conn = null;
 const net = { rtts: [], offset: null, bestRtt: Infinity, swingDelays: [], hz: null, ice: '-' };
 
 function randId() { return 'pb-' + Math.random().toString(36).slice(2, 8); }
+{ // 스윙 데이터 기록 페이지 QR (작게)
+  const q = qrcode(0, 'M'); q.addData(new URL('record.html', location.href).toString()); q.make();
+  document.getElementById('qrRec').innerHTML = q.createSvgTag({ cellSize: 3, margin: 1, scalable: true });
+}
 let hostId = sessionStorage.getItem('pbHostId') || randId();
 let peer;
 

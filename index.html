@@ -11,6 +11,7 @@
   #pair.hidden { display: none; }
   #qr { background: #fff; padding: 12px; border-radius: 8px; line-height: 0; }
   #qr svg { width: 260px; height: 260px; }
+  #qrRec svg { width: 90px; height: 90px; }
   #pairUrl { font-size: 12px; color: #9ab; word-break: break-all; max-width: 420px; text-align: center; }
   #pairStatus { font-size: 15px; }
   #hud { position: fixed; right: 10px; top: 10px; font: 12px/1.5 ui-monospace, monospace; background: rgba(0,0,0,.45); padding: 6px 10px; border-radius: 6px; white-space: pre; pointer-events: none; }
@@ -33,6 +34,10 @@
   <div id="qr"></div>
   <div id="pairUrl"></div>
   <div id="pairStatus">연결 서버 접속 중…</div>
+  <div style="display:flex;align-items:center;gap:12px;margin-top:10px;font-size:13px;color:#c3cad5">
+    <div id="qrRec" style="background:#fff;padding:6px;border-radius:6px;line-height:0"></div>
+    <div>스윙 데이터 기록 모드<br>(폰만 사용, 노트북 연결 없음)</div>
+  </div>
 </div>
 <div id="hud"></div>
 <div id="help">폰 없이: ↑ 올려치기 / ↓ 내려치기 (←·→ 누른 채로 치면 좌우, 1·2·3 세기) · D 난이도 · R 점수 초기화 · Q QR · <a href="2d.html">2D 버전</a></div>
