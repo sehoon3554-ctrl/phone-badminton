@@ -192,6 +192,7 @@ export function makeAthlete(scene, o = {}) {
   const P = V(), U = V(), Ft = V(), Rt = V(), chest = V(), headP = V();
   const sh = [V(), V()], hipJ = [V(), V()], knee = [V(), V()], ankle = [V(), V()], elbow = [V(), V()], wrist = [V(), V()];
   const handT = [V(), V()], D = V(), N = V(), tmp = V(), tmp2 = V(), pole = V();
+  const legPoleOv = [V(), V()]; let useLegPole = false;
   const legN = [V(), V()], armN = [V(), V()], toeDir = [V(1, 0, 0), V(1, 0, 0)];   // 무릎/팔꿈치가 향하는 쪽, 발끝 방향
 
   const toWorld = (out, a, base) => out.copy(base).addScaledVector(f, a[0]).addScaledVector(UP, a[1]).addScaledVector(r, a[2]);
@@ -333,7 +334,8 @@ export function makeAthlete(scene, o = {}) {
       // 발: 평소엔 바닥과 평행(발끝 방향), 정강이가 눕으면(다이빙) 발등을 펴서 정강이 방향으로
       sv.b.copy(ankle[i]).sub(knee[i]).normalize();
       const lieW = sstep((sv.b.y + 0.55) / 0.35);
-      sv.fd.copy(toeDir[i]).lerp(sv.b, lieW).normalize();
+      sv.c.copy(sv.b).setY(0).normalize().setY(-0.35);                 // 누운 발: 정강이 방향 + 발끝이 바닥으로
+      sv.fd.copy(toeDir[i]).lerp(sv.c.normalize(), lieW).normalize();
       sv.ref.copy(UP).lerp(legN[i], lieW);
       setBone(`foot_${s}`, ankle[i], sv.fd, sv.ref);
     }
@@ -427,7 +429,8 @@ export function makeAthlete(scene, o = {}) {
     hipJ[0].copy(P).addScaledVector(Rt, -0.1).addScaledVector(U, -0.05);
     // 다리
     for (let i = 0; i < 2; i++) {
-      pole.copy(f).multiplyScalar(1).addScaledVector(r, (i ? 1 : -1) * (0.3 + 0.25 * shufW));
+      if (useLegPole) pole.copy(legPoleOv[i]);
+      else pole.copy(f).multiplyScalar(1).addScaledVector(r, (i ? 1 : -1) * (0.3 + 0.25 * shufW));
       ik(hipJ[i], ankle[i], L_TH, L_SH, pole, knee[i], tmp2); ankle[i].copy(tmp2); legN[i].copy(_n);
       placeBetween(thigh[i], hipJ[i], knee[i]);
       tmp.lerpVectors(hipJ[i], knee[i], 0.3); placeBetween(shortLeg[i], hipJ[i], tmp);
@@ -484,33 +487,53 @@ export function makeAthlete(scene, o = {}) {
       prevG.copy(G);
       const speed = Math.hypot(vel.x, vel.z);
 
-      // ---- 다이빙(넘어짐) → 엎드림 → 일어나기
+      // ---- 다이빙: 런지로 뻗기 → 몸을 던져 엎드림(다리는 뒤로 쭉, 바닥에 닿음) → 한쪽 무릎 꿇고 → 일어나기
+      //      (참고 영상: 엎드릴 때 두 다리는 곧게 펴서 바닥에 붙고, 발등/발끝이 바닥에 닿는다. 앉거나 다리가 뜨지 않음)
       if (inp.dive) {
-        const dv = inp.dive, t = dv.t, dir = V(dv.dx, 0, dv.dz);
-        const e = sstep(t / 0.3), g = sstep((t - 1.0) / 0.5);
-        const Gd = V(dv.sx, 0, dv.sz).addScaledVector(dir, dv.dist * e);
-        const tilt = 1.38 * e * (1 - g);
+        const dv = inp.dive, t = dv.t, dir = V(dv.dx, 0, dv.dz), S = V().crossVectors(dir, UP).normalize();
+        const Gs = V(dv.sx, 0, dv.sz), Gd = V(dv.sx, 0, dv.sz).addScaledVector(dir, dv.dist);
+        const L1 = Math.min(1.0, dv.dist + 0.6);
+        const at = (base, fw, sd, y) => V().copy(base).addScaledVector(dir, fw).addScaledVector(S, sd).setY(y);
+        const K = [
+          { hip: at(Gs, 0, 0, 0.86), tilt: 0.2, a: [at(Gs, 0, -0.17, 0.08), at(Gs, 0, 0.17, 0.08)],
+            pole: [V().copy(dir).addScaledVector(S, -0.3), V().copy(dir).addScaledVector(S, 0.3)],
+            hr: toWorld(V(), READY.h, Gs), hl: toWorld(V(), READY.l, Gs), d: dirWorld(V(), READY.d) },
+          { hip: at(Gs, L1 * 0.45, 0, 0.62), tilt: 0.55, a: [at(Gs, -0.15, -0.16, 0.08), at(Gs, L1, 0.1, 0.08)],
+            pole: [V().copy(dir).addScaledVector(UP, -0.5), V().copy(dir).addScaledVector(UP, 0.2)],
+            hr: at(Gs, L1 * 0.45 + 0.85, 0.15, 0.55), hl: at(Gs, L1 * 0.45 - 0.35, -0.3, 0.85), d: V().copy(dir).addScaledVector(UP, 0.4) },
+          { hip: at(Gd, 0.1, 0, 0.17), tilt: 1.3, a: [at(Gd, 0.1 - 0.84, -0.12, 0.045), at(Gd, 0.1 - 0.84, 0.12, 0.045)],
+            pole: [V(0, -1, 0).addScaledVector(dir, 0.15), V(0, -1, 0).addScaledVector(dir, 0.15)],
+            hr: at(Gd, 1.2, 0.15, 0.2), hl: at(Gd, 0.55, -0.3, 0.05), d: V().copy(dir).addScaledVector(UP, 0.15) },
+          { hip: at(Gd, -0.05, 0, 0.52), tilt: 0.25, a: [at(Gd, -0.52, -0.1, 0.07), at(Gd, 0.38, 0.12, 0.08)],
+            pole: [V().copy(dir).addScaledVector(UP, -0.6), V().copy(dir).addScaledVector(UP, 0.3)],
+            hr: at(Gd, 0.4, 0.28, 0.8), hl: at(Gd, 0.3, -0.05, 0.5), d: V().copy(UP).addScaledVector(dir, 0.5) },
+          { hip: at(Gd, 0, 0, 0.86), tilt: 0.2, a: [at(Gd, 0, -0.17, 0.08), at(Gd, 0, 0.17, 0.08)],
+            pole: [V().copy(f).addScaledVector(r, -0.3), V().copy(f).addScaledVector(r, 0.3)],
+            hr: toWorld(V(), READY.h, Gd), hl: toWorld(V(), READY.l, Gd), d: dirWorld(V(), READY.d) },
+        ];
+        const TK = [0, 0.22, 0.5, 1.25, 1.5];
+        let k = 0; while (k < 3 && t > TK[k + 1]) k++;
+        if (t >= 0.5 && t < 1.0) k = 2;
+        const w = k === 2 ? sstep((t - 1.0) / 0.25) : sstep((t - TK[k]) / (TK[k + 1] - TK[k]));
+        const A = K[k], B = K[k + 1];
+        P.lerpVectors(A.hip, B.hip, w);
+        if (k === 1) P.y += 0.1 * Math.sin(Math.PI * w);                      // 몸을 던질 때 살짝 뜸
+        const tilt = lerp(A.tilt, B.tilt, w);
         U.copy(UP).multiplyScalar(Math.cos(tilt)).addScaledVector(dir, Math.sin(tilt)).normalize();
         Ft.copy(UP).multiplyScalar(-Math.sin(tilt)).addScaledVector(dir, Math.cos(tilt)).normalize();
         Rt.copy(Ft).cross(U).normalize();
-        const h = t < 1.0 ? lerp(0.86, 0.19, e) + 0.18 * Math.sin(Math.PI * clamp(t / 0.3, 0, 1)) : lerp(0.19, 0.84, g);
-        P.copy(Gd).addScaledVector(dir, -0.35 * e * (1 - g)); P.y = h;
         for (let i = 0; i < 2; i++) {
-          const lie = tmp.copy(P).addScaledVector(U, -0.86).addScaledVector(Rt, i ? 0.14 : -0.14);
-          lie.y = Math.max(0.07, lie.y);
-          const stand = tmp2.copy(Gd).addScaledVector(Rt, i ? 0.17 : -0.17); stand.y = 0.08;
-          ankle[i].lerpVectors(t < 1.0 && e < 0.4 ? feet[i].p.clone().setY(0.08) : lie, stand, sstep((t - 1.05) / 0.4));
-          if (t < 0.3 && e < 0.4) ankle[i].copy(feet[i].p).setY(0.08);
+          ankle[i].lerpVectors(A.a[i], B.a[i], w);
+          if (k === 0 && i === 1) ankle[i].y += 0.08 * Math.sin(Math.PI * w);  // 앞발 내딛기
+          ankle[i].y = Math.max(0.045, ankle[i].y);
+          legPoleOv[i].lerpVectors(A.pole[i], B.pole[i], w).normalize();
           feet[i].p.set(ankle[i].x, 0, ankle[i].z); feet[i].t = 1; feet[i].slideT = 0;
         }
-        lungeAmt = 0;
-        sh[1].copy(P).addScaledVector(U, 0.46).addScaledVector(Rt, 0.19);
-        handT[1].copy(sh[1]).addScaledVector(U, 0.28 + 0.2 * (1 - g)).addScaledVector(dir, 0.3 * (1 - g));
-        handT[0].copy(P).addScaledVector(U, 0.4).addScaledVector(Rt, -0.3).addScaledVector(Ft, 0.45 * (1 - g));
-        handT[0].y = Math.max(handT[0].y, 0.05);
-        D.copy(dir).multiplyScalar(1 - g).addScaledVector(UP, 0.3 + g).normalize();
-        if (g > 0) { handT[1].lerp(toWorld(tmp, READY.h, Gd), g); }
-        placeBody(handT[1], handT[0], D);
+        lungeAmt = 0; shufW = 0;
+        handT[1].lerpVectors(A.hr, B.hr, w); handT[0].lerpVectors(A.hl, B.hl, w);
+        handT[0].y = Math.max(handT[0].y, 0.05); handT[1].y = Math.max(handT[1].y, 0.12);
+        D.lerpVectors(A.d, B.d, w).normalize();
+        useLegPole = true; placeBody(handT[1], handT[0], D); useLegPole = false;
         return;
       }
 
