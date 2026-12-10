@@ -698,7 +698,8 @@ export function makeAthlete(scene, o = {}) {
         if (sm.rH.distanceTo(hT) > thrP) sm.oH.add(sm.rH).sub(hT);
         if (sm.rD.angleTo(Dv) > 0.1 + 70 * dt) sm.oD.multiply(_bq2.setFromUnitVectors(Dv, sm.rD)).normalize();   // 라켓 방향: 70rad/s
       }
-      if (sm.rL.distanceTo(lT) > thrP) sm.oL.add(sm.rL).sub(lT);
+      // 왼손: 라켓 손만큼 빠를 일이 없어 문턱을 낮춤(14m/s). 이전: 걷기가 끝나고 리시브·서브 자세로 바뀌는 프레임에 왼손이 0.3m 건너뜀(매 랠리 시작)
+      if (sm.rL.distanceTo(lT) > 0.04 + 12 * dt) sm.oL.add(sm.rL).sub(lT);
       const thrB = 0.05 + 25 * dt;   // 몸통 방향: 25rad/s
       if (sm.rB.angleTo(_bq) > thrB) sm.oB.multiply(sm.rB).multiply(_bq2.copy(_bq).invert()).normalize();
       if (Math.abs(hip - sm.rHip) > thrB) sm.oHip += sm.rHip - hip;
