@@ -222,14 +222,28 @@ function solveShot(from, target, ang, clear = 0.15, v = 0) {
     const s = mk(hi), p = predictLand(s);
     if (!p.net && p.crossY >= NET_H + clear) {   // 프레임 간격 오차로 걸리지 않게 여유(기본 15cm)
       // 영상: 가장 높은 리프트·클리어도 꼭대기 ≈4.5m. 네트 바로 앞 낮은 공이라 너무 높이 떠야 하면 조금 짧게 보냄
-      if (p.top <= 5.2 || d < 3) return s;
-      if (!ok) ok = s;
+      if (p.top <= 5.2) return s;
+      if (!ok || p.top < predictLand(ok).top) ok = s;
+      if (d < 3) break;   // 짧게 해도 너무 높음 → 아래에서 낮게 넘기는 공 찾기
       d -= 0.7; ang = ang0; continue;
     }
     if (ang >= 84) break;
     ang = Math.min(84, ang + 6);
   }
-  return ok || { ...from, vx: 8 * hx, vy: 8, vz: 8 * hz };
+  if (ok && predictLand(ok).top <= 5.2) return ok;
+  // 네트 바로 앞 낮은 공(네트 높이 아래에서 0.2m 앞 등): 각도만 올리면 꼭대기 9~10m까지 떴음.
+  //   네트 여유를 조금 줄이고 (각도, 속도) 중 꼭대기 4.5m 이하로 넘어가는 공을 찾아 목표와 가장 가까운 곳으로. 없으면 가장 낮게 뜨는 공
+  const clr2 = Math.min(clear, 0.05), sideX = from.x < NET_X ? 1 : -1;
+  let best = null, bestS = Infinity;
+  for (let a = 20; a <= 88; a += 2) for (let sp = 3; sp <= 30; sp += 0.5) {
+    const s = mkA(sp, a), p = predictLand(s);
+    if (p.net || !(p.crossY >= NET_H + clr2)) continue;
+    const inX = sideX > 0 ? p.x > NET_X + 0.3 && p.x < COURT - 0.2 : p.x < NET_X - 0.3 && p.x > 0.2;
+    if (!inX || Math.abs(p.z) > HALF_W - 0.2) continue;
+    const sc = Math.abs(along(p) - d) + 3 * Math.max(0, p.top - 4.5);
+    if (sc < bestS) { bestS = sc; best = s; }
+  }
+  return best || ok || { ...from, vx: 8 * hx, vy: 8, vz: 8 * hz };
 }
 
 // 칠 지점: 자기 코트 안, 칠 수 있는 높이의 궤적 점 중 제시간에 도착 가능한 가장 이른 점
