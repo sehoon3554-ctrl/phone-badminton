@@ -39,7 +39,7 @@
     if (m.t === 'config') {
       if (m.game && m.game !== game) setGame(m.game);
       rawOn = !!m.raw;
-      if (rawOn) send({ t: 'info', ua: navigator.userAgent, game, mode: det.o.mode, calib: det.calib, hz, screen: [screen.width, screen.height] });
+      if (rawOn) send({ t: 'info', ua: navigator.userAgent, game, mode: det.o.mode, calib: det.calib, hz, orientSrc, screen: [screen.width, screen.height] });
     }
     else if (m.t === 'ping') send({ t: 'pong', a: m.a, b: Date.now(), hz });
     else if (m.t === 'result') {
@@ -77,11 +77,11 @@
   // ---------- 스윙 감지 (v2: js/swing-v2.js) ----------
   const det = new SwingV2({ mode: localStorage.getItem('pbMode') === 'fast' ? 'fast' : 'accurate' });
   // 실전 데이터 수집: 노트북이 raw를 켜면 센서 원본을 0.1초마다 묶어서 보냄. 시각은 폰 Date.now() 기준 ms
-  let rawOn = false, rawM = [], rawO = [];
+  let rawOn = false, rawM = [], rawO = [], rawOA = [];
   const epoch = t => Math.round(performance.timeOrigin + t);
   setInterval(() => {
-    if (!rawOn || (!rawM.length && !rawO.length)) return;
-    send({ t: 'raw', m: rawM, o: rawO }); rawM = []; rawO = [];
+    if (!rawOn || (!rawM.length && !rawO.length && !rawOA.length)) return;
+    send({ t: 'raw', m: rawM, o: rawO, oa: rawOA }); rawM = []; rawO = []; rawOA = [];
   }, 100);
   const r3 = v => Math.round(v * 1000) / 1000;
   let samples = 0, hz = null, hzCount = 0, hzT = performance.now(), orientCount = 0;
@@ -98,9 +98,19 @@
     const mag = a ? Math.hypot(a[0], a[1], a[2]) : 0;
     bar.style.width = Math.min(100, mag / 200 * 100) + '%';
   }
+  // 방향: 안드로이드 크롬의 deviceorientation(상대)은 시간이 지나면 좌우 기준이 돌아감(실전 기록에서 8분에 약 360°).
+  // deviceorientationabsolute(나침반 기준)가 오면 그걸 판정에 쓰고, 기록에는 둘 다 남김
+  let lastAbs = -1e9, orientSrc = 'relative';
   function onOrient(e) {
-    orientCount++; const now = performance.now(); det.orient(now, e.alpha, e.beta, e.gamma);
+    orientCount++; const now = performance.now();
+    if (now - lastAbs > 500) { det.orient(now, e.alpha, e.beta, e.gamma); orientSrc = 'relative'; }
     if (rawOn) rawO.push([epoch(now), r3(e.alpha || 0), r3(e.beta || 0), r3(e.gamma || 0)]);
+  }
+  function onOrientAbs(e) {
+    if (e.alpha == null) return;
+    const now = performance.now(); lastAbs = now; orientSrc = 'absolute';
+    det.orient(now, e.alpha, e.beta, e.gamma);
+    if (rawOn) rawOA.push([epoch(now), r3(e.alpha), r3(e.beta || 0), r3(e.gamma || 0)]);
   }
 
   // ---------- 정면 보정 ----------
@@ -143,13 +153,13 @@
           Object.assign(det.calib, c);
           sessionStorage.setItem(G.key, JSON.stringify(c));
           cal = null;
-          if (rawOn) send({ t: 'info', ua: navigator.userAgent, game, mode: det.o.mode, calib: det.calib, hz, screen: [screen.width, screen.height] });
+          if (rawOn) send({ t: 'info', ua: navigator.userAgent, game, mode: det.o.mode, calib: det.calib, hz, orientSrc, screen: [screen.width, screen.height] });
         }
       }
       last = d; draw(); return;
     }
     const ts = Date.now() - (performance.now() - d.peakT);   // 꼭짓점 순간의 시각(노트북 시계 비교용)
-    send({ t: 'swing', s: d.s, d: d.d, h: d.h, side: d.side, gz: d.gz, scrH: d.scrH, lat: d.lat, peakT: epoch(d.peakT), fireT: epoch(d.fireT), mode: det.o.mode, peak: d.peak, vz: d.vUp, yaw: d.lat == null ? 0 : d.lat, ts, detect: d.lagMs, lagMs: d.lagMs });
+    send({ t: 'swing', s: d.s, d: d.d, h: d.h, side: d.side, gz: d.gz, pre: d.pre, dur: d.dur, vMag: d.vMag, gyroPk: d.gyroPk, orientSrc, scrH: d.scrH, lat: d.lat, peakT: epoch(d.peakT), fireT: epoch(d.fireT), mode: det.o.mode, peak: d.peak, vz: d.vUp, yaw: d.lat == null ? 0 : d.lat, ts, detect: d.lagMs, lagMs: d.lagMs });
     last = d; draw();
   };
 
@@ -183,5 +193,5 @@
   setInterval(draw, 500);
 
   // 시작 버튼이 센서를 켠 뒤 처음이면 보정부터
-  window.__pbStartHook = () => { addEventListener('deviceorientation', onOrient); if (!calibrated()) startCalib(); else draw(); };
+  window.__pbStartHook = () => { addEventListener('deviceorientation', onOrient); if ('ondeviceorientationabsolute' in window) addEventListener('deviceorientationabsolute', onOrientAbs); if (!calibrated()) startCalib(); else draw(); };
 })();

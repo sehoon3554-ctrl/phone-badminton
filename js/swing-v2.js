@@ -24,6 +24,8 @@
     holdMs: { accurate: 250, fast: 150 },
     sureGz: 0.7, sureA: 60, sureBig: 160,  // 빠름 모드에서 바로 쏘는 조건
     cooldownMs: 450,
+    // 강한 스윙 뒤 라켓을 제자리로 돌리는 작은 동작은 무시 (실전 기록: 강한 타구 0.7~1.3초 뒤 세기 23~41)
+    recoveryMs: 1400, recoveryAfter: 130, recoveryBelow: 45,
     strength: [73, 183],
     lateral: {
       down: { left: -20, right: 25 },              // x<-20 왼쪽, x>25 오른쪽
@@ -93,7 +95,11 @@
   };
 
   SwingV2.prototype._fire = function (pk, now) {
-    this.held = null; this.cool = now + this.o.cooldownMs;
+    this.held = null;
+    const o = this.o;
+    if (this.lastStrongT != null && pk.t - this.lastStrongT < o.recoveryMs && pk.a < o.recoveryBelow) return;   // 제자리 동작
+    if (pk.a >= o.recoveryAfter) this.lastStrongT = pk.t;
+    this.cool = now + o.cooldownMs;
     const f = this.features(pk.t, now);
     const det = Object.assign({ peakT: pk.t, fireT: now, lagMs: Math.round(now - pk.t), peak: pk.a }, f, this.classify(pk.a, f));
     if (this.onSwing) this.onSwing(det);
@@ -102,6 +108,15 @@
   // 꼭짓점 주변 특징값
   SwingV2.prototype.features = function (tp, now) {
     let v = [0, 0, 0];
+    // 기술 구분용(실전 기록 분석): pre = 꼭짓점 60ms 전까지의 최대 가속(백스윙·준비 동작 세기),
+    // dur = 가속 30 넘는 시간(ms), gyroPk = 꼭짓점 근처 최대 회전속도, vMag = 휘두른 속도 크기
+    let pre = 0, dur = 0, gyroPk = 0;
+    for (let i = 1; i < this.rows.length; i++) {
+      const r = this.rows[i], dtm = r[0] - this.rows[i - 1][0], am = Math.hypot(r[1], r[2], r[3]);
+      if (r[0] >= tp - 300 && r[0] < tp - 60 && am > pre) pre = am;
+      if (r[0] >= tp - 300 && r[0] <= tp + 150 && am > 30) dur += dtm;
+      if (r[0] >= tp - 80 && r[0] <= tp + 30) gyroPk = Math.max(gyroPk, Math.hypot(r[4], r[5], r[6]));
+    }
     for (let i = 1; i < this.rows.length; i++) {
       const r = this.rows[i]; if (r[0] < tp - 150 || r[0] > Math.min(tp + 30, now)) continue;
       const o = this._orientAt(r[0]); if (!o) continue;
@@ -117,7 +132,18 @@
     let gs = [0, 0, 0];
     for (const r of this.rows) if (r[0] > tp - 60 && r[0] <= tp + 20) { gs[0] += r[4]; gs[1] += r[5]; gs[2] += r[6]; }
     const gz = gs[2] / (Math.hypot(gs[0], gs[1], gs[2]) || 1);
-    return { vUp: v[2], vH: Math.hypot(v[0], v[1]), scrH, hasOrient: !!o, gz, side: gz >= 0 ? 'fore' : 'back' };
+    return { vUp: v[2], vH: Math.hypot(v[0], v[1]), vMag: Math.hypot(v[0], v[1], v[2]), pre, dur: Math.round(dur), gyroPk, scrH, hasOrient: !!o, gz, side: gz >= 0 ? 'fore' : 'back' };
+  };
+
+  // 배드민턴 기술: 게임이 아는 타점 높이 + 스윙 특징 (2026-12-10 실전 기록 129번 기준 91%)
+  // high(≥1.9m): 세기<130 드롭, 세기≥236 또는 준비동작≥150 스매시, 나머지 클리어
+  // mid(1.1~1.9m): 휘두른 속도≥7.3 드라이브, 아니면 푸시 / low(<1.1m): 세기<63 헤어핀, 아니면 리프트
+  // 서브: 세기<100 숏, 아니면 롱
+  SwingV2.badmintonTech = function (f, hitY, isServe) {
+    if (isServe) return f.peak < 100 ? 'shortServe' : 'longServe';
+    if (hitY >= 1.9) return f.peak < 130 ? 'drop' : (f.peak >= 236 || f.pre >= 150) ? 'smash' : 'clear';
+    if (hitY >= 1.1) return f.vMag >= 7.3 ? 'drive' : 'push';
+    return f.peak < 63 ? 'hairpin' : 'lift';
   };
 
   SwingV2.prototype.classify = function (peak, f) {

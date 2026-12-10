@@ -33,7 +33,9 @@ const BAND = { high: [1.9, 2.6], mid: [0.9, 1.7], push: [1.1, 1.8], net: [0.3, 1
 const LABEL_SIDE = { fore: '포핸드', back: '백핸드' };
 
 // 폰 판정(세기·위아래)과 타점 높이로 기술 고르기 (기술을 직접 판정하기 전까지의 임시 규칙)
-function techFromSwing(s, d, y, x) {
+function techFromSwing(s, d, y, x, f = null) {
+  // 폰이 보낸 스윙 특징이 있으면 실전 기록으로 만든 규칙(js/swing-v2.js의 badmintonTech)
+  if (f && f.vMag != null && window.SwingV2 && SwingV2.badmintonTech) return SwingV2.badmintonTech(f, y, false);
   if (y >= 1.9) return d === 'up' ? 'clear' : s === 'strong' ? 'smash' : 'drop';
   if (y >= 1.1) return d === 'up' ? 'drive' : 'push';
   if (x > 4.2) return d === 'up' && s !== 'weak' ? 'lift' : 'hairpin';
@@ -47,7 +49,7 @@ function techTarget(tech, s, h) {
 // ---------- 데이터 수집 모드 (collect.html) ----------
 const COLLECT = !!window.PB_COLLECT;
 const rec = COLLECT ? { version: 1, game: 'badminton', startedAt: new Date().toISOString(), page: location.pathname, phone: null, hand: 'right', note: '',
-  sync: [], motion: [], orient: [], prompts: [], swings: [], points: [] } : null;
+  sync: [], motion: [], orient: [], orientAbs: [], prompts: [], swings: [], points: [] } : null;
 let prompt = null;          // 이번에 칠 기술 지시
 // 멈춤 모드(수집 기본값): 칠 타이밍에 셔틀콕이 멈춰서 스윙할 때까지 기다림. F 키로 끄고 켬
 let freezeOn = COLLECT && localStorage.getItem('pbFreeze') !== 'off';
@@ -168,7 +170,7 @@ const sh = { x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, state: 'dead', timer: 0.5, t
 const me = { x: ME_HOME.x, z: 0, tx: ME_HOME.x, tz: 0, swingT: 1, swingDir: 'up', swingH: 'center' };
 const ai = { x: AI_HOME.x, z: 0, tx: AI_HOME.x, tz: 0, swingT: 1, swingDir: 'down', swingH: 'center', hitAt: null, willHit: false, reactAt: 0 };
 const score = { me: 0, ai: 0 };
-let server = 'me', gameT = 0, lastSwing = null, kbStrength = 'mid';
+let server = 'me', gameT = 0, lastSwing = null, kbStrength = 'mid', lastTech = null;
 
 const toastEl = document.getElementById('toast');
 let toastT = 0;
@@ -264,25 +266,29 @@ function aiServe() {
 // ago: 실제 스윙(꼭짓점)이 몇 초 전에 있었는지. 폰 감지 대기 + 전송 지연만큼 되돌려 판정함
 const GRACE = 0.45;   // 내 코트에 떨어진 뒤에도 늦게 도착한 스윙을 받아 주는 시간(초)
 function onSwing(s, d, h = 'center', ago = 0, meta = null) {
-  const r = swingCore(s, d, h, ago);
+  const r = swingCore(s, d, h, ago, meta);
   if (COLLECT) {
     const now = Date.now();
     rec.swings.push({ recvAt: now, swingAt: Math.round(now - ago * 1000), ago: Math.round(ago * 1000), promptId: prompt ? prompt.id : null,
       prompt: prompt ? { tech: prompt.tech, side: prompt.side, h: prompt.h, target: prompt.target } : null,
-      detected: { s, d, h }, result: r.result, frozen: freezeOn, frozenWait: r.frozenWait ?? null, dtErr: r.dtErr == null ? null : Math.round(r.dtErr * 1000), tech: r.tech || null, from: r.from || null, phone: meta });
+      detected: { s, d, h }, result: r.result,
+      // 지시와 비교용: 이 스윙을 일반 게임 규칙으로 판정했다면 어떤 기술이었을지
+      predTech: meta && meta.vMag != null && r.from && window.SwingV2 ? SwingV2.badmintonTech(meta, r.from.y, /Serve/.test(r.tech || '')) : null, frozen: freezeOn, frozenWait: r.frozenWait ?? null, dtErr: r.dtErr == null ? null : Math.round(r.dtErr * 1000), tech: r.tech || null, from: r.from || null, phone: meta });
     if (r.result === 'hit' && sh.lastHitter === 'me') prompt = choosePrompt('rally');   // 다음 지시는 AI가 칠 때 보여 줌
     updateCollectPanel();
   }
   return r.result;
 }
-function swingCore(s, d, h, ago) {
+function swingCore(s, d, h, ago, meta = null) {
+  const f = meta && meta.vMag != null ? meta : null;
   me.swingT = 0; me.swingDir = d; me.swingH = h;
   if (sh.state === 'serveMe') {
-    const tech = COLLECT && prompt ? prompt.tech : d === 'up' ? 'longServe' : 'shortServe';
+    const tech = COLLECT && prompt ? prompt.tech : f && window.SwingV2 ? SwingV2.badmintonTech(f, 1.1, true) : d === 'up' ? 'longServe' : 'shortServe';
     const target = COLLECT && prompt ? prompt.target : techTarget(tech, s, h);
     const from = { x: me.x + 0.5, y: 1.1, z: me.z + 0.45 };
     launch(solveShot(from, target, TECH[tech].ang, TECH[tech].clear), 'me');
     showToast(`${TECH[tech].name}${COLLECT ? '' : ` (${LABEL_S[s]} ${LABEL_H[h]})`}`, '#7dff9a');
+    lastTech = tech;
     return { result: 'hit', tech, from };
   }
   if ((sh.state !== 'toMe' && sh.state !== 'landing') || sh.idealT === null) { showToast('헛스윙 (칠 공 없음)', '#aaa'); return { result: 'none' }; }
@@ -298,7 +304,7 @@ function swingCore(s, d, h, ago) {
   let past = sh.hist.length ? sh.hist[0] : { t: gameT, x: sh.x, y: sh.y, z: sh.z };
   for (const p of sh.hist) if (Math.abs(p.t - swingT) < Math.abs(past.t - swingT)) past = p;
   if (past.y <= 0.05 || past.x > NET_X || frozenHit) past = { t: gameT, x: sh.x, y: Math.max(sh.y, 0.3), z: sh.z };
-  const tech = COLLECT && prompt ? prompt.tech : techFromSwing(s, d, past.y, past.x);
+  const tech = COLLECT && prompt ? prompt.tech : techFromSwing(s, d, past.y, past.x, f);
   const tgt = COLLECT && prompt ? { ...prompt.target } : techTarget(tech, s, h);
   // 타이밍이 어긋날수록 떨어지는 곳이 흩어짐 (수집 모드는 덜)
   const miss = Math.min(1, Math.abs(dtErr) / 0.2) * (COLLECT ? 0.4 : 1.0);
@@ -310,7 +316,8 @@ function swingCore(s, d, h, ago) {
   planAI();
   const ms = Math.round(dtErr * 1000);
   const timing = Math.abs(dtErr) < 0.05 ? '완벽!' : dtErr > 0 ? `조금 이름 (${ms}ms)` : `조금 늦음 (${-ms}ms)`;
-  showToast(`${TECH[tech].name} — ${timing}`, '#7dff9a');
+  showToast(`${f && f.side ? LABEL_SIDE[f.side] + ' ' : ''}${TECH[tech].name} — ${timing}`, '#7dff9a');
+  lastTech = tech;
   return { result: 'hit', dtErr, tech, frozenWait, from: { x: +from.x.toFixed(2), y: +from.y.toFixed(2), z: +from.z.toFixed(2) } };
 }
 
@@ -617,7 +624,7 @@ function onData(m) {
     if (m.hz) net.hz = m.hz;
     if (COLLECT) rec.sync.push([now, rtt, Math.round(m.b - (m.a + rtt / 2))]);   // [노트북 ms, 왕복, 폰시계−노트북시계]
   } else if (m.t === 'raw') {
-    if (COLLECT) { for (const r of m.m || []) rec.motion.push(r); for (const r of m.o || []) rec.orient.push(r); }
+    if (COLLECT) { for (const r of m.m || []) rec.motion.push(r); for (const r of m.o || []) rec.orient.push(r); for (const r of m.oa || []) rec.orientAbs.push(r); }
   } else if (m.t === 'info') {
     if (COLLECT) { rec.phone = m; updateCollectPanel(); }
   } else if (m.t === 'swing') {
@@ -678,7 +685,7 @@ function updateHud() {
   if (net.hz) lines.push(`폰 센서 주기: ${net.hz}Hz`);
   if (lastSwing) {
     const L = lastSwing;
-    lines.push(`마지막 스윙: ${LABEL_S[L.s]} / ${LABEL_D[L.d]} / ${LABEL_H[L.h]}${L.kb ? ' (키보드)' : ''}`);
+    lines.push(`마지막 스윙: ${LABEL_S[L.s]} / ${LABEL_D[L.d]} / ${LABEL_H[L.h]}${L.kb ? ' (키보드)' : ''}${L.result === 'hit' && lastTech ? ' → ' + TECH[lastTech].name : ''}`);
     if (L.peak != null) lines.push(`  세기값 ${L.peak.toFixed(1)} · 수직속도 ${(L.vz || 0).toFixed(2)}m/s · 좌우각 ${(L.yaw || 0).toFixed(0)}° · 폰 대기 ${L.detect}ms · 판정 되돌림 ${L.ago}ms`);
   }
   lines.push(`키보드 세기: ${LABEL_S[kbStrength]}`);
