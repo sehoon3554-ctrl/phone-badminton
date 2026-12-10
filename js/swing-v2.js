@@ -17,6 +17,8 @@
   const wrap = a => ((a % 360) + 540) % 360 - 180;
 
   const DEFAULTS = {
+    game: 'badminton',     // 'badminton' | 'pingpong'
+    pingpongLateral: 25,   // 탁구 좌우 기준(도) — 아직 탁구 데이터 없음, 임시값
     trigger: 22,           // 꼭짓점 후보 시작 (m/s²)
     mode: 'accurate',      // 'accurate' | 'fast'
     holdMs: { accurate: 250, fast: 150 },
@@ -40,7 +42,7 @@
 
   function SwingV2(opts) {
     this.o = Object.assign({}, DEFAULTS, opts || {});
-    this.calib = { up: null, down: null };   // 정면 스윙의 화면 수평방향(도)
+    this.calib = { up: null, down: null, fore: null, back: null };   // 정면 스윙의 화면 수평방향(도). 배드민턴: up/down, 탁구: fore/back
     this.onSwing = null;
     this.rows = [];      // [t, ax, ay, az, rx, ry, rz]  (최근 1초)
     this.orients = [];   // [t, alpha, beta, gamma]       (최근 1초)
@@ -110,7 +112,12 @@
     const o = this._orientAt(tp);
     let scrH = null;
     if (o) { const z = mul(rotM(o[1], o[2], o[3]), [0, 0, 1]); scrH = Math.atan2(z[0], z[1]) / DEG; }
-    return { vUp: v[2], vH: Math.hypot(v[0], v[1]), scrH, hasOrient: !!o };
+    // 포핸드/백핸드: 꼭짓점 주변 회전축의 기기 z 성분 부호.
+    // 배드민턴 기록에서 포핸드 스윙은 z+ (88번 중 77번 ≈ +0.9), 백핸드처럼 친 올려치기-오른쪽은 z− (≈ −0.9) — 오른손 기준
+    let gs = [0, 0, 0];
+    for (const r of this.rows) if (r[0] > tp - 60 && r[0] <= tp + 20) { gs[0] += r[4]; gs[1] += r[5]; gs[2] += r[6]; }
+    const gz = gs[2] / (Math.hypot(gs[0], gs[1], gs[2]) || 1);
+    return { vUp: v[2], vH: Math.hypot(v[0], v[1]), scrH, hasOrient: !!o, gz, side: gz >= 0 ? 'fore' : 'back' };
   };
 
   SwingV2.prototype.classify = function (peak, f) {
@@ -118,13 +125,21 @@
     const s = peak < o.strength[0] ? 'weak' : peak < o.strength[1] ? 'mid' : 'strong';
     const d = f.vUp >= 0 ? 'up' : 'down';
     let h = 'center', lat = null;
+    if (o.game === 'pingpong') {
+      const ref = this.calib[f.side];
+      if (ref != null && f.scrH != null) {
+        lat = wrap(f.scrH - ref);
+        h = lat < -o.pingpongLateral ? 'left' : lat > o.pingpongLateral ? 'right' : 'center';
+      }
+      return { s, d, h, lat, side: f.side };
+    }
     const ref = this.calib[d];
     if (ref != null && f.scrH != null) {
       lat = wrap(f.scrH - ref);
       if (d === 'down') h = lat < o.lateral.down.left ? 'left' : lat > o.lateral.down.right ? 'right' : 'center';
       else h = lat < o.lateral.up.right ? 'right' : lat < o.lateral.up.left ? 'left' : 'center';
     }
-    return { s, d, h, lat };
+    return { s, d, h, lat, side: f.side };
   };
 
   // 보정: 정면 스윙들의 화면 방향 원형 평균

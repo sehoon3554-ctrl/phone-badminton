@@ -424,6 +424,7 @@ function startPeer() {
     c.on('open', () => {
       pairEl.classList.add('hidden');
       net.rtts = []; net.offset = null; net.bestRtt = Infinity;
+      send({ t: 'config', game: 'badminton' });
       setTimeout(readIceType, 1500);
     });
     c.on('data', onData);

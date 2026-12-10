@@ -2,7 +2,7 @@
 
 폰을 라켓처럼 휘둘러 노트북 화면 속 셔틀콕을 치는 웹 게임 — **손맛·지연 테스트용 프로토타입**.
 
-- 노트북: `index.html` (3D 게임 화면, QR 표시) · `2d.html` (이전 2D 버전)
+- 노트북: `index.html` (3D 배드민턴, QR 표시) · `pingpong.html` (3D 탁구) · `2d.html` (이전 2D 배드민턴)
 - 폰: `phone.html#<방ID>` (라켓, QR로 자동 접속)
 - 연결: WebRTC P2P (PeerJS, CDN). 3D는 Three.js(CDN). 빌드 없음, 정적 파일만.
 

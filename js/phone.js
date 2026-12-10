@@ -36,7 +36,8 @@
   function send(o) { if (conn && conn.open) conn.send(o); }
 
   function onData(m) {
-    if (m.t === 'ping') send({ t: 'pong', a: m.a, b: Date.now(), hz });
+    if (m.t === 'config') { if (m.game && m.game !== game) setGame(m.game); }
+    else if (m.t === 'ping') send({ t: 'pong', a: m.a, b: Date.now(), hz });
     else if (m.t === 'result') {
       const col = { hit: '#1f5f3a', early: '#5f3a1f', late: '#5f3a1f', none: '#333a48' }[m.r] || '#1d2330';
       document.body.style.background = col;
@@ -86,32 +87,52 @@
   }
   function onOrient(e) { orientCount++; det.orient(performance.now(), e.alpha, e.beta, e.gamma); }
 
-  // ---------- 정면 보정: 올려치기 3번 → 내려치기 3번 ----------
+  // ---------- 정면 보정 ----------
+  // 배드민턴: 올려치기 3번 → 내려치기 3번 (방향은 위/아래로 구분)
+  // 탁구: 포핸드 3번 → 백핸드 3번 (손목 회전 방향으로 구분) — 노트북이 {t:'config', game:'pingpong'}을 보내면 전환
   const CAL_N = 3;
-  let cal = null;   // { step: 'up'|'down', got: { up: [], down: [] } } — 보정 중일 때만
-  const saved = JSON.parse(sessionStorage.getItem('pbCalib') || 'null');
-  if (saved) det.calib = saved;
-  function startCalib() { cal = { step: 'up', got: { up: [], down: [] } }; draw(); }
+  const GAMES = {
+    badminton: { steps: ['up', 'down'], key: 'pbCalib', of: d => d.d, name: { up: '올려치기', down: '내려치기' } },
+    pingpong: { steps: ['fore', 'back'], key: 'ttCalib', of: d => d.side, name: { fore: '포핸드', back: '백핸드' } },
+  };
+  let game = 'badminton', G = GAMES[game];
+  let cal = null;   // { i: 단계번호, got: { 키: [] } } — 보정 중일 때만
+  function loadCalib() {
+    const saved = JSON.parse(sessionStorage.getItem(G.key) || 'null');
+    det.calib = Object.assign({ up: null, down: null, fore: null, back: null }, saved || {});
+  }
+  loadCalib();
+  function calibrated() { return G.steps.every(k => det.calib[k] != null); }
+  function setGame(g) {
+    if (!GAMES[g]) return;
+    game = g; G = GAMES[g]; det.o.game = g; loadCalib();
+    document.title = g === 'pingpong' ? '폰 탁구 — 라켓' : '폰 배드민턴 — 라켓';
+    if (started && !calibrated()) startCalib(); else draw();
+  }
+  function startCalib() { cal = { i: 0, got: Object.fromEntries(G.steps.map(k => [k, []])) }; draw(); }
   $('calBtn').addEventListener('click', startCalib);
   $('calSkip').addEventListener('click', () => { cal = null; draw(); });
 
   det.onSwing = d => {
     if (navigator.vibrate) navigator.vibrate({ weak: 20, mid: 35, strong: 60 }[d.s]);
     if (cal) {
-      if (d.d !== cal.step || d.scrH == null) { last = Object.assign({ calNote: `지금은 ${cal.step === 'up' ? '올려치기' : '내려치기'} 차례예요` }, d); draw(); return; }
-      cal.got[cal.step].push(d.scrH);
-      if (cal.got[cal.step].length >= CAL_N) {
-        if (cal.step === 'up') cal.step = 'down';
+      const step = G.steps[cal.i];
+      if (G.of(d) !== step || d.scrH == null) { last = Object.assign({ calNote: `지금은 ${G.name[step]} 차례예요` }, d); draw(); return; }
+      cal.got[step].push(d.scrH);
+      if (cal.got[step].length >= CAL_N) {
+        if (cal.i < G.steps.length - 1) cal.i++;
         else {
-          det.calib = { up: SwingV2.circMean(cal.got.up), down: SwingV2.circMean(cal.got.down) };
-          sessionStorage.setItem('pbCalib', JSON.stringify(det.calib));
+          const c = {};
+          for (const k of G.steps) c[k] = SwingV2.circMean(cal.got[k]);
+          Object.assign(det.calib, c);
+          sessionStorage.setItem(G.key, JSON.stringify(c));
           cal = null;
         }
       }
       last = d; draw(); return;
     }
     const ts = Date.now() - (performance.now() - d.peakT);   // 꼭짓점 순간의 시각(노트북 시계 비교용)
-    send({ t: 'swing', s: d.s, d: d.d, h: d.h, peak: d.peak, vz: d.vUp, yaw: d.lat == null ? 0 : d.lat, ts, detect: d.lagMs, lagMs: d.lagMs });
+    send({ t: 'swing', s: d.s, d: d.d, h: d.h, side: d.side, peak: d.peak, vz: d.vUp, yaw: d.lat == null ? 0 : d.lat, ts, detect: d.lagMs, lagMs: d.lagMs });
     last = d; draw();
   };
 
@@ -124,23 +145,26 @@
   document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
   setMode(det.o.mode);
 
+  const LSIDE = { fore: '포핸드', back: '백핸드' };
   const LS = { weak: '약', mid: '중', strong: '강' }, LD = { up: '올려치기 ↑', down: '내려치기 ↓' }, LH = { left: '← 왼쪽', center: '가운데', right: '오른쪽 →' };
   function draw() {
     const calEl = $('cal');
     if (cal) {
       calEl.style.display = 'block';
-      $('calText').textContent = `정면 보정: 노트북 쪽 정면으로 ${cal.step === 'up' ? '올려치기' : '내려치기'} ${cal.got[cal.step].length + 1} / ${CAL_N}번째`;
+      const step = G.steps[cal.i];
+      $('calText').textContent = `정면 보정: 노트북 쪽 정면으로 ${G.name[step]} ${cal.got[step].length + 1} / ${CAL_N}번째`;
     } else calEl.style.display = 'none';
-    big.textContent = !last ? '휘둘러 보세요' : last.calNote ? last.calNote : `${LS[last.s]} · ${LD[last.d]} · ${LH[last.h]}`;
+    big.textContent = !last ? '휘둘러 보세요' : last.calNote ? last.calNote : game === 'pingpong' ? `${LSIDE[last.side]} · ${LS[last.s]} · ${last.d === 'up' ? '드라이브 ↑' : '커트 ↓'} · ${LH[last.h]}` : `${LS[last.s]} · ${LD[last.d]} · ${LH[last.h]}`;
     const c = det.calib;
     info.textContent = !last ? '' :
       `세기값 ${last.peak.toFixed(0)}  (기준 ${det.o.strength[0]} / ${det.o.strength[1]})\n` +
-      `수직속도 ${last.vUp.toFixed(2)} m/s   좌우각 ${last.lat == null ? '-' : last.lat.toFixed(0) + '°'}\n` +
+      `수직속도 ${last.vUp.toFixed(2)} m/s   회전z ${last.side === 'fore' ? '+' : '−'}   좌우각 ${last.lat == null ? '-' : last.lat.toFixed(0) + '°'}\n` +
       `꼭짓점→전송 ${last.lagMs}ms   센서 ${hz || '-'}Hz   방향센서 ${orientCount ? '○' : '× (좌우 판정 불가)'}`;
-    $('calState').textContent = c.up == null ? '정면 보정 안 됨 → 좌우는 항상 가운데' : `보정됨 (올려 ${c.up.toFixed(0)}°, 내려 ${c.down.toFixed(0)}°)`;
+    $('calState').textContent = !calibrated() ? '정면 보정 안 됨 → 좌우는 항상 가운데' :
+      `보정됨 (${G.steps.map(k => G.name[k] + ' ' + c[k].toFixed(0) + '°').join(', ')})`;
   }
   setInterval(draw, 500);
 
   // 시작 버튼이 센서를 켠 뒤 처음이면 보정부터
-  window.__pbStartHook = () => { addEventListener('deviceorientation', onOrient); if (!det.calib.up) startCalib(); else draw(); };
+  window.__pbStartHook = () => { addEventListener('deviceorientation', onOrient); if (!calibrated()) startCalib(); else draw(); };
 })();
