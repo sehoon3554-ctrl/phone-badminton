@@ -4,14 +4,14 @@ import * as THREE from 'three';
 export function buildArena(scene, renderer, C) {
   const { COURT, HALF_W, NET_X, NET_H } = C;
   const rnd = (a, b) => a + Math.random() * (b - a);
-  scene.background = new THREE.Color('#0a0d14');
-  scene.fog = new THREE.Fog('#0a0d14', 30, 70);
+  scene.background = new THREE.Color('#0b0f17');
+  scene.fog = new THREE.Fog('#0b0f17', 45, 95);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   // ---- 조명: 어두운 관중석 + 밝은 코트
-  scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x1a1f2a, 0.55));
-  const key = new THREE.DirectionalLight(0xffffff, 2.2);
+  scene.add(new THREE.HemisphereLight(0xf2f6ff, 0x24324a, 1.05));
+  const key = new THREE.DirectionalLight(0xffffff, 1.7);
   key.position.set(COURT / 2 - 2, 16, 3); key.target.position.set(COURT / 2, 0, 0);
   key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
   Object.assign(key.shadow.camera, { left: -11, right: 11, top: 8, bottom: -8, near: 4, far: 30 });
@@ -20,18 +20,32 @@ export function buildArena(scene, renderer, C) {
   for (const x of [1, COURT - 1]) { const s = new THREE.PointLight(0xfff4e0, 25, 18, 1.6); s.position.set(x, 9, 0); scene.add(s); }
 
   // ---- 바닥: 체육관 바닥 → 경기 구역 초록 매트 → 코트
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(90, 60), new THREE.MeshStandardMaterial({ color: '#16243a', roughness: 0.9 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(120, 80), new THREE.MeshStandardMaterial({ color: '#1b2c47', roughness: 0.9 }));
   floor.rotation.x = -Math.PI / 2; floor.position.set(COURT / 2, -0.01, 0); floor.receiveShadow = true; scene.add(floor);
-  const fop = new THREE.Mesh(new THREE.PlaneGeometry(COURT + 7, HALF_W * 2 + 5), new THREE.MeshStandardMaterial({ color: '#1f6a45', roughness: 0.85 }));
-  fop.rotation.x = -Math.PI / 2; fop.position.set(COURT / 2, -0.004, 0); fop.receiveShadow = true; scene.add(fop);
+  const fop = new THREE.Mesh(new THREE.PlaneGeometry(COURT + 8, HALF_W * 2 + 6.5), new THREE.MeshStandardMaterial({ color: '#3f8fcc', roughness: 0.85 }));
+  fop.rotation.x = -Math.PI / 2; fop.position.set(COURT / 2, -0.006, 0); fop.receiveShadow = true; scene.add(fop);
+  // 코트 매트 테두리(라인 밖 초록 여백)
+  const mat = new THREE.Mesh(new THREE.PlaneGeometry(COURT + 1.6, HALF_W * 2 + 1.4), new THREE.MeshStandardMaterial({ color: '#0f9c62', roughness: 0.8 }));
+  mat.rotation.x = -Math.PI / 2; mat.position.set(COURT / 2, -0.003, 0); mat.receiveShadow = true; scene.add(mat);
+  // 심판석 쪽 빨간 무늬 카펫 (네트 양옆)
+  {
+    const cc = document.createElement('canvas'); cc.width = 256; cc.height = 128; const g = cc.getContext('2d');
+    g.fillStyle = '#e8735f'; g.fillRect(0, 0, 256, 128); g.strokeStyle = '#c94a3d'; g.lineWidth = 5;
+    for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(128, 128, 24 + i * 22, Math.PI, 0); g.stroke(); }
+    const ct = new THREE.CanvasTexture(cc); ct.colorSpace = THREE.SRGBColorSpace;
+    for (const sz of [-1, 1]) {
+      const cp = new THREE.Mesh(new THREE.PlaneGeometry(7, 2.2), new THREE.MeshStandardMaterial({ map: ct, roughness: 0.9 }));
+      cp.rotation.x = -Math.PI / 2; cp.rotation.z = sz > 0 ? Math.PI : 0; cp.position.set(NET_X, -0.002, sz * (HALF_W + 2.1)); cp.receiveShadow = true; scene.add(cp);
+    }
+  }
 
   const PX = 100, cv = document.createElement('canvas');
   cv.width = COURT * PX; cv.height = HALF_W * 2 * PX;
   const c = cv.getContext('2d');
-  c.fillStyle = '#26804f'; c.fillRect(0, 0, cv.width, cv.height);
+  c.fillStyle = '#12ad6c'; c.fillRect(0, 0, cv.width, cv.height);
   // 매트 이음매(살짝 다른 결)
   for (let i = 1; i < 4; i++) { c.fillStyle = 'rgba(0,0,0,0.05)'; c.fillRect(0, (cv.height / 4) * i - 1, cv.width, 2); }
-  c.strokeStyle = '#f4f6f5'; c.lineWidth = 4;
+  c.strokeStyle = '#ffffff'; c.lineWidth = 4;
   const L = (x1, z1, x2, z2) => { c.beginPath(); c.moveTo(x1 * PX, (z1 + HALF_W) * PX); c.lineTo(x2 * PX, (z2 + HALF_W) * PX); c.stroke(); };
   c.strokeRect(2, 2, cv.width - 4, cv.height - 4);                          // 복식 바깥선
   L(0, -2.59, COURT, -2.59); L(0, 2.59, COURT, 2.59);                       // 단식 옆줄
@@ -53,38 +67,38 @@ export function buildArena(scene, renderer, C) {
     const tape = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.075, HALF_W * 2 + 0.1), new THREE.MeshStandardMaterial({ color: '#ffffff' }));
     tape.position.set(NET_X, NET_H - 0.035, 0); scene.add(tape);
     for (const z of [-HALF_W, HALF_W]) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, NET_H), new THREE.MeshStandardMaterial({ color: '#1c5c3a' }));
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, NET_H), new THREE.MeshStandardMaterial({ color: '#f2c400' }));
       post.position.set(NET_X, NET_H / 2, z); post.castShadow = true; scene.add(post);
-      const base = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 0.3), new THREE.MeshStandardMaterial({ color: '#16492e' }));
-      base.position.set(NET_X, 0.04, z + Math.sign(z) * 0.18); scene.add(base);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.2, 0.3), new THREE.MeshStandardMaterial({ color: '#f2c400' }));
+      base.position.set(NET_X, 0.1, z + Math.sign(z) * 0.2); scene.add(base);
     }
   }
 
   // ---- LED 광고판 (이름은 가상의 대회)
   const boardTexts = ['PHONE BADMINTON OPEN 2026', 'SMASH WORLD TOUR', 'SWING · SENSE · SCORE', 'SHUTTLE LEAGUE', 'NET PLAY ARENA'];
-  const boardColors = [['#0b3d91', '#ffffff'], ['#e85d04', '#ffffff'], ['#111111', '#ffd60a'], ['#00897b', '#ffffff'], ['#6a1b9a', '#ffffff']];
+  const boardColors = [['#1d3f9a', '#ffffff'], ['#d7263d', '#ffffff'], ['#1d3f9a', '#ffffff'], ['#c9a227', '#ffffff'], ['#d7263d', '#ffffff']];
   const boards = [];
   function boardTex(len) {
     const bc = document.createElement('canvas'); bc.width = Math.round(len * 64); bc.height = 64;
     const g = bc.getContext('2d'); let x = 0, k = Math.floor(rnd(0, 5));
     while (x < bc.width) {
-      const [bg, fg] = boardColors[k % 5], txt = boardTexts[k % 5], w = 640;
-      g.fillStyle = bg; g.fillRect(x, 0, w, 64); g.fillStyle = fg; g.font = 'bold 34px system-ui, sans-serif';
+      const [bg, fg] = boardColors[k % 5], txt = boardTexts[k % 5], w = 420;
+      g.fillStyle = bg; g.fillRect(x, 0, w, 64); g.fillStyle = fg; g.font = 'bold 22px system-ui, sans-serif';
       g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, x + w / 2, 34); x += w; k++;
     }
     const t = new THREE.CanvasTexture(bc); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; return t;
   }
-  function board(len, x, z, rotY) {
+  function board(len, x, z, rotY, y = 0.4, h = 0.8) {
     const t = boardTex(len);
-    const m = new THREE.Mesh(new THREE.BoxGeometry(len, 0.8, 0.12), [0, 0, 0, 0, 0, 0].map((_, i) =>
+    const m = new THREE.Mesh(new THREE.BoxGeometry(len, h, 0.12), [0, 0, 0, 0, 0, 0].map((_, i) =>
       i === 4 ? new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: '#ffffff', emissiveIntensity: 0.55 }) : new THREE.MeshStandardMaterial({ color: '#111' })));
-    m.position.set(x, 0.4, z); m.rotation.y = rotY; scene.add(m); boards.push(t);
+    m.position.set(x, y, z); m.rotation.y = rotY; scene.add(m); boards.push(t);
   }
-  const BX0 = -3.6, BX1 = COURT + 3.6, BZ = HALF_W + 2.9;
+  const BX0 = -4.2, BX1 = COURT + 3.8, BZ = HALF_W + 3.2;
   board(BZ * 2, BX1, 0, -Math.PI / 2);                  // 먼 쪽 끝
-  board(BZ * 2, BX0, 0, Math.PI / 2);                   // 내 쪽 끝 (카메라 뒤)
-  board(BX1 - BX0, COURT / 2, -BZ, 0);                  // 왼쪽 옆
-  board(BX1 - BX0, COURT / 2, BZ, Math.PI);             // 오른쪽 옆
+  board(BZ * 2 + 4, BX1 + 3.5, 0, -Math.PI / 2, 1.45, 0.9);   // 먼 쪽 뒷줄(높게)
+  board(BX1 - BX0 - 3, COURT / 2 + 1.5, -BZ, 0);        // 왼쪽 옆
+  board(BX1 - BX0 - 3, COURT / 2 + 1.5, BZ, Math.PI);   // 오른쪽 옆
 
   // ---- 관중석 + 관중 (인스턴스)
   const seats = [];
@@ -92,22 +106,22 @@ export function buildArena(scene, renderer, C) {
     const fwd = new THREE.Vector3(Math.sin(rotY), 0, Math.cos(rotY));      // 관중석 → 코트 방향의 반대(바깥쪽)
     const side = new THREE.Vector3(Math.cos(rotY), 0, -Math.sin(rotY));
     for (let rI = 0; rI < rows; rI++) {
-      const dist = d0 + rI * 0.85, h = 0.5 + rI * 0.45;
-      const step = new THREE.Mesh(new THREE.BoxGeometry(len, h, 0.85), new THREE.MeshStandardMaterial({ color: rI % 2 ? '#1b2230' : '#202838', roughness: 1 }));
+      const dist = d0 + rI * 0.85, h = 1.6 + rI * 0.45;
+      const step = new THREE.Mesh(new THREE.BoxGeometry(len, h, 0.85), new THREE.MeshStandardMaterial({ color: rI % 2 ? '#1d4a33' : '#22563b', roughness: 1 }));
       step.position.set(cx + fwd.x * dist, h / 2, cz + fwd.z * dist); step.rotation.y = rotY; scene.add(step);
       for (let s = -len / 2 + 0.3; s < len / 2 - 0.2; s += 0.55) {
-        if (Math.random() < 0.18) continue;
+        if (Math.random() < 0.55) continue;
         seats.push({ x: cx + fwd.x * (dist + 0.1) + side.x * s, y: h, z: cz + fwd.z * (dist + 0.1) + side.z * s, rot: rotY + Math.PI });
       }
     }
   }
-  stand(COURT / 2, -BZ, BX1 - BX0 + 4, Math.PI, 11, 2.2);     // 왼쪽
-  stand(COURT / 2, BZ, BX1 - BX0 + 4, 0, 11, 2.2);            // 오른쪽
-  stand(BX1, 0, BZ * 2 + 4, Math.PI / 2, 11, 2.6);            // 먼 쪽 끝
+  stand(COURT / 2, -BZ, BX1 - BX0 + 4, Math.PI, 11, 3.0);     // 왼쪽
+  stand(COURT / 2, BZ, BX1 - BX0 + 4, 0, 11, 3.0);            // 오른쪽
+  stand(BX1, 0, BZ * 2 + 4, Math.PI / 2, 11, 4.0);            // 먼 쪽 끝
   const n = seats.length;
   const bodyI = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.17, 0.32, 3, 8), new THREE.MeshStandardMaterial({ roughness: 1 }), n);
   const headI = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshStandardMaterial({ roughness: 1 }), n);
-  const shirts = ['#e63946', '#f1faee', '#457b9d', '#1d3557', '#ffb703', '#2a9d8f', '#e76f51', '#8d99ae', '#222', '#c1121f', '#ffffff', '#0077b6'];
+  const shirts = ['#222831', '#f1faee', '#3a506b', '#1d3557', '#8d99ae', '#e9e9e9', '#5c4d3c', '#111', '#b23a48', '#ffffff', '#2b2d42', '#d9d9d9'];
   const skins = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
   const crowd = seats.map(s => ({ ...s, ph: rnd(0, 6.28), excite: 0 }));
   const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), col = new THREE.Color();
@@ -141,14 +155,14 @@ export function buildArena(scene, renderer, C) {
     scene.add(g);
   }
   { // 주심 의자
-    const ux = NET_X, uz = HALF_W + 1.5;
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.7, 0.7), new THREE.MeshStandardMaterial({ color: '#2b2d42' }));
-    frame.position.set(ux, 0.85, uz); frame.castShadow = true; scene.add(frame);
-    official(ux, 1.7, uz, 0, -1);
-    official(NET_X, 0, -HALF_W - 1.2, 0, 1);                               // 서비스 심판
+    const ux = NET_X, uz = -HALF_W - 1.6;
+    const frame = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.55, 1.7, 4), new THREE.MeshStandardMaterial({ color: '#2346a8' }));
+    frame.rotation.y = Math.PI / 4; frame.position.set(ux, 0.85, uz); frame.castShadow = true; scene.add(frame);
+    official(ux, 1.7, uz, 0, 1);
+    official(NET_X, 0, HALF_W + 1.4, 0, -1);                               // 서비스 심판
   }
-  for (const [x, z, fx, fz] of [[COURT + 1.6, -1.6, -1, 0], [COURT + 1.6, 1.6, -1, 0], [-1.6, -1.6, 1, 0], [-1.6, 1.6, 1, 0],
-    [2.6, -HALF_W - 1.6, 0, 1], [COURT - 2.6, -HALF_W - 1.6, 0, 1], [2.6, HALF_W + 1.6, 0, -1], [COURT - 2.6, HALF_W + 1.6, 0, -1]]) official(x, 0, z, fx, fz);
+  for (const [x, z, fx, fz] of [[COURT + 2.2, -1.8, -1, 0], [COURT + 2.2, 1.8, -1, 0],
+    [2.4, -HALF_W - 2.5, 0, 1], [COURT - 2.4, -HALF_W - 2.5, 0, 1], [2.4, HALF_W + 2.5, 0, -1], [COURT - 2.4, HALF_W + 2.5, 0, -1]]) official(x, 0, z, fx, fz);
 
   // ---- 전광판 (먼 쪽 끝 위)
   const sc = document.createElement('canvas'); sc.width = 512; sc.height = 192;

@@ -196,7 +196,8 @@ const toastEl = document.getElementById('toast');
 let toastT = 0;
 function showToast(text, color) { toastEl.textContent = text; toastEl.style.color = color; toastEl.style.opacity = 1; toastT = 1.4; }
 function updateScoreEl() {
-  document.getElementById('score').textContent = `나 ${score.me} : ${score.ai} AI`;
+  const row = (name, pts, who) => `<div class="r"><div class="n"><span class="sv${server === who ? ' on' : ''}"></span>${name}</div><div class="p">${pts}</div></div>`;
+  document.getElementById('score').innerHTML = `<div class="t">PHONE BADMINTON OPEN · 단식</div>${row('나', score.me, 'me')}${row('AI', score.ai, 'ai')}`;
   document.getElementById('diff').textContent = `난이도: ${DIFF[diffKey].name}  (D 변경 · R 점수 초기화)`;
   if (arena) arena.setScore(score.me, score.ai);
 }
@@ -462,8 +463,8 @@ arena = buildArena(scene, renderer, { COURT, HALF_W, NET_X, NET_H });
 updateScoreEl();
 
 // 선수: 나(카메라가 뒤에 있어서 반투명), AI
-const meAth = makeAthlete(scene, { shirt: '#1f6feb', shorts: '#0d1117', skin: '#e0b48f', hair: '#151515', opacity: 0.55, racket: '#ffd60a' });
-const aiAth = makeAthlete(scene, { shirt: '#d62828', shorts: '#f1f1f1', skin: '#c68642', hair: '#0f0f0f', racket: '#3a86ff' });
+const meAth = makeAthlete(scene, { shirt: '#1b3a5c', shorts: '#6cc3c1', skin: '#e3b48c', hair: '#151515', racket: '#ffd60a' });
+const aiAth = makeAthlete(scene, { shirt: '#d7f04a', shorts: '#141414', skin: '#e0ac7e', hair: '#0f0f0f', racket: '#3a86ff' });
 // 타격 자세 종류: 높으면 오버헤드, 몸 반대쪽이면 백핸드, 낮으면 언더
 function strokeKind(o, pt, facing) {
   const rel = (pt.z - o.z) * facing;
@@ -487,7 +488,11 @@ function athleteInput(o, isMe) {
   const jumpOn = kind === 'over' && u !== null && (isMe ? COLLECT && prompt && prompt.tech === 'smash' : ai.jumpy);
   const jump = jumpOn && u > -0.3 && u < 0.25 ? Math.sin(Math.PI * (u + 0.3) / 0.55) : 0;
   const dive = o.dive ? { t: gameT - o.dive.t0, sx: o.dive.sx, sz: o.dive.sz, dx: o.dive.dx, dz: o.dive.dz, dist: o.dive.dist } : null;
-  return { x: o.x, z: o.z, facing, t: gameT, swing: u === null ? null : { u, kind, hit }, jump, dive };
+  // 상대가 치기 직전(0.18초 전~0.06초 후) 스플릿 스텝
+  const oppT = isMe ? (sh.state === 'toAI' && ai.willHit ? ai.hitAt : null) : (sh.state === 'toMe' && !sh.frozen ? sh.idealT : null);
+  const sp = oppT !== null && u === null ? (gameT - oppT + 0.18) / 0.24 : -1;
+  const split = sp > 0 && sp < 1 ? Math.sin(Math.PI * sp) : 0;
+  return { x: o.x, z: o.z, facing, t: gameT, swing: u === null ? null : { u, kind, hit }, jump, dive, split };
 }
 
 // 셔틀콕: 코르크(+z 앞) + 깃털 원뿔, 진행 방향을 바라보게
@@ -536,6 +541,18 @@ const ringMat = new THREE.MeshBasicMaterial({ color: '#7dff9a', transparent: tru
 const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 40), ringMat); scene.add(ring);
 
 const camPos = new THREE.Vector3(-2.6, 3.3, 0.55), camLook = new THREE.Vector3(9.5, 0.6, 0.3);
+// 중계 카메라: 실제 경기 중계 화면에서 코트 선 위치로 맞춘 값 (베이스라인 뒤 약 26m, 높이 7.4m, 망원)
+let camMode = localStorage.getItem('pbCam') || 'tv';
+function applyCamMode() {
+  meAth.setOpacity(camMode === 'tv' ? 1 : 0.55);
+  const help = document.getElementById('camMode'); if (help) help.textContent = camMode === 'tv' ? '중계 화면' : '선수 뒤';
+}
+applyCamMode();
+addEventListener('keydown', e => {
+  if ((e.key === 'c' || e.key === 'C') && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
+    camMode = camMode === 'tv' ? 'behind' : 'tv'; localStorage.setItem('pbCam', camMode); applyCamMode(); showToast(`카메라: ${camMode === 'tv' ? '중계 화면' : '선수 뒤'} (C)`, '#e9ecef');
+  }
+});
 const tmpV = new THREE.Vector3();
 
 function render(dt) {
@@ -571,9 +588,17 @@ function render(dt) {
 
   // 카메라: 내 캐릭터 뒤 위쪽에서 네트 너머를 봄 (부드럽게 따라감)
   const k = 1 - Math.exp(-dt * 4);
-  // 캐릭터를 화면 왼쪽 아래로 비켜서, 라켓 쪽(오른쪽) 타점과 상대 코트가 잘 보이게
-  camPos.lerp(tmpV.set(me.x - 4.6, 3.3, me.z * 0.7 + 0.55), k);
-  camLook.lerp(tmpV.set(me.x + 7.5, 0.6, me.z * 0.3 + 0.3), k);
+  if (camMode === 'tv') {
+    // 가로 화각을 고정해서 창 비율이 달라도 코트 폭이 다 보이게
+    const vf = 2 * Math.atan(0.183 / Math.min(camera.aspect, 1.786)) * 180 / Math.PI;
+    if (Math.abs(camera.fov - vf) > 0.01) { camera.fov = vf; camera.updateProjectionMatrix(); }
+    camPos.set(-25.7, 7.4, 0); camLook.set(8.0, 0.77, 0);
+  } else {
+    if (camera.fov !== 60) { camera.fov = 60; camera.updateProjectionMatrix(); }
+    // 캐릭터를 화면 왼쪽 아래로 비켜서, 라켓 쪽(오른쪽) 타점과 상대 코트가 잘 보이게
+    camPos.lerp(tmpV.set(me.x - 4.6, 3.3, me.z * 0.7 + 0.55), k);
+    camLook.lerp(tmpV.set(me.x + 7.5, 0.6, me.z * 0.3 + 0.3), k);
+  }
   camera.position.copy(camPos); camera.lookAt(camLook);
   renderer.render(scene, camera);
 }

@@ -15,8 +15,15 @@
   #pairUrl { font-size: 12px; color: #9ab; word-break: break-all; max-width: 420px; text-align: center; }
   #pairStatus { font-size: 15px; }
   #hud { position: fixed; right: 10px; top: 10px; font: 12px/1.5 ui-monospace, monospace; background: rgba(0,0,0,.45); padding: 6px 10px; border-radius: 6px; white-space: pre; pointer-events: none; }
-  #score { position: fixed; top: 12px; left: 0; right: 0; text-align: center; font-size: 40px; font-weight: 800; text-shadow: 0 2px 6px #000; pointer-events: none; }
-  #diff { position: fixed; top: 62px; left: 0; right: 0; text-align: center; font-size: 14px; color: #c3cad5; text-shadow: 0 1px 3px #000; pointer-events: none; }
+  /* 중계 화면식 점수판 (왼쪽 위) */
+  #score { position: fixed; top: 12px; left: 14px; pointer-events: none; font: 700 17px/1 system-ui, sans-serif; color: #111; box-shadow: 0 2px 8px rgba(0,0,0,.5); border-radius: 4px; overflow: hidden; }
+  #score .t { background: #1d3f9a; color: #fff; font-size: 11px; padding: 4px 8px; letter-spacing: .5px; }
+  #score .r { display: flex; align-items: center; background: #f4f5f7; border-top: 1px solid #d5d8de; }
+  #score .n { width: 92px; padding: 6px 8px; display: flex; align-items: center; gap: 6px; }
+  #score .sv { width: 8px; height: 8px; border-radius: 50%; background: transparent; }
+  #score .sv.on { background: #e85d04; }
+  #score .p { width: 34px; text-align: center; padding: 6px 0; background: #e85d04; color: #fff; }
+  #diff { position: fixed; top: 92px; left: 14px; font-size: 12px; color: #c3cad5; text-shadow: 0 1px 3px #000; pointer-events: none; }
   #toast { position: fixed; top: 28%; left: 0; right: 0; text-align: center; font-size: 34px; font-weight: 700; text-shadow: 0 2px 8px #000; pointer-events: none; transition: opacity .2s; }
   #help { position: fixed; left: 10px; bottom: 8px; font-size: 12px; color: #c3cad5; text-shadow: 0 1px 3px #000; }
   #help a { color: #9ad; }
@@ -40,7 +47,7 @@
   </div>
 </div>
 <div id="hud"></div>
-<div id="help">폰 없이: ↑ 올려치기 / ↓ 내려치기 (←·→ 누른 채로 치면 좌우, 1·2·3 세기) · D 난이도 · R 점수 초기화 · Q QR · <a href="2d.html">2D 버전</a> · <a href="pingpong.html">탁구</a> · <a href="collect.html">실전 데이터 수집</a></div>
+<div id="help">폰 없이: ↑ 올려치기 / ↓ 내려치기 (←·→ 누른 채로 치면 좌우, 1·2·3 세기) · D 난이도 · R 점수 초기화 · C 카메라(<span id="camMode"></span>) · Q QR · <a href="2d.html">2D 버전</a> · <a href="pingpong.html">탁구</a> · <a href="collect.html">실전 데이터 수집</a></div>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="js/swing-v2.js"></script>

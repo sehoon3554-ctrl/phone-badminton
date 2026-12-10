@@ -130,7 +130,7 @@ export function makeAthlete(scene, o = {}) {
   // 상태
   const G = V(), prevG = V(), vel = V(), f = V(), r = V();
   const feet = [0, 1].map(() => ({ p: V(), from: V(), to: V(), t: 1, dur: 0.15, slide: V(), slideT: 0, lastSkid: V() }));
-  let inited = false, lungeAmt = 0, airY = 0;
+  let inited = false, lungeAmt = 0, airY = 0, splitW = 0;
   const P = V(), U = V(), Ft = V(), Rt = V(), chest = V(), headP = V();
   const sh = [V(), V()], hipJ = [V(), V()], knee = [V(), V()], ankle = [V(), V()], elbow = [V(), V()], wrist = [V(), V()];
   const handT = [V(), V()], D = V(), N = V(), tmp = V(), tmp2 = V(), pole = V();
@@ -164,7 +164,7 @@ export function makeAthlete(scene, o = {}) {
   function stepFeet(dt, speed, lungeFoot, lungeTarget, airborne) {
     for (let i = 0; i < 2; i++) {
       const ft = feet[i], other = feet[1 - i];
-      const home = tmp.copy(G).addScaledVector(r, i ? 0.17 : -0.17).addScaledVector(f, i ? 0.06 : -0.04).addScaledVector(vel, 0.13);
+      const home = tmp.copy(G).addScaledVector(r, (i ? 0.17 : -0.17) * (1 + splitW)).addScaledVector(f, i ? 0.06 : -0.04).addScaledVector(vel, 0.13);
       if (i === lungeFoot && lungeTarget) home.copy(lungeTarget);
       home.y = 0;
       if (airborne) {   // 점프 중: 몸을 따라감
@@ -237,6 +237,7 @@ export function makeAthlete(scene, o = {}) {
 
   return {
     parts, racket,
+    setOpacity(v) { for (const m of [mShirt, mShorts, mSkin, mHair, mShoe, mSock]) { m.transparent = v < 1; m.opacity = v; m.needsUpdate = true; } },
     // inp: { x, z, facing(+1/-1), swing: {u, kind, hit}|null, dive: {t, sx, sz, dx, dz, dist}|null, jump(0~1), t }
     update(dt, inp) {
       skids.update(dt / 2);   // 두 선수가 각각 부르므로 절반씩
@@ -292,13 +293,14 @@ export function makeAthlete(scene, o = {}) {
         const h = V(sw.hit.x - G.x, 0, sw.hit.z - G.z), hl = h.length();
         if (hl > 0.45 && sw.u > -0.38 && sw.u < 0.45) {
           want = sw.u < 0.25 ? 1 : 1 - (sw.u - 0.25) / 0.2;
-          lungeTarget = V().copy(G).addScaledVector(h.normalize(), clamp(hl * 0.95, 0.6, 1.05));
+          lungeTarget = V().copy(G).addScaledVector(h.normalize(), clamp(hl * 1.1, 0.7, 1.4));
         }
       }
       lungeAmt += (want - lungeAmt) * (1 - Math.exp(-dt * 14));
 
       // ---- 점프(점프 스매시)
-      airY = (inp.jump || 0) * 0.42;
+      airY = (inp.jump || 0) * 0.42 + (inp.split || 0) * 0.07;
+      splitW = (inp.split || 0) * 0.9;
 
       // ---- 골반
       const lean = 0.2 + Math.min(speed, 5) * 0.035;
@@ -310,13 +312,13 @@ export function makeAthlete(scene, o = {}) {
       Ft.applyAxisAngle(U, -tw * 0.6); Rt.copy(Ft).cross(U).normalize();
       // 상체는 비틀고, 다리 쪽 기준은 덜 비틀어진 방향
       P.copy(G).addScaledVector(f, -0.02);
-      if (lungeTarget) P.addScaledVector(tmp.copy(lungeTarget).sub(G).setY(0), 0.38 * lungeAmt);
+      if (lungeTarget) P.addScaledVector(tmp.copy(lungeTarget).sub(G).setY(0), 0.42 * lungeAmt);
       P.y = 0.86 - Math.min(speed, 5) * 0.012 + bob + airY;
       stepFeet(dt, speed, 1, lungeAmt > 0.15 ? lungeTarget : null, airY > 0.03);
       for (let i = 0; i < 2; i++) {
         ankle[i].copy(feet[i].p); ankle[i].y = 0.08;
         if (feet[i].t < 1) ankle[i].y += Math.sin(Math.PI * feet[i].t) * (0.09 + speed * 0.012);
-        if (airY > 0.03) { ankle[i].y = airY * 0.75 + 0.08; ankle[i].addScaledVector(f, i ? 0.05 : -0.15); }
+        if (airY > 0.03) { ankle[i].y = airY * 0.75 + 0.08; if (inp.jump) ankle[i].addScaledVector(f, i ? 0.05 : -0.15); }
       }
       // 다리 길이에 맞춰 골반 높이 제한 (발을 멀리 벌리면 자동으로 낮아짐)
       for (let i = 0; i < 2; i++) {
