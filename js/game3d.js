@@ -342,9 +342,11 @@ function updateScoreEl() {
 updateScoreEl();
 
 // 서브할 때 셔틀 위치: 몸 앞 가운데, 허리 높이 (수집 모드는 예전 위치 그대로)
+// 오른쪽 코트에서 내가 서브할 때 셔틀을 라켓 면보다 왼쪽(대각선 리시버 쪽)에 듦 (사용자 요청)
+const srvShDz = () => (!COLLECT && serveSign > 0 ? -0.2 : 0);
 function servePt(o, isMe) {
   const f = isMe ? 1 : -1;
-  return COLLECT ? { x: o.x + 0.5 * f, y: 1.1, z: o.z + 0.45 * f } : { x: o.x + 0.45 * f, y: 1.05, z: o.z + 0.05 * f };
+  return COLLECT ? { x: o.x + 0.5 * f, y: 1.1, z: o.z + 0.45 * f } : { x: o.x + 0.45 * f, y: 1.05, z: o.z + 0.05 * f + (isMe ? srvShDz() : 0) };
 }
 function resetRally() {
   // 규칙: 서버 점수가 짝수면 오른쪽, 홀수면 왼쪽 서비스 코트. 리시버는 대각선 코트
@@ -792,7 +794,7 @@ function athleteInput(o, isMe) {
   let u = null, hit = o.hitPt, kind = 'drive';
   if (o.contactAt !== null && gameT - o.contactAt < 0.6) u = gameT - o.contactAt;
   else if (isMe && sh.state === 'toMe' && sh.idealT !== null && o.hitPt) u = Math.min(gameT - sh.idealT, -0.12);   // 백스윙에서 기다림
-  else if (isMe && sh.state === 'serveMe' && sh.ready) { u = -0.01; hit = { x: sh.x, y: sh.y, z: sh.z, serveR: !COLLECT && serveSign > 0 }; }   // 서브 준비: 라켓 면을 셔틀 바로 뒤에 대고 기다림(백핸드 숏 서브)
+  else if (isMe && sh.state === 'serveMe' && sh.ready) { u = -0.01; hit = { x: sh.x, y: sh.y, z: sh.z - srvShDz(), serveR: !COLLECT && serveSign > 0 }; }   // 서브 준비: 라켓 면을 셔틀 바로 뒤에 대고 기다림(백핸드 숏 서브)
   else if (!isMe && sh.state === 'toAI' && ai.hitAt !== null && ai.willHit && o.hitPt) u = Math.min(gameT - ai.hitAt, -0.12);
   else if (!isMe && sh.state === 'serveAI' && sh.ready) { u = -0.01; hit = { x: sh.x, y: sh.y, z: sh.z }; }
   if (u !== null) {
