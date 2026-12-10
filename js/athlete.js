@@ -24,6 +24,7 @@ const HIP_TWIST = 0.8;   // 골반 회전 / 어깨 회전 (영상 오버헤드: 
 const ARM_MAX = 0.545;   // 어깨→손목 최대 거리 = 팔꿈치 약 153° (영상 타격 순간 팔꿈치 139~154°, 이전 게임 170°로 곧게 폄)
 const ARM_MIN = 0.15;    // 어깨→손목 최소 거리 = 팔꿈치 최대 굽힘 약 150° (사람 한계 145~150°)
 const OVER_RISE = 0.08, OVER_SIDE_LEAN = 0.32;
+const BH_HOP = [0, 0.22, 0.8, 0.5];   // 머리 위 백핸드: [뛰기 시작 여유(m), 최대 뜀(m), 뜀/모자란 거리, 골반 옮김 최대(m)]
 const REACH_LEN = 1.0, REACH_SHIFT = 0.3, REACH_TILT = 0.4;   // 어깨→라켓 헤드 닿는 거리, 먼 타점으로 골반 옮김·상체 기울임 최대   // 오버헤드 타격 때 골반 올림(m), 라켓 반대쪽 옆 기울임(≈18°)
 
 // ---- Blender로 만든 선수 모델 (blender/player.py → assets/models/player.glb)
@@ -1101,6 +1102,13 @@ export function makeAthlete(scene, o = {}) {
       // ---- 점프(점프 스매시)
       stance = inp.stance || null;
       airY = (inp.jump || 0) * 0.42 + (inp.split || 0) * 0.07;
+      // 머리 위 백핸드(타점 2.1m 넘음)가 어깨에서 멀면 타격 ±0.25초에 작게 뛰어오르며 뻗음(최대 0.18m, 영상 머리 위 백핸드도 발이 뜸).
+      //   이전: 몸이 타점에서 0.75~1.0m 떨어진 채 제자리에서 쳐, 라켓 헤드가 셔틀에서 0.3~0.4m 떨어졌음
+      if (sw && sw.hit && sw.kind === 'back' && sw.hit.y > 2.1 && Math.abs(sw.u) < 0.25 && !inp.dive && !(inp.jump > 0)) {
+        tmp.copy(P).addScaledVector(Rt, 0.19); tmp.y = P.y + 0.46;
+        const d = tmp.distanceTo(sw.hit) - REACH_LEN - BH_HOP[0];
+        if (d > 0) airY += Math.min(BH_HOP[1], d * BH_HOP[2]) * (1 - sstep(Math.abs(sw.u) / 0.25));
+      }
       // 스플릿 스텝: 공중에서 발을 벌려 넓게 착지하고 그 폭을 잠시 유지 (영상: 상대 타구 순간 두 발 사이 0.85–0.9m,
       //   착지 뒤에도 0.5초 이상 넓게 버티다 출발). 줄어드는 시간 약 0.7초.
       splitW = Math.max((inp.split || 0) * 1.6, splitW * Math.exp(-dt * (inp.swing || speed > 1.8 ? 6 : 1.5)));   // 치거나 달릴 땐 넓은 폭을 오래 끌지 않음
@@ -1141,7 +1149,7 @@ export function makeAthlete(scene, o = {}) {
         tmp.subVectors(sw.hit, tmp); const d = tmp.length() - REACH_LEN; tmp.y = 0; const hl = tmp.length();
         if (d > 0 && hl > 0.05) {
           tmp.divideScalar(hl);
-          _rsT.copy(tmp).multiplyScalar(Math.min(REACH_SHIFT, d * 0.6) * w);
+          _rsT.copy(tmp).multiplyScalar(Math.min(sw.kind === 'back' && sw.hit.y > 2.1 ? BH_HOP[3] : REACH_SHIFT, d * 0.6) * w);   // 머리 위 백핸드는 더 많이(몸을 돌려 등지며 뻗음)
           _rlT.copy(tmp).multiplyScalar(Math.min(REACH_TILT, d * 0.9) * w);
         }
       }
