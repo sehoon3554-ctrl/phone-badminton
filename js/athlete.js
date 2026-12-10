@@ -214,6 +214,9 @@ export function makeAthlete(scene, o = {}) {
   const G = V(), prevG = V(), vel = V(), f = V(), r = V();
   const feet = [0, 1].map(() => ({ p: V(), from: V(), to: V(), t: 1, dur: 0.15, slide: V(), slideT: 0, lastSkid: V(), cross: false, bulge: V() }));
   let inited = false, shufW = 0, lungeAmt = 0, airY = 0, splitW = 0, stance = null;
+  // 걷기(점수 뒤 서브 자리로): 몸 방향(yaw), 걸음 시계, 발끝 방향·기울기
+  let walkW = 0, walkArm = 0, walkYaw = 0, walkTurn = false, walkClock = 9, walkLast = 0, wasWalk = false;
+  const footPitch = [0, 0], footF = [V(1, 0, 0), V(1, 0, 0)], wTo = V(), wA = V();
   const P = V(), U = V(), Ft = V(), Rt = V(), chest = V(), headP = V();
   const Rh = V(), Rm = V();   // 골반 오른쪽 축(어깨보다 덜 비틀림), 허리(중간)
   const sh = [V(), V()], hipJ = [V(), V()], knee = [V(), V()], ankle = [V(), V()], elbow = [V(), V()], wrist = [V(), V()];
@@ -514,6 +517,89 @@ export function makeAthlete(scene, o = {}) {
     }
   }
 
+  // ---- 걷기: 점수가 난 뒤 서브 자리로 돌아갈 때 (inp.walk). 랠리 중 움직임(stepFeet)과는 완전히 따로.
+  //   몸을 가는 쪽으로 돌리고(먼 거리만), 발을 번갈아 뒤꿈치부터 딛고, 팔은 다리와 반대로 흔들고, 끝 0.6m에서 다시 네트를 봄
+  const WALK_T = 0.5, WALK_SW = 0.38, WALK_HW = 0.09;   // 한 걸음 주기(1초에 2걸음), 발이 떠 있는 시간, 걸을 때 발 반폭
+  function walkPose(dt, inp, speed) {
+    const faceYaw = inp.facing > 0 ? 0 : Math.PI;
+    if (!wasWalk) { wasWalk = true; walkTurn = false; walkClock = 9; for (let i = 0; i < 2; i++) { feet[i].t = 1; feet[i].slideT = 0; feet[i].p.y = 0; footF[i].copy(toeDir[i]).setY(0).normalize(); footPitch[i] = 0; } }
+    if (remD === Infinity) walkTurn = false; else if (remD > 1.0) walkTurn = true; else if (remD < 0.6) walkTurn = false;   // 1m 넘게 갈 때만 돌아서 걷고, 짧으면 네트를 본 채 옮겨 딛음
+    let dy = (walkTurn ? Math.atan2(inp.tz - inp.z, inp.tx - inp.x) : faceYaw) - walkYaw;
+    dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    const mt = (walkTurn ? 5 : 8) * dt;
+    walkYaw += clamp(dy, -mt, mt);
+    f.set(Math.cos(walkYaw), 0, Math.sin(walkYaw)); r.set(-f.z, 0, f.x);
+    walkW += (1 - walkW) * (1 - Math.exp(-dt * 6));
+    const endW = remD === Infinity ? 0 : 1 - sstep((remD - 0.08) / 0.45);   // 다 와서는 평소 서 있는 자세로
+    const w = walkW * (1 - endW); walkArm = w;
+    shufW *= Math.exp(-dt * 10); splitW = 0; airY = 0; lungeAmt *= Math.exp(-dt * 14); stance = null; lungeHeld = false;
+
+    // 발
+    walkClock += dt;
+    const facingGo = Math.cos(dy) > 0.5 && walkTurn;   // 가는 쪽을 보고 걷는 중(아니면 옮겨 딛기: 걸음을 짧고 잦게)
+    const WT = facingGo ? WALK_T : 0.36, WS = facingGo ? WALK_SW : 0.27;
+    const vd = wA.copy(vel).setY(0); if (speed > 1e-3) vd.multiplyScalar(1 / speed);
+    const target = i => {   // 이 발이 다음에 디딜 자리
+      const side = i ? 1 : -1, ft = feet[i];
+      const adv = (speed * WS * (ft.t < 1 ? 1 - ft.t : 1) + 0.5 * speed * WT) * (ft.t < 1 ? ft.k : 1);   // 첫걸음은 짧게
+      if (remD === Infinity || adv < remD - 0.05) return wTo.copy(G).addScaledVector(vd, adv).addScaledVector(r, side * WALK_HW * (walkTurn ? 1 : 2));
+      return wTo.set(inp.tx + inp.facing * side * 0.04, 0, inp.tz + inp.facing * side * 0.2);
+    };
+    for (let i = 0; i < 2; i++) {
+      const ft = feet[i];
+      if (ft.t >= 1) { footPitch[i] *= Math.exp(-dt * 22); continue; }   // 디딘 발: 그 자리에 고정, 발바닥이 내려앉음
+      if (ft.t < 0.75) ft.to.copy(target(i));
+      ft.t = Math.min(1, ft.t + dt / WS);
+      ft.p.lerpVectors(ft.from, ft.to, sstep(ft.t));
+      tmp.copy(f).addScaledVector(r, i ? 0.1 : -0.1).normalize(); footF[i].lerp(tmp, sstep(ft.t)).normalize();
+      footPitch[i] = lerp(-0.5, 0.32, sstep(ft.t * 1.15)) * ft.amp;   // 뒤꿈치가 먼저 떨어져 나가고, 발끝을 들어 뒤꿈치부터 닿음
+    }
+    // 뒤에 남은 발이 너무 멀어지면(걷기 시작할 때) 앞발이 닿기 조금 전에 먼저 뗌
+    const lagging = i => feet[i].t >= 1 && feet[1 - i].t > 0.7 && walkLast !== i && G.dot(vd) - feet[i].p.dot(vd) > (facingGo ? 0.5 : 0.38);
+    if ((feet[0].t >= 1 && feet[1].t >= 1) || lagging(0) || lagging(1)) {
+      const early = feet[0].t < 1 || feet[1].t < 1;
+      const need = i => { const d = target(i).distanceTo(feet[i].p); return d > 0.1 || (endW > 0.9 && footF[i].dot(f) < 0.93) ? d + 0.05 : 0; };
+      const n0 = need(0), n1 = need(1);
+      // 번갈아 딛되, 첫걸음은 더 뒤처진 발부터
+      let i = early ? (feet[0].t >= 1 ? 0 : 1) : walkClock > 1 ? (feet[1].p.dot(vd) < feet[0].p.dot(vd) ? 1 : 0) : 1 - walkLast;
+      if (!(i ? n1 : n0) && !early) i = 1 - i;
+      const n = i ? n1 : n0;
+      if (n && (early || walkClock >= (speed < 0.4 ? 0.3 : WT))) {
+        const ft = feet[i]; ft.from.copy(ft.p); ft.to.copy(target(i)); ft.k = walkClock > 1 ? 0.55 : 1; ft.t = 0; ft.amp = clamp(n / 0.55, 0.15, 1); walkLast = i; walkClock = 0;
+      }
+    }
+
+    // 골반·상체: 거의 곧게 서고 한 걸음마다 살짝 오르내림
+    const sp = clamp((feet[1].p.dot(f) - feet[0].p.dot(f)) / 0.7, -1, 1);   // 오른발이 앞이면 +
+    const sw = feet[0].t < 1 ? feet[0] : feet[1].t < 1 ? feet[1] : null;
+    U.copy(UP).addScaledVector(f, lerp(0.2 + Math.min(speed, 5) * 0.035, 0.05, w)).addScaledVector(vel, 0.025 * (1 - w)).normalize();
+    Ft.copy(f).addScaledVector(U, -f.dot(U)).normalize();
+    Ft.applyAxisAngle(U, -0.07 * sp * w);   // 어깨는 팔 따라 조금 돌아감
+    Rt.copy(Ft).cross(U).normalize();
+    tmp.copy(f).addScaledVector(U, -f.dot(U)).normalize().applyAxisAngle(U, 0.07 * sp * w); Rh.copy(tmp).cross(U).normalize();
+    P.copy(G).addScaledVector(f, -0.02);
+    P.y = lerp(0.86 - Math.min(speed, 5) * 0.012, 0.905 + (sw ? 0.022 * Math.sin(Math.PI * sw.t) - 0.008 : -0.008), w);
+    for (let i = 0; i < 2; i++) {
+      const ft = feet[i], other = feet[1 - i];
+      ankle[i].copy(ft.p); ankle[i].y = 0.08;
+      if (ft.t < 1) ankle[i].y += Math.sin(Math.PI * Math.min(1, ft.t * 1.1)) * (0.035 + 0.045 * ft.amp) + Math.max(0, -footPitch[i]) * 0.09;
+      else if (other.t < 1 && other.t > 0.45) {   // 뒤에 남은 발: 다음 걸음 전에 뒤꿈치가 들림
+        const k = clamp((G.dot(vd) - ft.p.dot(vd) - 0.12) / 0.25, 0, 1) * sstep((other.t - 0.45) / 0.4) * other.amp;
+        footPitch[i] = -0.45 * k; ankle[i].y += 0.055 * k;
+      }
+      tmp.copy(P).addScaledVector(Rt, i ? 0.1 : -0.1);
+      const dh = Math.hypot(ankle[i].x - tmp.x, ankle[i].z - tmp.z);
+      P.y = Math.min(P.y, ankle[i].y + Math.sqrt(Math.max(0.01, (L_LEG * 0.985) ** 2 - dh * dh)) + 0.05);
+    }
+    P.y = Math.max(P.y, 0.76);
+    // 손: 평소 자세 ↔ 걷는 자세(팔을 내려 다리와 반대로 흔듦, 라켓은 앞-아래로 편하게)
+    toWorld(handT[1], READY.h, G); toWorld(handT[0], READY.l, G); dirWorld(D, READY.d);
+    tmp.copy(G).addScaledVector(r, 0.25).addScaledVector(f, 0.1 - 0.13 * sp); tmp.y = P.y - 0.05 + Math.abs(sp) * 0.02; handT[1].lerp(tmp, w);
+    tmp.copy(G).addScaledVector(r, -0.26).addScaledVector(f, 0.03 + 0.2 * sp); tmp.y = P.y - 0.07 + Math.max(0, sp) * 0.04; handT[0].lerp(tmp, w);
+    tmp.copy(f).multiplyScalar(0.8).addScaledVector(UP, -0.5).addScaledVector(r, -0.12).normalize(); D.lerp(tmp, w).normalize();
+    placeBody(handT[1], handT[0], D);
+  }
+
   let faceAim = null; const faceAimV = new THREE.Vector3();
   function placeBody(handTarget, leftTarget, racketDir) {
     // 어깨·엉덩이
@@ -527,7 +613,7 @@ export function makeAthlete(scene, o = {}) {
     // 다리
     for (let i = 0; i < 2; i++) {
       if (useLegPole) pole.copy(legPoleOv[i]);
-      else pole.copy(f).multiplyScalar(1).addScaledVector(r, (i ? 1 : -1) * (0.3 + 0.25 * shufW));
+      else pole.copy(f).multiplyScalar(1).addScaledVector(r, (i ? 1 : -1) * (0.3 + 0.25 * shufW) * (1 - 0.65 * walkW));
       ik(hipJ[i], ankle[i], L_TH, L_SH, pole, knee[i], tmp2); ankle[i].copy(tmp2); legN[i].copy(_n);
       placeBetween(thigh[i], hipJ[i], knee[i]);
       tmp.lerpVectors(hipJ[i], knee[i], 0.3); placeBetween(shortLeg[i], hipJ[i], tmp);
@@ -538,7 +624,7 @@ export function makeAthlete(scene, o = {}) {
     // 팔
     for (let i = 0; i < 2; i++) {
       const T = i ? handTarget : leftTarget;
-      pole.copy(U).multiplyScalar(-0.6).addScaledVector(Ft, -0.35).addScaledVector(Rt, i ? 0.45 : -0.45);
+      pole.copy(U).multiplyScalar(-0.6).addScaledVector(Ft, -0.35).addScaledVector(Rt, (i ? 0.45 : -0.45) * (1 - 0.8 * walkArm));   // 걸을 땐 팔꿈치가 옆이 아니라 뒤로
       ik(sh[i], T, L_UA, L_FA, pole, elbow[i], wrist[i], ARM_MAX); armN[i].copy(_n);
       placeBetween(uArm[i], sh[i], elbow[i]);
       tmp.lerpVectors(sh[i], elbow[i], 0.35); placeBetween(sleeve[i], sh[i], tmp);
@@ -555,9 +641,11 @@ export function makeAthlete(scene, o = {}) {
     for (let i = 0; i < 2; i++) {
       tmp.copy(f).addScaledVector(r, (i ? 1 : -1) * (0.22 + 0.18 * shufW)).addScaledVector(Ft, 0.4); tmp.y = 0; tmp.normalize();
       if (i === 1 && lungeAmt > 0.2) tmp.lerp(tmp2.copy(feet[1].p).sub(G).setY(0).normalize(), lungeAmt * 0.7).normalize();
+      if (wasWalk) tmp.copy(footF[i]);   // 걷는 중: 디딘 발은 몸이 돌아도 바닥에서 돌지 않음
       shoe[i].position.copy(ankle[i]).addScaledVector(tmp, 0.06); shoe[i].position.y = Math.max(0.043, ankle[i].y - 0.04);
-      shoe[i].rotation.set(0, Math.atan2(-tmp.z, tmp.x), 0);
+      shoe[i].rotation.set(0, Math.atan2(-tmp.z, tmp.x), wasWalk ? footPitch[i] : 0);
       toeDir[i].copy(tmp);
+      if (wasWalk && footPitch[i]) { toeDir[i].multiplyScalar(Math.cos(footPitch[i])).y = Math.sin(footPitch[i]); shoe[i].position.y = Math.max(0.043, shoe[i].position.y + 0.06 * Math.sin(footPitch[i])); }
     }
     // 라켓
     const Fn = faceAim || Ft;   // 오른쪽 코트 서브 준비: 치는 면이 앞-왼쪽 45°(대각선 리시버 쪽)를 봄 (사용자 요청)
@@ -636,6 +724,11 @@ export function makeAthlete(scene, o = {}) {
         useLegPole = true; placeBody(handT[1], handT[0], D); useLegPole = false;
         return;
       }
+
+      // ---- 걷기 (점수 뒤 서브 자리로)
+      if (inp.walk && !inp.swing) { walkPose(dt, inp, speed); return; }
+      if (wasWalk) { wasWalk = false; walkW = 0; walkArm = 0; footPitch[0] = footPitch[1] = 0; }
+      walkYaw = inp.facing > 0 ? 0 : Math.PI;
 
       // ---- 스윙 자세
       let tw = 0;
@@ -765,7 +858,7 @@ export function makeAthlete(scene, o = {}) {
   // 측정·테스트용: 관절 월드 좌표 복사본 (게임 동작에는 영향 없음)
   api.joints = () => {
     const c = a => a.map(v => v.toArray());
-    return { P: P.toArray(), U: U.toArray(), chest: chest.toArray(), sh: c(sh), hip: c(hipJ), knee: c(knee), ankle: c(ankle), elbow: c(elbow), wrist: c(wrist), lunge: lungeAmt, air: airY };
+    return { P: P.toArray(), U: U.toArray(), chest: chest.toArray(), sh: c(sh), hip: c(hipJ), knee: c(knee), ankle: c(ankle), elbow: c(elbow), wrist: c(wrist), lunge: lungeAmt, air: airY, ft: [feet[0].t, feet[1].t] };
   };
   (globalThis.__athletes ||= []).push(api);
   return api;
