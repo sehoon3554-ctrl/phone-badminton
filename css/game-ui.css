@@ -25,7 +25,7 @@ canvas { display: block; }
 #hud { position: fixed; right: 16px; top: 54px; font: 11px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; color: #c9d1de; padding: 8px 12px; border-radius: 10px; white-space: pre; pointer-events: none; z-index: 4; }
 
 /* 알림 */
-#toast { position: fixed; top: 26%; left: 50%; transform: translateX(-50%); max-width: 80vw; width: max-content; text-align: center; font-size: 22px; font-weight: 800; letter-spacing: -.3px;
+#toast { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); max-width: 80vw; width: max-content; text-align: center; font-size: 22px; font-weight: 800; letter-spacing: -.3px;
   padding: 10px 22px; border-radius: 14px; background: rgba(10,14,22,.62); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); text-shadow: none; pointer-events: none; opacity: 0; transition: opacity .2s; }
 
 /* 왼쪽 아래: 도움말 칩 + 공 속도 */
@@ -68,4 +68,5 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 #pair .foot { margin-top: 14px; font-size: 11px; color: #6f7a8e; }
 
 /* 큰 화면에서는 UI도 조금 크게 */
+@media (max-width: 1100px) { #toast { bottom: 62px; } }
 @media (min-width: 1600px) { #score, #diff, #conn, #hud, #dock, #helpPanel, #toast, #pair .card { zoom: 1.2; } }
