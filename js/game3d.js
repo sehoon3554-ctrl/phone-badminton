@@ -21,10 +21,12 @@ const ME_HOME = window.PB_COLLECT ? { x: 2.0, z: 0 } : { x: 2.7, z: 0 }, AI_HOME
 // ×1.0 = 실제 프로 경기 영상과 같은 속도 (구질별 첫 속도·각도를 영상 셔틀 추적 값에 맞춤: 스매시→수비 ≈0.4초, 리프트·클리어 ≈1초)
 // 화면 왼쪽 아래 슬라이더 또는 [ ] 키로 0.5~1.5배. 예전 배율(pbSpd2)은 의미가 달라서 새 키로 처음부터
 const SPD_MIN = 0.5, SPD_MAX = 1.5;
-const savedSpd = parseFloat(localStorage.getItem('pbSpd3'));
-let SPD = window.PB_COLLECT ? 1 : (savedSpd >= SPD_MIN && savedSpd <= SPD_MAX ? savedSpd : 1.3);
+// 난이도마다 따로 기억 (기본: 쉬움 ×0.8, 보통·어려움 ×1.3)
+const SPD_DEF = { easy: 0.8, normal: 1.3, hard: 1.3 };
+function loadSpd(k) { const v = parseFloat(localStorage.getItem('pbSpd4_' + k)); return v >= SPD_MIN && v <= SPD_MAX ? v : SPD_DEF[k] ?? 1.3; }
+let SPD = 1.3;   // 난이도를 읽은 뒤 loadSpd로 정함
 function setSpeed(v) {
-  SPD = Math.round(clamp(v, SPD_MIN, SPD_MAX) * 10) / 10; localStorage.setItem('pbSpd3', SPD);
+  SPD = Math.round(clamp(v, SPD_MIN, SPD_MAX) * 10) / 10; if (!window.PB_COLLECT) localStorage.setItem('pbSpd4_' + diffKey, SPD);
   const sl = document.getElementById('spd'), lb = document.getElementById('spdVal');
   if (sl) sl.value = SPD; if (lb) lb.textContent = `×${SPD.toFixed(1)}`;
 }
@@ -156,6 +158,7 @@ const DIFF = {
 };
 const DIFF_ORDER = ['easy', 'normal', 'hard'];
 let diffKey = DIFF[localStorage.getItem('pbDiff')] ? localStorage.getItem('pbDiff') : 'easy';
+SPD = window.PB_COLLECT ? 1 : loadSpd(diffKey);
 const winK = () => (window.PB_COLLECT ? 1 : DIFF[diffKey].win);
 const EW = () => EARLY_WIN0 * winK(), LW = () => LATE_WIN0 * winK();
 
@@ -1029,7 +1032,8 @@ addEventListener('keydown', e => {
   if (e.key === 'd' || e.key === 'D') {
     diffKey = DIFF_ORDER[(DIFF_ORDER.indexOf(diffKey) + 1) % DIFF_ORDER.length];
     localStorage.setItem('pbDiff', diffKey); updateScoreEl();
-    showToast(`난이도 · ${DIFF[diffKey].name}`, '#e9ecef');
+    if (!COLLECT) setSpeed(loadSpd(diffKey));
+    showToast(`난이도 · ${DIFF[diffKey].name}${COLLECT ? '' : ` · 공 속도 ×${SPD.toFixed(1)}`}`, '#e9ecef');
   }
   if (!COLLECT && (e.key === '[' || e.key === ']')) {
     setSpeed(SPD + (e.key === ']' ? 0.1 : -0.1));
