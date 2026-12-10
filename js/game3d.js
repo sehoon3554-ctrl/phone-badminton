@@ -1,7 +1,7 @@
 // 노트북 쪽 3D 게임 화면 + PeerJS 호스트
 // 좌표(미터): x = 내 코트 끝(0) → AI 코트 끝(13.4), y = 위, z = 옆 (+z가 화면 오른쪽, 내 캐릭터의 오른손 쪽)
 import * as THREE from 'three';
-import { makeAthlete } from './athlete.js?v=20261211d';
+import { makeAthlete } from './athlete.js?v=20261211e';
 import { buildArena } from './arena.js?v=20261210r';
 import { loadPeople } from './assets/people.js?v=20261210m';
 import { loadVenue } from './assets/venue.js?v=20261210j';
@@ -293,7 +293,7 @@ function aiHitSound(kind) {
   PBHitSound.play((SND_POWER[tech] ?? 0.5) * 0.85, tech);
 }
 function aiShot() {
-  const kind0 = ai.hitPt ? strokeKind(ai, ai.hitPt, -1) : null;   // 기다리던 스윙 종류를 타격 순간에도 그대로 (이전: 실제 셔틀 위치로 다시 골라 오버↔백 등이 한 프레임에 바뀜)
+  const kind0 = ai.hitPt ? lockedKind(ai, ai.hitPt, -1) : null;   // 기다리던 스윙 종류를 타격 순간에도 그대로 (이전: 실제 셔틀 위치로 다시 골라 오버↔백 등이 한 프레임에 바뀜)
   ai.contactAt = gameT; ai.hitPt = { x: sh.x, y: sh.y, z: sh.z }; ai.hitKind = kind0;
   if (COLLECT && prompt) { launch(feedShot({ x: sh.x, y: sh.y, z: sh.z }), 'ai'); ai.swingT = 0; ai.swingDir = 'up'; ai.swingH = 'center'; return; }
   const d = DIFF[diffKey];
@@ -445,7 +445,7 @@ function swingCore(s, d, h, ago, meta = null) {
   tgt.x += rand(-1, 1) * miss; tgt.z += rand(-1, 1) * miss;
   tgt.x = clamp(tgt.x, NET_X + 0.5, COURT - 0.45); tgt.z = clamp(tgt.z, -HALF_W + 0.35, HALF_W - 0.35);
   const from = { x: past.x, y: past.y, z: past.z };
-  me.hitKind = planHit ? strokeKind(me, planHit, 1) : null;
+  me.hitKind = planHit ? lockedKind(me, planHit, 1) : null;
   me.hitPt = from;
   launch(solveShot(from, tgt, TECH[tech].ang, TECH[tech].clear, TECH[tech].v), 'me');
   const ff = Math.max(0, gameT - past.t);
@@ -655,6 +655,12 @@ function strokeKind(o, pt, facing) {
   if (pt.y >= 1.0) return rel < 0 ? 'back' : 'drive';
   return rel < -0.05 ? 'back' : 'under';
 }
+// 한 스윙의 종류는 그 타점에 대해 한 번만 정함(가 있을 자리 o.tx/o.tz 기준): 이전엔 매 프레임 지금 몸 위치로 다시 골라, 셔틀 쪽으로
+//   옆으로 달려가는 동안 백핸드 ↔ 오버헤드·포핸드가 스윙 도중 바뀌어 팔이 한 프레임에 뒤집혔음 (타격 순간 종류도 이 값)
+function lockedKind(o, pt, facing) {
+  if (o._kindPt !== pt) { o._kindPt = pt; o._kind = strokeKind({ x: o.tx ?? o.x, z: o.tz ?? o.z }, pt, facing); }
+  return o._kind;
+}
 function athleteInput(o, isMe) {
   const facing = isMe ? 1 : -1;
   let u = null, hit = o.hitPt, kind = 'drive';
@@ -666,7 +672,7 @@ function athleteInput(o, isMe) {
   else if (!isMe && sh.state === 'serveAI' && sh.ready) { u = -0.01; hit = { x: sh.x, y: sh.y, z: sh.z }; }
   if (u !== null) {
     const serving = (isMe && sh.state === 'serveMe') || (!isMe && sh.state === 'serveAI');
-    kind = serving ? 'serve' : o.contactAt !== null && o.hitKind ? o.hitKind : hit ? strokeKind(o, hit, facing) : 'drive';
+    kind = serving ? 'serve' : o.contactAt !== null && o.hitKind ? o.hitKind : hit ? lockedKind(o, hit, facing) : 'drive';
   }
   // 점프: AI 점프 스매시, 수집 모드에서 스매시 지시
   const jumpOn = (kind === 'over' || (kind === 'back' && hit && hit.y > 2.55)) && u !== null && (isMe ? false : ai.jumpy);

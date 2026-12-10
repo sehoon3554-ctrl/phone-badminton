@@ -73,6 +73,12 @@ function basisQuat(out, dir, ref) {
   _bm.makeBasis(_bx, _by, _bz); return out.setFromRotationMatrix(_bm);
 }
 
+// basisQuat 과 같은 기준틀(y = dir, x = ref 의 수직 성분, z = x × y)을 벡터 3개로
+function shBasis(dir, ref) {
+  const y = dir.clone().normalize(), x = ref.clone().addScaledVector(y, -ref.dot(y)).normalize();
+  return [x, y, new THREE.Vector3().crossVectors(x, y)];
+}
+
 // 2관절 IK: A(어깨/엉덩이)에서 T(손/발목)로, pole 쪽으로 관절(팔꿈치/무릎)을 굽힘
 const _d = V(), _n = V();
 // minLen: 관절을 이보다 더 접지 않음 (팔꿈치 최대 굽힘 ≈ 150°: 어깨-손목 0.15m. 이전: 손이 어깨에 붙도록 172°까지 접힘)
@@ -130,8 +136,9 @@ const SW = {
   back: [
     { h: [0.25, 1.2, -0.15], d: [0.2, 0.7, -0.65], l: [0.25, 1.0, -0.35], tw: 0.2 },
     { h: [0.05, 1.35, -0.38], d: [-0.55, 0.45, 0.65], l: [0.1, 1.0, -0.4], tw: 0.7 },
-    { h: null, d: [0.5, 0.25, -0.83], l: [-0.3, 0.85, -0.3], tw: 0.1 },
-    { h: [0.42, 1.45, -0.05], d: [0.6, 0.7, 0.35], l: [-0.25, 1.0, -0.4], tw: -0.25 },
+    // 왼팔: 뒤·아래로 뻗되 몸통 면 뒤로 50° 넘게 빠지지 않게(런지로 상체가 숙여지면 같은 손 자리도 몸통 기준 더 뒤가 됨) x -0.3/-0.25 → -0.2/-0.15
+    { h: null, d: [0.5, 0.25, -0.83], l: [-0.2, 0.85, -0.34], tw: 0.1 },
+    { h: [0.42, 1.45, -0.05], d: [0.6, 0.7, 0.35], l: [-0.15, 0.97, -0.42], tw: -0.25 },
   ],
   serve: [
     { h: [0.36, 0.98, 0.04], d: [0.25, -0.55, -0.8], l: [0.47, 1.03, 0.02], tw: 0.15 },
@@ -292,6 +299,11 @@ export function makeAthlete(scene, o = {}) {
       const nL = poleL.clone().addScaledVector(ld, -poleL.dot(ld)).normalize();
       setK(`shoulder_${s}`, shP.clone().sub(rp(`shoulder_${s}`)), F0);
       setK(`upperarm_${s}`, elP.clone().sub(shP), nA);
+      {   // 휴식 자세의 위팔 방향·팔꿈치 굽힘 방향을 어깨뼈 기준틀(shBasis) 성분으로 기억: 위팔 비틀림 제한(limitHumTwist)에 씀
+        const ud = elP.clone().sub(shP).normalize(), un = nA.clone().addScaledVector(ud, -nA.dot(ud)).normalize();
+        const [bx, by, bz] = shBasis(shP.clone().sub(rp(`shoulder_${s}`)), F0);
+        (rest.ua ||= [])[i] = { d: [ud.dot(bx), ud.dot(by), ud.dot(bz)], n: [un.dot(bx), un.dot(by), un.dot(bz)] };
+      }
       setK(`forearm_${s}`, fa, nA);
       setK(`forearmtw_${s}`, fa, nA);
       setK(`thigh_${s}`, knP.clone().sub(hipP), nL);
@@ -425,7 +437,12 @@ export function makeAthlete(scene, o = {}) {
         if (fr.h === null && hit && (kind === 'drive' || kind === 'back') && hit.y < 1.15) { out.y -= 1.1 * clamp((1.15 - hit.y) / 0.35, 0, 1); out.normalize(); }
         return out;
       }
-      return toWorld(out, fr[which], base);
+      toWorld(out, fr[which], base);
+      // 낮은 백핸드(네트·수비 런지)는 백스윙을 낮고 작게: 영상 네트·리프트·수비 타격 -0.2~-0.1초 라켓 손목은 어깨보다 몸통 길이의
+      //   0.5~1.0배 아래, 팔꿈치도 어깨 아래(0.2~0.6배). 이전: 타점 높이와 상관없이 손이 얼굴 높이(1.35m)·팔꿈치는 머리 옆까지 올라가
+      //   위팔이 어깨에 대해 150° 넘게 꼬였음
+      if (which === 'h' && kind === 'back' && hit && (fr === K[0] || fr === K[1])) { const lw = clamp((1.5 - hit.y) / 0.6, 0, 1); out.y -= 0.25 * lw; out.addScaledVector(f, 0.15 * lw); }   // 내린 만큼 몸통 앞으로(팔이 몸통을 뚫지 않게)
+      return out;
     };
     const A = i < 0 ? READY : frames[i], B = i < 0 ? K[0] : frames[i + 1];
     // 타격 직전 구간은 점점 빨라지고(x²), 타격 직후 구간은 가장 빠르게 시작해 느려짐: 영상에서 라켓은 타격 0.1초 뒤 이미 어깨 아래
@@ -638,6 +655,7 @@ export function makeAthlete(scene, o = {}) {
   //   바로 타격 자세로, 서브 준비 시작, 걷기·다이빙이 끝남 등) 그 차이를 오프셋으로 흡수해 약 0.05초에 걸쳐 따라가게 함.
   //   이전: 몸통·머리가 한 프레임에 50~70°, 라켓 손이 160~180° 뒤집혀 "몸과 얼굴이 반대로 돌아가는" 장면이 생김.
   //   보통 움직임(속도가 한계 아래)은 그대로 통과.
+  let swU0 = null, swPrevU = null, swKind = null;   // 이번 스윙이 시작된 u, 직전 u·종류 (늦게 시작한 스윙 압축)
   let stepDt = 0, exactHit = false;   // exactHit: 이번 프레임이 타격 순간(라켓 헤드를 셔틀에 정확히)
   const _bq = new THREE.Quaternion(), _bq2 = new THREE.Quaternion(), _bm2 = new THREE.Matrix4(), _QI = new THREE.Quaternion();
   const sm = {
@@ -694,6 +712,61 @@ export function makeAthlete(scene, o = {}) {
     tmp.copy(P).sub(pPrevW).setY(0); const dh = tmp.length(), mx = P_VMAX * dt;
     if (dh > mx) { P.addScaledVector(tmp, mx / dh - 1); pOff.copy(P).sub(G); }
     pPrevW.copy(P);
+  }
+  // 위팔 비틀림 제한: 팔꿈치 방향(pole)을 어깨-손 축 둘레로 돌려, 위팔이 어깨뼈 기준으로 휴식 자세에서 ±HUM_LIM 넘게 꼬이지 않게.
+  //   팔꿈치는 경첩이라 위팔의 감김(roll)은 팔꿈치가 향하는 쪽으로 정해짐 → 백핸드 백스윙(팔꿈치를 앞·위로)·백핸드 뒤 왼팔에서
+  //   위팔이 어깨에 대해 150~180° 꼬여 어깨·위팔 메시가 사탕 껍질처럼 비틀렸음(사람 위팔 안쪽·바깥 돌림은 합쳐 약 160°)
+  const HUM_LIM = 85 * Math.PI / 180, _hb = [V(), V(), V()], _he1 = V(), _he2 = V(), _hn = V(), _hdu = V(), _hrf = V(), _hr0 = V(), _hn0 = V(), _hm = V(), _hc = V(), _hq = new THREE.Quaternion();
+  function humTwistAt(a, phi, ca, sa) {
+    _hn.copy(_he1).multiplyScalar(Math.cos(phi)).addScaledVector(_he2, Math.sin(phi));   // 팔꿈치가 나가는 방향
+    _hdu.copy(a).multiplyScalar(ca).addScaledVector(_hn, sa);                            // 위팔 방향
+    _hrf.copy(_hn).addScaledVector(_hdu, -_hn.dot(_hdu)).normalize();                    // 위팔 뼈 기준(ref)
+    _hq.setFromUnitVectors(_hr0, _hdu); _hm.copy(_hn0).applyQuaternion(_hq);             // 비틀림 없이 옮긴 휴식 굽힘 방향
+    return Math.atan2(_hc.crossVectors(_hm, _hrf).dot(_hdu), _hm.dot(_hrf));
+  }
+  // 팔꿈치 방향 정하기(+ 빠르기 제한까지): 돌려준 값이 true 면 뒤의 일반 빠르기 제한을 건너뜀
+  function limitHumTwist(i, a, pole, tl, fdt) {
+    const R = skin && skin.rest.ua && skin.rest.ua[i];
+    if (!R || !(armN[i].lengthSq() > 0.5)) return false;
+    _hc.copy(chest).addScaledVector(U, 0.02).addScaledVector(Rt, i ? 0.03 : -0.03);   // poseSkin 의 어깨뼈와 같은 기준틀
+    _hb[1].copy(sh[i]).sub(_hc).normalize(); _hb[0].copy(Ft).addScaledVector(_hb[1], -Ft.dot(_hb[1])).normalize(); _hb[2].crossVectors(_hb[0], _hb[1]);
+    _hr0.set(0, 0, 0); _hn0.set(0, 0, 0);
+    for (let j = 0; j < 3; j++) { _hr0.addScaledVector(_hb[j], R.d[j]); _hn0.addScaledVector(_hb[j], R.n[j]); }
+    _he1.copy(pole).addScaledVector(a, -pole.dot(a));
+    if (_he1.lengthSq() < 1e-8) return false;
+    _he1.normalize(); _he2.crossVectors(a, _he1);
+    const len = clamp(tl, ARM_MIN, ARM_MAX), ca = clamp((L_UA * L_UA + len * len - L_FA * L_FA) / (2 * L_UA * len), -1, 1), sa = Math.sqrt(1 - ca * ca);
+    // 위팔이 휴식 방향의 거의 반대(어깨뼈 기준 150° 넘게 돎)면 비틀림 값이 뜻이 없어(어느 쪽이든 메시가 접힘) 한계 밖으로 봄
+    const ok = phi => Math.abs(humTwistAt(a, phi, ca, sa)) <= HUM_LIM && _hq.w > 0.26;
+    const wrapA = x => Math.atan2(Math.sin(x), Math.cos(x));
+    const phiP = Math.atan2(armN[i].dot(_he2), armN[i].dot(_he1));   // 직전 프레임 팔꿈치 방향 (원래 방향 φ=0 기준)
+    const st = 2.5 * Math.PI / 180;
+    // 1) 목표: 원래 방향이 한계 안이면 그대로, 아니면 한계 안 방향 중 원래 방향에 가깝고(직전 방향에도 조금) 경계는 이분법으로 다듬음.
+    //    한계 안이 하나도 없으면 전체 회전이 가장 작은 쪽(어깨뼈→위팔 회전 사원수 w 최대)
+    let tgt = 0;
+    if (!ok(0)) {
+      let bestC = Infinity, okN = 0, fbW = -Infinity, fb = 0;
+      for (let k = -71; k <= 72; k++) {
+        const phi = k * st;
+        if (ok(phi)) { okN++; const c = Math.abs(phi) + 0.5 * Math.abs(wrapA(phi - phiP)); if (c < bestC) { bestC = c; tgt = phi; } }
+        else { const w = _hq.w * Math.cos(humTwistAt(a, phi, ca, sa) / 2) - 0.08 * Math.abs(wrapA(phi - phiP)); if (w > fbW) { fbW = w; fb = phi; } }
+      }
+      if (!okN) tgt = fb;
+      else { const sg = -Math.sign(tgt); if (sg && !ok(tgt + sg * st)) { let lo = tgt + sg * st, hi = tgt; for (let j = 0; j < 5; j++) { const m = (lo + hi) / 2; if (ok(m)) hi = m; else lo = m; } tgt = hi; } }
+    }
+    // 2) 빠르기 제한(22rad/s): 직전 방향에서 목표로 돌되, 짧은 쪽 길에 한계 밖 구간이 있으면 한계 안으로만 이어진 먼 쪽 길로 돎
+    //    (이전: 일반 제한이 늘 짧은 쪽으로 돌아 그 사이 꼬인 구간을 지나며 몇 프레임 동안 위팔이 150~180° 비틀림).
+    //    직전 방향이 이미 한계 밖이면(손 목표가 한 프레임에 크게 바뀐 타격 순간 등) 조금 빠르게(30rad/s) 짧은 쪽으로 빠져나옴
+    let phi = tgt;
+    if (fdt > 0) {
+      const okP = ok(phiP), lim = (okP ? 22 : 30) * fdt, d0 = wrapA(tgt - phiP);
+      const clear = (from, d) => { for (let n = Math.ceil(Math.abs(d) / st), j = 1; j <= n; j++) if (!ok(from + d * j / n)) return false; return true; };
+      let d = d0;
+      if (okP && Math.abs(d0) > lim && !clear(phiP, d0)) { const d1 = d0 - Math.sign(d0) * 2 * Math.PI; if (clear(phiP, d1)) d = d1; }
+      phi = Math.abs(d) > lim ? phiP + Math.sign(d) * lim * 0.999 : phiP + d;
+    }
+    pole.copy(_he1).multiplyScalar(Math.cos(phi)).addScaledVector(_he2, Math.sin(phi));
+    return true;
   }
   const reachHit = V(), _rd = V(), _rv = V(), _rh = V(); let reachW = 0;
   const footYaw = [V(1, 0, 0), V(1, 0, 0)], footYawOn = [false, false], FOOT_PIVOT = 100 * Math.PI / 180;
@@ -767,6 +840,9 @@ export function makeAthlete(scene, o = {}) {
         const L = tmp.length(), back = -tmp.dot(Ft), upw = 1 - sstep((tmp.dot(U) / Math.max(L, 1e-6) - 0.3) / 0.4), lim = (i ? 0.64 : 0.5) * L;
         if (L > 1e-4 && back > lim && upw > 0) tmp.addScaledVector(Ft, (back - lim) * upw);
       }
+      // 런지 중 왼팔(균형 팔)은 뒤·아래로 거의 곧게 뻗음 (영상 런지·수비: 왼팔 고도 -45~-49°로 뻗은 팔). 이전: 손 목표가 어깨에 가까워
+      //   팔꿈치를 크게 굽혀야 했고, 그 팔꿈치가 몸통 뒤로 70° 넘게 빠졌음
+      if (!i && lungeAmt > 0.05 && !useLegPole) { const L = tmp.length(), mn = lerp(ARM_MIN, 0.53, clamp(lungeAmt, 0, 1)); if (L > 1e-4 && L < mn) tmp.multiplyScalar(mn / L); }
       armT.copy(sh[i]).add(tmp);
       const tl = tmp.length();
       if (tl > 1e-4) {
@@ -775,13 +851,14 @@ export function makeAthlete(scene, o = {}) {
         // 손이 몸 반대쪽으로 넘어가면(백핸드: 라켓 손이 왼쪽) 팔꿈치는 셔틀 쪽(앞·위)을 향해 이끔.
         //   이전: 팔꿈치 방향이 늘 아래·뒤·바깥이라, 몸 앞을 가로지른 팔의 팔꿈치가 몸통 뒤로 빠지고 아래팔이 거꾸로 꺾여 보였음
         const across = sstep((acr - 0.1) / 0.5);
-        if (across > 0) pole.addScaledVector(Ft, 1.3 * across).addScaledVector(U, 0.6 * across);
+        if (across > 0) pole.addScaledVector(Ft, 1.3 * across).addScaledVector(U, 0.1 * across);
         // 팔이 pole 방향과 거의 나란하면(예: 왼팔을 뒤·아래로 뻗어 균형) 팔꿈치 방향이 한 프레임에 뒤집힘 → 그때는 팔꿈치를 바깥(옆)으로
         const pl = pole.length(), along = pole.dot(tmp) / Math.max(pl, 1e-6), perp = Math.sqrt(Math.max(0, 1 - along * along));
         if (perp < 0.6) pole.addScaledVector(Rt, side * pl * 1.2 * (1 - perp / 0.6));
         // 팔꿈치가 어깨-손 축 둘레로 도는 빠르기 제한(22rad/s): 손 목표가 어깨 근처를 빠르게 지나가도(스윙 직후 팔로스루 등)
         //   팔꿈치가 한 프레임에 반대편으로 튀지 않고 돌아 넘어감. 이전: 위팔·아래팔이 한 프레임에 120~180° 뒤집힘
-        if (fdt > 0 && armN[i].lengthSq() > 0.5) {
+        //   (메시 모델이 있으면 위팔 비틀림 제한과 함께 limitHumTwist 가 맡음)
+        if (!limitHumTwist(i, tmp, pole, tl, fdt) && fdt > 0 && armN[i].lengthSq() > 0.5) {
           _pa.copy(pole).addScaledVector(tmp, -pole.dot(tmp)); _pb.copy(armN[i]).addScaledVector(tmp, -armN[i].dot(tmp));
           if (_pa.lengthSq() > 1e-8 && _pb.lengthSq() > 1e-8) {
             _pa.normalize(); _pb.normalize();
@@ -923,7 +1000,20 @@ export function makeAthlete(scene, o = {}) {
       // ---- 스윙 자세
       let tw = 0;
       const base = tmp2.copy(G);
-      if (inp.swing) tw = swingPose(inp.swing.kind, inp.swing.u, inp.swing.hit, G, handT[1], handT[0], D);
+      // 스윙이 늦게 시작되면(빠른 공: 준비 → 백스윙 앞부분에 쓸 시간 0.8초가 없음) 남은 시간에 맞춰 앞부분을 압축해서 재생.
+      //   이전: u=-0.4 처럼 중간에서 시작하면 첫 프레임에 손이 준비 자세에서 백스윙 자리로 0.3~0.5m 건너뛰고 팔꿈치가 따라 튐
+      //   (타격 직전 마지막 0.12초는 그대로 → 타격 순간 시각·자세는 같음)
+      if (inp.swing) {
+        const u = inp.swing.u;
+        if (swU0 === null || swPrevU === null || u < swPrevU - 0.02 || inp.swing.kind !== swKind) swU0 = u;
+        swPrevU = u; swKind = inp.swing.kind;
+      } else { swU0 = null; swPrevU = null; }
+      let uPose = inp.swing ? inp.swing.u : 0;
+      if (inp.swing && swU0 < -0.0 && swU0 > -0.8 && uPose < 0) {
+        const keep = Math.min(0.12, -swU0 * 0.5);
+        if (uPose < -keep) uPose = -0.8 + (uPose - swU0) * (0.8 - keep) / (-keep - swU0);
+      }
+      if (inp.swing) tw = swingPose(inp.swing.kind, uPose, inp.swing.hit, G, handT[1], handT[0], D);
       else { const R = inp.stance === 'receive' ? RECEIVE : READY; toWorld(handT[1], R.h, G); toWorld(handT[0], R.l, G); dirWorld(D, R.d); }
       // 기다리는 자세에서 살짝 들썩임
       const bob = inp.swing ? 0 : Math.sin(inp.t * 7 + inp.facing) * 0.012 * (speed < 0.3 ? 1 : 0);
