@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { makeNet } from './models.js?v=20261210e';
 
-export function buildArena(scene, renderer, C) {
+// V: venue.js의 블렌더 모델(loadVenue 결과). 없으면(불러오기 실패) 예전 코드 모델로 그림
+export function buildArena(scene, renderer, C, V = null) {
   const { COURT, HALF_W, NET_X, NET_H } = C;
   const rnd = (a, b) => a + Math.random() * (b - a);
   scene.background = new THREE.Color('#0b0f17');
@@ -20,6 +21,8 @@ export function buildArena(scene, renderer, C) {
   scene.add(key, key.target);
   for (const x of [1, COURT - 1]) { const s = new THREE.PointLight(0xfff4e0, 25, 18, 1.6); s.position.set(x, 9, 0); scene.add(s); }
 
+  if (V) scene.add(V.court());   // 블렌더: 바닥·경기 구역·매트(결 텍스처)·BWF 라인·빨간 카펫
+  else {
   // ---- 바닥: 체육관 바닥 → 경기 구역 초록 매트 → 코트
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(120, 80), new THREE.MeshStandardMaterial({ color: '#1b2c47', roughness: 0.9 }));
   floor.rotation.x = -Math.PI / 2; floor.position.set(COURT / 2, -0.01, 0); floor.receiveShadow = true; scene.add(floor);
@@ -55,6 +58,7 @@ export function buildArena(scene, renderer, C) {
   const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 8; tex.colorSpace = THREE.SRGBColorSpace;
   const court = new THREE.Mesh(new THREE.PlaneGeometry(COURT, HALF_W * 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }));
   court.rotation.x = -Math.PI / 2; court.position.set(COURT / 2, 0, 0); court.receiveShadow = true; scene.add(court);
+  }
 
   // ---- 네트: models.js의 BWF 규격 네트(그물·테이프·대회용 기둥)
   scene.add(makeNet({ x: NET_X, halfWidth: HALF_W, topY: NET_H }));
@@ -75,6 +79,11 @@ export function buildArena(scene, renderer, C) {
   }
   function board(len, x, z, rotY, y = 0.4, h = 0.8) {
     const t = boardTex(len);
+    if (V) {   // 블렌더 LED 광고판 하우징(쐐기형) + 화면 재질에 캔버스 텍스처
+      const b = V.boardFrame(len, h);
+      Object.assign(b.userData.screen, { map: t, emissiveMap: t, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.55 }); b.userData.screen.needsUpdate = true;
+      b.position.set(x, y, z); b.rotation.y = rotY; scene.add(b); boards.push(t); return;
+    }
     const m = new THREE.Mesh(new THREE.BoxGeometry(len, h, 0.12), [0, 0, 0, 0, 0, 0].map((_, i) =>
       i === 4 ? new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: '#ffffff', emissiveIntensity: 0.55 }) : new THREE.MeshStandardMaterial({ color: '#111' })));
     m.position.set(x, y, z); m.rotation.y = rotY; scene.add(m); boards.push(t);
@@ -100,9 +109,14 @@ export function buildArena(scene, renderer, C) {
       }
     }
   }
-  stand(COURT / 2, -BZ, BX1 - BX0 + 4, Math.PI, 11, 3.0);     // 왼쪽
-  stand(COURT / 2, BZ, BX1 - BX0 + 4, 0, 11, 3.0);            // 오른쪽
-  stand(BX1, 0, BZ * 2 + 4, Math.PI / 2, 11, 4.0);            // 먼 쪽 끝
+  if (V) {   // 블렌더 관중석(계단·난간·통로) + 초록 접이식 의자(인스턴스), 관중은 의자 위에
+    scene.add(V.stands(), V.seats());
+    for (const sl of V.seatSlots()) if (Math.random() >= 0.55) seats.push({ x: sl.x, y: sl.y + 0.44, z: sl.z, rot: sl.rot });
+  } else {
+    stand(COURT / 2, -BZ, BX1 - BX0 + 4, Math.PI, 11, 3.0);     // 왼쪽
+    stand(COURT / 2, BZ, BX1 - BX0 + 4, 0, 11, 3.0);            // 오른쪽
+    stand(BX1, 0, BZ * 2 + 4, Math.PI / 2, 11, 4.0);            // 먼 쪽 끝
+  }
   const n = seats.length;
   const bodyI = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.17, 0.32, 3, 8), new THREE.MeshStandardMaterial({ roughness: 1 }), n);
   const headI = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshStandardMaterial({ roughness: 1 }), n);
@@ -128,22 +142,26 @@ export function buildArena(scene, renderer, C) {
 
   // ---- 심판(주심 높은 의자, 서비스 심판, 선심)
   const blazer = new THREE.MeshStandardMaterial({ color: '#1b2a4a' }), pants = new THREE.MeshStandardMaterial({ color: '#222831' }), skin = new THREE.MeshStandardMaterial({ color: '#e0ac69' });
-  function official(x, y, z, faceX, faceZ) {
+  function official(x, y, z, faceX, faceZ, withChair = true) {
     const g = new THREE.Group();
     const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.38, 3, 8), blazer); body.position.y = 0.78; g.add(body);
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), skin); head.position.y = 1.2; g.add(head);
     const legs = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.3), pants); legs.position.set(0.18, 0.5, 0); g.add(legs);
     const shins = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.45, 0.28), pants); shins.position.set(0.36, 0.23, 0); g.add(shins);
-    const chair = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, 0.45), new THREE.MeshStandardMaterial({ color: '#333' })); chair.position.set(0.05, 0.42, 0); g.add(chair);
+    if (V) { if (withChair) { const chair = V.judgeChair(); chair.position.set(0.05, 0, 0); g.add(chair); } }
+    else { const chair = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, 0.45), new THREE.MeshStandardMaterial({ color: '#333' })); chair.position.set(0.05, 0.42, 0); g.add(chair); }
     g.position.set(x, y, z); g.rotation.y = Math.atan2(-faceZ, faceX);
     g.traverse(m => { if (m.isMesh) m.castShadow = true; });
     scene.add(g);
   }
   { // 주심 의자
     const ux = NET_X, uz = -HALF_W - 1.6;
-    const frame = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.55, 1.7, 4), new THREE.MeshStandardMaterial({ color: '#2346a8' }));
-    frame.rotation.y = Math.PI / 4; frame.position.set(ux, 0.85, uz); frame.castShadow = true; scene.add(frame);
-    official(ux, 1.7, uz, 0, 1);
+    if (V) scene.add(V.umpireChair(ux, uz));
+    else {
+      const frame = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.55, 1.7, 4), new THREE.MeshStandardMaterial({ color: '#2346a8' }));
+      frame.rotation.y = Math.PI / 4; frame.position.set(ux, 0.85, uz); frame.castShadow = true; scene.add(frame);
+    }
+    official(ux, 1.7, uz, 0, 1, false);
     official(NET_X, 0, HALF_W + 1.4, 0, -1);                               // 서비스 심판
   }
   for (const [x, z, fx, fz] of [

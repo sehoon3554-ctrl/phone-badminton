@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>경기장 구조물 미리보기</title>
+<style>html,body{margin:0;background:#000;overflow:hidden}#info{position:fixed;left:8px;top:6px;color:#fff;font:12px system-ui}</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script></head>
+<body><div id="info"></div>
+<script type="module">
+// 미리보기: ?view=broadcast|umpire|stand|judge|board|seat  (arena.js 와 같은 조명)
+import * as THREE from 'three';
+import { loadVenue } from './js/assets/venue.js';
+import { makeNet } from './js/models.js';
+const COURT = 13.4, HALF_W = 3.05, NET_X = 6.7, NET_H = 1.55;
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(devicePixelRatio); renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#0b0f17'); scene.fog = new THREE.Fog('#0b0f17', 45, 95);
+scene.add(new THREE.HemisphereLight(0xf2f6ff, 0x24324a, 1.05));
+const key = new THREE.DirectionalLight(0xffffff, 1.7);
+key.position.set(COURT / 2 - 2, 16, 3); key.target.position.set(COURT / 2, 0, 0); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -11, right: 11, top: 8, bottom: -8, near: 4, far: 30 }); key.shadow.bias = -0.0005; key.shadow.normalBias = 0.02;
+scene.add(key, key.target);
+for (const x of [1, COURT - 1]) { const s = new THREE.PointLight(0xfff4e0, 25, 18, 1.6); s.position.set(x, 9, 0); scene.add(s); }
+
+const V = await loadVenue({ COURT, HALF_W, NET_X });
+scene.add(V.court(), V.stands(), V.seats(), V.umpireChair());
+scene.add(makeNet({ x: NET_X, halfWidth: HALF_W, topY: NET_H }));
+for (const [x, z, fx, fz] of [[NET_X, HALF_W + 1.4, 0, -1], [2.4, -HALF_W - 2.5, 0, 1], [COURT - 2.4, -HALF_W - 2.5, 0, 1], [2.4, HALF_W + 2.5, 0, -1], [COURT - 2.4, HALF_W + 2.5, 0, -1]]) {
+  const grp = new THREE.Group(); const ch = V.judgeChair(); ch.position.set(0.05, 0, 0); grp.add(ch);
+  grp.position.set(x, 0, z); grp.rotation.y = Math.atan2(-fz, fx); scene.add(grp);
+}
+// 광고판 (arena.js 의 boardTex 그대로)
+const boardTexts = ['PHONE BADMINTON OPEN 2026', 'SMASH WORLD TOUR', 'SWING · SENSE · SCORE', 'SHUTTLE LEAGUE', 'NET PLAY ARENA'];
+const boardColors = [['#1d3f9a', '#ffffff'], ['#d7263d', '#ffffff'], ['#1d3f9a', '#ffffff'], ['#c9a227', '#ffffff'], ['#d7263d', '#ffffff']];
+let kk = 0;
+function boardTex(len) {
+  const bc = document.createElement('canvas'); bc.width = Math.round(len * 64); bc.height = 64;
+  const g = bc.getContext('2d'); let x = 0, k = kk++;
+  while (x < bc.width) {
+    const [bg, fg] = boardColors[k % 5], txt = boardTexts[k % 5], w = 420;
+    g.fillStyle = bg; g.fillRect(x, 0, w, 64); g.fillStyle = fg; g.font = 'bold 22px system-ui, sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, x + w / 2, 34); x += w; k++;
+  }
+  const t = new THREE.CanvasTexture(bc); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; return t;
+}
+function board(len, x, z, rotY, y = 0.4, h = 0.8) {
+  const b = V.boardFrame(len, h), t = boardTex(len);
+  Object.assign(b.userData.screen, { map: t, emissiveMap: t, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.55 });
+  b.position.set(x, y, z); b.rotation.y = rotY; scene.add(b);
+}
+const BX0 = -4.2, BX1 = COURT + 3.8, BZ = HALF_W + 3.2;
+board(BZ * 2, BX1, 0, -Math.PI / 2); board(BZ * 2 + 4, BX1 + 3.5, 0, -Math.PI / 2, 1.45, 0.9);
+board(BX1 - BX0 - 3, COURT / 2 + 1.5, -BZ, 0); board(BX1 - BX0 - 3, COURT / 2 + 1.5, BZ, Math.PI);
+
+const views = {
+  broadcast: [[-25.7, 7.4, 0], [8.0, 0.77, 0], 11.75],
+  umpire: [[2.5, 2.4, -1.0], [NET_X, 1.4, -HALF_W - 1.6], 40],
+  stand: [[4.0, 3.2, 1.0], [BX1 + 6, 3.5, -4], 45],
+  judge: [[1.2, 1.1, -2.0], [2.4, 0.4, -HALF_W - 2.5], 45],
+  board: [[9, 1.2, 2.5], [BX1, 0.6, -BZ + 1], 45],
+  net: [[NET_X - 3, 1.2, 1.5], [NET_X + 1.5, 0, -HALF_W - 1.5], 55],
+  seat: [[16, 3.6, -8.0], [19, 2.6, -10.5], 45],
+  far: [[-2, 5, 0], [BX1 + 6, 3.5, 0], 50],
+};
+const [p, l, f] = views[new URLSearchParams(location.search).get('view') || 'broadcast'];
+const camera = new THREE.PerspectiveCamera(f, innerWidth / innerHeight, 0.05, 120);
+camera.position.set(...p); camera.lookAt(...l);
+renderer.render(scene, camera);
+document.getElementById('info').textContent = `calls ${renderer.info.render.calls} · tris ${renderer.info.render.triangles}`;
+window.__venue = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles };
+window.__ready = true;
+</script></body></html>

@@ -2,7 +2,8 @@
 // 좌표(미터): x = 내 코트 끝(0) → AI 코트 끝(13.4), y = 위, z = 옆 (+z가 화면 오른쪽, 내 캐릭터의 오른손 쪽)
 import * as THREE from 'three';
 import { makeAthlete } from './athlete.js?v=20261210h';
-import { buildArena } from './arena.js?v=20261210h';
+import { buildArena } from './arena.js?v=20261210j';
+import { loadVenue } from './assets/venue.js?v=20261210j';
 import { makeShuttle } from './models.js?v=20261210h';
 
 // ---------- 규칙·물리 상수 ----------
@@ -527,7 +528,10 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
 });
-arena = buildArena(scene, renderer, { COURT, HALF_W, NET_X, NET_H });
+// 블렌더로 만든 경기장 모델(assets/models/*.glb). 못 불러오면 예전 코드 모델로
+let venue = null;
+try { venue = await loadVenue({ COURT, HALF_W, NET_X }); } catch (e) { console.warn('경기장 모델 불러오기 실패 → 기본 모델', e); }
+arena = buildArena(scene, renderer, { COURT, HALF_W, NET_X, NET_H }, venue);
 updateScoreEl();
 
 // 선수: 나(카메라가 뒤에 있어서 반투명), AI
