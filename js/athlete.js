@@ -21,6 +21,7 @@ const HEAD_OFF = 0.52;                                    // 손 → 라켓 헤�
 const LUNGE_FOOT_TO_HIT = 0.55, LUNGE_HIP_BACK = [0.45, 0.6], LUNGE_HIP_Y = 0.72, LUNGE_STANCE = [0.85, 1.2];
 const P_MIN = 0.64;   // 골반 중심 최저 높이 (고관절 0.59 = 다리 편 높이의 0.62배, 영상 런지 최저값)
 const HIP_TWIST = 0.8;   // 골반 회전 / 어깨 회전 (영상 오버헤드: 백스윙 0.8~0.9, 타격 0.6)
+const ARM_MAX = 0.545;   // 어깨→손목 최대 거리 = 팔꿈치 약 153° (영상 타격 순간 팔꿈치 139~154°, 이전 게임 170°로 곧게 폄)
 const OVER_RISE = 0.08, OVER_SIDE_LEAN = 0.32;   // 오버헤드 타격 때 골반 올림(m), 라켓 반대쪽 옆 기울임(≈18°)
 
 // ---- Blender로 만든 선수 모델 (blender/player.py → assets/models/player.glb)
@@ -73,11 +74,11 @@ function basisQuat(out, dir, ref) {
 
 // 2관절 IK: A(어깨/엉덩이)에서 T(손/발목)로, pole 쪽으로 관절(팔꿈치/무릎)을 굽힘
 const _d = V(), _n = V();
-function ik(A, T, l1, l2, pole, outJ, outT) {
+function ik(A, T, l1, l2, pole, outJ, outT, maxLen = l1 + l2 - 0.002) {
   _d.copy(T).sub(A);
   let len = _d.length();
   if (len < 1e-6) _d.set(0, -1, 0); else _d.divideScalar(len);
-  len = clamp(len, Math.abs(l1 - l2) + 0.02, l1 + l2 - 0.002);
+  len = clamp(len, Math.abs(l1 - l2) + 0.02, maxLen);
   const ca = (l1 * l1 + len * len - l2 * l2) / (2 * l1 * len), sa = Math.sqrt(Math.max(0, 1 - ca * ca));
   _n.copy(pole).addScaledVector(_d, -pole.dot(_d));
   if (_n.lengthSq() < 1e-8) _n.set(0, 1, 0).addScaledVector(_d, -_d.y);
@@ -375,10 +376,18 @@ export function makeAthlete(scene, o = {}) {
     const pick = (fr, which, out) => {
       if (which === 'h' && fr.h === null) {      // 타격 순간: 라켓 헤드가 셔틀에 닿도록
         dirWorld(tmp2, fr.d);
+        // 허리 아래 공을 옆에서 받을 때(스매시 수비)는 라켓 헤드가 손보다 아래: 손목이 셔틀 쪽으로 더 나가 팔이 펴짐
+        //   (영상 수비·측면 런지 손목-골반 수평거리 = 다리 길이의 0.80~0.87배, 이전 게임 0.41~0.52배)
+        if (hit && (kind === 'drive' || kind === 'back') && hit.y < 1.15) { tmp2.y -= 1.1 * clamp((1.15 - hit.y) / 0.35, 0, 1); tmp2.normalize(); }
         if (hit) return out.copy(hit).addScaledVector(tmp2, -HEAD_OFF);
         return toWorld(out, [0.45, 1.35, 0.4], base);
       }
-      return which === 'd' ? dirWorld(out, fr.d) : toWorld(out, fr[which], base);
+      if (which === 'd') {
+        dirWorld(out, fr.d);
+        if (fr.h === null && hit && (kind === 'drive' || kind === 'back') && hit.y < 1.15) { out.y -= 1.1 * clamp((1.15 - hit.y) / 0.35, 0, 1); out.normalize(); }
+        return out;
+      }
+      return toWorld(out, fr[which], base);
     };
     const A = i < 0 ? READY : frames[i], B = i < 0 ? K[0] : frames[i + 1];
     // 타격 직전 구간은 점점 빨라지고(x²), 타격 직후 구간은 가장 빠르게 시작해 느려짐: 영상에서 라켓은 타격 0.1초 뒤 이미 어깨 아래
@@ -387,7 +396,7 @@ export function makeAthlete(scene, o = {}) {
     const s = i < 0 ? sstep((u - KT[0] + 0.35) / 0.35) : i === 1 ? x * x : i === 2 ? 1 - (1 - x) ** 2.4 : sstep(x);
     const a1 = V(), b1 = V();
     pick(A, 'h', a1); pick(B, 'h', b1); outH.lerpVectors(a1, b1, s);
-    pick(A, 'l', a1); pick(B, 'l', b1); outL.lerpVectors(a1, b1, s);
+    pick(A, 'l', a1); pick(B, 'l', b1); outL.lerpVectors(a1, b1, kind === 'over' && i === 2 ? x * x * x : s);   // 영상 오버헤드: 왼손은 타격 0.2초 뒤까지 어깨 높이, 0.4초에 내려옴
     pick(A, 'd', a1); pick(B, 'd', b1); outD.lerpVectors(a1, b1, s).normalize();
     return lerp(A.tw, B.tw, s);
   }
@@ -521,7 +530,7 @@ export function makeAthlete(scene, o = {}) {
     for (let i = 0; i < 2; i++) {
       const T = i ? handTarget : leftTarget;
       pole.copy(U).multiplyScalar(-0.6).addScaledVector(Ft, -0.35).addScaledVector(Rt, i ? 0.45 : -0.45);
-      ik(sh[i], T, L_UA, L_FA, pole, elbow[i], wrist[i]); armN[i].copy(_n);
+      ik(sh[i], T, L_UA, L_FA, pole, elbow[i], wrist[i], ARM_MAX); armN[i].copy(_n);
       placeBetween(uArm[i], sh[i], elbow[i]);
       tmp.lerpVectors(sh[i], elbow[i], 0.35); placeBetween(sleeve[i], sh[i], tmp);
       placeBetween(fArm[i], elbow[i], wrist[i]);
@@ -651,7 +660,7 @@ export function makeAthlete(scene, o = {}) {
       const lean = 0.2 + Math.min(speed, 5) * 0.035;
       U.copy(UP).addScaledVector(f, lean).addScaledVector(vel, 0.025);
       // 런지 숙임: 영상 네트 런지 상체 기울기 18°, 측면 24° (이전: 런지 길이에 비례해 29°까지)
-      if (lungeTarget) U.addScaledVector(lungeDir, lerp(0.1, 0.22, lungeLat) * lungeAmt);
+      if (lungeTarget) U.addScaledVector(lungeDir, lerp(0.1, 0.42, lungeLat) * lungeAmt);   // 옆 런지는 셔틀 쪽으로 더 기울여 어깨가 나감 (0.22 → 0.42: 손목-골반 거리 0.61 → 영상 0.8배 쪽으로)
       // 오버헤드 타격 전후: 다리를 펴며 골반을 올리고 상체를 라켓 반대쪽으로 옆 기울임 (영상 골반비 0.91, 무릎 146~148°, 옆 기울기 20~24°)
       const overW = sw && sw.kind === 'over' ? sstep((sw.u + 0.3) / 0.25) * (1 - sstep((sw.u - 0.15) / 0.3)) : 0;
       if (overW > 0) U.addScaledVector(r, -OVER_SIDE_LEAN * overW);
@@ -690,7 +699,9 @@ export function makeAthlete(scene, o = {}) {
       if (lungeTarget && lungeAmt > 0.01 && airY <= 0.03) {
         tmp.copy(feet[1].p).addScaledVector(lungeDir, -lerp(LUNGE_STANCE[0], LUNGE_STANCE[1], lungeLat));
         const gap = (feet[1].p.dot(r) - tmp.dot(r));
-        if (gap < 0.12) tmp.addScaledVector(r, -(0.12 - gap));
+        // 포핸드·앞쪽 런지만 뒷발을 라켓 반대쪽에 둠. 백핸드 쪽 런지(라켓 발이 몸 앞을 가로질러 나감)는 뒷발을 런지 반대편에 그대로 둬야 함
+        //   (이전: 이 규칙이 뒷발을 앞발 바로 옆으로 끌어와 두 발이 모두 골반보다 셔틀 쪽에 놓이고 몸이 널빤지처럼 기울었음)
+        if (gap < 0.12 && lungeDir.dot(r) > -0.3) tmp.addScaledVector(r, -(0.12 - gap));
         tmp.y = ankle[0].y; ankle[0].lerp(tmp, lungeAmt);
       }
       // 다리 길이에 맞춰 골반 높이 제한 (발을 멀리 벌리면 자동으로 낮아짐)
@@ -699,7 +710,13 @@ export function makeAthlete(scene, o = {}) {
         const dh = Math.hypot(ankle[i].x - tmp.x, ankle[i].z - tmp.z);
         const maxY = ankle[i].y + Math.sqrt(Math.max(0.01, (L_LEG * 0.985) ** 2 - dh * dh)) + 0.05;
         // 공중(점프 스매시)에서는 다리가 골반을 끌어내리지 않고 발이 따라 올라감 (이전: 가위차기로 벌린 발 때문에 점프 높이가 0.42m → 0.16m로 깎임)
-        if (P.y > maxY) { if (airY > 0.03) ankle[i].y += P.y - maxY; else P.y = maxY; }
+        if (P.y > maxY) {
+          if (airY > 0.03) {   // 발을 조금(최대 0.15m) 들고, 그래도 안 닿으면 발을 골반 아래로 모음 (다리가 옆으로 수평으로 들리지 않게)
+            ankle[i].y += Math.min(0.15, P.y - maxY);
+            const reach = Math.sqrt(Math.max(0.01, (L_LEG * 0.985) ** 2 - (P.y - 0.05 - ankle[i].y) ** 2));
+            if (dh > reach) { ankle[i].x += (tmp.x - ankle[i].x) * (dh - reach) / dh; ankle[i].z += (tmp.z - ankle[i].z) * (dh - reach) / dh; }
+          } else P.y = maxY;
+        }
       }
       // 골반 하한: 영상 런지·수비에서 골반 높이는 선 자세의 0.62배 아래로 내려가지 않음 (무릎이 바닥에 닿는 주저앉음 방지).
       // 발이 너무 멀면 골반을 낮추는 대신 그 발 쪽으로 몸을 옮김
