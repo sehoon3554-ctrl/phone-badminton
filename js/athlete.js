@@ -141,6 +141,9 @@ function centerArmSkin(geo, sm) {
 //   손이 아래팔에 대해 조금만 비틀리거나 꺾여도 그 사이 삼각형이 4~8배 늘어나 손목 살이 톱니처럼 찢어져 보였음.
 //   손목 둘레(아래팔 길이 0.80~1.15 구간) 정점의 손 뼈 가중치를 이웃 평균으로 몇 번 고르게 펴서 이어지게 함
 //   (같은 자리 정점(UV 이음매)은 하나로 묶어 계산, 나머지 몫은 원래 아래팔/비틀림 뼈 비율대로)
+// PIN_T: 손목(1.0) 너머 상자 손 속에 든 아래팔 끝(축 방향 PIN_T 넘음)은 손에 붙임(손 가중치 1) → 손목이 크게 꺾여도
+//   그 끝이 손을 따라가 상자 손 밖으로 가시처럼 삐져나오지 않음(이전: 손 가중치 0.45 정점이 손과 아래팔 사이에 끌려 나옴)
+const PIN_T = 1.06;
 function smoothWristWeights(geo, sm) {
   const sk = sm && sm.skeleton; if (!sk) return;
   const idx = {}; sk.bones.forEach((b, i) => { idx[b.name] = i; });
@@ -156,7 +159,7 @@ function smoothWristWeights(geo, sm) {
     const key = new Map(), node = new Int32Array(n);
     let nn = 0;
     for (let v = 0; v < n; v++) { p.fromBufferAttribute(pos, v); const k = `${Math.round(p.x * 1e4)},${Math.round(p.y * 1e4)},${Math.round(p.z * 1e4)}`; let id = key.get(k); if (id === undefined) { id = nn++; key.set(k, id); } node[v] = id; }
-    const hw = new Float32Array(nn), cnt = new Uint16Array(nn), free = new Uint8Array(nn);
+    const hw = new Float32Array(nn), cnt = new Uint16Array(nn), free = new Uint8Array(nn), pin = new Uint8Array(nn);
     const wOf = (v, b) => { let w = 0; for (let j = 0; j < 4; j++) if (si.getComponent(v, j) === b) w += sw.getComponent(v, j); return w; };
     for (let v = 0; v < n; v++) {
       const h = wOf(v, H), arm = h + wOf(v, T) + wOf(v, F), id = node[v];
@@ -164,12 +167,13 @@ function smoothWristWeights(geo, sm) {
       p.fromBufferAttribute(pos, v).applyMatrix4(sm.bindMatrix);
       const t = p.sub(E).dot(ax) / L;
       free[id] = arm > 0.98 && t > 0.8 && t < 1.15 && (cnt[id] === 1 || free[id]) ? 1 : 0;
+      if (free[id] && t > PIN_T) { free[id] = 0; pin[id] = 1; }
     }
-    for (let i = 0; i < nn; i++) if (cnt[i]) hw[i] /= cnt[i];
+    for (let i = 0; i < nn; i++) { if (cnt[i]) hw[i] /= cnt[i]; if (pin[i]) hw[i] = 1; }
     const nb = Array.from({ length: nn }, () => []);
     for (let f = 0; f < ix.length; f += 3) for (let e = 0; e < 3; e++) {
       const a = node[ix[f + e]], b = node[ix[f + (e + 1) % 3]];
-      if (a !== b && (free[a] || free[b])) { nb[a].push(b); nb[b].push(a); }
+      if (a !== b && (free[a] || free[b] || pin[a] || pin[b])) { nb[a].push(b); nb[b].push(a); }
     }
     let cur = hw, nxt = new Float32Array(nn);
     for (let it = 0; it < 12; it++) {
@@ -181,8 +185,8 @@ function smoothWristWeights(geo, sm) {
       [cur, nxt] = [nxt, cur];
     }
     for (let v = 0; v < n; v++) {
-      const id = node[v]; if (!free[id]) continue;
-      const h = clamp(cur[id], 0, 1), t0 = wOf(v, T), f0 = wOf(v, F), r = t0 + f0;
+      const id = node[v]; if (!free[id] && !pin[id]) continue;
+      const h = pin[id] ? 1 : clamp(cur[id], 0, 1), t0 = wOf(v, T), f0 = wOf(v, F), r = t0 + f0;
       const wt = r > 1e-4 ? (1 - h) * t0 / r : 1 - h, wf = r > 1e-4 ? (1 - h) * f0 / r : 0;
       const ws = [[H, h], [T, wt], [F, wf]].filter(x => x[1] > 1e-4);
       for (let j = 0; j < 4; j++) { si.setComponent(v, j, j < ws.length ? ws[j][0] : 0); sw.setComponent(v, j, j < ws.length ? ws[j][1] : 0); }
@@ -253,6 +257,9 @@ const RECEIVE = { h: [0.12, 1.72, 0.32], d: [-0.35, 0.6, -0.72], l: [0.4, 1.3, -
 const READY = { h: [0.45, 1.12, 0.3], d: [0.35, 0.85, 0.2], l: [0.32, 1.0, -0.28], tw: 0 };
 // 왼팔(l): 영상 런지·수비 타격 때 왼팔은 뒤·아래로 뻗어 균형(어깨→손목 고도 -45~-49°), 준비 자세 -55°,
 //   오버헤드는 백스윙 때 어깨보다 약간(0.15m) 위로 들었다가 타격 후 0.4초에 허리 아래로 내림
+// e: 팔꿈치 방향(몸통 기준 앞·위·오른쪽). 라켓 방향(d)과 함께 정해 아래팔 엎침·뒤침이 준비 자세 기준 ±70° 안팎에 머물게 함.
+//   이전: 백스윙·팔로스루마다 팔꿈치가 늘 아래·뒤·바깥이라 라켓 방향을 맞추느라 아래팔이 110° 한계까지 비틀려 손목이 가늘어 보였음
+//   (드라이브 백스윙은 라켓을 세워 뒤로 젖힘, 오버헤드 라켓 떨굼은 팔꿈치를 높이, 팔로스루는 라켓이 몸 왼쪽 아래로)
 const SW = {
   // 상체 비틀기 tw(×0.6 rad): 영상 오버헤드 어깨선은 준비 50~60°, 백스윙 70~77°(옆으로 섬), 타격 뒤 0.4초에 30°;
   //   네트(언더) 런지는 라켓 어깨가 앞으로 30~45° 돌아간 채 타격
@@ -261,22 +268,22 @@ const SW = {
     //   라켓을 등 뒤로 떨어뜨렸다가, 타격 0.2초 뒤에도 손목이 어깨보다 0.13m 위, 0.3초에 어깨 높이로 천천히 내려옴
     //   왼손목은 백스윙 내내 어깨보다 0.05~0.1m 위, 타격 0.2초 뒤까지 유지; 팔로스루에서 어깨선이 반대로 50~60° 돌아감
     { h: [-0.05, 1.35, 0.28], d: [-0.35, 0.85, 0.35], l: [0.35, 1.35, -0.22], tw: -1.4 },
-    { h: [-0.22, 1.36, 0.15], d: [-0.25, -0.92, 0.25], l: [0.45, 1.5, -0.15], tw: -2.2 },
+    { h: [-0.22, 1.36, 0.15], d: [-0.25, -0.92, 0.25], l: [0.45, 1.5, -0.15], tw: -2.2, e: [0.6, 0.8, 0] },
     { h: null, d: [0.3, 0.94, 0.05], l: [0.25, 1.4, -0.18], tw: -0.8 },
-    { h: [0.42, 1.28, -0.12], d: [0.3, -0.75, -0.6], l: [-0.05, 0.92, -0.3], tw: 1.6 },
+    { h: [0.42, 1.28, -0.12], d: [0.1, -0.5, -0.85], l: [-0.05, 0.92, -0.3], tw: 1.6, e: [-0.3, 0, 1] },
   ],
   drive: [
-    { h: [0.15, 1.25, 0.45], d: [-0.1, 0.7, 0.7], l: [0.2, 1.0, -0.35], tw: -0.3 },
-    { h: [-0.22, 1.28, 0.55], d: [-0.75, 0.25, 0.6], l: [0.1, 1.0, -0.4], tw: -0.85 },
-    { h: null, d: [0.55, 0.2, 0.8], l: [-0.25, 0.82, -0.4], tw: 0.15 },
-    { h: [0.32, 1.25, -0.2], d: [0.45, 0.3, -0.85], l: [-0.25, 0.9, -0.35], tw: 0.55 },
+    { h: [0.15, 1.25, 0.45], d: [-0.1, 0.7, 0.7], l: [0.2, 1.0, -0.35], tw: -0.3, e: [0, -0.5, 1] },
+    { h: [-0.22, 1.28, 0.55], d: [-0.2, 0.9, 0.4], l: [0.1, 1.0, -0.4], tw: -0.85, e: [0.3, -0.6, 1] },
+    { h: null, d: [0.5, 0.4, 0.75], l: [-0.25, 0.82, -0.4], tw: 0.15, e: [0, -0.5, 1] },
+    { h: [0.32, 1.25, -0.2], d: [0.3, 0.75, -0.6], l: [-0.25, 0.9, -0.35], tw: 0.55 },
   ],
   back: [
-    { h: [0.25, 1.2, -0.15], d: [0.2, 0.7, -0.65], l: [0.25, 1.0, -0.35], tw: 0.2 },
-    { h: [0.05, 1.35, -0.38], d: [-0.55, 0.45, 0.65], l: [0.1, 1.0, -0.4], tw: 0.7 },
+    { h: [0.25, 1.2, -0.15], d: [0.2, 0.7, -0.65], l: [0.25, 1.0, -0.35], tw: 0.2, e: [0, -0.5, 1] },
+    { h: [0.05, 1.35, -0.38], d: [-0.3, 0.8, 0.5], l: [0.1, 1.0, -0.4], tw: 0.7, e: [1, 0.3, -0.3] },
     // 왼팔: 뒤·아래로 뻗되 몸통 면 뒤로 50° 넘게 빠지지 않게(런지로 상체가 숙여지면 같은 손 자리도 몸통 기준 더 뒤가 됨) x -0.3/-0.25 → -0.2/-0.15
-    { h: null, d: [0.5, 0.25, -0.83], l: [-0.2, 0.85, -0.34], tw: 0.1 },
-    { h: [0.42, 1.45, -0.05], d: [0.6, 0.7, 0.35], l: [-0.15, 0.97, -0.42], tw: -0.25 },
+    { h: null, d: [0.5, 0.25, -0.83], l: [-0.2, 0.85, -0.34], tw: 0.1, e: [1, 0, 0] },
+    { h: [0.42, 1.45, -0.05], d: [0.6, 0.7, 0.35], l: [-0.15, 0.97, -0.42], tw: -0.25, e: [1, 0, 0] },
   ],
   serve: [
     { h: [0.36, 0.98, 0.04], d: [0.25, -0.55, -0.8], l: [0.47, 1.03, 0.02], tw: 0.15 },
@@ -292,11 +299,11 @@ const SW = {
     { h: [0.5, 1.12, 0.02], d: [0.7, 0.3, -0.6], l: [0.2, 0.95, -0.3], tw: 0 },
   ],
   under: [
-    { h: [0.38, 1.0, 0.35], d: [0.6, 0.55, 0.3], l: [0.2, 0.95, -0.35], tw: 0.9 },
-    { h: [0.12, 0.85, 0.5], d: [-0.45, -0.65, 0.6], l: [0.0, 0.95, -0.45], tw: 0.9 },
-    { h: null, d: [0.75, -0.25, 0.3], l: [-0.3, 0.8, -0.4], tw: 0.9 },
+    { h: [0.38, 1.0, 0.35], d: [0.6, 0.55, 0.3], l: [0.2, 0.95, -0.35], tw: 0.9, e: [0, -1, 0.5] },
+    { h: [0.12, 0.85, 0.5], d: [-0.2, -0.6, 0.8], l: [0.0, 0.95, -0.45], tw: 0.9, e: [0, -1, 0.5] },
+    { h: null, d: [0.8, 0, 0.5], l: [-0.3, 0.8, -0.4], tw: 0.9, e: [0, -1, 0.5] },
     // 영상 네트·리프트: 타격 0.2초 뒤에도 라켓 손목은 어깨 높이 아래(어깨-손목 -0.07~-0.25m) → 팔로스루를 낮게
-    { h: [0.45, 1.25, 0.1], d: [0.4, 0.9, 0.0], l: [-0.3, 0.9, -0.38], tw: 1.3 },
+    { h: [0.45, 1.25, 0.1], d: [0.4, 0.9, 0.0], l: [-0.3, 0.9, -0.38], tw: 1.3, e: [0, -1, 0.5] },
   ],
 };
 
@@ -470,10 +477,10 @@ export function makeAthlete(scene, o = {}) {
   }).catch(e => console.warn('player.glb 불러오기 실패 — 원시 도형 몸 유지', e));
 
   // 매 프레임: 계산된 관절에 뼈를 맞춤 (월드 회전 = 목표 기준틀 × K, K = 휴식 기준틀⁻¹ × 휴식 회전)
-  const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _qi = new THREE.Quaternion();
+  const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _qi = new THREE.Quaternion(), _qf = new THREE.Quaternion(), _qh = new THREE.Quaternion();
   const sv = { a: V(), b: V(), c: V(), hand: V(), fd: V(), ref: V() };
   const twPrev = [null, null], TW_N = [0, 1.36], TW_LIM = 110 * Math.PI / 180;   // twPrev: 아래팔 비틀림 각(rad, 이어지게 푼 값), TW_N: 준비 자세에서 손-아래팔 비틀림(rad)
-  const twShown = [null, null], TW_RATE = 1800 * Math.PI / 180;   // twShown: 지난 프레임에 보인(한계·빠르기 제한 뒤) 비틀림
+  let wbLast = 0; const twShown = [null, null], TW_RATE = 1800 * Math.PI / 180;   // twShown: 지난 프레임에 보인(한계·빠르기 제한 뒤) 비틀림
   const rollPrev = V(), _rR = V(), _r0 = V(), _r1 = V(), ROLL_RATE = 2400 * Math.PI / 180; let rollInit = false;   // 라켓 손 굴림 기준(지난 프레임)
   const TW_SPLIT = [0.33, 0.72];   // 손 비틀림 중 아래팔 뼈(팔꿈치 쪽)·비틀림 뼈(아래팔 가운데)가 나눠 가지는 몫
   const armT = V(), _pa = V(), _pb = V(), _pc = V();   // 팔 IK 목표(손 목표를 다듬은 것)
@@ -503,6 +510,33 @@ export function makeAthlete(scene, o = {}) {
         sv.ref.addScaledVector(_rR, -sv.ref.dot(_rR));
         if (sv.ref.lengthSq() > 1e-8) {
           sv.ref.normalize();
+          // 라켓이 아래팔과 거의 나란하면(40° 안쪽, 반대 방향 포함) 손잡이 축 둘레 손 굴림은 손목 꺾임에 거의 영향이 없고
+          //   아래팔 비틀림만 바꿈 → 비틀림이 준비 자세에 가깝게 되는 굴림을 고름(사람은 이때 손목을 젖혀/꺾어 라켓 방향을 맞춤).
+          //   이전: 나란한 라켓(오버헤드 백스윙·팔로스루, 포핸드 팔로스루)에서 굴림이 아래팔 방향만으로 정해져 비틀림이 110° 한계에 붙었음
+          const cp = _rR.dot(fd), wp = sstep((Math.abs(cp) - 0.62) / 0.3);
+          if (wp > 0) {
+            const fx = S.by[`forearm_${s}`], tx = S.by[`forearmtw_${s}`];
+            basisQuat(_qf, fd, armN[i]).multiply(fx.K); _q.copy(_qf).multiply(_qi.copy(fx.rq).invert()).invert();
+            _r1.crossVectors(_rR, sv.ref);
+            const ax = tx.axis, _hv = sv.c;
+            const at = psi => {   // 굴림 psi 일 때 [준비 자세 기준 비틀림, 손목 꺾임]
+              _r0.copy(sv.ref).multiplyScalar(Math.cos(psi)).addScaledVector(_r1, Math.sin(psi));
+              basisQuat(_qh, racketDir, _r0).multiply(hx.K); _q2.copy(_qh).multiply(_qi.copy(hx.rq).invert());
+              _qi.copy(_q).multiply(_q2);
+              const t = 2 * Math.atan2(_qi.x * ax.x + _qi.y * ax.y + _qi.z * ax.z, _qi.w) - TW_N[i];
+              _hv.copy(ax).applyQuaternion(_qi);
+              return [Math.atan2(Math.sin(t), Math.cos(t)), Math.acos(clamp(_hv.dot(ax), -1, 1))];
+            };
+            // 비용: 비틀림이 60° 넘는 만큼 + 손목 꺾임이 (70° 또는 원래 꺾임) 넘는 만큼(더 무겁게) + 굴림 크기 조금
+            const TWK = 60 * Math.PI / 180, [e0, b0] = at(0), BK = Math.max(70 * Math.PI / 180, b0);
+            if (Math.abs(e0) > TWK) {
+              const cost = psi => { const [e, b] = at(psi), oe = Math.max(0, Math.abs(e) - TWK) * wp, ob = Math.max(0, b - BK); return oe * oe + 2 * ob * ob + 0.02 * psi * psi; };
+              let best = 0, bc = cost(0);
+              for (let k = -12; k <= 12; k++) { const ps = k * Math.PI / 12, c = cost(ps); if (c < bc) { bc = c; best = ps; } }
+              for (let st = Math.PI / 24; st > 0.01; st /= 2) for (const ps of [best - st, best + st]) { const c = cost(ps); if (c < bc) { bc = c; best = ps; } }
+              _r0.copy(sv.ref).multiplyScalar(Math.cos(best)).addScaledVector(_r1, Math.sin(best)); sv.ref.copy(_r0).normalize();
+            }
+          }
           if (rollInit && poseDt > 0) {
             _r0.copy(rollPrev).addScaledVector(_rR, -rollPrev.dot(_rR));
             if (_r0.lengthSq() > 0.01) {
@@ -553,6 +587,7 @@ export function makeAthlete(scene, o = {}) {
         if (o0 > 0) for (const d of [-2 * Math.PI, 2 * Math.PI]) if (over(th + d) < o0 - 0.35) { th += d; break; }
       }
       twPrev[i] = th;
+      if (i) wbLast = Math.acos(clamp(sv.b.copy(ax).applyQuaternion(_qi).dot(ax), -1, 1));   // 손목 꺾임(측정용)
       let thc = clamp(th, TW_N[i] - TW_LIM, TW_N[i] + TW_LIM);
       // 보이는 비틀림의 빠르기 제한(초당 1800°): 위처럼 한 바퀴 되돌리거나 손 목표가 한 프레임에 크게 바뀌어도 손목이 한 프레임에 뒤집히지 않음
       if (twShown[i] !== null && poseDt > 0) thc = twShown[i] + clamp(thc - twShown[i], -TW_RATE * poseDt, TW_RATE * poseDt);
@@ -630,6 +665,10 @@ export function makeAthlete(scene, o = {}) {
     pick(A, 'h', a1); pick(B, 'h', b1); outH.lerpVectors(a1, b1, s);
     pick(A, 'l', a1); pick(B, 'l', b1); outL.lerpVectors(a1, b1, kind === 'over' && i === 2 ? x * x * x : s);   // 영상 오버헤드: 왼손은 타격 0.2초 뒤까지 어깨 높이, 0.4초에 내려옴
     pick(A, 'd', a1); pick(B, 'd', b1); outD.lerpVectors(a1, b1, s).normalize();
+    // 팔꿈치 방향(e, 몸통 기준 앞·위·오른쪽): 있는 키프레임 쪽으로 기본 방향(아래·뒤·바깥)에서 섞음
+    const eA = A.e || B.e, eB = B.e || A.e;
+    elbW = eA ? lerp(A.e ? 1 : 0, B.e ? 1 : 0, s) : 0;
+    if (eA) elbE.set(lerp(eA[0], eB[0], s), lerp(eA[1], eB[1], s), lerp(eA[2], eB[2], s));
     return lerp(A.tw, B.tw, s);
   }
 
@@ -962,6 +1001,7 @@ export function makeAthlete(scene, o = {}) {
     return true;
   }
   const reachHit = V(), _rd = V(), _rv = V(), _rh = V(); let reachW = 0;
+  const elbE = V(), _eh = V(); let elbW = 0;   // 스윙 키프레임의 팔꿈치 방향(몸통 기준)과 섞는 비율
   const footYaw = [V(1, 0, 0), V(1, 0, 0)], footYawOn = [false, false], FOOT_PIVOT = 100 * Math.PI / 180;
   function placeBody(handTarget, leftTarget, racketDir) {
     const fdt = stepDt;
@@ -1046,6 +1086,7 @@ export function makeAthlete(scene, o = {}) {
         //   이전: 팔꿈치 방향이 늘 아래·뒤·바깥이라, 몸 앞을 가로지른 팔의 팔꿈치가 몸통 뒤로 빠지고 아래팔이 거꾸로 꺾여 보였음
         const across = sstep((acr - 0.1) / 0.5);
         if (across > 0) pole.addScaledVector(Ft, 1.3 * across).addScaledVector(U, 0.1 * across);
+        if (i && elbW > 0) { _eh.set(0, 0, 0).addScaledVector(Ft, elbE.x).addScaledVector(U, elbE.y).addScaledVector(Rt, elbE.z).normalize(); pole.lerp(_eh.multiplyScalar(pole.length()), elbW); }
         // 팔이 pole 방향과 거의 나란하면(예: 왼팔을 뒤·아래로 뻗어 균형) 팔꿈치 방향이 한 프레임에 뒤집힘 → 그때는 팔꿈치를 바깥(옆)으로
         const pl = pole.length(), along = pole.dot(tmp) / Math.max(pl, 1e-6), perp = Math.sqrt(Math.max(0, 1 - along * along));
         if (perp < 0.6) pole.addScaledVector(Rt, side * pl * 1.2 * (1 - perp / 0.6));
@@ -1109,6 +1150,7 @@ export function makeAthlete(scene, o = {}) {
     },
     // inp: { x, z, facing(+1/-1), swing: {u, kind, hit}|null, dive: {t, sx, sz, dx, dz, dist}|null, jump(0~1), t }
     update(dt, inp) {
+      elbW = 0;
       skids.update(dt / 2);   // 두 선수가 각각 부르므로 절반씩
       stepDt = dt;   // 이번 프레임 placeBody에서 끊김 없애기
       exactHit = !!(inp.swing && inp.swing.hit && inp.swing.u >= 0 && inp.swing.u < 0.02);
@@ -1405,7 +1447,8 @@ export function makeAthlete(scene, o = {}) {
   // 측정·테스트용: 관절 월드 좌표 복사본 (게임 동작에는 영향 없음)
   api.joints = () => {
     const c = a => a.map(v => v.toArray());
-    return { P: P.toArray(), U: U.toArray(), chest: chest.toArray(), sh: c(sh), hip: c(hipJ), knee: c(knee), ankle: c(ankle), elbow: c(elbow), wrist: c(wrist), lunge: lungeAmt, air: airY, ft: [feet[0].t, feet[1].t] };
+    return { P: P.toArray(), U: U.toArray(), chest: chest.toArray(), sh: c(sh), hip: c(hipJ), knee: c(knee), ankle: c(ankle), elbow: c(elbow), wrist: c(wrist), lunge: lungeAmt, air: airY, ft: [feet[0].t, feet[1].t],
+      tw: twPrev[1] === null ? null : [twPrev[1] - TW_N[1], twShown[1] - TW_N[1], wbLast] };   // 라켓 손 아래팔 비틀림(rad, 준비 자세 기준): 한계 전 / 보인 값
   };
   (globalThis.__athletes ||= []).push(api);
   return api;
