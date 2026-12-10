@@ -865,7 +865,10 @@ function render(dt, draw = true) {
     // 셔틀이 머리 위·뒤로 넘어가도 목이 꺾이지 않게 최소 0.6m 앞을 봄(그만큼 위를 올려다봄)
     tmpV.set(Math.max(sh.x, camPos.x + 0.6), sh.y, sh.z);
     if (sh.state === 'dead' && sh.timer < 0.5) tmpV.set(11, 1.1, ai.z * 0.4);   // 다음 랠리 준비: 상대 쪽으로
-    if (sh.state === 'serveMe') tmpV.set(camPos.x + 4, 0.25, sh.z * 0.6);   // 내 서브: 상대 코트를 보며 손의 셔틀·라켓이 화면 아래에 보이게
+    if (sh.state === 'serveMe') {   // 내 서브: 대각선의 리시버 쪽을 보며, 손의 셔틀·라켓이 화면 아래에 보이게 시선을 낮춤
+      const dx = ai.x - camPos.x, dz = ai.z - camPos.z, d = Math.hypot(dx, dz) || 1;
+      tmpV.set(camPos.x + dx / d * 4, 0.6, camPos.z + dz / d * 4);
+    }
     fpLook.lerp(tmpV, 1 - Math.exp(-dt * 14));
     camLook.copy(fpLook);
   } else {
