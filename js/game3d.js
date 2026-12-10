@@ -527,7 +527,7 @@ function autoPlay() {
     if (gameT >= autoPlan.at) {
       autoPlan.at = Infinity;
       const y = me.hitPt ? me.hitPt.y : sh.y, r = Math.random(), h = pick(['left', 'center', 'right']);
-      if (y >= 1.9) r < 0.35 ? onSwing('strong', 'down', h) : r < 0.65 ? onSwing('weak', 'down', h) : onSwing('mid', 'up', h);        // 스매시·드롭·클리어
+      if (y >= 1.9) r < 0.6 ? onSwing('strong', 'down', h) : r < 0.8 ? onSwing('weak', 'down', h) : onSwing('mid', 'up', h);        // 스매시 60%·드롭·클리어
       else if (y >= 1.1) r < 0.5 ? onSwing('mid', 'up', h) : onSwing('mid', 'down', h);                                                 // 드라이브·푸시
       else r < 0.55 ? onSwing('strong', 'up', h) : onSwing('weak', 'down', h);                                                           // 리프트·헤어핀
     }
