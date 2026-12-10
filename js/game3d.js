@@ -1,7 +1,7 @@
 // 노트북 쪽 3D 게임 화면 + PeerJS 호스트
 // 좌표(미터): x = 내 코트 끝(0) → AI 코트 끝(13.4), y = 위, z = 옆 (+z가 화면 오른쪽, 내 캐릭터의 오른손 쪽)
 import * as THREE from 'three';
-import { makeAthlete } from './athlete.js?v=20261211e';
+import { makeAthlete } from './athlete.js?v=20261211f';
 import { buildArena } from './arena.js?v=20261210r';
 import { loadPeople } from './assets/people.js?v=20261210m';
 import { loadVenue } from './assets/venue.js?v=20261210j';
@@ -233,7 +233,8 @@ function planAI(elapsed = 0) {
     // 런지로도 안 닿는 공: 몸을 던져 받아 냄 (영상: 다이빙 리트리브가 타구의 약 4%, 랠리당 0.4회)
     const q = p.dive;
     ai.hitAt = gameT + q.t; ai.willHit = true; ai.saveDive = true; ai.stretch = 2; ai.late = true; ai.hitPt = { x: q.x, y: q.y, z: q.z };
-    ai.diveAt = Math.max(gameT + mv.react, ai.hitAt - 0.22); ai.diveTo = { x: q.x, z: q.z };
+    // 몸을 던진 뒤 0.34초(몸이 거의 수평으로 날아 팔·라켓이 가장 멀리 뻗는 때)에 침. 이전 0.22초: 골반이 0.45m밖에 안 나간 때라 2~3m 떨어진 셔틀에 라켓이 못 미침
+    ai.diveAt = Math.max(gameT + mv.react, ai.hitAt - 0.34); ai.diveTo = { x: q.x, z: q.z };
     goTo(ai, q.sx, q.sz, gameT + mv.react, ai.diveAt);
     me.splitFrom = ai.hitAt - 0.25; me.splitTo = ai.hitAt;
     return;
@@ -261,6 +262,7 @@ function missReach(o, tx, tz, isMe) {
 // 다이빙 뒤 일어나기: 영상(다이빙 리트리브) 출발 → 다시 선 자세까지 ≈1.25초. 그 전엔 움직이지도 치지도 못함 (사용자 결정:
 //   넘어진 채로 다음 공을 바로 치던 것 금지. 상대가 그 틈을 노려도 됨)
 const DIVE_T = 1.3;
+const DIVE_REACH = 3.1;   // 다이빙으로 받아 낼 수 있는 몸 중심 → 타점 최대 거리 (던진 거리 2m + 팔·라켓)
 const downLeft = o => o.dive ? Math.max(0, o.dive.t0 + DIVE_T - gameT) : 0;
 // 일어나는 동안: 반응(첫발)을 일어난 뒤로 미루고, 그 전 타점은 고르지 않음
 function mvAfterDive(o, mv) { const d = downLeft(o); return d > 0 ? { ...mv, react: Math.max(mv.react, d + 0.05), tMin: d + 0.1 } : mv; }
@@ -558,6 +560,9 @@ function update(dt) {
   if (!ai.dive) moveToward(ai, aiDiff().mv, dt);
   if (ai.diveAt !== null && gameT >= ai.diveAt) {
     ai.diveAt = null;
+    // 몸을 던져도 못 닿는 거리(골반이 2m 날아가도 라켓 헤드가 셔틀까지 못 감: 3.1m 넘게 떨어짐)면 받아 내지 못하고 놓침.
+    //   이전: 3.7m 떨어진 데서 던져도 쳐 내 라켓이 셔틀에서 1.3~1.9m 떨어진 채 공이 넘어감
+    if (ai.saveDive && !COLLECT && Math.hypot(ai.diveTo.x - ai.x, ai.diveTo.z - ai.z) > DIVE_REACH) { ai.saveDive = false; ai.willHit = false; }
     if (sh.state === 'toAI') { if (ai.saveDive) startDive(ai, ai.diveTo.x, ai.diveTo.z); else missReach(ai, ai.diveTo.x + 0.3, ai.diveTo.z, false); }
   }
   // 내가 못 친 공: 늦으면 몸을 던짐 (멈춤 모드에선 셔틀이 기다려 주니 안 함)
