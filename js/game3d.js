@@ -1,9 +1,9 @@
 // 노트북 쪽 3D 게임 화면 + PeerJS 호스트
 // 좌표(미터): x = 내 코트 끝(0) → AI 코트 끝(13.4), y = 위, z = 옆 (+z가 화면 오른쪽, 내 캐릭터의 오른손 쪽)
 import * as THREE from 'three';
-import { makeAthlete } from './athlete.js?v=20261210g';
-import { buildArena } from './arena.js?v=20261210g';
-import { makeShuttle } from './models.js?v=20261210g';
+import { makeAthlete } from './athlete.js?v=20261210h';
+import { buildArena } from './arena.js?v=20261210h';
+import { makeShuttle } from './models.js?v=20261210h';
 
 // ---------- 규칙·물리 상수 ----------
 const G = 9.81, DRAG = 0.21;                 // 셔틀콕 종단속도 ≈ 6.8 m/s
@@ -759,7 +759,7 @@ function onData(m) {
     const agoMs = delay !== null && delay > 0 && delay < 1500 ? delay : (m.lagMs || 0) + (net.rtts.length ? med(net.rtts) / 2 : 0);
     const result = onSwing(m.s, m.d, h, agoMs / 1000, m);
     lastSwing = { s: m.s, d: m.d, h, peak: m.peak, vz: m.vz, yaw: m.yaw, detect: m.detect, delay, ago: Math.round(agoMs), result };
-    send({ t: 'result', r: result });
+    send({ t: 'result', r: result, tech: result === 'hit' ? lastTech : null });   // 폰이 기술별로 진동·소리 세기를 다르게
   }
 }
 
@@ -804,7 +804,7 @@ function updateHud() {
   const silent = conn && conn.open ? (performance.now() - lastRecv) / 1000 : 0;
   lines.push(`연결: ${conn && conn.open ? '폰 연결됨 (' + net.ice + ')' + (silent > 2 ? ` ⚠ ${silent.toFixed(0)}초째 응답 없음` : '') : '없음'}`);
   for (const l of netLog) lines.push('  ' + l);
-  lines.push(`화면 ${fps}fps · 공 속도 ×${SPD.toFixed(1)} · v20261210g`);
+  lines.push(`화면 ${fps}fps · 공 속도 ×${SPD.toFixed(1)} · v20261210h`);
   if (r.length) {
     lines.push(`왕복(RTT): 최근 ${r[r.length - 1]}ms · 중앙 ${med(r)}ms · 최대 ${Math.max(...r)}ms`);
     lines.push(`편도 추정: ~${Math.round(med(r) / 2)}ms`);

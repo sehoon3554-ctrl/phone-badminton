@@ -57,6 +57,45 @@
   }, 1000);
   connect();
 
+  // ---- 손맛: 기술별 진동 + 타구음 ----
+  // 세게(스매시·클리어·리프트·롱서브) → 길고 큰 진동 + 큰 '팡' 소리, 약하게(드롭·헤어핀·숏서브) → 짧고 작은 '톡'
+  const POWER = { smash: 1.0, clear: 0.8, lift: 0.75, longServe: 0.75, drive: 0.55, push: 0.45, drop: 0.2, hairpin: 0.12, shortServe: 0.15 };
+  let actx = null;
+  function unlockAudio() {
+    try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) {}
+  }
+  addEventListener('touchstart', unlockAudio, { passive: true }); addEventListener('click', unlockAudio);
+  function hitSound(p) {
+    if (!actx) return;
+    const t = actx.currentTime, out = actx.createGain();
+    out.gain.value = 0.12 + 0.88 * p; out.connect(actx.destination);
+    // 줄에 맞는 순간: 짧은 잡음 터짐 (세게 칠수록 밝고 날카롭게)
+    const len = 0.03 + 0.05 * p, buf = actx.createBuffer(1, Math.ceil(actx.sampleRate * len), actx.sampleRate), ch = buf.getChannelData(0);
+    for (let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / ch.length, 3);
+    const n = actx.createBufferSource(); n.buffer = buf;
+    const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400 + 2600 * p; bp.Q.value = 0.9;
+    n.connect(bp).connect(out); n.start(t);
+    // 줄 울림 '팅' (높은음, 짧게)
+    const o = actx.createOscillator(), og = actx.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(900 + 700 * p, t); o.frequency.exponentialRampToValueAtTime(500 + 300 * p, t + 0.08);
+    og.gain.setValueAtTime(0.35, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.06 + 0.08 * p);
+    o.connect(og).connect(out); o.start(t); o.stop(t + 0.2);
+    // 세게 칠 때만: 묵직한 저음 '퍽'
+    if (p > 0.5) {
+      const b = actx.createOscillator(), bg = actx.createGain();
+      b.type = 'sine'; b.frequency.setValueAtTime(180, t); b.frequency.exponentialRampToValueAtTime(60, t + 0.1);
+      bg.gain.setValueAtTime(0.9 * (p - 0.4), t); bg.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+      b.connect(bg).connect(out); b.start(t); b.stop(t + 0.16);
+    }
+  }
+  function hitFeedback(r, tech) {
+    if (r === 'hit') {
+      const p = POWER[tech] ?? 0.5;
+      if (navigator.vibrate) navigator.vibrate(p >= 0.95 ? [90, 30, 50] : p >= 0.7 ? 70 : p >= 0.4 ? 40 : 15);
+      hitSound(p);
+    } else if (navigator.vibrate) navigator.vibrate(8);   // 헛스윙: 아주 짧게
+  }
+
   function send(o) { if (conn && conn.open) conn.send(o); }
 
   function onData(m) {
@@ -67,6 +106,7 @@
     }
     else if (m.t === 'ping') send({ t: 'pong', a: m.a, b: Date.now(), hz });
     else if (m.t === 'result') {
+      hitFeedback(m.r, m.tech);
       const col = { hit: '#1f5f3a', early: '#5f3a1f', late: '#5f3a1f', none: '#333a48' }[m.r] || '#1d2330';
       document.body.style.background = col;
       setTimeout(() => { document.body.style.background = '#1d2330'; }, 180);
@@ -164,7 +204,7 @@
   $('calSkip').addEventListener('click', () => { cal = null; draw(); });
 
   det.onSwing = d => {
-    if (navigator.vibrate) navigator.vibrate({ weak: 20, mid: 35, strong: 60 }[d.s]);
+    // 진동·소리는 노트북이 판정한 결과(기술)를 받은 뒤 hitFeedback()에서 세기별로 냄
     if (cal) {
       const step = G.steps[cal.i];
       if (G.of(d) !== step || d.scrH == null) { last = Object.assign({ calNote: `지금은 ${G.name[step]} 차례예요` }, d); draw(); return; }
