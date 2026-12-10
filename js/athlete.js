@@ -684,6 +684,7 @@ export function makeAthlete(scene, o = {}) {
   //   (몸 속도 중앙값 3.5m/s), 교차 깊이 약 0.4m, 교차 유지 약 0.2초, 그 걸음 길이 약 1.3m. 짧거나 느린 옆 이동은 chassé.
   //   크로스오버 중엔 몸이 진행 방향으로 돌아 뛰듯 발을 번갈아 내딛고(발이 서로 앞질러 교차), 끝나면 다음 걸음에 풀림.
   const lungeFix = V(), lungeHit = V(); let lungeHeld = false;
+  let diveTc = null;   // 다이빙 받아 내기: 다이빙 시간표에서 치는 순간(초)
   const lungeSm = V(), lungeDirSm = V(1, 0, 0); let lungeSmOn = false, lungeLatSm = 0;   // 골반이 따라가는(연속인) 런지 목표
   // lungeFix: 한 번 디딘 런지 앞발 자리(몸이 더 움직여도 발은 끌려가지 않게)
   let crossW = 0, lastFoot = -1, overSw = false, remD = Infinity;   // remD: 멈출 자리까지 남은 거리(m)   // lastFoot: 마지막으로 내디딘 발 (크로스오버는 엄격히 번갈아)
@@ -1166,9 +1167,21 @@ export function makeAthlete(scene, o = {}) {
       // ---- 다이빙: 런지로 뻗기 → 몸을 던져 엎드림(다리는 뒤로 쭉, 바닥에 닿음) → 한쪽 무릎 꿇고 → 일어나기
       //      (참고 영상: 엎드릴 때 두 다리는 곧게 펴서 바닥에 붙고, 발등/발끝이 바닥에 닿는다. 앉거나 다리가 뜨지 않음)
       if (!inp.dive) diveOn = false;
-      else if (!diveOn) { diveOn = true; dv0P.copy(P); dv0A[0].copy(ankle[0]); dv0A[1].copy(ankle[1]); }
+      else if (!diveOn) { diveOn = true; diveTc = null; dv0P.copy(P); dv0A[0].copy(ankle[0]); dv0A[1].copy(ankle[1]); }
       if (inp.dive) {
-        const dv = inp.dive, t = dv.t, dir = V(dv.dx, 0, dv.dz), S = V().crossVectors(dir, UP).normalize();
+        // 다이빙 받아 내기 시각 맞추기: 다이빙 시작 뒤 빨리(0.36초 전) 치면, 치는 순간 몸을 던져 가장 길게 뻗은 자세(시간표 0.36초)에
+        //   가깝게 오도록 그때까지 시간표를 앞당기고(최대 1.8배), 친 뒤 0.6초까지 원래 시간표로 되돌림. 이전: 0.15~0.35초에 쳐 몸이
+        //   아직 출발 자리 근처(골반이 다이빙 거리의 30~45%)라 라켓 헤드가 셔틀에서 0.3~1.0m 떨어진 채 침
+        if (inp.swing && inp.swing.hit && inp.dive.t - inp.swing.u >= 0) diveTc = inp.dive.t - inp.swing.u;
+        const t0 = inp.dive.t, tc = diveTc;
+        let tS = null;
+        if (tc !== null && tc < 0.36) {   // 앞당길 만큼: 셔틀이 다이빙 방향으로 골반보다 0.9m(어깨·팔·라켓) + 몸통 내밀기(DIVE_REACH) 넘게 앞이면 그만큼 시간표를 당김
+          const L1d = Math.min(1.0, inp.dive.dist + 0.6), need = (inp.swing && inp.swing.hit ? (inp.swing.hit.x - inp.dive.sx) * inp.dive.dx + (inp.swing.hit.z - inp.dive.sz) * inp.dive.dz : 0) - 0.9 - DIVE_REACH;
+          const hipAt = q => q <= 0.2 ? L1d * 0.45 * sstep(q / 0.2) : lerp(L1d * 0.45, inp.dive.dist + 0.1, sstep((q - 0.2) / 0.25));
+          if (hipAt(tc) < need) { tS = Math.min(0.36, tc * 1.8); for (let q = tc; q <= tS; q += 0.01) if (hipAt(q) >= need) { tS = q; break; } }
+        }
+        const tw0 = tS === null ? t0 : t0 <= tc ? (tc > 1e-3 ? t0 * tS / tc : tS) : t0 < 0.6 ? tS + (t0 - tc) * (0.6 - tS) / (0.6 - tc) : t0;
+        const dv = inp.dive, t = tw0, dir = V(dv.dx, 0, dv.dz), S = V().crossVectors(dir, UP).normalize();
         const Gs = V(dv.sx, 0, dv.sz), Gd = V(dv.sx, 0, dv.sz).addScaledVector(dir, dv.dist);
         const L1 = Math.min(1.0, dv.dist + 0.6);
         const at = (base, fw, sd, y) => V().copy(base).addScaledVector(dir, fw).addScaledVector(S, sd).setY(y);
@@ -1218,7 +1231,7 @@ export function makeAthlete(scene, o = {}) {
           feet[i].p.set(ankle[i].x, 0, ankle[i].z); feet[i].t = 1; feet[i].slideT = 0;
         }
         // 다이빙 시작: 직전 자세(런지·달리기 등)에서 0.18초에 걸쳐 넘어옴 (이전: 첫 프레임에 골반·발이 선 자세로 순간이동, 발목 최대 80m/s)
-        const wb = 1 - sstep(t / 0.18);
+        const wb = 1 - sstep(t0 / (tS === null ? 0.18 : clamp(tc * 0.4, 0.06, 0.18)));   // 일찍 치는 다이빙은 시작 넘어오기도 짧게(골반 속도 상한이 순간이동은 막음)
         if (wb > 0) { P.lerp(dv0P, wb); for (let i = 0; i < 2; i++) { ankle[i].lerp(dv0A[i], wb); feet[i].p.set(ankle[i].x, 0, ankle[i].z); } }
         lungeAmt = 0; lungeV = 0; shufW = 0;
         handT[1].lerpVectors(A.hr, B.hr, w); handT[0].lerpVectors(A.hl, B.hl, w);
