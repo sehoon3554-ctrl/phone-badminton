@@ -143,10 +143,10 @@ function feedShot(from) {
 //  lunge: 네트 앞 낮은 공은 시간이 남아도 이만큼 떨어져 런지로 침, diveSave: 런지로도 안 닿을 때 몸 던져 받아 낼 확률
 //  carry: 움직이면서 침 — 칠 때 아직 달리는 중이고 이 시간 뒤에 멈춤 (영상: 이동 평균 속도 2.5 ≈ 최고 2.6, 도착 후 기다림 0.05초)
 const MOVE = {
-  easy:   { vF: 4.0, vB: 4.2, vS: 2.9, acc: 7.0, dec: 8.0, vMin: 2.3, vRec: 2.6, react: 0.12, split: 1.3, reach: [1.5, 1.3, 1.0], lunge: 1.2, diveSave: 0.8, carry: 0.15 },
-  normal: { vF: 4.3, vB: 4.5, vS: 3.0, acc: 7.5, dec: 8.5, vMin: 2.5, vRec: 2.8, react: 0.09, split: 1.3, reach: [1.55, 1.35, 1.05], lunge: 1.25, diveSave: 0.7, carry: 0.15 },
+  easy:   { vF: 4.0, vB: 4.2, vS: 2.9, acc: 7.0, dec: 8.0, vMin: 2.3, vRec: 2.6, react: 0.12, split: 1.3, reach: [1.5, 1.3, 1.0], lunge: 1.2, diveSave: 0.8, antic: 0.12, carry: 0.15 },
+  normal: { vF: 4.3, vB: 4.5, vS: 3.0, acc: 7.5, dec: 8.5, vMin: 2.5, vRec: 2.8, react: 0.09, split: 1.3, reach: [1.55, 1.35, 1.05], lunge: 1.25, diveSave: 0.7, antic: 0.15, carry: 0.15 },
   // 어려움: 영상 이동 최고 속도 중앙 2.6·상위10% 4.1m/s, 가속 상위5% 6.9m/s²(10fps 평활값) — 이전 값(앞 4.6·가속 8.5)은 같은 방법으로 재면 2.2·3.2m/s, 5.8m/s²
-  hard:   { vF: 5.8, vB: 5.6, vS: 4.0, acc: 12, dec: 13, vMin: 3.0, vRec: 3.0, react: 0.05, split: 1.3, reach: [1.6, 1.4, 1.1], lunge: 1.3, diveSave: 0.7, carry: 0.15, yHi: 2.85 },
+  hard:   { vF: 5.8, vB: 5.6, vS: 4.0, acc: 12, dec: 13, vMin: 3.0, vRec: 3.0, react: 0.05, split: 1.3, reach: [1.6, 1.4, 1.1], lunge: 1.3, diveSave: 0.7, antic: 0.2, carry: 0.15, yHi: 2.85 },
   me:     { vF: 4.6, vB: 4.8, vS: 3.2, acc: 8.5, dec: 9.5, vMin: 2.7, vRec: 3.0, react: 0.05, split: 1.3, reach: [1.6, 1.4, 1.1], lunge: 1.3, diveSave: 0.7, carry: 0.15 },
 };
 const MOVE_ME = MOVE.me;   // 내 캐릭터(자동 이동): 프로처럼 움직이되, 더 일찍 끊어 쳐서 스윙할 시간이 줄지 않게 예전 어려움 값 그대로
@@ -377,6 +377,17 @@ function launch(s, hitter) {
     { const h = homeFor('ai'); goTo(ai, h.x, h.z); }
     // 상대가 칠 때 스플릿 스텝: 치기 0.25초 전부터 칠 때까지 속도를 줄임 (영상: 상대 타구 0.15초 전 속도 최소 ≈0.65m/s)
     if (sh.idealT !== null) { ai.splitFrom = sh.idealT - 0.25; ai.splitTo = sh.idealT; }
+    // 미리 움직이기(영상: 상대가 치기 약 0.2초 전에 첫발): 내 타점·자세를 보고 올 만한 공 쪽으로 먼저 출발.
+    //   공의 실제 방향은 모름(내가 휘둘러야 정해짐) — 상황만 보고 짐작하므로 틀리면 손해. 쳐진 뒤엔 planAI가 실제 공으로 다시 계획
+    if (!COLLECT && sh.idealT !== null && me.hitPt) {
+      const lead = aiDiff().mv.antic || 0, hp = me.hitPt, h = homeFor('ai');
+      let rx = h.x, rz = h.z;
+      if (hp.y > 2.0 && hp.x < NET_X - 2.5) { rx = h.x + 0.35; rz = h.z + hp.z * 0.25; }        // 뒤쪽 높은 공 → 스매시·클리어 대비 뒤로, 직선 쪽
+      else if (hp.x > NET_X - 2.2 && hp.y < 1.4) { rx = h.x - 0.7; rz = h.z + hp.z * 0.3; }      // 네트 앞 낮은 공 → 네트샷 대비 앞으로
+      else if (hp.x > NET_X - 2.2 && hp.y >= NET_H + 0.2) { rx = h.x + 0.3; rz = h.z; }          // 네트 앞 뜬 공 → 푸시·킬 대비 물러나 낮춤
+      else rz = h.z + hp.z * 0.2;                                                                  // 중간: 드라이브 직선 쪽으로 약간
+      if (lead > 0) { goTo(ai, clamp(rx, NET_X + 1.2, COURT - 0.6), clamp(rz, -HALF_W + 0.6, HALF_W - 0.6), sh.idealT - lead); ai.splitTo = sh.idealT - lead; ai.splitFrom = Math.min(ai.splitFrom, ai.splitTo - 0.12); }
+    }
   } else {
     sh.state = 'toAI';
     { const h = homeFor('me'); goTo(me, h.x, h.z); }

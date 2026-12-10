@@ -126,7 +126,7 @@
     if (r === 'hit') {
       const p = POWER[tech] ?? 0.5;
       vib(p, tech);
-      if (!(window.PBHitSound && PBHitSound.play(p, tech))) hitSound(p);   // 실제 타구음 샘플(기술별), 없으면 합성음
+      if (!(window.PBHitSound && PBHitSound.play(p, tech))) { hitSound(p); if (window.PBHitSound) PBHitSound.last = PBHitSound.ready ? '합성음' : '합성음(소리 파일 아직 못 불러옴)'; }   // 실제 타구음 샘플(기술별), 없으면 합성음
     } else if (navigator.vibrate) navigator.vibrate(8);   // 헛스윙: 아주 짧게
   }
 
@@ -305,6 +305,7 @@
       const r = lastResult.r;
       res.className = r === 'hit' ? 'hit' : r === 'none' ? 'none' : 'miss';
       res.textContent = r === 'hit' ? '맞힘' + (TECH_NAME[lastResult.tech] ? ' · ' + TECH_NAME[lastResult.tech] : '') : LR[r] || r;
+      if (r === 'hit' && window.PBHitSound && PBHitSound.last) res.textContent += ' · 🔊' + PBHitSound.last + (PBHitSound.failed.length ? ` · 실패 ${PBHitSound.failed.length}` : '');
     } else res.className = 'wait';
     big.className = last ? '' : 'idle';
     big.textContent = !last ? '휘둘러 보세요' : game === 'pingpong' ? LSIDE[last.side] || '-' : LD[last.d] || '-';
