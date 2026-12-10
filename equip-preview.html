@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>장비 모델 미리보기 (라켓·셔틀·네트)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; background: #1b1f24; color: #eee; font: 13px system-ui, sans-serif; overflow: hidden; }
+  #ui { position: fixed; left: 10px; top: 10px; z-index: 2; display: flex; gap: 6px; flex-wrap: wrap; }
+  #ui button { background: #2d333b; color: #eee; border: 1px solid #444c56; border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+  #ui button.on { background: #3a86ff; border-color: #3a86ff; }
+  #info { position: fixed; left: 10px; bottom: 10px; z-index: 2; white-space: pre; opacity: 0.8; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="ui"></div>
+<div id="info"></div>
+<script type="module">
+// 장비 모델 미리보기: ?view=all|racket|shuttle|net, 마우스로 회전(OrbitControls), 자동 턴테이블
+// window.preview = { setView(name), setYaw(rad), render(), stats(), scene, camera, renderer, eq }
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { loadEquipment } from './js/assets/equipment.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#2a3038');
+const pm = new THREE.PMREMGenerator(renderer);
+scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.5;
+const sun = new THREE.DirectionalLight('#ffffff', 2.2);
+sun.position.set(3, 6, 4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 0.1, far: 20 });
+scene.add(sun, new THREE.HemisphereLight('#dfe8ff', '#3b4a3a', 0.6));
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshStandardMaterial({ color: '#2f6b4a', roughness: 0.85 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+
+const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.005, 100);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+
+const eq = await loadEquipment();
+const groups = {};
+// 라켓 두 자루(노랑/파랑) — 원점(손 잡는 점) 표시용 작은 구
+groups.racket = new THREE.Group();
+const rY = eq.makeRacket('#ffd60a'); rY.position.set(-0.13, 0.2, 0); groups.racket.add(rY);
+const rB = eq.makeRacket('#3a86ff'); rB.position.set(0.13, 0.2, 0); rB.rotation.y = Math.PI * 0.85; groups.racket.add(rB);
+const dot = new THREE.Mesh(new THREE.SphereGeometry(0.006), new THREE.MeshBasicMaterial({ color: '#ff3355' }));
+rY.add(dot);
+const headDot = dot.clone(); headDot.position.y = 0.52; rY.add(headDot);
+groups.shuttle = new THREE.Group();
+const sh = eq.makeShuttle(); sh.position.set(0, 0.05, 0); sh.rotation.x = -Math.PI / 2; groups.shuttle.add(sh);  // 코르크 위로
+const sh2 = eq.makeShuttle(); sh2.position.set(0.09, 0.013, 0); sh2.rotation.y = 0.6; groups.shuttle.add(sh2); // 눕힌 것
+groups.net = new THREE.Group();
+groups.net.add(eq.makeNet({ x: 0 }));
+for (const k in groups) scene.add(groups[k]);
+
+const VIEWS = {
+  all:     { show: ['racket', 'shuttle', 'net'], target: [0, 0.8, 0], pos: [4.5, 2.2, 5.5] },
+  racket:  { show: ['racket'], target: [0, 0.52, 0], pos: [0.35, 0.75, 1.25] },
+  shuttle: { show: ['shuttle'], target: [0.04, 0.05, 0], pos: [0.12, 0.17, 0.28] },
+  net:     { show: ['net'], target: [0, 0.9, 0], pos: [5.5, 2.2, 4.2] },
+  netpost: { show: ['net'], target: [0, 1.0, 3.05], pos: [1.2, 1.5, 2.1] },
+};
+let view = new URLSearchParams(location.search).get('view') || 'all';
+let spin = !new URLSearchParams(location.search).has('still'), yaw = 0;
+const ui = document.getElementById('ui');
+function setView(name) {
+  view = name; const V = VIEWS[name];
+  for (const k in groups) groups[k].visible = V.show.includes(k);
+  if (name === 'all') { groups.racket.position.set(1.2, 0, 1.6); groups.shuttle.position.set(1.0, 0, 2.2); }
+  else { groups.racket.position.set(0, 0, 0); groups.shuttle.position.set(0, 0, 0); }
+  controls.target.set(...V.target); camera.position.set(...V.pos); controls.update();
+  [...ui.children].forEach(b => b.classList.toggle('on', b.dataset.v === name));
+}
+for (const k of Object.keys(VIEWS)) {
+  const b = document.createElement('button'); b.textContent = k; b.dataset.v = k; b.onclick = () => setView(k); ui.appendChild(b);
+}
+const sb = document.createElement('button'); sb.textContent = '턴테이블'; sb.onclick = () => { spin = !spin; }; ui.appendChild(sb);
+
+function stats() {
+  let tris = 0, meshes = 0;
+  scene.traverseVisible(o => { if (o.isMesh) { meshes++; const g = o.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3; } });
+  return { tris, meshes, calls: renderer.info.render.calls };
+}
+function setYaw(a) { yaw = a; for (const k in groups) if (k !== 'net') groups[k].rotation.y = a; }
+function render() { controls.update(); renderer.render(scene, camera); }
+window.preview = { setView, setYaw, render, stats, scene, camera, renderer, controls, eq, groups, THREE, ready: true, spin: v => { spin = v; } };
+setView(view);
+
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+let last = performance.now();
+renderer.setAnimationLoop(t => {
+  const dt = (t - last) / 1000; last = t;
+  if (spin) setYaw(yaw + dt * 0.4);
+  render();
+  document.getElementById('info').textContent = JSON.stringify(stats());
+});
+</script>
+</body>
+</html>

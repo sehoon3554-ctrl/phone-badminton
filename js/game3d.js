@@ -2,9 +2,10 @@
 // 좌표(미터): x = 내 코트 끝(0) → AI 코트 끝(13.4), y = 위, z = 옆 (+z가 화면 오른쪽, 내 캐릭터의 오른손 쪽)
 import * as THREE from 'three';
 import { makeAthlete } from './athlete.js?v=20261210h';
-import { buildArena } from './arena.js?v=20261210j';
+import { buildArena } from './arena.js?v=20261210k';
 import { loadVenue } from './assets/venue.js?v=20261210j';
 import { makeShuttle } from './models.js?v=20261210h';
+import { loadEquipment } from './assets/equipment.js?v=20261210k';
 
 // ---------- 규칙·물리 상수 ----------
 const G = 9.81, DRAG = 0.21;                 // 셔틀콕 종단속도 ≈ 6.8 m/s
@@ -529,14 +530,21 @@ addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
 });
 // 블렌더로 만든 경기장 모델(assets/models/*.glb). 못 불러오면 예전 코드 모델로
-let venue = null;
+let venue = null, equip = null;
+try { equip = await loadEquipment(); } catch (e) { console.warn('장비 모델 불러오기 실패 → 기본 모델', e); }
 try { venue = await loadVenue({ COURT, HALF_W, NET_X }); } catch (e) { console.warn('경기장 모델 불러오기 실패 → 기본 모델', e); }
-arena = buildArena(scene, renderer, { COURT, HALF_W, NET_X, NET_H }, venue);
+arena = buildArena(scene, renderer, { COURT, HALF_W, NET_X, NET_H, makeNet: equip && equip.makeNet }, venue);
 updateScoreEl();
 
 // 선수: 나(카메라가 뒤에 있어서 반투명), AI
 const meAth = makeAthlete(scene, { shirt: '#1b3a5c', shorts: '#6cc3c1', skin: '#e3b48c', hair: '#151515', racket: '#ffd60a' });
 const aiAth = makeAthlete(scene, { shirt: '#d7f04a', shorts: '#141414', skin: '#e0ac7e', hair: '#0f0f0f', racket: '#3a86ff' });
+// 라켓 모양을 블렌더 라켓으로 교체 (손 위치·축 규칙 동일: 샤프트 +y, 헤드 중심 y=0.52)
+if (equip) for (const [ath, col] of [[meAth, '#ffd60a'], [aiAth, '#3a86ff']]) {
+  const r = ath.racket; for (const c of [...r.children]) r.remove(c);
+  if (r.isMesh) r.material.visible = false;
+  r.add(equip.makeRacket(col));
+}
 // 타격 자세 종류: 높으면 오버헤드, 몸 반대쪽이면 백핸드, 낮으면 언더
 function strokeKind(o, pt, facing) {
   const rel = (pt.z - o.z) * facing;
@@ -570,7 +578,7 @@ function athleteInput(o, isMe) {
 }
 
 // 셔틀콕: models.js의 실제 모양 깃털 셔틀(로컬 +z = 코르크) — 중계 화면에서 잘 보이게 1.5배
-const shMesh = makeShuttle(); shMesh.scale.setScalar(1.5); scene.add(shMesh);
+const shMesh = equip ? equip.makeShuttle() : makeShuttle(); shMesh.scale.setScalar(1.5); scene.add(shMesh);   // 블렌더 셔틀콕(실제 크기) ×1.5
 const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.12, 20), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.5 }));
 shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
 const TRAIL_N = 40;

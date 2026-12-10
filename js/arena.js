@@ -61,7 +61,7 @@ export function buildArena(scene, renderer, C, V = null) {
   }
 
   // ---- 네트: models.js의 BWF 규격 네트(그물·테이프·대회용 기둥)
-  scene.add(makeNet({ x: NET_X, halfWidth: HALF_W, topY: NET_H }));
+  scene.add((C.makeNet || makeNet)({ x: NET_X, halfWidth: HALF_W, topY: NET_H }));   // 블렌더 네트(없으면 코드 모델)
 
   // ---- LED 광고판 (이름은 가상의 대회)
   const boardTexts = ['PHONE BADMINTON OPEN 2026', 'SMASH WORLD TOUR', 'SWING · SENSE · SCORE', 'SHUTTLE LEAGUE', 'NET PLAY ARENA'];
