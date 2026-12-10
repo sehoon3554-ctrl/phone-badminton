@@ -406,8 +406,12 @@ export function makeAthlete(scene, o = {}) {
       sv.b.copy(ankle[i]).sub(knee[i]).normalize();
       const lieW = sstep((sv.b.y + 0.55) / 0.35);
       sv.c.copy(sv.b).setY(0).normalize().setY(-0.35);                 // 누운 발: 정강이 방향 + 발끝이 바닥으로
-      sv.fd.copy(toeDir[i]).lerp(sv.c.normalize(), lieW).normalize();
-      sv.ref.copy(UP).lerp(legN[i], lieW);
+      if (useLegPole) { sv.fd.copy(toeDir[i]).lerp(sv.c.normalize(), lieW).normalize(); sv.ref.copy(UP).lerp(legN[i], lieW); }
+      else {   // 선 채로 정강이가 누우면(깊은 런지·무릎 굽힌 뒷다리): 발끝 방향은 그대로 두고 뒤꿈치를 들어 발끝을 바닥으로.
+        //   이전: 다이빙처럼 발끝을 정강이 방향(뒤쪽)으로 돌려, 정강이가 눕기 시작하는 순간 발이 바닥에서 한두 프레임에 180° 돎
+        const p0 = Math.asin(clamp(toeDir[i].y, -1, 1)) - 0.7 * lieW, hh = Math.hypot(toeDir[i].x, toeDir[i].z) || 1;
+        sv.fd.set(toeDir[i].x / hh * Math.cos(p0), Math.sin(p0), toeDir[i].z / hh * Math.cos(p0)); sv.ref.copy(UP);
+      }
       setBone(`foot_${s}`, ankle[i], sv.fd, sv.ref);
     }
     // 월드 → 부모 기준 로컬
