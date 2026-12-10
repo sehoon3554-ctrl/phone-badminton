@@ -70,8 +70,11 @@
   // ---------- 스윙 감지 ----------
   // 기준(m/s², 중력 뺀 가속도 크기). 감도 버튼으로 전체 배율 조정.
   const BASE = { trigger: 13, mid: 22, strong: 34 };
-  let sens = 1, flip = false;
-  document.querySelectorAll('[data-sens]').forEach(b => b.addEventListener('click', () => { sens = +b.dataset.sens; draw(); }));
+  let sens = 1.4, flip = false;   // 기본값: 둔하게 (첫 실기기 테스트에서 가장 잘 맞았음)
+  document.querySelectorAll('[data-sens]').forEach(b => b.addEventListener('click', () => {
+    sens = +b.dataset.sens; draw();
+    document.querySelectorAll('[data-sens]').forEach(x => x.classList.toggle('on', x === b));
+  }));
   $('flip').addEventListener('click', () => { flip = !flip; $('flip').textContent = '위/아래 반전: ' + (flip ? '켬' : '끔'); });
 
   let samples = 0, hz = null, hzCount = 0, hzT = performance.now();

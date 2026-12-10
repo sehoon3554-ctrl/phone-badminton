@@ -18,6 +18,7 @@
   #info { font: 12px/1.6 ui-monospace, monospace; color: #9ab; white-space: pre; text-align: left; }
   .row { display: flex; gap: 10px; align-items: center; justify-content: center; font-size: 14px; margin-top: 8px; }
   .row button { font-size: 14px; padding: 8px 12px; border-radius: 8px; border: 0; background: #445; color: #eee; }
+  .row button.on { background: #4dabf7; color: #fff; }
   #msg { font-size: 13px; color: #ffb4a2; text-align: center; max-width: 90vw; }
 </style>
 </head>
@@ -29,7 +30,7 @@
   <div id="meter"><div id="bar"></div></div>
   <div id="info"></div>
   <div class="row">감도
-    <button data-sens="1.4">둔하게</button><button data-sens="1">보통</button><button data-sens="0.7">예민하게</button>
+    <button data-sens="1.4" class="on">둔하게</button><button data-sens="1">보통</button><button data-sens="0.7">예민하게</button>
   </div>
   <div class="row"><button id="flip">위/아래 반전: 끔</button></div>
 </div>
