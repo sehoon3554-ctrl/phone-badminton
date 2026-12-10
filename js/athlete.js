@@ -54,9 +54,141 @@ function loadModel(url = MODEL_URL) {
       ranges.push({ name: m.material.name, start: n, count: c }); n += c;
     }
     if (map) map.colorSpace = THREE.SRGBColorSpace;
-    return { gltf: g, geo: geos.length === 1 ? geos[0] : mergeGeometries(geos, false), ranges, map };
+    const geo = geos.length === 1 ? geos[0] : mergeGeometries(geos, false);
+    centerArmSkin(geo, list[0]);
+    smoothWristWeights(geo, list[0]);
+    return { gltf: g, geo, ranges, map };
   }));
   return modelPs.get(url);
+}
+// 팔 살을 뼈 축에 맞춤: 사진 스캔 선수는 위팔 아래쪽~아래팔 살이 뼈 축보다 4~5cm 뒤에 붙어 있어(정점 색 모델은 0.1cm),
+//   아래팔이 비틀릴 때(엎침·뒤침) 살이 뼈 축 둘레로 크게 돌아 손목 끝이 손에서 4~6cm 떨어져 찢어진 듯 보였음.
+//   팔 구간별 단면 중심이 뼈 축에서 벗어난 만큼 정점을 옮겨 축에 맞춤(어깨 쪽은 점점 0으로, 손 조각은 그대로)
+function centerArmSkin(geo, sm) {
+  const sk = sm && sm.skeleton; if (!sk || !geo.index) return;
+  const idx = {}; sk.bones.forEach((b, i) => { idx[b.name] = i; });
+  const pos = geo.attributes.position, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight, n = pos.count;
+  const ix = geo.index.array, m = new THREE.Matrix4(), bind = sm.bindMatrix, bindI = bind.clone().invert();
+  const rp = b => V().setFromMatrixPosition(m.copy(sk.boneInverses[b]).invert());
+  // 같은 자리 정점 묶기 + 조각(연결 성분)
+  const key = new Map(), node = new Int32Array(n); let nn = 0; const p = V();
+  for (let v = 0; v < n; v++) { p.fromBufferAttribute(pos, v); const k = `${Math.round(p.x * 1e4)},${Math.round(p.y * 1e4)},${Math.round(p.z * 1e4)}`; let id = key.get(k); if (id === undefined) { id = nn++; key.set(k, id); } node[v] = id; }
+  const par = new Int32Array(nn).map((_, i) => i), fd = x => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
+  for (let i = 0; i < ix.length; i += 3) { const a = fd(node[ix[i]]); par[fd(node[ix[i + 1]])] = a; par[fd(node[ix[i + 2]])] = a; }
+  const wOf = (v, b) => { let w = 0; for (let j = 0; j < 4; j++) if (si.getComponent(v, j) === b) w += sw.getComponent(v, j); return w; };
+  const bp = []; for (let v = 0; v < n; v++) bp.push(V().fromBufferAttribute(pos, v).applyMatrix4(bind));
+  for (const s of SIDES) {
+    const U = idx[`upperarm_${s}`], F = idx[`forearm_${s}`], T = idx[`forearmtw_${s}`], H = idx[`hand_${s}`];
+    if ([U, F, T, H].some(x => x === undefined)) continue;
+    const Ps = rp(U), Pe = rp(F), Pw = rp(H);
+    const seg = [[Ps, Pe], [Pe, Pw]].map(([a, b]) => { const ax = b.clone().sub(a), L = ax.length(); return { a, ax: ax.normalize(), L, sum: Array.from({ length: 12 }, () => [V(), 0]), c: [] }; });
+    const perp = (S, q, out) => { const d = out.copy(q).sub(S.a), t = d.dot(S.ax) / S.L; d.addScaledVector(S.ax, -d.dot(S.ax)); return t; };
+    // 조각별 손 가중치 평균: 손 조각(상자 손·손가락)은 옮기지 않음
+    const hs = new Map();
+    for (let v = 0; v < n; v++) { const r = fd(node[v]), h = wOf(v, H), x = hs.get(r) || [0, 0]; x[0] += h; x[1]++; hs.set(r, x); }
+    const W = [], d = V();
+    for (let v = 0; v < n; v++) {
+      const wu = wOf(v, U), wf = wOf(v, F) + wOf(v, T), wh = wOf(v, H); W.push([wu, wf, wh]);
+      for (const [k, w] of [[0, wu], [1, wf]]) {
+        if (w < 0.6 || wh > 0.3) continue;
+        const t = perp(seg[k], bp[v], d); if (t < -0.05 || t > 1.05) continue;
+        const b = clamp(Math.round(t * 10), 0, 10), x = seg[k].sum[b]; x[0].add(d); x[1]++;
+      }
+    }
+    for (const S of seg) for (let b = 0; b <= 10; b++) { const x = S.sum[b]; S.c[b] = x[1] > 3 ? x[0].clone().divideScalar(x[1]) : null; }
+    // 아래팔 가운데(0.2~0.8) 평균 어긋남이 2cm 안이면 손대지 않음
+    let off = 0, no = 0; for (let b = 2; b <= 8; b++) if (seg[1].c[b]) { off += seg[1].c[b].length(); no++; }
+    if (!no || off / no < 0.02) continue;
+    for (const S of seg) {   // 빈 칸 채우고 이웃 평균으로 부드럽게
+      for (let b = 0; b <= 10; b++) if (!S.c[b]) { let j = 1; while (j < 11 && !S.c[b - j] && !S.c[b + j]) j++; S.c[b] = (S.c[b - j] || S.c[b + j] || V()).clone(); }
+      S.c = S.c.map((c, b) => c.clone().add(S.c[Math.max(0, b - 1)]).add(S.c[Math.min(10, b + 1)]).divideScalar(3));
+    }
+    const at = (S, t) => { const x = clamp(t, 0, 1) * 10, b = Math.min(9, Math.floor(x)); return V().lerpVectors(S.c[b], S.c[b + 1], x - b); };
+    const Q = new Map(); let tEnd = 0;
+    for (let v = 0; v < n; v++) {
+      const [wu, wf, wh] = W[v], arm = wu + wf + wh; if (arm < 0.05) continue;
+      const hh = hs.get(fd(node[v])); if (hh[0] / hh[1] > 0.8) continue;   // 손 조각
+      const sh = V();
+      if (wu > 0) { const t = perp(seg[0], bp[v], d); sh.addScaledVector(at(seg[0], t), wu * sstep((t - 0.15) / 0.3)); }
+      if (wf + wh > 0) { const t = perp(seg[1], bp[v], d); sh.addScaledVector(at(seg[1], t), wf + wh); }
+      const q = bp[v].clone().sub(sh); Q.set(v, q);
+      if (wf + wh > 0.9) tEnd = Math.max(tEnd, perp(seg[1], q, d));
+    }
+    // 스캔 아래팔 끝(손목)은 들쭉날쭉하게 잘린 열린 관이고 상자 손보다 굵어, 손이 조금만 꺾이거나 비틀려도 잘린 가장자리가 손 둘레로
+    //   드러났음 → 끝을 가늘게 오므려 상자 손 안쪽(아래팔 길이 1.16)까지 밀어 넣고, 밀려 들어간 끝은 손 뼈를 따르게
+    const T0 = 0.88, T1 = 1.16, S = seg[1];
+    for (const [v, q] of Q) {
+      const [, wf, wh] = W[v];
+      if (wf + wh > 0.9 && tEnd > T0 + 0.05) {
+        const t = perp(S, q, d), r = d.length();
+        if (t > T0 && r > 1e-4) {
+          const u = clamp((t - T0) / (tEnd - T0), 0, 1), tt = T0 + u * (T1 - T0), cap = 0.03 - 0.014 * sstep(u);
+          q.copy(S.a).addScaledVector(S.ax, tt * S.L).addScaledVector(d, Math.min(1, cap / r));
+          const h = sstep((u - 0.3) / 0.7), t0 = wOf(v, T), f0 = wOf(v, F), rr = t0 + f0 || 1;   // 손 뼈 몫을 끝으로 갈수록 1까지
+          const ws = [[H, h], [T, (1 - h) * (t0 || (f0 ? 0 : 1)) / rr], [F, (1 - h) * f0 / rr]];
+          for (let j = 0; j < 4; j++) { si.setComponent(v, j, j < 3 ? ws[j][0] : 0); sw.setComponent(v, j, j < 3 ? ws[j][1] : 0); }
+        }
+      }
+      q.applyMatrix4(bindI);
+      pos.setXYZ(v, q.x, q.y, q.z);
+    }
+    si.needsUpdate = sw.needsUpdate = true;
+    pos.needsUpdate = true;
+    for (let v = 0; v < n; v++) bp[v].fromBufferAttribute(pos, v).applyMatrix4(bind);
+  }
+}
+// 손목 스킨 가중치 다듬기: 사진 스캔 선수는 손목에서 손 뼈 가중치가 이웃 정점끼리 1.00 ↔ 0.12 로 계단처럼 끊겨,
+//   손이 아래팔에 대해 조금만 비틀리거나 꺾여도 그 사이 삼각형이 4~8배 늘어나 손목 살이 톱니처럼 찢어져 보였음.
+//   손목 둘레(아래팔 길이 0.80~1.15 구간) 정점의 손 뼈 가중치를 이웃 평균으로 몇 번 고르게 펴서 이어지게 함
+//   (같은 자리 정점(UV 이음매)은 하나로 묶어 계산, 나머지 몫은 원래 아래팔/비틀림 뼈 비율대로)
+function smoothWristWeights(geo, sm) {
+  const sk = sm && sm.skeleton; if (!sk) return;
+  const idx = {}; sk.bones.forEach((b, i) => { idx[b.name] = i; });
+  const pos = geo.attributes.position, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight, n = pos.count;
+  if (!geo.index || !si || !sw) return;
+  const ix = geo.index.array, p = V(), m = new THREE.Matrix4();
+  for (const s of SIDES) {
+    const H = idx[`hand_${s}`], T = idx[`forearmtw_${s}`], F = idx[`forearm_${s}`];
+    if (H === undefined || T === undefined || F === undefined) continue;
+    const E = V().setFromMatrixPosition(m.copy(sk.boneInverses[F]).invert()), Wp = V().setFromMatrixPosition(m.copy(sk.boneInverses[H]).invert());
+    const ax = Wp.clone().sub(E), L = ax.length(); ax.normalize();
+    // 같은 자리 정점 묶기
+    const key = new Map(), node = new Int32Array(n);
+    let nn = 0;
+    for (let v = 0; v < n; v++) { p.fromBufferAttribute(pos, v); const k = `${Math.round(p.x * 1e4)},${Math.round(p.y * 1e4)},${Math.round(p.z * 1e4)}`; let id = key.get(k); if (id === undefined) { id = nn++; key.set(k, id); } node[v] = id; }
+    const hw = new Float32Array(nn), cnt = new Uint16Array(nn), free = new Uint8Array(nn);
+    const wOf = (v, b) => { let w = 0; for (let j = 0; j < 4; j++) if (si.getComponent(v, j) === b) w += sw.getComponent(v, j); return w; };
+    for (let v = 0; v < n; v++) {
+      const h = wOf(v, H), arm = h + wOf(v, T) + wOf(v, F), id = node[v];
+      hw[id] += h; cnt[id]++;
+      p.fromBufferAttribute(pos, v).applyMatrix4(sm.bindMatrix);
+      const t = p.sub(E).dot(ax) / L;
+      free[id] = arm > 0.98 && t > 0.8 && t < 1.15 && (cnt[id] === 1 || free[id]) ? 1 : 0;
+    }
+    for (let i = 0; i < nn; i++) if (cnt[i]) hw[i] /= cnt[i];
+    const nb = Array.from({ length: nn }, () => []);
+    for (let f = 0; f < ix.length; f += 3) for (let e = 0; e < 3; e++) {
+      const a = node[ix[f + e]], b = node[ix[f + (e + 1) % 3]];
+      if (a !== b && (free[a] || free[b])) { nb[a].push(b); nb[b].push(a); }
+    }
+    let cur = hw, nxt = new Float32Array(nn);
+    for (let it = 0; it < 12; it++) {
+      for (let i = 0; i < nn; i++) {
+        if (!free[i] || !nb[i].length) { nxt[i] = cur[i]; continue; }
+        let sum = cur[i]; for (const j of nb[i]) sum += cur[j];
+        nxt[i] = sum / (nb[i].length + 1);
+      }
+      [cur, nxt] = [nxt, cur];
+    }
+    for (let v = 0; v < n; v++) {
+      const id = node[v]; if (!free[id]) continue;
+      const h = clamp(cur[id], 0, 1), t0 = wOf(v, T), f0 = wOf(v, F), r = t0 + f0;
+      const wt = r > 1e-4 ? (1 - h) * t0 / r : 1 - h, wf = r > 1e-4 ? (1 - h) * f0 / r : 0;
+      const ws = [[H, h], [T, wt], [F, wf]].filter(x => x[1] > 1e-4);
+      for (let j = 0; j < 4; j++) { si.setComponent(v, j, j < ws.length ? ws[j][0] : 0); sw.setComponent(v, j, j < ws.length ? ws[j][1] : 0); }
+    }
+    si.needsUpdate = sw.needsUpdate = true;
+  }
 }
 // 뼈 이름 (부모가 먼저)
 const SIDES = ['L', 'R'];   // 게임 배열 인덱스 0 = 왼쪽, 1 = 오른쪽(라켓 손)
@@ -342,6 +474,7 @@ export function makeAthlete(scene, o = {}) {
   const sv = { a: V(), b: V(), c: V(), hand: V(), fd: V(), ref: V() };
   const twPrev = [null, null], TW_N = [0, 1.36], TW_LIM = 110 * Math.PI / 180;   // twPrev: 아래팔 비틀림 각(rad, 이어지게 푼 값), TW_N: 준비 자세에서 손-아래팔 비틀림(rad)
   const twShown = [null, null], TW_RATE = 1800 * Math.PI / 180;   // twShown: 지난 프레임에 보인(한계·빠르기 제한 뒤) 비틀림
+  const TW_SPLIT = [0.33, 0.72];   // 손 비틀림 중 아래팔 뼈(팔꿈치 쪽)·비틀림 뼈(아래팔 가운데)가 나눠 가지는 몫
   const armT = V(), _pa = V(), _pb = V(), _pc = V();   // 팔 IK 목표(손 목표를 다듬은 것)
   function setBone(n, pos, dir, ref) {
     const x = skin.by[n]; x.wp.copy(pos);
@@ -412,7 +545,12 @@ export function makeAthlete(scene, o = {}) {
         hx.wq.copy(_q).multiply(_qi).multiply(hx.rq);
         th = thc;
       }
-      _q2.setFromAxisAngle(ax, th / 2);
+      // 비틀림을 아래팔 전체에 나눠 줌: 팔꿈치 쪽(아래팔 뼈) TW_SPLIT[0], 가운데(비틀림 뼈) TW_SPLIT[1], 나머지는 손목.
+      //   이전: 비틀림 뼈에 절반만 줘 손목 한 곳이 최대 94° 비틀려(사진 선수 손목 살이 꼬여 찢어진 듯 보임) — 사람도 노뼈가
+      //   팔꿈치부터 손목까지 돌며 살이 아래팔 전체에서 나눠 꼬임
+      _q2.setFromAxisAngle(ax, th * TW_SPLIT[0]);
+      fx.wq.copy(_q).multiply(_q2).multiply(fx.rq);
+      _q2.setFromAxisAngle(ax, th * TW_SPLIT[1]);
       tx.wq.copy(_q).multiply(_q2).multiply(tx.rq);
       tx.wp.copy(elbow[i]).addScaledVector(sv.c, 0.5);
       // 다리
