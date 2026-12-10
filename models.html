@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D 모델 미리보기</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', sans-serif; }
+  body { background: radial-gradient(ellipse at 50% 40%, #d9dce1 0%, #a9aeb6 60%, #7d838c 100%); }
+  canvas { display: block; }
+  #ui { position: fixed; left: 0; right: 0; bottom: 18px; display: flex; justify-content: center; gap: 8px; }
+  #ui button { font: inherit; font-size: 15px; padding: 8px 16px; border-radius: 20px; border: 0; background: rgba(255,255,255,0.8); color: #222; cursor: pointer; }
+  #ui button.on { background: #1d3f9a; color: #fff; }
+  #ui button:disabled { opacity: 0.45; cursor: default; }
+  #label { position: fixed; left: 22px; top: 18px; color: #1c1f24; }
+  #label h1 { margin: 0; font-size: 26px; font-weight: 700; }
+  #label p { margin: 4px 0 0; font-size: 13px; opacity: 0.75; max-width: 460px; line-height: 1.45; }
+  #help { position: fixed; right: 18px; top: 18px; font-size: 12px; color: #1c1f24; opacity: 0.6; text-align: right; line-height: 1.5; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<div id="label"><h1></h1><p></p></div>
+<div id="help">1~4: 모델 선택 · V: 시점 바꾸기<br>Space: 회전 멈춤 · 드래그: 돌려 보기</div>
+<div id="ui"></div>
+<script type="module">
+import * as THREE from 'three';
+import { makeShuttle, makeNet } from './js/models.js';
+
+// ---- 렌더러 / 장면 (배경은 CSS 그라디언트 → 투명 캔버스)
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.003, 300);
+
+// ---- 조명: 하늘/바닥 반구광 + 그림자 있는 주광 + 약한 역광(윤곽)
+scene.add(new THREE.HemisphereLight(0xf4f7ff, 0x5a5f68, 1.3));
+const key = new THREE.DirectionalLight(0xffffff, 2.2);
+key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 4;
+key.shadow.bias = -0.0004; key.shadow.normalBias = 0.01;
+scene.add(key, key.target);
+const rim = new THREE.DirectionalLight(0xdfe8ff, 0.8); scene.add(rim);
+
+// 그림자만 받는 투명 바닥(스튜디오 느낌)
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ opacity: 0.28 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+
+// ---- 모델 목록: 나중에 '관중', '선수'는 build만 채우면 된다
+const MODELS = [
+  {
+    id: 'shuttle', label: '셔틀콕', desc: '거위 깃털 16장 · 코르크 지름 26 mm · 스커트 지름 66 mm · 실 2줄 · 실제 크기',
+    build() {
+      const root = new THREE.Group();
+      const s = makeShuttle(); s.rotation.x = Math.PI / 2; s.position.y = 0.0245;   // 코르크를 바닥에 대고 세움
+      root.add(s);
+      const fly = makeShuttle(); fly.position.set(0.11, 0.06, -0.05); fly.rotation.set(0.25, 1.9, 0);   // 옆에 날아가는 자세로 하나 더
+      root.add(fly);
+      return root;
+    },
+    light: { pos: [0.25, 0.6, 0.3], size: 0.2 },
+    turntable: true, near: 0.003,
+    views: [
+      { name: '옆', dist: 0.36, h: 0.06, target: [0.05, 0.045, -0.02], fov: 30 },
+      { name: '가까이', dist: 0.2, h: 0.03, target: [0, 0.05, 0], fov: 30 },
+      { name: '열린 쪽(위에서)', fixed: { pos: [0.05, 0.24, 0.07], target: [0, 0.07, 0], fov: 30 } },
+    ],
+  },
+  {
+    id: 'net', label: '네트', desc: 'BWF 규격 · 깊이 760 mm · 구멍 19 mm · 흰 테이프 75 mm · 기둥 1.55 m (노란 대회용 받침)',
+    build() {
+      const root = new THREE.Group();
+      // 맥락용 코트 매트 조각(초록) + 흰 라인
+      const mat = new THREE.Mesh(new THREE.PlaneGeometry(14, 8), new THREE.MeshStandardMaterial({ color: '#12ad6c', roughness: 0.85 }));
+      mat.rotation.x = -Math.PI / 2; mat.position.set(6.7, 0.001, 0); mat.receiveShadow = true; root.add(mat);
+      const lineMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8 });
+      for (const z of [-3.05 + 0.02, 3.05 - 0.02, -2.59, 2.59]) {
+        const l = new THREE.Mesh(new THREE.PlaneGeometry(13.4, 0.04), lineMat); l.rotation.x = -Math.PI / 2; l.position.set(6.7, 0.002, z); l.receiveShadow = true; root.add(l);
+      }
+      for (const x of [6.7 - 1.98, 6.7 + 1.98]) {
+        const l = new THREE.Mesh(new THREE.PlaneGeometry(0.04, 6.1), lineMat); l.rotation.x = -Math.PI / 2; l.position.set(x, 0.002, 0); l.receiveShadow = true; root.add(l);
+      }
+      root.add(makeNet());
+      return root;
+    },
+    light: { pos: [-5, 10, 3], size: 6, target: [6.7, 0.8, 0] },
+    turntable: false, near: 0.05,
+    views: [
+      { name: '가까이', dist: 4.2, h: 1.5, target: [6.7, 1.05, 0], fov: 35 },
+      { name: '중계 카메라', fixed: { pos: [-25.7, 7.4, 0], target: [8.0, 0.77, 0], fov: 11.7 } },
+      { name: '테이프 클로즈업', fixed: { pos: [5.95, 1.62, 1.6], target: [6.7, 1.38, 1.9], fov: 35 } },
+    ],
+  },
+  { id: 'crowd', label: '관중', desc: '준비 중', build: null },
+  { id: 'athlete', label: '선수', desc: '준비 중', build: null },
+];
+
+// ---- UI
+const ui = document.getElementById('ui');
+MODELS.forEach((m, i) => {
+  const b = document.createElement('button'); b.textContent = `${i + 1} ${m.label}`; b.disabled = !m.build;
+  b.onclick = () => show(m.id); m.btn = b; ui.appendChild(b);
+});
+
+let cur = null, curObj = null, viewIdx = 0, paused = false, t0 = performance.now(), yawDrag = 0, pitchDrag = 0;
+function show(id, view = 0) {
+  const m = MODELS.find(o => o.id === id);
+  if (!m || !m.build) return;
+  if (curObj) scene.remove(curObj);
+  cur = m; viewIdx = view; curObj = m.build(); scene.add(curObj);
+  yawDrag = pitchDrag = 0; t0 = performance.now();
+  MODELS.forEach(o => o.btn.classList.toggle('on', o === m));
+  document.querySelector('#label h1').textContent = m.label;
+  // 주광 그림자 범위를 모델 크기에 맞춤
+  const L = m.light, tg = L.target || [0, 0, 0];
+  key.position.set(tg[0] + L.pos[0], tg[1] + L.pos[1], tg[2] + L.pos[2]); key.target.position.set(...tg);
+  Object.assign(key.shadow.camera, { left: -L.size, right: L.size, top: L.size, bottom: -L.size, near: 0.01, far: L.size * 10 + 20 });
+  key.shadow.camera.updateProjectionMatrix();
+  rim.position.set(tg[0] - L.pos[0], tg[1] + L.pos[1] * 0.5, tg[2] - L.pos[2]);
+  updateLabel();
+}
+function updateLabel() {
+  document.querySelector('#label p').textContent = `${cur.desc} — 시점: ${cur.views[viewIdx].name}`;
+}
+
+// ---- 카메라: 큰 물체는 천천히 궤도 회전, 작은 물체는 턴테이블 회전 + 카메라 살짝 오르내림
+const tv = new THREE.Vector3();
+function placeCamera(time) {
+  const v = cur.views[viewIdx];
+  if (v.fixed) {
+    camera.position.set(...v.fixed.pos); camera.fov = v.fixed.fov; camera.near = cur.near; camera.lookAt(tv.set(...v.fixed.target));
+  } else {
+    const a = (cur.turntable ? 0.35 : time * 0.12) + yawDrag + (cur.turntable ? 0 : -0.6);
+    const h = v.h * (1 + 0.25 * Math.sin(time * 0.3)) + pitchDrag * v.dist;
+    camera.position.set(v.target[0] + Math.sin(a) * v.dist, v.target[1] + h, v.target[2] + Math.cos(a) * v.dist);
+    camera.fov = v.fov; camera.near = cur.near; camera.lookAt(tv.set(...v.target));
+  }
+  camera.updateProjectionMatrix();
+  if (cur.turntable) curObj.rotation.y = time * 0.35 + (v.fixed ? 0 : yawDrag);
+}
+
+addEventListener('keydown', e => {
+  const n = parseInt(e.key, 10);
+  if (n >= 1 && n <= MODELS.length) show(MODELS[n - 1].id);
+  else if (e.key === 'v' || e.key === 'V') { viewIdx = (viewIdx + 1) % cur.views.length; updateLabel(); }
+  else if (e.key === ' ') paused = !paused;
+});
+let drag = null;
+renderer.domElement.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY }; });
+addEventListener('pointerup', () => { drag = null; });
+addEventListener('pointermove', e => {
+  if (!drag) return;
+  yawDrag -= (e.clientX - drag.x) * 0.006; pitchDrag += (e.clientY - drag.y) * 0.003;
+  drag = { x: e.clientX, y: e.clientY };
+});
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+
+let time = 0, last = performance.now();
+renderer.setAnimationLoop(now => {
+  if (!paused) time += (now - last) / 1000;
+  last = now;
+  placeCamera(time);
+  renderer.render(scene, camera);
+});
+
+// 자동 테스트(스크린샷)용 훅
+window.preview = {
+  show, setView(i) { viewIdx = i; updateLabel(); }, pause(p = true) { paused = p; }, setTime(t) { time = t; },
+  scene, renderer, camera, info: () => renderer.info.render,
+};
+show('shuttle');
+</script>
+</body>
+</html>
