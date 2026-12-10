@@ -69,7 +69,7 @@
     const o = this.o;
     if (!this.grav) this.grav = g.slice();
     if (!a || a[0] == null) { const k = 0.08; this.grav = this.grav.map((x, i) => x + (g[i] - x) * k); a = g.map((x, i) => x - this.grav[i]); }
-    this.rows.push([t, a[0], a[1], a[2], r[0], r[1], r[2]]);
+    this.rows.push([t, a[0], a[1], a[2], r[0], r[1], r[2], g[0] - a[0], g[1] - a[1], g[2] - a[2]]);   // 끝 3개 = 중력 방향(폰 기울기)
     while (this.rows.length && t - this.rows[0][0] > 1000) this.rows.shift();
     const mag = Math.hypot(a[0], a[1], a[2]);
 
@@ -110,9 +110,12 @@
     let v = [0, 0, 0];
     // 기술 구분용(실전 기록 분석): pre = 꼭짓점 60ms 전까지의 최대 가속(백스윙·준비 동작 세기),
     // dur = 가속 30 넘는 시간(ms), gyroPk = 꼭짓점 근처 최대 회전속도, vMag = 휘두른 속도 크기
-    let pre = 0, dur = 0, gyroPk = 0;
+    // gpost = 꼭짓점 100~220ms 뒤 폰 x축의 중력 성분(팔로스루에서 폰이 어느 쪽으로 기울었나), pkG = 꼭짓점 주변 y축(gamma) 회전속도 꼭짓점(손목 회전)
+    let pre = 0, dur = 0, gyroPk = 0, pkG = 0, gpS = 0, gpN = 0;
     for (let i = 1; i < this.rows.length; i++) {
       const r = this.rows[i], dtm = r[0] - this.rows[i - 1][0], am = Math.hypot(r[1], r[2], r[3]);
+      if (r[0] >= tp - 250 && r[0] <= tp + 100 && Math.abs(r[5]) > Math.abs(pkG)) pkG = r[5];
+      if (r[0] >= tp + 100 && r[0] <= tp + 220 && r[7] != null) { gpS += r[7] / 9.8; gpN++; }
       if (r[0] >= tp - 300 && r[0] < tp - 60 && am > pre) pre = am;
       if (r[0] >= tp - 300 && r[0] <= tp + 150 && am > 30) dur += dtm;
       if (r[0] >= tp - 80 && r[0] <= tp + 30) gyroPk = Math.max(gyroPk, Math.hypot(r[4], r[5], r[6]));
@@ -132,16 +135,23 @@
     let gs = [0, 0, 0];
     for (const r of this.rows) if (r[0] > tp - 60 && r[0] <= tp + 20) { gs[0] += r[4]; gs[1] += r[5]; gs[2] += r[6]; }
     const gz = gs[2] / (Math.hypot(gs[0], gs[1], gs[2]) || 1);
-    return { vUp: v[2], vH: Math.hypot(v[0], v[1]), vMag: Math.hypot(v[0], v[1], v[2]), pre, dur: Math.round(dur), gyroPk, scrH, hasOrient: !!o, gz, side: gz >= 0 ? 'fore' : 'back' };
+    const gpost = gpN >= 3 && now >= tp + 215 ? gpS / gpN : null;   // 빨리 판정하는 모드에선 아직 없음
+    return { vUp: v[2], vH: Math.hypot(v[0], v[1]), vMag: Math.hypot(v[0], v[1], v[2]), pre, dur: Math.round(dur), gyroPk, pkG: Math.round(pkG), gpost: gpost == null ? null : Math.round(gpost * 1000) / 1000, scrH, hasOrient: !!o, gz, side: gz >= 0 ? 'fore' : 'back' };
   };
 
-  // 배드민턴 기술: 게임이 아는 타점 높이 + 스윙 특징 (2026-12-10 실전 기록 2개, 멈춤 모드 225번)
-  // high(≥1.9m): 세기<117 드롭, 세기≥232 또는 준비동작≥115 스매시, 나머지 클리어
+  // 배드민턴 기술: 게임이 아는 타점 높이 + 스윙 특징 (2026-12-10 실전 기록 3개, 멈춤 모드 314번)
+  // high(≥1.9m): 세기<117 드롭. 클리어/스매시는 팔로스루 기울기(gpost)+손목 회전(pkG) 점수 ≥0.92면 스매시
+  //   (세 기록 72번: 예전 규칙 60 → 64, 한 기록씩 빼고 검증 62. 오른손 기록만으로 만듦)
+  //   gpost가 없으면(빠른 모드) 예전 규칙: 세기≥232 또는 준비동작≥115 스매시
   // mid(1.1~1.9m): 휘두른 속도≥6.4 드라이브, 아니면 푸시 (드라이브/푸시·클리어/스매시는 정답 라벨이 불확실 → 추가 수집 중) / low(<1.1m): 세기<63 헤어핀, 아니면 리프트
   // 서브: 세기<100 숏, 아니면 롱
+  SwingV2.isSmash = function (f) {
+    if (f.gpost != null && f.pkG != null) return (f.gpost - 0.262) / 0.457 + (f.pkG - 732) / 777 >= 0.92;
+    return f.peak >= 232 || f.pre >= 115;
+  };
   SwingV2.badmintonTech = function (f, hitY, isServe) {
     if (isServe) return f.peak < 100 ? 'shortServe' : 'longServe';
-    if (hitY >= 1.9) return f.peak < 117 ? 'drop' : (f.peak >= 232 || f.pre >= 115) ? 'smash' : 'clear';
+    if (hitY >= 1.9) return f.peak < 117 ? 'drop' : SwingV2.isSmash(f) ? 'smash' : 'clear';
     if (hitY >= 1.1) return f.vMag >= 6.4 ? 'drive' : 'push';
     return f.peak < 63 ? 'hairpin' : 'lift';
   };
