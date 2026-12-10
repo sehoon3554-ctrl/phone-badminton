@@ -20,28 +20,32 @@ const HEAD_OFF = 0.52;                                    // 손 → 라켓 헤�
 // ---- Blender로 만든 선수 모델 (blender/player.py → assets/models/player.glb)
 // 한 덩어리 스킨 메시 + 뼈대. 관절 계산은 그대로 두고, 매 프레임 뼈를 관절 선분 위에 놓는다.
 const MODEL_URL = new URL('../assets/models/player.glb', import.meta.url).href;
-let modelP = null, modelBase = null;
-function loadModel() {
-  if (!modelP) modelP = new GLTFLoader().loadAsync(MODEL_URL).then(g => {
+// 사진 기반 텍스처 선수 (blender/player_scan.py → assets/models/player_<kit>.glb): 같은 뼈대, 텍스처 1장
+const KIT_URL = k => new URL(`../assets/models/player_${k}.glb`, import.meta.url).href;
+const modelPs = new Map();
+function loadModel(url = MODEL_URL) {
+  if (!modelPs.has(url)) modelPs.set(url, new GLTFLoader().loadAsync(url).then(g => {
     // 재질(프리미티브)별로 나뉜 메시를 하나로 합쳐 그리기 호출 1번으로 (색은 정점 색으로)
     const list = [];
     g.scene.updateMatrixWorld(true);
     g.scene.traverse(o => { if (o.isSkinnedMesh) list.push(o); });
+    // 텍스처 모델: 메시 1개 + map → UV 까지 그대로 사용
+    const map = url !== MODEL_URL && list.length === 1 ? list[0].material.map : null;
     const geos = [], ranges = [];
     let n = 0;
     for (const m of list) {
       const geo = m.geometry.index ? m.geometry : m.geometry.setIndex([...Array(m.geometry.attributes.position.count).keys()]);
       const keep = new THREE.BufferGeometry();
-      for (const k of ['position', 'normal', 'skinIndex', 'skinWeight']) keep.setAttribute(k, geo.getAttribute(k));
+      for (const k of ['position', 'normal', 'skinIndex', 'skinWeight', ...(map ? ['uv'] : [])]) keep.setAttribute(k, geo.getAttribute(k));
       keep.setIndex(geo.index);
       geos.push(keep);
       const c = geo.attributes.position.count;
       ranges.push({ name: m.material.name, start: n, count: c }); n += c;
     }
-    modelBase = { gltf: g, geo: mergeGeometries(geos, false), ranges };
-    return modelBase;
-  });
-  return modelP;
+    if (map) map.colorSpace = THREE.SRGBColorSpace;
+    return { gltf: g, geo: geos.length === 1 ? geos[0] : mergeGeometries(geos, false), ranges, map };
+  }));
+  return modelPs.get(url);
 }
 // 뼈 이름 (부모가 먼저)
 const SIDES = ['L', 'R'];   // 게임 배열 인덱스 0 = 왼쪽, 1 = 오른쪽(라켓 손)
@@ -203,7 +207,12 @@ export function makeAthlete(scene, o = {}) {
   const skinMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0, transparent: tr, opacity: op });
   const depthMat = new THREE.MeshBasicMaterial({ colorWrite: false });   // 반투명일 때 앞면만 보이게 깊이 먼저 기록
   depthMat.visible = tr;
-  if (o.model !== false) loadModel().then(base => {
+  // o.model: false = 원시 도형 몸, 'navy' | 'lime' = 텍스처 선수 (실패하면 정점 색 player.glb), 그 밖 = player.glb
+  const texMat = new THREE.MeshStandardMaterial({ roughness: 0.78, metalness: 0, transparent: tr, opacity: op });
+  const modelP = typeof o.model === 'string'
+    ? loadModel(KIT_URL(o.model)).catch(e => { console.warn(`player_${o.model}.glb 불러오기 실패 — player.glb 사용`, e); return loadModel(); })
+    : loadModel();
+  if (o.model !== false) modelP.then(base => {
     const root = SkeletonUtils.clone(base.gltf.scene);
     const olds = [];
     root.traverse(m => { if (m.isSkinnedMesh) olds.push(m); });
@@ -211,13 +220,19 @@ export function makeAthlete(scene, o = {}) {
     const geo = new THREE.BufferGeometry();
     for (const k of ['position', 'normal', 'skinIndex', 'skinWeight']) geo.setAttribute(k, base.geo.getAttribute(k));
     geo.setIndex(base.geo.index);
-    const col = new Float32Array(base.geo.attributes.position.count * 3), c = new THREE.Color();
-    for (const rg of base.ranges) {
-      c.set(kit[rg.name] || '#ff00ff');
-      for (let i = rg.start; i < rg.start + rg.count; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+    let mat = skinMat;
+    if (base.map) {   // 텍스처 선수: UV + 색 텍스처
+      geo.setAttribute('uv', base.geo.getAttribute('uv'));
+      texMat.map = base.map; texMat.needsUpdate = true; mat = texMat;
+    } else {
+      const col = new Float32Array(base.geo.attributes.position.count * 3), c = new THREE.Color();
+      for (const rg of base.ranges) {
+        c.set(kit[rg.name] || '#ff00ff');
+        for (let i = rg.start; i < rg.start + rg.count; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     }
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    const mesh = new THREE.SkinnedMesh(geo, skinMat), dmesh = new THREE.SkinnedMesh(geo, depthMat);
+    const mesh = new THREE.SkinnedMesh(geo, mat), dmesh = new THREE.SkinnedMesh(geo, depthMat);
     for (const m of [mesh, dmesh]) { m.bind(sk0.skeleton, sk0.bindMatrix); m.frustumCulled = false; sk0.parent.add(m); }
     mesh.castShadow = true;
     for (const m of olds) m.removeFromParent();
@@ -456,7 +471,7 @@ export function makeAthlete(scene, o = {}) {
     parts, racket,
     setOpacity(v) {
       curOpacity = v;
-      for (const m of [mShirt, mShorts, mSkin, mHair, mShoe, mSock, skinMat]) { m.transparent = v < 1; m.opacity = v; m.needsUpdate = true; }
+      for (const m of [mShirt, mShorts, mSkin, mHair, mShoe, mSock, skinMat, texMat]) { m.transparent = v < 1; m.opacity = v; m.needsUpdate = true; }
       depthMat.visible = v < 1;
     },
     // inp: { x, z, facing(+1/-1), swing: {u, kind, hit}|null, dive: {t, sx, sz, dx, dz, dist}|null, jump(0~1), t }

@@ -1,7 +1,7 @@
 // 노트북 쪽 3D 게임 화면 + PeerJS 호스트
 // 좌표(미터): x = 내 코트 끝(0) → AI 코트 끝(13.4), y = 위, z = 옆 (+z가 화면 오른쪽, 내 캐릭터의 오른손 쪽)
 import * as THREE from 'three';
-import { makeAthlete } from './athlete.js?v=20261210l';
+import { makeAthlete } from './athlete.js?v=20261210m';
 import { buildArena } from './arena.js?v=20261210k';
 import { loadVenue } from './assets/venue.js?v=20261210j';
 import { makeShuttle } from './models.js?v=20261210h';
@@ -537,7 +537,7 @@ arena = buildArena(scene, renderer, { COURT, HALF_W, NET_X, NET_H, makeNet: equi
 updateScoreEl();
 
 // 선수: 나(카메라가 뒤에 있어서 반투명), AI
-const meAth = makeAthlete(scene, { shirt: '#1b3a5c', shorts: '#6cc3c1', skin: '#e3b48c', hair: '#151515', racket: '#ffd60a' });
+const meAth = makeAthlete(scene, { model: 'navy', shirt: '#1b3a5c', shorts: '#6cc3c1', skin: '#e3b48c', hair: '#151515', racket: '#ffd60a' });
 const aiAth = makeAthlete(scene, { shirt: '#d7f04a', shorts: '#141414', skin: '#e0ac7e', hair: '#0f0f0f', racket: '#3a86ff' });
 // 라켓 모양을 블렌더 라켓으로 교체 (손 위치·축 규칙 동일: 샤프트 +y, 헤드 중심 y=0.52)
 if (equip) for (const [ath, col] of [[meAth, '#ffd60a'], [aiAth, '#3a86ff']]) {

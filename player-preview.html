@@ -42,7 +42,8 @@ const KITS = [
   { shirt: '#d7f04a', trim: '#141414', shorts: '#141414', skin: '#e0ac7e', hair: '#0f0f0f', racket: '#3a86ff' },
 ];
 if (q.has('dbg')) { KITS[1].trim = '#ff0000'; KITS[1].shorts = '#0000ff'; }
-const ath = KITS.map(k => makeAthlete(scene, { ...k, model: !OLD }));
+// ?basic → 예전 정점 색 player.glb, 기본은 유니폼별 텍스처 모델 (navy / lime)
+const ath = KITS.map((k, i) => makeAthlete(scene, { ...k, model: OLD ? false : q.has('basic') ? true : ['navy', true][i] }));
 const Z0 = [-1.1, 1.1];
 
 // 동작 정의: (T: 시작부터 초) → inp
