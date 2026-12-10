@@ -106,7 +106,7 @@ function inServiceCourt(x, z, by) {
   const xOk = by === 'me' ? x >= NET_X + 1.98 && x <= COURT : x <= NET_X - 1.98 && x >= 0;
   return xOk && z * zs >= 0 && Math.abs(z) <= 2.59;
 }
-const score = { me: 0, ai: 0 };
+const score = { me: 0, ai: 0 }, games = { me: 0, ai: 0 };   // games: 이긴 판 수
 let server = 'me', gameT = 0, lastSwing = null, kbStrength = 'mid', lastTech = null;
 
 const toastEl = document.getElementById('toast');
@@ -119,8 +119,8 @@ function showToast(text, color, sub, dur = 1.4) {
   void toastEl.offsetWidth; toastEl.classList.add('in'); toastEl.style.opacity = 1; toastT = dur;
 }
 function updateScoreEl() {
-  const row = (name, pts, who) => `<div class="r"><div class="n"><span class="sv${server === who ? ' on' : ''}"></span>${name}</div><div class="p">${pts}</div></div>`;
-  document.getElementById('score').innerHTML = `<div class="t">PHONE BADMINTON OPEN · 단식</div>${row('나', score.me, 'me')}${row('AI', score.ai, 'ai')}`;
+  const row = (name, pts, who) => `<div class="r"><div class="n"><span class="sv${server === who ? ' on' : ''}"></span>${name}</div>${COLLECT ? '' : `<div class="g">${games[who]}</div>`}<div class="p">${pts}</div></div>`;
+  document.getElementById('score').innerHTML = `<div class="t">PHONE BADMINTON OPEN · 단식${COLLECT ? '' : ` · GAME ${Math.min(games.me + games.ai + 1, 3)}`}</div>${row('나', score.me, 'me')}${row('AI', score.ai, 'ai')}`;
   document.getElementById('diff').textContent = `난이도 · ${DIFF[diffKey].name}`;
   if (arena) arena.setScore(score.me, score.ai);
 }
@@ -433,7 +433,7 @@ function swingCore(s, d, h, ago, meta = null) {
   return { result: 'hit', dtErr, tech, techY, frozenWait, from: { x: +from.x.toFixed(2), y: +from.y.toFixed(2), z: +from.z.toFixed(2) } };
 }
 
-const GAME_PTS = 11;   // 한 판 점수
+const GAME_PTS = 11, GAMES_WIN = 2;   // 한 판 점수, 이기는 판 수(3판 2선승)
 function resolvePoint() {
   const h = sh.lastHitter, other = h === 'me' ? 'ai' : 'me';
   const [lo, hi] = h === 'me' ? [NET_X, COURT] : [0, NET_X];
@@ -448,9 +448,13 @@ function resolvePoint() {
   const scEl = document.getElementById('score'); scEl.classList.remove('pulse'); void scEl.offsetWidth; scEl.classList.add('pulse');
   sh.state = 'dead'; sh.timer = 1.4;
   // 한 판 11점(사용자 요청, 듀스 없음): 먼저 11점 → 판 끝. 잠깐 보여 주고 0:0으로 새 판, 이긴 쪽이 먼저 서브
+  // 3판 2선승(사용자 요청): 2판 먼저 이기면 경기 끝 → MATCH 자막 뒤 판 수·점수 모두 0으로 새 경기
   if (!COLLECT && score[winner] >= GAME_PTS) {
-    showToast(`GAME  ${winner === 'me' ? 'YOU' : 'AI'}`, winner === 'me' ? '#7dd3ff' : '#ff6b6b', `${score.me} – ${score.ai}`, 3.2);
-    arena && arena.cheer(1); sh.timer = 3.4; sh.newGame = true;
+    games[winner]++;
+    const who = winner === 'me' ? 'YOU' : 'AI', col = winner === 'me' ? '#7dd3ff' : '#ff6b6b';
+    if (games[winner] >= GAMES_WIN) { showToast(`MATCH  ${who}`, col, `${games.me} – ${games.ai}`, 4.6); sh.timer = 4.8; sh.newGame = 'match'; }
+    else { showToast(`GAME  ${who}`, col, `${score.me} – ${score.ai}`, 3.2); sh.timer = 3.4; sh.newGame = 'game'; }
+    arena && arena.cheer(1); updateScoreEl();
   }
   if (COLLECT) { rec.points.push({ at: Date.now(), winner, why, lastHitter: h, promptId: prompt ? prompt.id : null }); prompt = null; promptEl.style.opacity = 0; }
 }
@@ -516,7 +520,7 @@ function update(dt) {
       if (sh.state === 'serveMe') showToast('YOUR SERVE', '#e9ecef'); else sh.timer = 0.9;
     }
   }
-  if (sh.state === 'dead') { sh.timer -= dt; if (sh.timer <= 0) { if (sh.newGame) { sh.newGame = false; score.me = score.ai = 0; updateScoreEl(); } resetRally(); } return; }
+  if (sh.state === 'dead') { sh.timer -= dt; if (sh.timer <= 0) { if (sh.newGame) { if (sh.newGame === 'match') games.me = games.ai = 0; sh.newGame = false; score.me = score.ai = 0; updateScoreEl(); } resetRally(); } return; }
   if (sh.state === 'serveMe') { Object.assign(sh, servePt(me, true)); return; }
   if (sh.state === 'landing') { sh.timer -= dt; if (sh.timer <= 0) resolvePoint(); return; }
   if (sh.state === 'serveAI') { Object.assign(sh, servePt(ai, false)); if (sh.ready) sh.timer -= dt; if (sh.timer <= 0) aiServe(); return; }
@@ -1009,7 +1013,7 @@ function saveRecording() {
   showToast(`저장: ${name}`, '#7dd3ff');
 }
 
-window.__pb = { startDive, resetRally, net, sh, me, ai, score, onSwing, rec, TECH, predictLand, solveShot, planIntercept, MOVE, get prompt() { return prompt; }, saveRecording, dbg: { renderer, camera, scene }, get gameT() { return gameT; }, get conn() { return conn; } };
+window.__pb = { startDive, resetRally, net, sh, me, ai, score, games, onSwing, rec, TECH, predictLand, solveShot, planIntercept, MOVE, get prompt() { return prompt; }, saveRecording, dbg: { renderer, camera, scene }, get gameT() { return gameT; }, get conn() { return conn; } };
 
 let last = performance.now(), fps = 0, fpsAcc = 0, fpsN = 0;
 // ?record: 영상 녹화용 — 실시간 대신 __pb.tick(dt)로 정해진 간격만큼씩 진행
