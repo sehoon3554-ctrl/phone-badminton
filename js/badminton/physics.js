@@ -91,7 +91,7 @@ function planIntercept(b0, side, who, speed, react, band = null, backhand = fals
     const px = b.x; step(b, 1 / 240); t += 1 / 240;
     if (hitsNet(px, b)) return null;
     if (b.y <= 0.3) break;
-    const mine = side === 'me' ? b.x <= 6.3 : b.x >= 7.1;
+    const mine = side === 'me' ? b.x <= 6.58 : b.x >= 6.82;
     if (!mine || b.y > yHi || b.y < yLo || Math.abs(b.z) > HALF_W + 1.0) continue;
     const sx = clamp(b.x + offX, lo, hi), sz = clamp(b.z + offZ, -4.2, 4.2);
     const pt = { t, x: b.x, y: b.y, z: b.z, sx, sz };
@@ -130,7 +130,7 @@ function planMove(b0, side, who, P, band = null, backhand = false) {
     if (hitsNet(px, b)) return null;
     if (b.y <= 0.3) break;
     if (best && t > tFirst + 0.15) break;   // 가장 이른 점에서 0.15초 안이면 덜 뻗고 치는 점을 고름
-    const mine = side === 'me' ? b.x <= 6.3 : b.x >= 7.1;
+    const mine = side === 'me' ? b.x <= 6.58 : b.x >= 6.82;
     if (!mine || b.y > yHi || b.y < yLo || Math.abs(b.z) > HALF_W + 1.0) continue;
     if (smash && (b.x - who.x) * f > 0.7) continue;
     if (P.tMin && t < P.tMin) continue;   // 다이빙 뒤 일어나는 중: 그 전 타점은 못 침
