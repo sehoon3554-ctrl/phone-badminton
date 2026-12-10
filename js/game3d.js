@@ -575,7 +575,7 @@ function onSwing(s, d, h = 'center', ago = 0, meta = null) {
       prompt: prompt ? { tech: prompt.tech, side: prompt.side, h: prompt.h, target: prompt.target } : null,
       detected: { s, d, h }, result: r.result,
       // 지시와 비교용: 이 스윙을 일반 게임 규칙으로 판정했다면 어떤 기술이었을지
-      predTech: meta && meta.vMag != null && r.from && window.SwingV2 ? SwingV2.badmintonTech(meta, r.from.y, /Serve/.test(r.tech || '')) : null, frozen: freezeOn, live: collectMode === 'live', targetOnly: !labelOn, frozenWait: r.frozenWait ?? null, dtErr: r.dtErr == null ? null : Math.round(r.dtErr * 1000), tech: r.tech || null, from: r.from || null, phone: meta });
+      predTech: meta && meta.vMag != null && r.from && window.SwingV2 ? SwingV2.badmintonTech(meta, r.techY ?? r.from.y, /Serve/.test(r.tech || '')) : null, frozen: freezeOn, live: collectMode === 'live', targetOnly: !labelOn, frozenWait: r.frozenWait ?? null, dtErr: r.dtErr == null ? null : Math.round(r.dtErr * 1000), tech: r.tech || null, from: r.from || null, phone: meta });
     // 정확도 확인: 지시(정답)와 폰 판정을 바로 비교해서 보여 줌
     const w = rec.swings[rec.swings.length - 1];
     if (r.result === 'hit' && w.predTech && w.targetOnly) {
@@ -622,7 +622,11 @@ function swingCore(s, d, h, ago, meta = null) {
   let past = sh.hist.length ? sh.hist[0] : { t: gameT, x: sh.x, y: sh.y, z: sh.z };
   for (const p of sh.hist) if (Math.abs(p.t - swingT) < Math.abs(past.t - swingT)) past = p;
   if (past.y <= 0.05 || past.x > NET_X || frozenHit) past = { t: gameT, x: sh.x, y: Math.max(sh.y, 0.3), z: sh.z };
-  const tech = COLLECT && prompt && labelOn ? prompt.tech : techFromSwing(s, d, past.y, past.x, f);
+  // 기술 판정 높이: 실제 스윙 순간 셔틀 높이가 아니라 '칠 자리'(계획한 타점) 높이.
+  //   높은 공은 떨어지는 속도가 2~6m/s라 0.1~0.2초만 늦어도 1.9m 아래로 내려가 클리어가 드라이브·푸시로 바뀌었음
+  //   (멈춤 모드는 셔틀이 타점에 멈춰 있어 이런 일이 없었음 → 실전에서만 클리어가 안 되던 원인)
+  const techY = me.hitPt ? me.hitPt.y : past.y;
+  const tech = COLLECT && prompt && labelOn ? prompt.tech : techFromSwing(s, d, techY, past.x, f);
   const tgt = COLLECT && prompt ? { ...prompt.target } : techTarget(tech, s, h);
   // 타이밍이 어긋날수록 떨어지는 곳이 흩어짐 (수집 모드는 덜)
   // 게임 보정: 판정 창 안의 조금 이르고 늦은 스윙은 잘 맞은 것처럼. 많이 어긋날 때만 조금 흩어지고, 떨어지는 곳은 늘 코트 안쪽으로
@@ -637,7 +641,7 @@ function swingCore(s, d, h, ago, meta = null) {
   planAI(ff);   // AI는 실제 타구 시각부터 반응
   showToast(TECH[tech].en, '#7dff9a');   // 게임: 기술 이름만 영어로
   lastTech = tech;
-  return { result: 'hit', dtErr, tech, frozenWait, from: { x: +from.x.toFixed(2), y: +from.y.toFixed(2), z: +from.z.toFixed(2) } };
+  return { result: 'hit', dtErr, tech, techY, frozenWait, from: { x: +from.x.toFixed(2), y: +from.y.toFixed(2), z: +from.z.toFixed(2) } };
 }
 
 function resolvePoint() {
