@@ -39,15 +39,15 @@ const LABEL_H = { left: '←왼쪽', center: '가운데', right: '오른쪽→' 
 // 실제 경기 영상(셔틀 3D 추적, 공 속도 ×1.0 기준): 스매시 첫 속도 ≈70~90m/s·수비까지 0.35~0.45초,
 // 리프트·클리어 꼭대기 3.3~4.3m·받을 때까지 0.8~1.1초, 드라이브·푸시 0.35~0.55초, 네트샷·숏 서브는 네트 위 5~20cm
 const TECH = {
-  clear:      { name: '클리어',   ang: 18,  zone: [12.0, 13.2], cat: 'high' },
-  drop:       { name: '드롭',     ang: -6, clear: 0.1, zone: [8.0, 9.2],   cat: 'high' },
-  smash:      { name: '스매시',   ang: -2, v: 80, zone: [11.4, 13.0],  cat: 'high' },
-  drive:      { name: '드라이브', ang: 10, v: 45, clear: 0.08, zone: [11.9, 13.2],  cat: 'mid' },
-  push:       { name: '푸시',     ang: 10, v: 30, clear: 0.04, zone: [10.8, 12.2],  cat: 'push' },
-  hairpin:    { name: '헤어핀',   ang: 40, clear: 0.04,  zone: [7.0, 7.8],   cat: 'net' },
-  lift:       { name: '리프트',   ang: 36,  zone: [12.2, 13.2], cat: 'net' },
-  shortServe: { name: '숏 서브',  ang: 4, clear: 0.06,  zone: [8.8, 9.4],   cat: 'serve' },
-  longServe:  { name: '롱 서브',  ang: 40,  zone: [12.2, 13.1], cat: 'serve' },
+  clear:      { name: '클리어', en: 'CLEAR',   ang: 18,  zone: [11.6, 12.7], cat: 'high' },
+  drop:       { name: '드롭', en: 'DROP',     ang: -6, clear: 0.1, zone: [8.0, 9.2],   cat: 'high' },
+  smash:      { name: '스매시', en: 'SMASH',   ang: -2, v: 80, zone: [11.4, 13.0],  cat: 'high' },
+  drive:      { name: '드라이브', en: 'DRIVE', ang: 10, v: 45, clear: 0.08, zone: [11.9, 13.2],  cat: 'mid' },
+  push:       { name: '푸시', en: 'PUSH',     ang: 10, v: 30, clear: 0.04, zone: [10.8, 12.2],  cat: 'push' },
+  hairpin:    { name: '헤어핀', en: 'NET SHOT',   ang: 40, clear: 0.04,  zone: [7.0, 7.8],   cat: 'net' },
+  lift:       { name: '리프트', en: 'LIFT',   ang: 36,  zone: [12.2, 13.2], cat: 'net' },
+  shortServe: { name: '숏 서브', en: 'SHORT SERVE',  ang: 4, clear: 0.06,  zone: [8.8, 9.4],   cat: 'serve' },
+  longServe:  { name: '롱 서브', en: 'LONG SERVE',  ang: 40,  zone: [12.2, 13.1], cat: 'serve' },
 };
 // 이 높이 구간에서 치도록 내 캐릭터가 자리를 잡음
 const BAND = { high: [1.9, 2.6], mid: [1.2, 1.7], push: [1.25, 1.8], net: [0.3, 1.0] };   // 판정 구간(1.1m/1.9m)과 겹치지 않게 여유
@@ -75,7 +75,7 @@ function techFromSwing(s, d, y, x, f = null) {
   return d === 'up' ? 'lift' : 'drive';
 }
 function techTarget(tech, s, h) {
-  const [a, b] = TECH[tech].zone, k = { weak: 0.2, mid: 0.5, strong: 0.8 }[s];
+  const [a, b] = TECH[tech].zone, k = (COLLECT ? { weak: 0.2, mid: 0.5, strong: 0.8 } : { weak: 0.4, mid: 0.5, strong: 0.65 })[s];   // 게임: 세기가 약해도 거의 제대로 날아가게 보정
   return { x: a + (b - a) * k, z: LAT[h] * (tech === 'hairpin' || tech === 'shortServe' ? 0.8 : 1) };
 }
 
@@ -544,7 +544,7 @@ function swingCore(s, d, h, ago, meta = null) {
     const from = servePt(me, true);
     me.hitPt = from;
     launch(solveShot(from, target, TECH[tech].ang, TECH[tech].clear, TECH[tech].v), 'me'); sh.isServe = true;
-    showToast(`${TECH[tech].name}${COLLECT ? '' : ` (${LABEL_S[s]} ${LABEL_H[h]})`}`, '#7dff9a');
+    showToast(COLLECT ? TECH[tech].name : TECH[tech].en, '#7dff9a');
     lastTech = tech;
     return { result: 'hit', tech, from };
   }
@@ -564,17 +564,17 @@ function swingCore(s, d, h, ago, meta = null) {
   const tech = COLLECT && prompt && freezeOn ? prompt.tech : techFromSwing(s, d, past.y, past.x, f);
   const tgt = COLLECT && prompt ? { ...prompt.target } : techTarget(tech, s, h);
   // 타이밍이 어긋날수록 떨어지는 곳이 흩어짐 (수집 모드는 덜)
-  const miss = Math.min(1, Math.abs(dtErr) / 0.2) * (COLLECT ? 0.4 : 1.0);
+  // 게임 보정: 판정 창 안의 조금 이르고 늦은 스윙은 잘 맞은 것처럼. 많이 어긋날 때만 조금 흩어지고, 떨어지는 곳은 늘 코트 안쪽으로
+  const miss = COLLECT ? Math.min(1, Math.abs(dtErr) / 0.2) * 0.4 : clamp((Math.abs(dtErr) - 0.08 * winK()) / 0.25, 0, 1) * ({ easy: 0.25, normal: 0.45, hard: 0.7 }[diffKey]);
   tgt.x += rand(-1, 1) * miss; tgt.z += rand(-1, 1) * miss;
+  if (!COLLECT) { tgt.x = clamp(tgt.x, NET_X + 0.5, COURT - 0.45); tgt.z = clamp(tgt.z, -HALF_W + 0.35, HALF_W - 0.35); }
   const from = { x: past.x, y: past.y, z: past.z };
   me.hitPt = from;
   launch(solveShot(from, tgt, TECH[tech].ang, TECH[tech].clear, TECH[tech].v), 'me');
   const ff = Math.max(0, gameT - past.t);
   for (let t = 0; t < ff; t += 1 / 240) { const px = sh.x; step(sh, 1 / 240); if (!sh.netted && hitsNet(px, sh)) { sh.netted = true; sh.vx = sh.vz = 0; sh.vy = Math.min(sh.vy, 0); } if (sh.y <= 0) { sh.y = 0.01; break; } }
   planAI(ff);   // AI는 실제 타구 시각부터 반응
-  const ms = Math.round(dtErr * 1000);
-  const timing = Math.abs(dtErr) < 0.05 ? '완벽!' : dtErr > 0 ? `조금 이름 (${ms}ms)` : `조금 늦음 (${-ms}ms)`;
-  showToast(`${f && f.side ? LABEL_SIDE[f.side] + ' ' : ''}${TECH[tech].name} — ${timing}`, '#7dff9a');
+  showToast(COLLECT ? `${f && f.side ? LABEL_SIDE[f.side] + ' ' : ''}${TECH[tech].name}` : TECH[tech].en, '#7dff9a');   // 게임: 기술 이름만 영어로
   lastTech = tech;
   return { result: 'hit', dtErr, tech, frozenWait, from: { x: +from.x.toFixed(2), y: +from.y.toFixed(2), z: +from.z.toFixed(2) } };
 }
@@ -724,9 +724,9 @@ function athleteInput(o, isMe) {
   let u = null, hit = o.hitPt, kind = 'drive';
   if (o.contactAt !== null && gameT - o.contactAt < 0.6) u = gameT - o.contactAt;
   else if (isMe && sh.state === 'toMe' && sh.idealT !== null && o.hitPt) u = Math.min(gameT - sh.idealT, -0.12);   // 백스윙에서 기다림
-  else if (isMe && sh.state === 'serveMe') { u = -0.45; hit = { x: sh.x, y: sh.y, z: sh.z }; }
+  else if (isMe && sh.state === 'serveMe') { u = -0.01; hit = { x: sh.x, y: sh.y, z: sh.z }; }   // 서브 준비: 라켓 면을 셔틀 바로 뒤에 대고 기다림(백핸드 숏 서브)
   else if (!isMe && sh.state === 'toAI' && ai.hitAt !== null && ai.willHit && o.hitPt) u = Math.min(gameT - ai.hitAt, -0.12);
-  else if (!isMe && sh.state === 'serveAI') { u = sh.timer > 0.2 ? -0.45 : Math.min(-sh.timer, -0.12); hit = { x: sh.x, y: sh.y, z: sh.z }; }
+  else if (!isMe && sh.state === 'serveAI') { u = -0.01; hit = { x: sh.x, y: sh.y, z: sh.z }; }
   if (u !== null) {
     const serving = (isMe && sh.state === 'serveMe') || (!isMe && sh.state === 'serveAI');
     kind = serving ? 'serve' : o.contactAt !== null && o.hitKind ? o.hitKind : hit ? strokeKind(o, hit, facing) : 'drive';
@@ -807,8 +807,13 @@ function render(dt, draw = true) {
   arena.update(dt);
 
   shMesh.position.set(sh.x, Math.max(sh.y, 0.03), sh.z);
-  if (sh.vx || sh.vy || sh.vz) shMesh.lookAt(tmpV.set(sh.x + sh.vx, sh.y + sh.vy, sh.z + sh.vz));
-  else shMesh.lookAt(tmpV.set(sh.x, sh.y + 1, sh.z));
+  if (sh.state === 'serveMe' || sh.state === 'serveAI') {
+    // 서브 준비: 깃털 끝을 손가락으로 잡고, 코르크는 아래로 + 라켓 면 쪽으로 살짝 기울임. 라켓 면보다 조금 네트 쪽
+    const f = sh.state === 'serveMe' ? 1 : -1;
+    shMesh.position.set(sh.x + 0.07 * f, sh.y + 0.03, sh.z);
+    shMesh.lookAt(tmpV.set(shMesh.position.x - 0.45 * f, shMesh.position.y - 1, shMesh.position.z));
+  } else if (sh.vx || sh.vy || sh.vz) shMesh.lookAt(tmpV.set(sh.x + sh.vx, sh.y + sh.vy, sh.z + sh.vz));
+  else shMesh.lookAt(tmpV.set(sh.x, sh.y - 1, sh.z));   // 바닥에 멈춘 셔틀: 코르크가 아래
   shadow.position.set(sh.x, 0.01, sh.z);
   const sc = clamp(1 - sh.y * 0.08, 0.5, 1); shadow.scale.set(sc, sc, 1);
   sh.trail.forEach((v, i) => trailPos.setXYZ(i, v.x, v.y, v.z));
@@ -855,6 +860,7 @@ function render(dt, draw = true) {
     // 셔틀이 머리 위·뒤로 넘어가도 목이 꺾이지 않게 최소 0.6m 앞을 봄(그만큼 위를 올려다봄)
     tmpV.set(Math.max(sh.x, camPos.x + 0.6), sh.y, sh.z);
     if (sh.state === 'dead' && sh.timer < 0.5) tmpV.set(11, 1.1, ai.z * 0.4);   // 다음 랠리 준비: 상대 쪽으로
+    if (sh.state === 'serveMe') tmpV.set(camPos.x + 4, 0.25, sh.z * 0.6);   // 내 서브: 상대 코트를 보며 손의 셔틀·라켓이 화면 아래에 보이게
     fpLook.lerp(tmpV, 1 - Math.exp(-dt * 14));
     camLook.copy(fpLook);
   } else {

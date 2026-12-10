@@ -8,20 +8,21 @@ window.PBHitSound = (() => {
     ctx = actx;
     if (loading) return loading;
     loading = fetch(new URL('manifest.json', base)).then(r => r.json()).then(async man => {
-      const out = {};
-      for (const [cat, files] of Object.entries(man)) {
-        out[cat] = (await Promise.all(files.map(f => fetch(new URL(f, base)).then(r => r.arrayBuffer())
-          .then(b => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).catch(() => null)))).filter(Boolean);
-      }
+      const get = files => Promise.all(files.map(f => fetch(new URL(f, base)).then(r => r.arrayBuffer())
+          .then(b => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).catch(() => null))).then(a => a.filter(Boolean));
+      const out = { tech: {} };
+      for (const [cat, files] of Object.entries(man)) if (Array.isArray(files)) out[cat] = await get(files);
+      // 기술별 소리(사운드 고르기 페이지에서 정한 것): { "tech": { "smash": ["a.mp3", ...], ... } }
+      for (const [tech, files] of Object.entries(man.tech || {})) out.tech[tech] = await get(files);
       bank = out;
     }).catch(() => { loading = null; });
     return loading;
   }
   // p: 0(아주 약하게) ~ 1(스매시). 샘플이 아직 없으면 false를 돌려줘서 합성음으로 대신함
-  function play(p) {
+  function play(p, tech) {
     if (!ctx || !bank) return false;
     const cat = p >= 0.7 ? 'strong' : p >= 0.4 ? 'mid' : 'soft';
-    const list = bank[cat] && bank[cat].length ? bank[cat] : bank.strong;
+    const list = tech && bank.tech[tech] && bank.tech[tech].length ? bank.tech[tech] : bank[cat] && bank[cat].length ? bank[cat] : bank.strong;
     if (!list || !list.length) return false;
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = list[Math.floor(Math.random() * list.length)];

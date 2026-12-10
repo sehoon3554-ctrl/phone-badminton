@@ -6,3 +6,6 @@
 - https://freesound.org/s/418533/  (Badminton hit.WAV)
 - https://freesound.org/s/497962/  (01_Badminton-6.wav)
 - https://freesound.org/s/499399/  (13_Badminton-01.wav)
+
+hit_S01.mp3 ~ hit_S21.mp3: 사용자가 제공한 배드민턴 타구음 녹음에서 잘라낸 것(사용자가 게임에 써도 된다고 확인).
+잡음을 줄이고 0.32초로 잘라 음량만 맞춤. 어떤 기술에 어떤 소리를 쓸지는 sound-mapper.html에서 고름.

@@ -111,11 +111,22 @@
       b.connect(bg).connect(out); b.start(t); b.stop(t + 0.16);
     }
   }
+  // 기술별 진동 세기 0~100 (assets/sounds/manifest.json의 "vib", 타격음·진동 고르기 페이지에서 정함)
+  // 폰 진동은 세기(진폭)를 못 바꿔서 길이(최대 260ms)와 횟수로 세기를 냄. 값이 없으면 기술 세기로 기본값
+  let VIB = {};
+  fetch('assets/sounds/manifest.json').then(r => r.json()).then(m => { VIB = m.vib || {}; }).catch(() => {});
+  function vib(p, tech) {
+    if (!navigator.vibrate) return;
+    const v = VIB[tech] ?? Math.round(p * 70 + 10);
+    if (v <= 0) return;
+    const ms = Math.round(10 + 2.5 * v);
+    navigator.vibrate(v >= 80 ? [ms, 25, Math.round(ms * 0.6)] : ms);
+  }
   function hitFeedback(r, tech) {
     if (r === 'hit') {
       const p = POWER[tech] ?? 0.5;
-      if (navigator.vibrate) navigator.vibrate(p >= 0.95 ? [90, 30, 50] : p >= 0.7 ? 70 : p >= 0.4 ? 40 : 15);
-      if (!(window.PBHitSound && PBHitSound.play(p))) hitSound(p);   // 실제 타구음 샘플, 없으면 합성음
+      vib(p, tech);
+      if (!(window.PBHitSound && PBHitSound.play(p, tech))) hitSound(p);   // 실제 타구음 샘플(기술별), 없으면 합성음
     } else if (navigator.vibrate) navigator.vibrate(8);   // 헛스윙: 아주 짧게
   }
 

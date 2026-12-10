@@ -21,5 +21,170 @@
   "hit_soft_4.mp3",
   "hit_soft_5.mp3",
   "hit_soft_6.mp3"
+ ],
+ "tech": {
+  "hairpin": [
+   "hit_S01.mp3",
+   "hit_S02.mp3",
+   "hit_S03.mp3"
+  ],
+  "shortServe": [
+   "hit_S01.mp3",
+   "hit_S02.mp3",
+   "hit_S03.mp3"
+  ],
+  "drop": [
+   "hit_S01.mp3",
+   "hit_S02.mp3",
+   "hit_S03.mp3"
+  ],
+  "drive": [
+   "hit_S07.mp3",
+   "hit_S08.mp3",
+   "hit_S09.mp3"
+  ],
+  "push": [
+   "hit_S07.mp3",
+   "hit_S08.mp3",
+   "hit_S09.mp3"
+  ],
+  "clear": [
+   "hit_S13.mp3",
+   "hit_S14.mp3",
+   "hit_S15.mp3"
+  ],
+  "lift": [
+   "hit_S13.mp3",
+   "hit_S14.mp3",
+   "hit_S15.mp3"
+  ],
+  "longServe": [
+   "hit_S13.mp3",
+   "hit_S14.mp3",
+   "hit_S15.mp3"
+  ],
+  "smash": [
+   "hit_S18.mp3",
+   "hit_S19.mp3",
+   "hit_S20.mp3"
+  ]
+ },
+ "vib": {
+  "smash": 80,
+  "clear": 66,
+  "lift": 63,
+  "longServe": 63,
+  "drive": 49,
+  "push": 42,
+  "drop": 24,
+  "hairpin": 18,
+  "shortServe": 21
+ },
+ "candidates": [
+  {
+   "file": "hit_S01.mp3",
+   "id": "S01",
+   "group": "가벼운 소리"
+  },
+  {
+   "file": "hit_S02.mp3",
+   "id": "S02",
+   "group": "가벼운 소리"
+  },
+  {
+   "file": "hit_S03.mp3",
+   "id": "S03",
+   "group": "가벼운 소리"
+  },
+  {
+   "file": "hit_S04.mp3",
+   "id": "S04",
+   "group": "가벼운 소리"
+  },
+  {
+   "file": "hit_S05.mp3",
+   "id": "S05",
+   "group": "가벼운 소리"
+  },
+  {
+   "file": "hit_S06.mp3",
+   "id": "S06",
+   "group": "가벼운 소리"
+  },
+  {
+   "file": "hit_S07.mp3",
+   "id": "S07",
+   "group": "짧고 단단한 소리"
+  },
+  {
+   "file": "hit_S08.mp3",
+   "id": "S08",
+   "group": "짧고 단단한 소리"
+  },
+  {
+   "file": "hit_S09.mp3",
+   "id": "S09",
+   "group": "짧고 단단한 소리"
+  },
+  {
+   "file": "hit_S10.mp3",
+   "id": "S10",
+   "group": "짧고 단단한 소리"
+  },
+  {
+   "file": "hit_S11.mp3",
+   "id": "S11",
+   "group": "짧고 단단한 소리"
+  },
+  {
+   "file": "hit_S12.mp3",
+   "id": "S12",
+   "group": "짧고 단단한 소리"
+  },
+  {
+   "file": "hit_S13.mp3",
+   "id": "S13",
+   "group": "크고 꽉 찬 소리"
+  },
+  {
+   "file": "hit_S14.mp3",
+   "id": "S14",
+   "group": "크고 꽉 찬 소리"
+  },
+  {
+   "file": "hit_S15.mp3",
+   "id": "S15",
+   "group": "크고 꽉 찬 소리"
+  },
+  {
+   "file": "hit_S16.mp3",
+   "id": "S16",
+   "group": "크고 꽉 찬 소리"
+  },
+  {
+   "file": "hit_S17.mp3",
+   "id": "S17",
+   "group": "크고 꽉 찬 소리"
+  },
+  {
+   "file": "hit_S18.mp3",
+   "id": "S18",
+   "group": "가장 센 소리"
+  },
+  {
+   "file": "hit_S19.mp3",
+   "id": "S19",
+   "group": "가장 센 소리"
+  },
+  {
+   "file": "hit_S20.mp3",
+   "id": "S20",
+   "group": "가장 센 소리"
+  },
+  {
+   "file": "hit_S21.mp3",
+   "id": "S21",
+   "group": "가장 센 소리"
+  }
  ]
 }

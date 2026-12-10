@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>타격음·진동 고르기</title>
+<style>
+:root{--bg:#10151f;--card:#1b2230;--line:#2a3344;--txt:#e9ecef;--sub:#9aa4b2;--on:#7dff9a;--acc:#7dd3ff}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:var(--bg);color:var(--txt)}
+main{max-width:860px;margin:0 auto;padding:20px 16px 120px}
+h1{font-size:22px;margin:4px 0 6px}h2{font-size:17px;margin:28px 0 10px}
+p{color:var(--sub);margin:0 0 8px;line-height:1.5}
+.techs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.tech{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.tech b{font-size:15px;letter-spacing:.5px}.tech .ids{color:var(--sub);font-size:13px;margin:6px 0 8px;min-height:18px}
+.tech .ids.none{color:#ff9a5a}
+.vib{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:var(--sub)}.vib input{flex:1}.vib .v{width:56px;text-align:right;color:var(--txt)}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:#222b3b;color:var(--txt);padding:6px 10px}
+button:hover{border-color:var(--acc)}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.clips{display:grid;gap:10px}
+.clip{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center}
+.clip .play{width:54px;height:54px;border-radius:50%;font-size:20px;background:#26324a}
+.clip .play.playing{background:var(--acc);color:#10151f}
+.clip .name{font-weight:600}.clip .grp{color:var(--sub);font-size:13px;margin-left:6px;font-weight:400}
+.chip{padding:4px 8px;font-size:12px;border-radius:999px;background:transparent;color:var(--sub)}
+.chip.on{background:var(--on);color:#10151f;border-color:var(--on);font-weight:700}
+#bar{position:fixed;left:0;right:0;bottom:0;background:#0b0f17ee;border-top:1px solid var(--line);padding:10px 16px}
+#bar .in{max-width:860px;margin:0 auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#bar .msg{color:var(--sub);font-size:13px;flex:1;min-width:200px}
+#copy{background:var(--on);color:#10151f;border:none;font-weight:700;padding:10px 16px}
+textarea{width:100%;height:120px;margin-top:10px;background:#0b0f17;color:var(--txt);border:1px solid var(--line);border-radius:8px;font:12px ui-monospace,monospace;padding:8px}
+</style></head>
+<body><main>
+<h1>타격음·진동 고르기</h1>
+<p>소리마다 ▶로 들어 보고, 그 소리를 쓸 기술을 눌러 켜 주세요. 한 소리를 여러 기술에, 한 기술에 여러 소리를 넣어도 돼요. 여러 개면 칠 때마다 그중에서 번갈아 나와요.</p>
+<p>기술마다 <b>진동 세기</b>도 정할 수 있어요. 진동은 안드로이드 폰에서 이 페이지를 열어야 느껴 볼 수 있어요(아이폰 브라우저는 진동을 지원하지 않아요).</p>
+<p>처음에는 소리 특징으로 추천한 연결이 켜져 있어요. 다 고르면 아래 <b>결과 복사</b>를 누르고 대화창에 붙여 넣어 주세요.</p>
+
+<h2>기술별 소리·진동</h2>
+<div class="techs" id="techs"></div>
+
+<h2>소리 후보 (<span id="nclips"></span>개)</h2>
+<div class="clips" id="clips"></div>
+<textarea id="out" readonly placeholder="결과 복사를 누르면 여기에도 나와요"></textarea>
+</main>
+<div id="bar"><div class="in"><div class="msg" id="msg">선택은 이 브라우저에 자동 저장돼요.</div><button id="reset">추천으로 되돌리기</button><button id="copy">결과 복사</button></div></div>
+<script>
+const D = {"clips": [{"id": "S01", "group": "가벼운 소리", "src": "assets/sounds/hit_S01.mp3", "def": ["hairpin", "shortServe", "drop"]}, {"id": "S02", "group": "가벼운 소리", "src": "assets/sounds/hit_S02.mp3", "def": ["hairpin", "shortServe", "drop"]}, {"id": "S03", "group": "가벼운 소리", "src": "assets/sounds/hit_S03.mp3", "def": ["hairpin", "shortServe", "drop"]}, {"id": "S04", "group": "가벼운 소리", "src": "assets/sounds/hit_S04.mp3", "def": []}, {"id": "S05", "group": "가벼운 소리", "src": "assets/sounds/hit_S05.mp3", "def": []}, {"id": "S06", "group": "가벼운 소리", "src": "assets/sounds/hit_S06.mp3", "def": []}, {"id": "S07", "group": "짧고 단단한 소리", "src": "assets/sounds/hit_S07.mp3", "def": ["drive", "push"]}, {"id": "S08", "group": "짧고 단단한 소리", "src": "assets/sounds/hit_S08.mp3", "def": ["drive", "push"]}, {"id": "S09", "group": "짧고 단단한 소리", "src": "assets/sounds/hit_S09.mp3", "def": ["drive", "push"]}, {"id": "S10", "group": "짧고 단단한 소리", "src": "assets/sounds/hit_S10.mp3", "def": []}, {"id": "S11", "group": "짧고 단단한 소리", "src": "assets/sounds/hit_S11.mp3", "def": []}, {"id": "S12", "group": "짧고 단단한 소리", "src": "assets/sounds/hit_S12.mp3", "def": []}, {"id": "S13", "group": "크고 꽉 찬 소리", "src": "assets/sounds/hit_S13.mp3", "def": ["clear", "lift", "longServe"]}, {"id": "S14", "group": "크고 꽉 찬 소리", "src": "assets/sounds/hit_S14.mp3", "def": ["clear", "lift", "longServe"]}, {"id": "S15", "group": "크고 꽉 찬 소리", "src": "assets/sounds/hit_S15.mp3", "def": ["clear", "lift", "longServe"]}, {"id": "S16", "group": "크고 꽉 찬 소리", "src": "assets/sounds/hit_S16.mp3", "def": []}, {"id": "S17", "group": "크고 꽉 찬 소리", "src": "assets/sounds/hit_S17.mp3", "def": []}, {"id": "S18", "group": "가장 센 소리", "src": "assets/sounds/hit_S18.mp3", "def": ["smash"]}, {"id": "S19", "group": "가장 센 소리", "src": "assets/sounds/hit_S19.mp3", "def": ["smash"]}, {"id": "S20", "group": "가장 센 소리", "src": "assets/sounds/hit_S20.mp3", "def": ["smash"]}, {"id": "S21", "group": "가장 센 소리", "src": "assets/sounds/hit_S21.mp3", "def": []}], "techs": [["smash", "SMASH", 1.0], ["clear", "CLEAR", 0.8], ["lift", "LIFT", 0.75], ["longServe", "LONG SERVE", 0.75], ["drive", "DRIVE", 0.55], ["push", "PUSH", 0.45], ["drop", "DROP", 0.2], ["hairpin", "NET SHOT", 0.12], ["shortServe", "SHORT SERVE", 0.15]], "vib": {"smash": 80, "clear": 66, "lift": 63, "longServe": 63, "drive": 49, "push": 42, "drop": 24, "hairpin": 18, "shortServe": 21}};
+const KEY = 'pbSoundMap1', VKEY = 'pbVibMap1';
+document.getElementById('nclips').textContent = D.clips.length;
+const audio = {}; for (const c of D.clips) { const a = new Audio(c.src); a.preload = 'auto'; audio[c.id] = a; }
+let map;   // tech -> Set(clipId)
+// 진동: 0~100. 폰 진동은 세기(진폭)를 못 바꿔서, 게임과 같은 규칙으로 길이(최대 260ms)·횟수로 세기를 냄
+let vibs = (() => { try { const j = JSON.parse(localStorage.getItem(VKEY)); if (j) return j; } catch (e) {} return { ...D.vib }; })();
+function vibPattern(v) { if (v <= 0) return 0; const ms = Math.round(10 + 2.5 * v); return v >= 80 ? [ms, 25, Math.round(ms * 0.6)] : ms; }
+function saveVib() { localStorage.setItem(VKEY, JSON.stringify(vibs)); }
+function defaults() { const m = {}; for (const [t] of D.techs) m[t] = new Set(); for (const c of D.clips) for (const t of c.def) m[t].add(c.id); return m; }
+function load() { try { const j = JSON.parse(localStorage.getItem(KEY)); if (j) { const m = {}; for (const [t] of D.techs) m[t] = new Set(j[t] || []); return m; } } catch (e) {} return defaults(); }
+function save() { const j = {}; for (const [t] of D.techs) j[t] = [...map[t]]; localStorage.setItem(KEY, JSON.stringify(j)); }
+let cur = null;
+function play(id, gain = 1) {
+  const a = audio[id]; if (cur && cur !== a) { cur.pause(); }
+  a.currentTime = 0; a.volume = Math.max(0.05, Math.min(1, gain)); a.play(); cur = a;
+  document.querySelectorAll('.play').forEach(b => b.classList.toggle('playing', b.dataset.id === id));
+  a.onended = () => document.querySelectorAll('.play').forEach(b => b.classList.remove('playing'));
+}
+const techName = Object.fromEntries(D.techs.map(([t, n]) => [t, n]));
+const techPow = Object.fromEntries(D.techs.map(([t, , p]) => [t, p]));
+function renderTechs() {
+  const el = document.getElementById('techs'); el.innerHTML = '';
+  for (const [t, name] of D.techs) {
+    const ids = [...map[t]].sort();
+    const d = document.createElement('div'); d.className = 'tech';
+    d.innerHTML = `<b>${name}</b><div class="ids ${ids.length ? '' : 'none'}">${ids.length ? ids.join(', ') : '소리 없음 (지금 게임 소리 그대로)'}</div>`;
+    const r = document.createElement('div'); r.className = 'row';
+    const b = document.createElement('button'); b.textContent = '▶ 게임처럼 들어 보기';
+    b.onclick = () => { if (ids.length) play(ids[Math.floor(Math.random() * ids.length)], 0.55 + 0.45 * techPow[t]); };
+    b.disabled = !ids.length; r.append(b);
+    const vb = document.createElement('button'); vb.textContent = '진동 느껴 보기';
+    vb.onclick = () => { if (!navigator.vibrate) { document.getElementById('msg').textContent = '이 기기·브라우저는 진동을 지원하지 않아요(안드로이드 폰에서 열어 보세요).'; return; } navigator.vibrate(vibPattern(vibs[t])); if (ids.length) play(ids[Math.floor(Math.random() * ids.length)], 0.55 + 0.45 * techPow[t]); };
+    r.append(vb); d.append(r);
+    const v = document.createElement('div'); v.className = 'vib';
+    v.innerHTML = `진동<input type="range" min="0" max="100" step="5" value="${vibs[t]}"><span class="v">${vibs[t] ? vibs[t] : '끔'}</span>`;
+    const inp = v.querySelector('input'), lab = v.querySelector('.v');
+    inp.oninput = () => { vibs[t] = +inp.value; lab.textContent = vibs[t] ? vibs[t] : '끔'; saveVib(); };
+    inp.onchange = () => { if (navigator.vibrate) navigator.vibrate(vibPattern(vibs[t])); };
+    d.append(v); el.append(d);
+  }
+}
+function renderClips() {
+  const el = document.getElementById('clips'); el.innerHTML = '';
+  for (const c of D.clips) {
+    const d = document.createElement('div'); d.className = 'clip';
+    const p = document.createElement('button'); p.className = 'play'; p.textContent = '▶'; p.dataset.id = c.id; p.onclick = () => play(c.id);
+    const right = document.createElement('div');
+    right.innerHTML = `<div class="name">${c.id}<span class="grp">${c.group}</span></div>`;
+    const row = document.createElement('div'); row.className = 'row'; row.style.marginTop = '6px';
+    for (const [t, name] of D.techs) {
+      const ch = document.createElement('button'); ch.className = 'chip' + (map[t].has(c.id) ? ' on' : ''); ch.textContent = name;
+      ch.onclick = () => { map[t].has(c.id) ? map[t].delete(c.id) : map[t].add(c.id); ch.classList.toggle('on'); save(); renderTechs(); };
+      row.append(ch);
+    }
+    right.append(row); d.append(p, right); el.append(d);
+  }
+}
+function result() { const j = {}; for (const [t] of D.techs) j[t] = [...map[t]].sort(); return JSON.stringify({ soundMap: j, vib: vibs }); }
+document.getElementById('copy').onclick = async () => {
+  const s = result(); document.getElementById('out').value = s;
+  try { await navigator.clipboard.writeText(s); document.getElementById('msg').textContent = '복사했어요. 대화창에 붙여 넣어 주세요.'; }
+  catch (e) { document.getElementById('out').select(); document.getElementById('msg').textContent = '자동 복사가 안 돼서 아래 칸을 선택해 뒀어요. 복사해서 붙여 넣어 주세요.'; }
+};
+document.getElementById('reset').onclick = () => { map = defaults(); save(); vibs = { ...D.vib }; saveVib(); renderTechs(); renderClips(); };
+map = load(); renderTechs(); renderClips();
+</script>
+</body></html>
