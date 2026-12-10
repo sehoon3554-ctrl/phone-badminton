@@ -500,10 +500,14 @@ export function makeAthlete(scene, o = {}) {
       }
       if (ft.t < 1) {   // 발을 옮기는 중
         ft.t = Math.min(1, ft.t + dt / ft.dur);
-        if (i === lungeFoot && lungeTarget) ft.to.lerp(home, 0.3);
+        // 런지 발 목표가 걸음 중간에 바뀌면 따라가되, 걸음 끝 무렵엔 거의 못 바꿈 (발이 다 내려온 뒤라 목표를 옮기면 발이 그만큼
+        //   한 프레임에 미끄러짐 — 이전: 매 프레임 30%씩, 런지 시작 순간 발목 0.4m/프레임). 남은 차이는 다음 걸음이 메움
+        if (i === lungeFoot && lungeTarget) { tmp2.copy(home).sub(ft.to).setY(0); const dl = tmp2.length(), mx = dt * 8 * (1 - ft.t); if (dl > 1e-6) ft.to.addScaledVector(tmp2, Math.min(0.3 * dl, mx) / dl); }
         ft.p.lerpVectors(ft.from, ft.to, sstep(ft.t));
         if (ft.cross) ft.p.addScaledVector(ft.bulge, Math.sin(Math.PI * ft.t));   // 교차하는 발은 다른 발 옆으로 비켜 지나감
-        if (ft.t >= 1 && speed > 2.6) { ft.slide.copy(vel).multiplyScalar(0.55); ft.slideT = 0.32; ft.lastSkid.copy(ft.p); }   // 빠르게 딛으면 미끄러짐
+        // 빠르게 딛으면 미끄러짐: 네트 쪽으로 달려 들어가며 멈출 때만(앞발 뒤꿈치 미끄러짐). 뒤·옆으로 갈 때 디딘 발이 0.1m 안팎
+        //   천천히 밀려가던 것은 발 미끄러짐(스케이트)처럼 보여 뺌 (이전: 2.6m/s 넘는 모든 걸음, 속도×0.55로 0.32초)
+        if (ft.t >= 1 && fwdV > 2.6) { ft.slide.copy(vel).multiplyScalar(0.4); ft.slideT = 0.25; ft.lastSkid.copy(ft.p); }
         continue;
       }
       if (ft.slideT > 0) {   // 미끄러지는 중: 바닥 자국
@@ -674,11 +678,11 @@ export function makeAthlete(scene, o = {}) {
   let faceAim = null; const faceAimV = new THREE.Vector3();
   // 골반 위치 부드럽게: 몸 중심(G)에 대한 골반 오프셋을 임계 감쇠 스프링으로 따라감 (런지 발 제한·다리 길이 제한·자세 전환에서
   //   골반이 한 프레임에 0.1~0.3m 건너뛰던 것 — 골반 8m/s 넘는 프레임). G가 순간이동하면(다이빙 시작) 월드 위치는 이어지게 오프셋을 옮김
-  const pOff = V(), pOffV = V(), pPrevG = V(); let pOn = false;
-  const P_W = 30;
+  const pOff = V(), pOffV = V(), pPrevG = V(), pPrevW = V(); let pOn = false;
+  const P_W = 30, P_VMAX = 7.5;
   function smoothPelvis(dt) {
     tmp.copy(P).sub(G);
-    if (!pOn || dt > 0.25) { pOn = true; pOff.copy(tmp); pOffV.set(0, 0, 0); pPrevG.copy(G); return; }
+    if (!pOn || dt > 0.25) { pOn = true; pOff.copy(tmp); pOffV.set(0, 0, 0); pPrevG.copy(G); pPrevW.copy(P); return; }
     if (pPrevG.distanceTo(G) > 0.3) pOff.sub(tmp2.copy(G).sub(pPrevG));
     pPrevG.copy(G);
     for (let n = Math.ceil(dt * 240) || 1, sd = dt / n, j = 0; j < n; j++) {
@@ -686,11 +690,19 @@ export function makeAthlete(scene, o = {}) {
       pOff.addScaledVector(pOffV, sd);
     }
     P.copy(G).add(pOff);
+    // 골반 수평 속도 상한(가장 빠른 달리기보다 조금 위): 빠르게 달리며 런지할 때 몸 중심 속도 + 런지 오프셋이 더해져 12m/s까지 나왔음
+    tmp.copy(P).sub(pPrevW).setY(0); const dh = tmp.length(), mx = P_VMAX * dt;
+    if (dh > mx) { P.addScaledVector(tmp, mx / dh - 1); pOff.copy(P).sub(G); }
+    pPrevW.copy(P);
   }
   const reachHit = V(), _rd = V(), _rv = V(), _rh = V(); let reachW = 0;
   function placeBody(handTarget, leftTarget, racketDir) {
     const fdt = stepDt;
-    if (fdt) smoothPelvis(fdt);
+    if (fdt) {   // 손 목표도 골반이 부드럽게 옮겨진 만큼 같이 (라켓 손은 타격 순간엔 셔틀에 그대로). 이전: 런지가 풀리는 순간(lungeAmt 0.3)
+      //   원래 골반 목표가 0.45m 건너뛰어 두 손이 한 프레임에 0.45m 튐
+      _rh.copy(P); smoothPelvis(fdt); _rh.subVectors(P, _rh);
+      handTarget.addScaledVector(_rh, 1 - reachW); leftTarget.add(_rh);
+    }
     if (stepDt) { smoothPose(stepDt, handTarget, leftTarget, racketDir, exactHit); stepDt = 0; }
     // 어깨·엉덩이
     chest.copy(P).addScaledVector(U, 0.42);
@@ -924,8 +936,8 @@ export function makeAthlete(scene, o = {}) {
           lungeTarget = V().copy(G).addScaledVector(lungeDir, clamp(hl - LUNGE_FOOT_TO_HIT, 0.5, 1.35));
           // 런지 발을 디딘 뒤에는 그 자리에 고정 (이전: 몸이 움직이는 만큼 디딘 앞발·뒷발이 바닥에서 같이 끌려감 = 디딘 발 미끄러짐의 대부분)
           if (lungeHeld && lungeHit.distanceToSquared(sw.hit) < 0.16 && lungeFix.distanceTo(G) < 1.5) lungeTarget.copy(lungeFix);
-          else if (lungeAmt > 0.6 && feet[1].t >= 1) { lungeFix.copy(feet[1].p).setY(0); lungeHit.copy(sw.hit); lungeHeld = true; lungeTarget.copy(lungeFix); }
-          else lungeHeld = false;
+          else if (lungeAmt > 0.6 && feet[1].t >= 1 && tmp.copy(feet[1].p).setY(0).distanceTo(lungeTarget) < 0.2) { lungeFix.copy(feet[1].p).setY(0); lungeHit.copy(sw.hit); lungeHeld = true; lungeTarget.copy(lungeFix); }
+          else lungeHeld = false;   // 목표에 0.2m 넘게 못 미친 발은 고정하지 않음 (한 걸음 더 디뎌 맞춤)
         }
       }
       if (!lungeTarget) lungeHeld = false;
