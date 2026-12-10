@@ -215,6 +215,8 @@ export function makeAthlete(scene, o = {}) {
   // 상태
   const G = V(), prevG = V(), vel = V(), f = V(), r = V();
   const feet = [0, 1].map(() => ({ p: V(), from: V(), to: V(), t: 1, dur: 0.15, slide: V(), slideT: 0, lastSkid: V(), cross: false, bulge: V() }));
+  const LUNGE_W = 13;
+  let diveOn = false, lungeV = 0; const dv0P = new THREE.Vector3(), dv0A = [new THREE.Vector3(), new THREE.Vector3()];
   let inited = false, shufW = 0, lungeAmt = 0, airY = 0, splitW = 0, stance = null;
   // 걷기(점수 뒤 서브 자리로): 몸 방향(yaw), 걸음 시계, 발끝 방향·기울기
   let walkW = 0, walkArm = 0, walkYaw = 0, walkTurn = false, walkClock = 9, walkLast = 0, wasWalk = false;
@@ -319,7 +321,7 @@ export function makeAthlete(scene, o = {}) {
   // 매 프레임: 계산된 관절에 뼈를 맞춤 (월드 회전 = 목표 기준틀 × K, K = 휴식 기준틀⁻¹ × 휴식 회전)
   const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _qi = new THREE.Quaternion();
   const sv = { a: V(), b: V(), c: V(), hand: V(), fd: V(), ref: V() };
-  const twPrev = [null, null], TW_N = [0, 1.36];   // twPrev: 아래팔 비틀림 각(rad, 이어지게 푼 값), TW_N: 준비 자세에서 손-아래팔 비틀림(rad)
+  const twPrev = [null, null], TW_N = [0, 1.36], TW_LIM = 110 * Math.PI / 180;   // twPrev: 아래팔 비틀림 각(rad, 이어지게 푼 값), TW_N: 준비 자세에서 손-아래팔 비틀림(rad)
   const armT = V(), _pa = V(), _pb = V(), _pc = V();   // 팔 IK 목표(손 목표를 다듬은 것)
   function setBone(n, pos, dir, ref) {
     const x = skin.by[n]; x.wp.copy(pos);
@@ -369,8 +371,17 @@ export function makeAthlete(scene, o = {}) {
       if (twPrev[i] !== null) th += 2 * Math.PI * Math.round((twPrev[i] - th) / (2 * Math.PI));
       // 계속 감기지 않게: 준비 자세의 비틀림(TW_N) 기준 ±(180°+30°)를 넘을 때만 한 바퀴 되돌림 (이전 판의 ±225° 고정은
       //   한번 걸리면 그 자리에 붙어 아래팔이 112°까지 꼬인 채 남았음)
-      if (th - TW_N[i] > Math.PI + 0.5) th -= 2 * Math.PI; else if (th - TW_N[i] < -Math.PI - 0.5) th += 2 * Math.PI;
+      // 사람 아래팔은 준비 자세 기준 ±110° 넘게 돌지 않음(엎침·뒤침 한계) → 그 너머는 손을 한계에서 멈춤.
+      //   이전: ±210°에서 한 바퀴 되돌려 forearmtw 뼈가 한 프레임에 180° 뒤집힘(오버헤드 스윙마다, 손목 메시가 꼬였다 풀림)
+      //   twPrev 는 실제(제한 전) 각을 이어서 기억 — 한계에서 멈춘 손이 다시 움직일 때도 튀지 않음
+      if (th - TW_N[i] > 3 * Math.PI) th -= 2 * Math.PI; else if (th - TW_N[i] < -3 * Math.PI) th += 2 * Math.PI;
       twPrev[i] = th;
+      const thc = clamp(th, TW_N[i] - TW_LIM, TW_N[i] + TW_LIM);
+      if (thc !== th) {   // 손 회전에서 넘친 비틀림만큼 아래팔 축 둘레로 되돌림
+        _qi.multiply(_q2.setFromAxisAngle(ax, thc - th));
+        hx.wq.copy(_q).multiply(_qi).multiply(hx.rq);
+        th = thc;
+      }
       _q2.setFromAxisAngle(ax, th / 2);
       tx.wq.copy(_q).multiply(_q2).multiply(tx.rq);
       tx.wp.copy(elbow[i]).addScaledVector(sv.c, 0.5);
@@ -661,8 +672,25 @@ export function makeAthlete(scene, o = {}) {
   }
 
   let faceAim = null; const faceAimV = new THREE.Vector3();
+  // 골반 위치 부드럽게: 몸 중심(G)에 대한 골반 오프셋을 임계 감쇠 스프링으로 따라감 (런지 발 제한·다리 길이 제한·자세 전환에서
+  //   골반이 한 프레임에 0.1~0.3m 건너뛰던 것 — 골반 8m/s 넘는 프레임). G가 순간이동하면(다이빙 시작) 월드 위치는 이어지게 오프셋을 옮김
+  const pOff = V(), pOffV = V(), pPrevG = V(); let pOn = false;
+  const P_W = 30;
+  function smoothPelvis(dt) {
+    tmp.copy(P).sub(G);
+    if (!pOn || dt > 0.25) { pOn = true; pOff.copy(tmp); pOffV.set(0, 0, 0); pPrevG.copy(G); return; }
+    if (pPrevG.distanceTo(G) > 0.3) pOff.sub(tmp2.copy(G).sub(pPrevG));
+    pPrevG.copy(G);
+    for (let n = Math.ceil(dt * 240) || 1, sd = dt / n, j = 0; j < n; j++) {
+      pOffV.addScaledVector(tmp2.copy(tmp).sub(pOff), P_W * P_W * sd).addScaledVector(pOffV, -2 * P_W * sd);
+      pOff.addScaledVector(pOffV, sd);
+    }
+    P.copy(G).add(pOff);
+  }
+  const reachHit = V(), _rd = V(), _rv = V(), _rh = V(); let reachW = 0;
   function placeBody(handTarget, leftTarget, racketDir) {
     const fdt = stepDt;
+    if (fdt) smoothPelvis(fdt);
     if (stepDt) { smoothPose(stepDt, handTarget, leftTarget, racketDir, exactHit); stepDt = 0; }
     // 어깨·엉덩이
     chest.copy(P).addScaledVector(U, 0.42);
@@ -682,6 +710,21 @@ export function makeAthlete(scene, o = {}) {
       shortLeg[i].position.copy(tmp).add(hipJ[i]).multiplyScalar(0.5);
       placeBetween(shin[i], knee[i], ankle[i]);
       tmp.lerpVectors(knee[i], ankle[i], 0.85); placeBetween(sock[i], tmp, ankle[i]);
+    }
+    // 타격 순간 라켓이 셔틀에 닿게: 키프레임 라켓 방향대로면 손이 어깨에서 팔 길이보다 멀 때, 라켓을 어깨→셔틀 쪽으로 필요한 만큼만
+    //   돌려 팔과 라켓이 이어 뻗게 함 (타격 ±0.12초에 걸쳐 서서히). 이전: 라켓 헤드가 셔틀에서 중앙 0.25~0.4m, 상위 5% 1m 떨어진 채 침
+    if (reachW > 0) {
+      _rd.copy(reachHit).sub(sh[1]); const dl = _rd.length();
+      if (dl > 1e-3) {
+        _rd.divideScalar(dl);
+        const reachOk = t => { _rv.copy(racketDir).lerp(_rd, t).normalize(); return _rh.copy(reachHit).addScaledVector(_rv, -HEAD_OFF).distanceTo(sh[1]) <= ARM_MAX; };
+        let tt = 0;
+        if (!reachOk(0)) { let lo = 0, hi = 1; if (reachOk(1)) { for (let j = 0; j < 7; j++) { const m = (lo + hi) / 2; if (reachOk(m)) hi = m; else lo = m; } } tt = hi; }
+        if (tt > 0) {
+          _rv.copy(racketDir).lerp(_rd, tt * reachW).normalize();
+          handTarget.lerp(_rh.copy(reachHit).addScaledVector(_rv, -HEAD_OFF), reachW); racketDir.copy(_rv);
+        }
+      }
     }
     // 팔
     for (let i = 0; i < 2; i++) {
@@ -788,6 +831,8 @@ export function makeAthlete(scene, o = {}) {
 
       // ---- 다이빙: 런지로 뻗기 → 몸을 던져 엎드림(다리는 뒤로 쭉, 바닥에 닿음) → 한쪽 무릎 꿇고 → 일어나기
       //      (참고 영상: 엎드릴 때 두 다리는 곧게 펴서 바닥에 붙고, 발등/발끝이 바닥에 닿는다. 앉거나 다리가 뜨지 않음)
+      if (!inp.dive) diveOn = false;
+      else if (!diveOn) { diveOn = true; dv0P.copy(P); dv0A[0].copy(ankle[0]); dv0A[1].copy(ankle[1]); }
       if (inp.dive) {
         const dv = inp.dive, t = dv.t, dir = V(dv.dx, 0, dv.dz), S = V().crossVectors(dir, UP).normalize();
         const Gs = V(dv.sx, 0, dv.sz), Gd = V(dv.sx, 0, dv.sz).addScaledVector(dir, dv.dist);
@@ -810,10 +855,13 @@ export function makeAthlete(scene, o = {}) {
             pole: [V().copy(f).addScaledVector(r, -0.3), V().copy(f).addScaledVector(r, 0.3)],
             hr: toWorld(V(), READY.h, Gd), hl: toWorld(V(), READY.l, Gd), d: dirWorld(V(), READY.d) },
         ];
-        const TK = [0, 0.22, 0.5, 1.25, 1.5];
+        // 다이빙 받아 내기: 몸을 던지는 순간(K1) 라켓 손을 실제 타점 쪽으로 (이전: 늘 정해진 자리라 셔틀과 떨어진 곳을 휘두름)
+        if (inp.swing && inp.swing.hit && t < 0.5) { const h = inp.swing.hit; K[1].hr.set(h.x, Math.max(0.15, h.y), h.z); }
+        // 시간표 (영상 다이빙 리트리브: 출발 → 가장 낮은 자세 ≈0.65초, 다시 선 자세 ≈1.25초) — 이전 1.5초(엎드림 0.5~1.0초)
+        const TK = [0, 0.2, 0.45, 1.0, 1.3];
         let k = 0; while (k < 3 && t > TK[k + 1]) k++;
-        if (t >= 0.5 && t < 1.0) k = 2;
-        const w = k === 2 ? sstep((t - 1.0) / 0.25) : sstep((t - TK[k]) / (TK[k + 1] - TK[k]));
+        if (t >= 0.45 && t < 1.0) k = 2;
+        const w = k === 2 ? sstep((t - 0.75) / 0.25) : sstep((t - TK[k]) / (TK[k + 1] - TK[k]));
         const A = K[k], B = K[k + 1];
         P.lerpVectors(A.hip, B.hip, w);
         if (k === 1) P.y += 0.1 * Math.sin(Math.PI * w);                      // 몸을 던질 때 살짝 뜸
@@ -829,11 +877,16 @@ export function makeAthlete(scene, o = {}) {
         for (let i = 0; i < 2; i++) {
           ankle[i].lerpVectors(A.a[i], B.a[i], w);
           if (k === 0 && i === 1) ankle[i].y += 0.08 * Math.sin(Math.PI * w);  // 앞발 내딛기
+          // 옮기는 발은 들어서 옮김 (이전: 몸을 던지고 일어나는 동안 두 발이 바닥에 붙은 채 0.3~2m 끌려감 = 미끄러짐)
+          else { const mv = Math.hypot(B.a[i].x - A.a[i].x, B.a[i].z - A.a[i].z); ankle[i].y += Math.min(k === 1 ? 0.2 : 0.12, 0.3 * mv) * Math.sin(Math.PI * w); }
           ankle[i].y = Math.max(0.045, ankle[i].y);
           legPoleOv[i].lerpVectors(A.pole[i], B.pole[i], w).normalize();
           feet[i].p.set(ankle[i].x, 0, ankle[i].z); feet[i].t = 1; feet[i].slideT = 0;
         }
-        lungeAmt = 0; shufW = 0;
+        // 다이빙 시작: 직전 자세(런지·달리기 등)에서 0.18초에 걸쳐 넘어옴 (이전: 첫 프레임에 골반·발이 선 자세로 순간이동, 발목 최대 80m/s)
+        const wb = 1 - sstep(t / 0.18);
+        if (wb > 0) { P.lerp(dv0P, wb); for (let i = 0; i < 2; i++) { ankle[i].lerp(dv0A[i], wb); feet[i].p.set(ankle[i].x, 0, ankle[i].z); } }
+        lungeAmt = 0; lungeV = 0; shufW = 0;
         handT[1].lerpVectors(A.hr, B.hr, w); handT[0].lerpVectors(A.hl, B.hl, w);
         handT[0].y = Math.max(handT[0].y, 0.05); handT[1].y = Math.max(handT[1].y, 0.12);
         D.lerpVectors(A.d, B.d, w).normalize();
@@ -887,7 +940,12 @@ export function makeAthlete(scene, o = {}) {
         }
       } else if (lungeAmt < 0.01) lungeSmOn = false;
       const LT = lungeSmOn ? lungeSm : null, LD = lungeDirSm, LL = lungeLatSm;
-      lungeAmt += (want - lungeAmt) * (1 - Math.exp(-dt * 14));
+      // 런지 들어가기·빠지기: 속도가 이어지는 2차(임계 감쇠) 스프링. 이전 1차 지수(14/s)는 런지 첫 프레임에 골반이
+      //   0.2m를 건너뛰어 골반 속도가 2.4 → 11m/s로 튐(골반 8m/s 넘는 프레임의 대부분). 0.38초 뒤 96% 도달은 같음
+      for (let h = dt, n = Math.ceil(dt * 120) || 1, sd = h / n, j = 0; j < n; j++) {
+        lungeV += (LUNGE_W * LUNGE_W * (want - lungeAmt) - 2 * LUNGE_W * lungeV) * sd; lungeAmt += lungeV * sd;
+      }
+      if (lungeAmt < 0) { lungeAmt = 0; lungeV = Math.max(0, lungeV); } else if (lungeAmt > 1) { lungeAmt = 1; lungeV = Math.min(0, lungeV); }
 
       // ---- 점프(점프 스매시)
       stance = inp.stance || null;
@@ -994,7 +1052,10 @@ export function makeAthlete(scene, o = {}) {
         const wHit = sw && sw.hit ? clamp(Math.abs(sw.u) / 0.12, 0, 1) : 1;
         handT[1].addScaledVector(tmp, wHit); handT[0].add(tmp);
       }
+      reachW = sw && sw.hit && sw.kind !== 'serve' ? 1 - sstep(Math.abs(sw.u) / 0.12) : 0;
+      if (reachW > 0) reachHit.copy(sw.hit);
       placeBody(handT[1], handT[0], D);
+      reachW = 0;
     },
   };
   // 측정·테스트용: 관절 월드 좌표 복사본 (게임 동작에는 영향 없음)

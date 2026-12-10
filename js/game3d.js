@@ -1,14 +1,14 @@
 // 노트북 쪽 3D 게임 화면 + PeerJS 호스트
 // 좌표(미터): x = 내 코트 끝(0) → AI 코트 끝(13.4), y = 위, z = 옆 (+z가 화면 오른쪽, 내 캐릭터의 오른손 쪽)
 import * as THREE from 'three';
-import { makeAthlete } from './athlete.js?v=20261211a';
+import { makeAthlete } from './athlete.js?v=20261211b';
 import { buildArena } from './arena.js?v=20261210r';
 import { loadPeople } from './assets/people.js?v=20261210m';
 import { loadVenue } from './assets/venue.js?v=20261210j';
 import { makeShuttle } from './models.js?v=20261210h';
 import { loadEquipment } from './assets/equipment.js?v=20261210k';
 import { G, DRAG, COURT, HALF_W, NET_X, NET_H, SPEED, ANGLE, SERVE_ANGLE, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261211a';
-import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planMove } from './badminton/physics.js?v=20261211a';
+import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planMove } from './badminton/physics.js?v=20261211b';
 import { techFromSwing, techTarget, dirFromSwing } from './badminton/shots.js?v=20261211b';
 import { showResult, hideResult } from './badminton/result.js?v=20261211a';
 
@@ -166,9 +166,10 @@ function launch(s, hitter) {
     // 내 캐릭터는 자동 이동. 수집 모드면 지시한 기술에 맞는 높이·손 쪽에서 치도록
     const want = COLLECT && prompt ? prompt : null;
     // 이동 모델(게임과 같음): 반응 시간 뒤 출발, 칠 시각에 맞춰 도착. 수집 지시가 있으면 그 기술 높이·손 쪽에서 치도록
-    let p = want ? planIntercept(sh, 'me', me, MOVE_ME, 0, BAND[TECH[want.tech].cat], want.side === 'back') : null;
-    if (!p) p = planIntercept(sh, 'me', me, MOVE_ME, 0, null, !!want && want.side === 'back');
-    if (p) { sh.idealT = gameT + p.t; goTo(me, p.sx, p.sz, gameT + MOVE_ME.react, sh.idealT + MOVE_ME.carry); } else sh.idealT = null;
+    const mvMe = mvAfterDive(me, MOVE_ME);
+    let p = want ? planIntercept(sh, 'me', me, mvMe, 0, BAND[TECH[want.tech].cat], want.side === 'back') : null;
+    if (!p) p = planIntercept(sh, 'me', me, mvMe, 0, null, !!want && want.side === 'back');
+    if (p) { sh.idealT = gameT + p.t; goTo(me, p.sx, p.sz, gameT + mvMe.react, sh.idealT + MOVE_ME.carry); } else sh.idealT = null;
     if (!p && want) {   // 수집 모드: 칠 지점을 못 찾으면 바닥에 닿기 직전을 칠 시점으로
       const L = predictLand(sh);
       if (!L.net && L.x < NET_X) { sh.idealT = gameT + Math.max(0.2, L.t - 0.12); me.tx = clamp(L.x - 0.6, -1.3, 5.9); me.tz = L.z + (want.side === 'back' ? 0.4 : -0.45); me.hitPt = { x: L.x, y: 0.4, z: L.z }; }
@@ -221,14 +222,14 @@ function planAI(elapsed = 0) {
   if (land.net || land.x < NET_X) return;
   if (!COLLECT && (land.x > COURT + 0.15 || Math.abs(land.z) > HALF_W + 0.15 || (sh.isServe && !inServiceCourt(land.x, land.z, 'me')))) { ai.tx = AI_HOME.x; ai.tz = 0; return; } // 아웃은 그냥 둠 (수집 모드는 계속 받아 줌)
   // elapsed: 폰 스윙이 늦게 도착해 셔틀을 앞으로 돌린 시간 — AI는 실제 타구 순간부터 반응한 것으로 침
-  const mv = d.mv && elapsed > 0 ? { ...d.mv, react: Math.max(0, d.mv.react - elapsed) } : d.mv;
+  const mv = mvAfterDive(ai, d.mv && elapsed > 0 ? { ...d.mv, react: Math.max(0, d.mv.react - elapsed) } : d.mv);
   const p = planIntercept(sh, 'ai', ai, mv);
   if (!p && COLLECT) {   // 수집 모드: 칠 지점을 못 찾아도 떨어지기 직전에 받아 줌
     ai.hitAt = gameT + Math.max(0.2, land.t - 0.1); ai.tx = clamp(land.x + 0.6, 7.5, 14.7); ai.tz = land.z + 0.45;
     ai.reactAt = gameT; ai.willHit = true; ai.hitPt = { x: land.x, y: 0.4, z: land.z }; return;
   }
   if (!p) { planDive(land); return; }
-  if (!p.reachable && p.dive && (COLLECT || Math.random() < mv.diveSave)) {   // 수집 모드: 다음 지시 공을 보내야 하니 항상 받아 냄
+  if (!p.reachable && p.dive && !ai.dive && (COLLECT || Math.random() < mv.diveSave)) {   // 수집 모드: 다음 지시 공을 보내야 하니 항상 받아 냄
     // 런지로도 안 닿는 공: 몸을 던져 받아 냄 (영상: 다이빙 리트리브가 타구의 약 4%, 랠리당 0.4회)
     const q = p.dive;
     ai.hitAt = gameT + q.t; ai.willHit = true; ai.saveDive = true; ai.stretch = 2; ai.late = true; ai.hitPt = { x: q.x, y: q.y, z: q.z };
@@ -247,7 +248,7 @@ function planAI(elapsed = 0) {
 }
 // 못 받는 공: 떨어지기 직전에 몸을 던짐 (너무 멀면 포기)
 function planDive(land) {
-  if (COLLECT || land.x > COURT + 0.3 || Math.abs(land.z) > HALF_W + 0.3) return;
+  if (ai.dive || COLLECT || land.x > COURT + 0.3 || Math.abs(land.z) > HALF_W + 0.3) return;
   ai.diveAt = gameT + Math.max(0.05, land.t - 0.42); ai.diveTo = { x: land.x, z: land.z };
 }
 // 못 받는 공에 대한 반응: 1~3.2m 떨어졌을 때만 30% 확률로 몸을 던지고, 아니면 팔을 뻗어 닿으려다 놓침
@@ -257,6 +258,12 @@ function missReach(o, tx, tz, isMe) {
   o.contactAt = gameT; o.hitPt = { x: tx, y: 0.35, z: tz }; o.hitKind = null;
   o.tx = o.x + (tx - o.x) * 0.35; o.tz = o.z + (tz - o.z) * 0.35;   // 한 발 더 뻗음
 }
+// 다이빙 뒤 일어나기: 영상(다이빙 리트리브) 출발 → 다시 선 자세까지 ≈1.25초. 그 전엔 움직이지도 치지도 못함 (사용자 결정:
+//   넘어진 채로 다음 공을 바로 치던 것 금지. 상대가 그 틈을 노려도 됨)
+const DIVE_T = 1.3;
+const downLeft = o => o.dive ? Math.max(0, o.dive.t0 + DIVE_T - gameT) : 0;
+// 일어나는 동안: 반응(첫발)을 일어난 뒤로 미루고, 그 전 타점은 고르지 않음
+function mvAfterDive(o, mv) { const d = downLeft(o); return d > 0 ? { ...mv, react: Math.max(mv.react, d + 0.05), tMin: d + 0.1 } : mv; }
 function startDive(o, tx, tz) {
   const dx = tx - o.x, dz = tz - o.z, d = Math.hypot(dx, dz);
   if (d < 0.5 || d > 4.2 || o.dive) return;
@@ -286,7 +293,8 @@ function aiHitSound(kind) {
   PBHitSound.play((SND_POWER[tech] ?? 0.5) * 0.85, tech);
 }
 function aiShot() {
-  ai.contactAt = gameT; ai.hitPt = { x: sh.x, y: sh.y, z: sh.z }; ai.hitKind = null;
+  const kind0 = ai.hitPt ? strokeKind(ai, ai.hitPt, -1) : null;   // 기다리던 스윙 종류를 타격 순간에도 그대로 (이전: 실제 셔틀 위치로 다시 골라 오버↔백 등이 한 프레임에 바뀜)
+  ai.contactAt = gameT; ai.hitPt = { x: sh.x, y: sh.y, z: sh.z }; ai.hitKind = kind0;
   if (COLLECT && prompt) { launch(feedShot({ x: sh.x, y: sh.y, z: sh.z }), 'ai'); ai.swingT = 0; ai.swingDir = 'up'; ai.swingH = 'center'; return; }
   const d = DIFF[diffKey];
   let ang, tx, tz = rand(-2.4, 2.4), vel = 0, clr = 0.15;
@@ -325,7 +333,7 @@ function aiShot() {
   aiHitSound(kind);   // 상대 타구음은 노트북(화면)에서, 내 타구음은 폰(라켓)에서
   SHOT[kind]();
   tx += rand(-d.aimErr, d.aimErr); tz = tz * d.spread + rand(-d.aimErr, d.aimErr);
-  ai.contactAt = gameT; ai.hitPt = { x: sh.x, y: sh.y, z: sh.z };
+  ai.contactAt = gameT; ai.hitPt = { x: sh.x, y: sh.y, z: sh.z }; ai.hitKind = kind0;
   launch(solveShot({ x: sh.x, y: sh.y, z: sh.z }, { x: tx, z: tz }, ang, clr, vel), 'ai');
   ai.swingT = 0; ai.swingDir = ang < 0 ? 'down' : 'up'; ai.swingH = 'center';
 }
@@ -394,7 +402,8 @@ function onSwing(s, d, h = 'center', ago = 0, meta = null) {
 }
 function swingCore(s, d, h, ago, meta = null) {
   const f = meta && meta.vMag != null ? meta : null;
-  if (me.dive && gameT - me.dive.t0 < 1.0) me.dive.t0 = gameT - 1.0;   // 넘어진 채로 쳤으면 바로 일어남
+  const planHit = me.hitPt;   // 기다리던 타점: 타격 순간 스윙 종류를 이걸로 (한 프레임 자세 바뀜 방지)
+  if (downLeft(me) > 0 && sh.state !== 'serveMe') { showToast('MISS', '#ff9a5a', 'DOWN'); return { result: 'late' }; }   // 넘어져 있는 동안은 못 침 (이전: 치면 바로 일어남)
   me.swingT = 0; me.swingDir = d; me.swingH = h; me.contactAt = gameT; me.hitKind = sh.state === 'serveMe' ? 'serve' : null;
   if (sh.state === 'serveMe') {
     const tech = COLLECT && prompt && labelOn ? prompt.tech : f && window.SwingV2 ? SwingV2.badmintonTech(f, 1.1, true) : d === 'up' ? 'longServe' : 'shortServe';
@@ -436,6 +445,7 @@ function swingCore(s, d, h, ago, meta = null) {
   tgt.x += rand(-1, 1) * miss; tgt.z += rand(-1, 1) * miss;
   tgt.x = clamp(tgt.x, NET_X + 0.5, COURT - 0.45); tgt.z = clamp(tgt.z, -HALF_W + 0.35, HALF_W - 0.35);
   const from = { x: past.x, y: past.y, z: past.z };
+  me.hitKind = planHit ? strokeKind(me, planHit, 1) : null;
   me.hitPt = from;
   launch(solveShot(from, tgt, TECH[tech].ang, TECH[tech].clear, TECH[tech].v), 'me');
   const ff = Math.max(0, gameT - past.t);
@@ -541,7 +551,7 @@ function update(dt) {
   if (ai.swingT < 1) ai.swingT = Math.min(1, ai.swingT + dt / 0.18);
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.style.opacity = 0; }
 
-  for (const o of [me, ai]) if (o.dive && gameT - o.dive.t0 > 1.5) o.dive = null;
+  for (const o of [me, ai]) if (o.dive && gameT - o.dive.t0 > DIVE_T) o.dive = null;
   for (const o of [me, ai]) if (o.pend && gameT >= o.pend.at) goTo(o, o.pend.x, o.pend.z, gameT, o.pend.arriveAt);   // 반응 시간이 지나면 출발
   if (!me.dive) moveToward(me, MOVE_ME, dt);
   if (!ai.dive) moveToward(ai, aiDiff().mv, dt);
@@ -576,7 +586,7 @@ function update(dt) {
 
   if (sh.state === 'toAI' && ai.hitAt !== null && gameT >= ai.hitAt) {
     ai.hitAt = null;
-    if (ai.willHit && (COLLECT || aiCanReach()) && !sh.netted) aiShot();
+    if (ai.willHit && (COLLECT || aiCanReach()) && !sh.netted && !(ai.dive && !ai.saveDive)) aiShot();   // 넘어져 있으면 못 침
     else { ai.swingT = 0; ai.swingDir = 'up'; ai.willHit = false; }
   }
 
@@ -648,9 +658,10 @@ function athleteInput(o, isMe) {
   const facing = isMe ? 1 : -1;
   let u = null, hit = o.hitPt, kind = 'drive';
   if (o.contactAt !== null && gameT - o.contactAt < 0.6) u = gameT - o.contactAt;
-  else if (isMe && sh.state === 'toMe' && sh.idealT !== null && o.hitPt) u = Math.min(gameT - sh.idealT, -0.12);   // 백스윙에서 기다림
+  // 스윙을 기다리는 동안: 앞으로 휘두르기 시작한 자리(-0.05)까지 그대로 나아가 기다림 (이전 -0.12에서 멈췄다가 타격 순간 0으로 한 프레임에 건너뜀)
+  else if (isMe && sh.state === 'toMe' && sh.idealT !== null && o.hitPt) u = Math.min(gameT - sh.idealT, -0.05);
   else if (isMe && sh.state === 'serveMe' && sh.ready) { u = -0.01; hit = { x: sh.x, y: sh.y, z: sh.z - srvShDz(), serveR: serveSign > 0 }; }   // 서브 준비: 라켓 면을 셔틀 바로 뒤에 대고 기다림(백핸드 숏 서브)
-  else if (!isMe && sh.state === 'toAI' && ai.hitAt !== null && ai.willHit && o.hitPt) u = Math.min(gameT - ai.hitAt, -0.12);
+  else if (!isMe && sh.state === 'toAI' && ai.hitAt !== null && ai.willHit && o.hitPt) u = Math.min(gameT - ai.hitAt, 0);   // AI는 정확히 hitAt에 침 → 멈춤 없이 이어서
   else if (!isMe && sh.state === 'serveAI' && sh.ready) { u = -0.01; hit = { x: sh.x, y: sh.y, z: sh.z }; }
   if (u !== null) {
     const serving = (isMe && sh.state === 'serveMe') || (!isMe && sh.state === 'serveAI');
@@ -660,7 +671,7 @@ function athleteInput(o, isMe) {
   const jumpOn = (kind === 'over' || (kind === 'back' && hit && hit.y > 2.55)) && u !== null && (isMe ? false : ai.jumpy);
   let jump = jumpOn && u > -0.3 && u < 0.25 ? Math.sin(Math.PI * (u + 0.3) / 0.55) : 0;
   // 내 선수: 뒤코트 높은 공은 낮게 뛰어 가위차기로 침 (영상: 뒤코트 오버헤드 대부분 발이 뜸). 스윙을 기다리는 동안 공중에 멈추지 않게 실제 시각 기준
-  if (isMe && kind === 'over' && hit && hit.y > 2.3 && o.x < 3.4 && sh.idealT !== null && (sh.state === 'toMe' || u > 0)) {
+  if (isMe && kind === 'over' && hit && hit.y > 2.3 && o.x < 3.4 && sh.idealT !== null && (sh.state === 'toMe' || u >= 0)) {   // u=0(타격 프레임)도 공중 (이전: 타격 한 프레임만 바닥으로 떨어졌다 다시 뜸)
     const tj = sh.state === 'toMe' ? gameT - sh.idealT : u;
     if (tj > -0.3 && tj < 0.25) jump = 0.55 * Math.sin(Math.PI * (tj + 0.3) / 0.55);
   }

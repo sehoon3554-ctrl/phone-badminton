@@ -133,6 +133,7 @@ function planMove(b0, side, who, P, band = null, backhand = false) {
     const mine = side === 'me' ? b.x <= 6.3 : b.x >= 7.1;
     if (!mine || b.y > yHi || b.y < yLo || Math.abs(b.z) > HALF_W + 1.0) continue;
     if (smash && (b.x - who.x) * f > 0.7) continue;
+    if (P.tMin && t < P.tMin) continue;   // 다이빙 뒤 일어나는 중: 그 전 타점은 못 침
     const pt = { t, x: b.x, y: b.y, z: b.z };
     const tAv = Math.max(0, t - P.react), R = P.reach[b.y < 1.1 ? 0 : b.y < 1.9 ? 1 : 2];
     const lowNet = b.y < 1.1 && Math.abs(b.x - NET_X) < 1.6;
