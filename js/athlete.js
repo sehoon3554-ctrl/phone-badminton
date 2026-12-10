@@ -1,0 +1,334 @@
+// 관절이 있는 배드민턴 선수 (절차적 애니메이션)
+// 모든 관절 위치를 월드 좌표로 계산하고, 팔·다리는 2관절 IK로 맞춤.
+// 동작: 준비 자세, 스텝(발을 번갈아 딛기), 런지(라켓 쪽 발을 길게 뻗음) + 미끄러짐(바닥 자국),
+//       오버헤드/드라이브/백핸드/언더 스윙, 점프 스매시, 다이빙(넘어짐) 후 일어나기
+import * as THREE from 'three';
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const UP = V(0, 1, 0);
+const sstep = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+const L_TH = 0.45, L_SH = 0.44, L_LEG = L_TH + L_SH;     // 허벅지, 정강이
+const L_UA = 0.29, L_FA = 0.27;                          // 위팔, 아래팔
+const HEAD_OFF = 0.52;                                    // 손 → 라켓 헤드 중심
+
+// 2관절 IK: A(어깨/엉덩이)에서 T(손/발목)로, pole 쪽으로 관절(팔꿈치/무릎)을 굽힘
+const _d = V(), _n = V();
+function ik(A, T, l1, l2, pole, outJ, outT) {
+  _d.copy(T).sub(A);
+  let len = _d.length();
+  if (len < 1e-6) _d.set(0, -1, 0); else _d.divideScalar(len);
+  len = clamp(len, Math.abs(l1 - l2) + 0.02, l1 + l2 - 0.002);
+  const ca = (l1 * l1 + len * len - l2 * l2) / (2 * l1 * len), sa = Math.sqrt(Math.max(0, 1 - ca * ca));
+  _n.copy(pole).addScaledVector(_d, -pole.dot(_d));
+  if (_n.lengthSq() < 1e-8) _n.set(0, 1, 0).addScaledVector(_d, -_d.y);
+  _n.normalize();
+  outJ.copy(A).addScaledVector(_d, l1 * ca).addScaledVector(_n, l1 * sa);
+  outT.copy(A).addScaledVector(_d, len);
+}
+
+const _t = V();
+function placeBetween(m, a, b) {
+  m.position.copy(a).add(b).multiplyScalar(0.5);
+  _t.copy(b).sub(a);
+  const l = _t.length();
+  if (l > 1e-6) m.quaternion.setFromUnitVectors(UP, _t.divideScalar(l));
+}
+const _m4 = new THREE.Matrix4();
+function orient(m, X, Y, Z) { _m4.makeBasis(X, Y, Z); m.quaternion.setFromRotationMatrix(_m4); }
+
+// 스윙 키프레임: 몸 기준 (앞, 위, 오른쪽) 위치, 라켓 방향(손잡이→헤드), 상체 비틀기(+면 오른 어깨가 앞으로)
+//   u(초): 타격 순간 0 기준. -0.45 준비, -0.12 백스윙 끝, 0 타격, 0.22 팔로스루, 0.55 복귀
+const KT = [-0.45, -0.12, 0, 0.22, 0.55];
+const READY = { h: [0.32, 1.12, 0.28], d: [0.35, 0.85, 0.2], l: [0.32, 1.0, -0.28], tw: 0 };
+const SW = {
+  over: [
+    { h: [-0.02, 1.58, 0.32], d: [-0.35, 0.85, 0.35], l: [0.3, 1.5, -0.25], tw: -0.35 },
+    { h: [-0.18, 1.72, 0.3], d: [-0.25, -0.92, 0.25], l: [0.42, 1.9, -0.18], tw: -0.75 },
+    { h: null, d: [0.3, 0.94, 0.05], l: [0.05, 1.12, -0.3], tw: 0.25 },
+    { h: [0.38, 0.95, -0.22], d: [0.3, -0.75, -0.6], l: [-0.1, 1.0, -0.35], tw: 0.6 },
+  ],
+  drive: [
+    { h: [0.15, 1.25, 0.45], d: [-0.1, 0.7, 0.7], l: [0.35, 1.15, -0.3], tw: -0.3 },
+    { h: [-0.22, 1.28, 0.55], d: [-0.75, 0.25, 0.6], l: [0.4, 1.2, -0.35], tw: -0.85 },
+    { h: null, d: [0.55, 0.2, 0.8], l: [0.0, 1.1, -0.35], tw: 0.15 },
+    { h: [0.32, 1.25, -0.2], d: [0.45, 0.3, -0.85], l: [-0.15, 1.05, -0.35], tw: 0.55 },
+  ],
+  back: [
+    { h: [0.25, 1.2, -0.15], d: [0.2, 0.7, -0.65], l: [0.25, 1.0, -0.35], tw: 0.2 },
+    { h: [0.05, 1.35, -0.38], d: [-0.55, 0.45, 0.65], l: [0.1, 1.0, -0.4], tw: 0.7 },
+    { h: null, d: [0.5, 0.25, -0.83], l: [-0.2, 1.05, -0.35], tw: 0.1 },
+    { h: [0.42, 1.45, -0.05], d: [0.6, 0.7, 0.35], l: [-0.25, 1.0, -0.4], tw: -0.25 },
+  ],
+  under: [
+    { h: [0.38, 1.0, 0.35], d: [0.6, 0.55, 0.3], l: [0.35, 1.0, -0.3], tw: -0.1 },
+    { h: [0.12, 0.85, 0.5], d: [-0.45, -0.65, 0.6], l: [0.3, 1.1, -0.4], tw: -0.35 },
+    { h: null, d: [0.75, -0.25, 0.3], l: [0.0, 1.05, -0.45], tw: 0.1 },
+    { h: [0.45, 1.6, 0.1], d: [0.4, 0.9, 0.0], l: [-0.2, 1.0, -0.4], tw: 0.25 },
+  ],
+};
+
+// 바닥 미끄럼 자국 (모든 선수 공용)
+let skidPool = null;
+function skidMarks(scene) {
+  if (skidPool) return skidPool;
+  const geo = new THREE.PlaneGeometry(0.11, 0.07); geo.rotateX(-Math.PI / 2);
+  const list = [];
+  for (let i = 0; i < 160; i++) {
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#0d1a12', transparent: true, opacity: 0, depthWrite: false }));
+    m.position.y = 0.006; m.visible = false; scene.add(m); list.push({ m, age: 99 });
+  }
+  let k = 0;
+  skidPool = {
+    add(x, z, yaw) { const s = list[k++ % list.length]; s.m.position.x = x; s.m.position.z = z; s.m.rotation.y = yaw; s.age = 0; s.m.visible = true; },
+    update(dt) { for (const s of list) if (s.m.visible) { s.age += dt; s.m.material.opacity = 0.35 * Math.max(0, 1 - s.age / 9); if (s.age > 9) s.m.visible = false; } },
+  };
+  return skidPool;
+}
+
+export function makeAthlete(scene, o = {}) {
+  const op = o.opacity ?? 1, tr = op < 1;
+  const M = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.75, transparent: tr, opacity: op });
+  const mShirt = M(o.shirt || '#2b6cb0'), mShorts = M(o.shorts || '#1a202c'), mSkin = M(o.skin || '#d9a57b'),
+    mHair = M(o.hair || '#1a1a1a'), mShoe = M(o.shoe || '#f1f3f5'), mSock = M('#f8f9fa');
+  const parts = [];
+  const add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; scene.add(m); parts.push(m); return m; };
+  const cap = (r, len, mat) => add(new THREE.CapsuleGeometry(r, len, 4, 10), mat);
+
+  const torso = cap(0.155, 0.3, mShirt); torso.scale.set(0.72, 1, 1.15);       // x=앞뒤, z=좌우 (orient 후)
+  const hips = cap(0.14, 0.1, mShorts); hips.scale.set(0.8, 1, 1.25);
+  const neck = cap(0.05, 0.06, mSkin);
+  const head = add(new THREE.SphereGeometry(0.105, 18, 14), mSkin);
+  const hair = add(new THREE.SphereGeometry(0.112, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), mHair);
+  const sleeve = [cap(0.062, 0.1, mShirt), cap(0.062, 0.1, mShirt)];
+  const uArm = [cap(0.048, L_UA - 0.04, mSkin), cap(0.048, L_UA - 0.04, mSkin)];
+  const fArm = [cap(0.04, L_FA - 0.03, mSkin), cap(0.04, L_FA - 0.03, mSkin)];
+  const hand = [add(new THREE.SphereGeometry(0.045, 10, 8), mSkin), add(new THREE.SphereGeometry(0.045, 10, 8), mSkin)];
+  const thigh = [cap(0.08, L_TH - 0.06, mSkin), cap(0.08, L_TH - 0.06, mSkin)];
+  const shortLeg = [cap(0.088, 0.16, mShorts), cap(0.088, 0.16, mShorts)];
+  const shin = [cap(0.058, L_SH - 0.05, mSkin), cap(0.058, L_SH - 0.05, mSkin)];
+  const sock = [cap(0.052, 0.08, mSock), cap(0.052, 0.08, mSock)];
+  const shoe = [add(new THREE.BoxGeometry(0.27, 0.085, 0.1), mShoe), add(new THREE.BoxGeometry(0.27, 0.085, 0.1), mShoe)];
+
+  // 라켓: 로컬 +y = 손잡이→헤드, +z = 면의 법선
+  const racket = new THREE.Group(); scene.add(racket);
+  {
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.014, 0.22), new THREE.MeshStandardMaterial({ color: o.grip || '#222' }));
+    grip.position.y = 0.05; racket.add(grip);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.26), new THREE.MeshStandardMaterial({ color: '#9aa4ae', metalness: 0.6 }));
+    shaft.position.y = 0.29; racket.add(shaft);
+    const frame = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.009, 6, 28), new THREE.MeshStandardMaterial({ color: o.racket || '#e63946', metalness: 0.3 }));
+    frame.scale.set(1, 1.3, 1); frame.position.y = HEAD_OFF; racket.add(frame);
+    const strings = new THREE.Mesh(new THREE.CircleGeometry(0.098, 20), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
+    strings.scale.set(1, 1.3, 1); strings.position.y = HEAD_OFF; racket.add(strings);
+    racket.traverse(m => { if (m.isMesh) m.castShadow = true; });
+  }
+  const skids = skidMarks(scene);
+
+  // 상태
+  const G = V(), prevG = V(), vel = V(), f = V(), r = V();
+  const feet = [0, 1].map(() => ({ p: V(), from: V(), to: V(), t: 1, dur: 0.15, slide: V(), slideT: 0, lastSkid: V() }));
+  let inited = false, lungeAmt = 0, airY = 0;
+  const P = V(), U = V(), Ft = V(), Rt = V(), chest = V(), headP = V();
+  const sh = [V(), V()], hipJ = [V(), V()], knee = [V(), V()], ankle = [V(), V()], elbow = [V(), V()], wrist = [V(), V()];
+  const handT = [V(), V()], D = V(), N = V(), tmp = V(), tmp2 = V(), pole = V();
+
+  const toWorld = (out, a, base) => out.copy(base).addScaledVector(f, a[0]).addScaledVector(UP, a[1]).addScaledVector(r, a[2]);
+  const dirWorld = (out, a) => out.set(0, 0, 0).addScaledVector(f, a[0]).addScaledVector(UP, a[1]).addScaledVector(r, a[2]).normalize();
+
+  // u 시점의 스윙 키프레임 보간
+  function swingPose(kind, u, hit, base, outH, outL, outD) {
+    const K = SW[kind] || SW.drive;
+    const frames = [K[0], K[1], K[2], K[3], READY];
+    let i = 0;
+    if (u <= KT[0]) i = -1; else while (i < KT.length - 2 && u > KT[i + 1]) i++;
+    const pick = (fr, which, out) => {
+      if (which === 'h' && fr.h === null) {      // 타격 순간: 라켓 헤드가 셔틀에 닿도록
+        dirWorld(tmp2, fr.d);
+        if (hit) return out.copy(hit).addScaledVector(tmp2, -HEAD_OFF);
+        return toWorld(out, [0.45, 1.35, 0.4], base);
+      }
+      return which === 'd' ? dirWorld(out, fr.d) : toWorld(out, fr[which], base);
+    };
+    const A = i < 0 ? READY : frames[i], B = i < 0 ? K[0] : frames[i + 1];
+    const s = i < 0 ? sstep((u + 0.8) / 0.35) : sstep((u - KT[i]) / (KT[i + 1] - KT[i]));
+    const a1 = V(), b1 = V();
+    pick(A, 'h', a1); pick(B, 'h', b1); outH.lerpVectors(a1, b1, s);
+    pick(A, 'l', a1); pick(B, 'l', b1); outL.lerpVectors(a1, b1, s);
+    pick(A, 'd', a1); pick(B, 'd', b1); outD.lerpVectors(a1, b1, s).normalize();
+    return lerp(A.tw, B.tw, s);
+  }
+
+  function stepFeet(dt, speed, lungeFoot, lungeTarget, airborne) {
+    for (let i = 0; i < 2; i++) {
+      const ft = feet[i], other = feet[1 - i];
+      const home = tmp.copy(G).addScaledVector(r, i ? 0.17 : -0.17).addScaledVector(f, i ? 0.06 : -0.04).addScaledVector(vel, 0.13);
+      if (i === lungeFoot && lungeTarget) home.copy(lungeTarget);
+      home.y = 0;
+      if (airborne) {   // 점프 중: 몸을 따라감
+        ft.p.lerp(home, 1 - Math.exp(-dt * 20)); ft.t = 1; continue;
+      }
+      if (ft.t < 1) {   // 발을 옮기는 중
+        ft.t = Math.min(1, ft.t + dt / ft.dur);
+        if (i === lungeFoot && lungeTarget) ft.to.lerp(home, 0.3);
+        ft.p.lerpVectors(ft.from, ft.to, sstep(ft.t));
+        if (ft.t >= 1 && speed > 2.6) { ft.slide.copy(vel).multiplyScalar(0.55); ft.slideT = 0.32; ft.lastSkid.copy(ft.p); }   // 빠르게 딛으면 미끄러짐
+        continue;
+      }
+      if (ft.slideT > 0) {   // 미끄러지는 중: 바닥 자국
+        ft.slideT -= dt; ft.p.addScaledVector(ft.slide, dt); ft.slide.multiplyScalar(Math.exp(-dt * 7));
+        if (ft.p.distanceTo(ft.lastSkid) > 0.05) { skids.add(ft.p.x, ft.p.z, Math.atan2(-ft.slide.z, ft.slide.x)); ft.lastSkid.copy(ft.p); }
+      }
+      const dist = ft.p.distanceTo(home), thr = i === lungeFoot && lungeTarget ? 0.15 : 0.26 + speed * 0.02;
+      if (dist > thr && (other.t >= 1 || other.t > 0.6 || dist > 0.7)) {
+        ft.from.copy(ft.p); ft.to.copy(home).addScaledVector(vel, 0.1); ft.to.y = 0;
+        ft.dur = i === lungeFoot && lungeTarget ? 0.17 : clamp(0.24 - speed * 0.02, 0.12, 0.24); ft.t = 0; ft.slideT = 0;
+      }
+    }
+  }
+
+  function placeBody(handTarget, leftTarget, racketDir) {
+    // 어깨·엉덩이
+    chest.copy(P).addScaledVector(U, 0.42);
+    sh[1].copy(chest).addScaledVector(Rt, 0.19).addScaledVector(U, 0.04);
+    sh[0].copy(chest).addScaledVector(Rt, -0.19).addScaledVector(U, 0.04);
+    hipJ[1].copy(P).addScaledVector(Rt, 0.1).addScaledVector(U, -0.05);
+    hipJ[0].copy(P).addScaledVector(Rt, -0.1).addScaledVector(U, -0.05);
+    // 다리
+    for (let i = 0; i < 2; i++) {
+      pole.copy(Ft).multiplyScalar(1).addScaledVector(Rt, i ? 0.25 : -0.25);
+      ik(hipJ[i], ankle[i], L_TH, L_SH, pole, knee[i], tmp2); ankle[i].copy(tmp2);
+      placeBetween(thigh[i], hipJ[i], knee[i]);
+      tmp.lerpVectors(hipJ[i], knee[i], 0.3); placeBetween(shortLeg[i], hipJ[i], tmp);
+      shortLeg[i].position.copy(tmp).add(hipJ[i]).multiplyScalar(0.5);
+      placeBetween(shin[i], knee[i], ankle[i]);
+      tmp.lerpVectors(knee[i], ankle[i], 0.85); placeBetween(sock[i], tmp, ankle[i]);
+    }
+    // 팔
+    for (let i = 0; i < 2; i++) {
+      const T = i ? handTarget : leftTarget;
+      pole.copy(U).multiplyScalar(-0.6).addScaledVector(Ft, -0.35).addScaledVector(Rt, i ? 0.45 : -0.45);
+      ik(sh[i], T, L_UA, L_FA, pole, elbow[i], wrist[i]);
+      placeBetween(uArm[i], sh[i], elbow[i]);
+      tmp.lerpVectors(sh[i], elbow[i], 0.35); placeBetween(sleeve[i], sh[i], tmp);
+      placeBetween(fArm[i], elbow[i], wrist[i]);
+      hand[i].position.copy(wrist[i]);
+    }
+    // 몸통, 머리
+    orient(torso, Ft, U, Rt); torso.position.copy(P).addScaledVector(U, 0.27);
+    orient(hips, Ft, U, Rt); hips.position.copy(P).addScaledVector(U, -0.02);
+    tmp.copy(chest).addScaledVector(U, 0.1); tmp2.copy(chest).addScaledVector(U, 0.2); placeBetween(neck, tmp, tmp2);
+    headP.copy(chest).addScaledVector(U, 0.3).addScaledVector(Ft, 0.02);
+    head.position.copy(headP); hair.position.copy(headP).addScaledVector(Ft, -0.012); orient(hair, Ft, U, Rt);
+    // 발(신발): 발끝은 몸 앞쪽
+    for (let i = 0; i < 2; i++) {
+      tmp.copy(Ft); tmp.y = 0; if (tmp.lengthSq() < 1e-4) tmp.copy(f); tmp.normalize();
+      if (i === 1 && lungeAmt > 0.2) tmp.lerp(tmp2.copy(feet[1].p).sub(G).setY(0).normalize(), lungeAmt * 0.7).normalize();
+      shoe[i].position.copy(ankle[i]).addScaledVector(tmp, 0.06); shoe[i].position.y = Math.max(0.043, ankle[i].y - 0.04);
+      shoe[i].rotation.set(0, Math.atan2(-tmp.z, tmp.x), 0);
+    }
+    // 라켓
+    N.copy(Ft).addScaledVector(racketDir, -Ft.dot(racketDir)); if (N.lengthSq() < 1e-6) N.copy(Rt); N.normalize();
+    tmp.copy(racketDir).cross(N);
+    orient(racket, tmp, racketDir, N); racket.position.copy(wrist[1]);
+  }
+
+  return {
+    parts, racket,
+    // inp: { x, z, facing(+1/-1), swing: {u, kind, hit}|null, dive: {t, sx, sz, dx, dz, dist}|null, jump(0~1), t }
+    update(dt, inp) {
+      skids.update(dt / 2);   // 두 선수가 각각 부르므로 절반씩
+      f.set(inp.facing, 0, 0); r.set(0, 0, inp.facing);
+      G.set(inp.x, 0, inp.z);
+      if (!inited) { prevG.copy(G); feet[0].p.copy(G).addScaledVector(r, -0.17); feet[1].p.copy(G).addScaledVector(r, 0.17); inited = true; }
+      if (dt > 0) vel.lerp(tmp.copy(G).sub(prevG).divideScalar(dt), 1 - Math.exp(-dt * 12));
+      prevG.copy(G);
+      const speed = Math.hypot(vel.x, vel.z);
+
+      // ---- 다이빙(넘어짐) → 엎드림 → 일어나기
+      if (inp.dive) {
+        const dv = inp.dive, t = dv.t, dir = V(dv.dx, 0, dv.dz);
+        const e = sstep(t / 0.3), g = sstep((t - 1.0) / 0.8);
+        const Gd = V(dv.sx, 0, dv.sz).addScaledVector(dir, dv.dist * e);
+        const tilt = 1.38 * e * (1 - g);
+        U.copy(UP).multiplyScalar(Math.cos(tilt)).addScaledVector(dir, Math.sin(tilt)).normalize();
+        Ft.copy(UP).multiplyScalar(-Math.sin(tilt)).addScaledVector(dir, Math.cos(tilt)).normalize();
+        Rt.copy(Ft).cross(U).normalize();
+        const h = t < 1.0 ? lerp(0.86, 0.19, e) + 0.18 * Math.sin(Math.PI * clamp(t / 0.3, 0, 1)) : lerp(0.19, 0.84, g);
+        P.copy(Gd).addScaledVector(dir, -0.35 * e * (1 - g)); P.y = h;
+        for (let i = 0; i < 2; i++) {
+          const lie = tmp.copy(P).addScaledVector(U, -0.86).addScaledVector(Rt, i ? 0.14 : -0.14);
+          lie.y = Math.max(0.07, lie.y);
+          const stand = tmp2.copy(Gd).addScaledVector(Rt, i ? 0.17 : -0.17); stand.y = 0.08;
+          ankle[i].lerpVectors(t < 1.0 && e < 0.4 ? feet[i].p.clone().setY(0.08) : lie, stand, sstep((t - 1.15) / 0.6));
+          if (t < 0.3 && e < 0.4) ankle[i].copy(feet[i].p).setY(0.08);
+          feet[i].p.set(ankle[i].x, 0, ankle[i].z); feet[i].t = 1; feet[i].slideT = 0;
+        }
+        lungeAmt = 0;
+        sh[1].copy(P).addScaledVector(U, 0.46).addScaledVector(Rt, 0.19);
+        handT[1].copy(sh[1]).addScaledVector(U, 0.28 + 0.2 * (1 - g)).addScaledVector(dir, 0.3 * (1 - g));
+        handT[0].copy(P).addScaledVector(U, 0.4).addScaledVector(Rt, -0.3).addScaledVector(Ft, 0.45 * (1 - g));
+        handT[0].y = Math.max(handT[0].y, 0.05);
+        D.copy(dir).multiplyScalar(1 - g).addScaledVector(UP, 0.3 + g).normalize();
+        if (g > 0) { handT[1].lerp(toWorld(tmp, READY.h, Gd), g); }
+        placeBody(handT[1], handT[0], D);
+        return;
+      }
+
+      // ---- 스윙 자세
+      let tw = 0;
+      const base = tmp2.copy(G);
+      if (inp.swing) tw = swingPose(inp.swing.kind, inp.swing.u, inp.swing.hit, G, handT[1], handT[0], D);
+      else { toWorld(handT[1], READY.h, G); toWorld(handT[0], READY.l, G); dirWorld(D, READY.d); }
+      // 기다리는 자세에서 살짝 들썩임
+      const bob = inp.swing ? 0 : Math.sin(inp.t * 7 + inp.facing) * 0.012 * (speed < 0.3 ? 1 : 0);
+
+      // ---- 런지: 낮거나 옆에 있는 셔틀을 멀리서 칠 때 라켓 쪽 발을 길게 뻗음
+      let lungeTarget = null, want = 0;
+      const sw = inp.swing;
+      if (sw && sw.hit && sw.kind !== 'over') {
+        const h = V(sw.hit.x - G.x, 0, sw.hit.z - G.z), hl = h.length();
+        if (hl > 0.45 && sw.u > -0.38 && sw.u < 0.45) {
+          want = sw.u < 0.25 ? 1 : 1 - (sw.u - 0.25) / 0.2;
+          lungeTarget = V().copy(G).addScaledVector(h.normalize(), clamp(hl * 0.95, 0.6, 1.05));
+        }
+      }
+      lungeAmt += (want - lungeAmt) * (1 - Math.exp(-dt * 14));
+
+      // ---- 점프(점프 스매시)
+      airY = (inp.jump || 0) * 0.42;
+
+      // ---- 골반
+      const lean = 0.2 + Math.min(speed, 5) * 0.035;
+      U.copy(UP).addScaledVector(f, lean).addScaledVector(vel, 0.025);
+      if (lungeTarget) U.addScaledVector(tmp.copy(lungeTarget).sub(G).setY(0), 0.25 * lungeAmt);
+      U.normalize();
+      Ft.copy(f).addScaledVector(U, -f.dot(U)).normalize();
+      // 비틀기: U축으로 회전
+      Ft.applyAxisAngle(U, -tw * 0.6); Rt.copy(Ft).cross(U).normalize();
+      // 상체는 비틀고, 다리 쪽 기준은 덜 비틀어진 방향
+      P.copy(G).addScaledVector(f, -0.02);
+      if (lungeTarget) P.addScaledVector(tmp.copy(lungeTarget).sub(G).setY(0), 0.38 * lungeAmt);
+      P.y = 0.86 - Math.min(speed, 5) * 0.012 + bob + airY;
+      stepFeet(dt, speed, 1, lungeAmt > 0.15 ? lungeTarget : null, airY > 0.03);
+      for (let i = 0; i < 2; i++) {
+        ankle[i].copy(feet[i].p); ankle[i].y = 0.08;
+        if (feet[i].t < 1) ankle[i].y += Math.sin(Math.PI * feet[i].t) * (0.09 + speed * 0.012);
+        if (airY > 0.03) { ankle[i].y = airY * 0.75 + 0.08; ankle[i].addScaledVector(f, i ? 0.05 : -0.15); }
+      }
+      // 다리 길이에 맞춰 골반 높이 제한 (발을 멀리 벌리면 자동으로 낮아짐)
+      for (let i = 0; i < 2; i++) {
+        tmp.copy(P).addScaledVector(Rt, i ? 0.1 : -0.1);
+        const dh = Math.hypot(ankle[i].x - tmp.x, ankle[i].z - tmp.z);
+        const maxY = ankle[i].y + Math.sqrt(Math.max(0.01, (L_LEG * 0.985) ** 2 - dh * dh)) + 0.05;
+        if (P.y > maxY) P.y = maxY;
+      }
+      // 런지/점프만큼 손 키프레임도 따라 내려가고 올라감 (타격 순간은 셔틀 위치 그대로)
+      const dy = P.y - 0.86;
+      if (!(sw && Math.abs(sw.u) < 0.05 && sw.hit)) { handT[1].y += dy * 0.8; handT[0].y += dy * 0.8; }
+      placeBody(handT[1], handT[0], D);
+    },
+  };
+}
