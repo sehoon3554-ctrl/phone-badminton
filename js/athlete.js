@@ -474,6 +474,7 @@ export function makeAthlete(scene, o = {}) {
   const sv = { a: V(), b: V(), c: V(), hand: V(), fd: V(), ref: V() };
   const twPrev = [null, null], TW_N = [0, 1.36], TW_LIM = 110 * Math.PI / 180;   // twPrev: 아래팔 비틀림 각(rad, 이어지게 푼 값), TW_N: 준비 자세에서 손-아래팔 비틀림(rad)
   const twShown = [null, null], TW_RATE = 1800 * Math.PI / 180;   // twShown: 지난 프레임에 보인(한계·빠르기 제한 뒤) 비틀림
+  const rollPrev = V(), _rR = V(), _r0 = V(), _r1 = V(), ROLL_RATE = 2400 * Math.PI / 180; let rollInit = false;   // 라켓 손 굴림 기준(지난 프레임)
   const TW_SPLIT = [0.33, 0.72];   // 손 비틀림 중 아래팔 뼈(팔꿈치 쪽)·비틀림 뼈(아래팔 가운데)가 나눠 가지는 몫
   const armT = V(), _pa = V(), _pb = V(), _pc = V();   // 팔 IK 목표(손 목표를 다듬은 것)
   function setBone(n, pos, dir, ref) {
@@ -496,6 +497,22 @@ export function makeAthlete(scene, o = {}) {
       const hx = S.by[`hand_${s}`];
       if (i) {   // 라켓 손: 손잡이 축 = 라켓 방향, 손 축은 아래팔에 가장 가깝게
         sv.ref.copy(fd).addScaledVector(armN[i], -0.15);
+        // 손잡이 축 둘레 손 굴림의 빠르기 제한(초당 ROLL_RATE): 라켓이 아래팔과 거의 나란해지는 순간(타격 앞뒤) 손 기준 방향이
+        //   손잡이 축 둘레로 한 프레임에 60~180° 돌아 손이 튀었음(손 회전 튐의 2/3). 라켓 방향·위치는 그대로라 타점에는 영향 없음
+        _rR.copy(racketDir).normalize();
+        sv.ref.addScaledVector(_rR, -sv.ref.dot(_rR));
+        if (sv.ref.lengthSq() > 1e-8) {
+          sv.ref.normalize();
+          if (rollInit && poseDt > 0) {
+            _r0.copy(rollPrev).addScaledVector(_rR, -rollPrev.dot(_rR));
+            if (_r0.lengthSq() > 0.01) {
+              _r0.normalize();
+              const ph = Math.atan2(_r1.crossVectors(_r0, sv.ref).dot(_rR), _r0.dot(sv.ref)), lim = ROLL_RATE * poseDt;
+              if (Math.abs(ph) > lim) { const a = Math.sign(ph) * lim; _r1.crossVectors(_rR, _r0); sv.ref.copy(_r0).multiplyScalar(Math.cos(a)).addScaledVector(_r1, Math.sin(a)); }
+            }
+          }
+          rollPrev.copy(sv.ref); rollInit = true;
+        }
         basisQuat(hx.wq, racketDir, sv.ref).multiply(hx.K);
         _q.copy(hx.wq).multiply(_qi.copy(hx.rq).invert());           // 손의 휴식→현재 회전
         sv.hand.copy(S.rest.gripC).applyQuaternion(_q);
