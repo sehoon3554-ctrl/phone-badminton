@@ -118,7 +118,7 @@ export function buildArena(scene, renderer, C, V = null, P = null, camera = null
     stand(BX1, 0, BZ * 2 + 4, Math.PI / 2, 11, 4.0);            // 먼 쪽 끝
   }
   let people = null, placeCrowd = () => {};
-  if (P) people = P.makeCrowd(scene, seats, { seatFront: V ? 0.24 : 0, camera, lodDistance: 13, seed: 2026 });
+  if (P) people = P.makeCrowd(scene, seats, { seatFront: V ? 0.24 : 0, camera, lodDistance: 10, seed: 2026 });
   else {
     const n = seats.length;
     const bodyI = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.17, 0.32, 3, 8), new THREE.MeshStandardMaterial({ roughness: 1 }), n);

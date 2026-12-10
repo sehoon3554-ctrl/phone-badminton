@@ -1,8 +1,8 @@
 // 노트북 쪽 3D 게임 화면 + PeerJS 호스트
 // 좌표(미터): x = 내 코트 끝(0) → AI 코트 끝(13.4), y = 위, z = 옆 (+z가 화면 오른쪽, 내 캐릭터의 오른손 쪽)
 import * as THREE from 'three';
-import { makeAthlete } from './athlete.js?v=20261210q';
-import { buildArena } from './arena.js?v=20261210m';
+import { makeAthlete } from './athlete.js?v=20261210r';
+import { buildArena } from './arena.js?v=20261210r';
 import { loadPeople } from './assets/people.js?v=20261210m';
 import { loadVenue } from './assets/venue.js?v=20261210j';
 import { makeShuttle } from './models.js?v=20261210h';
@@ -15,14 +15,14 @@ const SPEED = { weak: 14, mid: 22, strong: 32 };
 const ANGLE = { up: 50, down: 8 };
 const SERVE_ANGLE = { up: 50, down: 15 };
 const LAT = { left: -2.2, center: 0, right: 2.2 };   // 내 타구 좌우 목표(z)
-const EARLY_WIN = 0.20, LATE_WIN = 0.16;
+const EARLY_WIN0 = 0.20, LATE_WIN0 = 0.16;   // 어려움 기준. 난이도별 배율은 DIFF.win
 const ME_HOME = window.PB_COLLECT ? { x: 2.0, z: 0 } : { x: 2.7, z: 0 }, AI_HOME = window.PB_COLLECT ? { x: 11.4, z: 0 } : { x: 10.7, z: 0 };   // 실제 선수 홈: 자기 베이스라인에서 2.7m
 // 셔틀 속도 배율: 물리 시간을 이만큼 빠르게/느리게 (수집 모드는 1)
 // ×1.0 = 실제 프로 경기 영상과 같은 속도 (구질별 첫 속도·각도를 영상 셔틀 추적 값에 맞춤: 스매시→수비 ≈0.4초, 리프트·클리어 ≈1초)
 // 화면 왼쪽 아래 슬라이더 또는 [ ] 키로 0.5~1.5배. 예전 배율(pbSpd2)은 의미가 달라서 새 키로 처음부터
 const SPD_MIN = 0.5, SPD_MAX = 1.5;
 const savedSpd = parseFloat(localStorage.getItem('pbSpd3'));
-let SPD = window.PB_COLLECT ? 1 : (savedSpd >= SPD_MIN && savedSpd <= SPD_MAX ? savedSpd : 1.0);
+let SPD = window.PB_COLLECT ? 1 : (savedSpd >= SPD_MIN && savedSpd <= SPD_MAX ? savedSpd : 1.3);
 function setSpeed(v) {
   SPD = Math.round(clamp(v, SPD_MIN, SPD_MAX) * 10) / 10; localStorage.setItem('pbSpd3', SPD);
   const sl = document.getElementById('spd'), lb = document.getElementById('spdVal');
@@ -147,12 +147,15 @@ const MOVE = {
 };
 const MOVE_ME = MOVE.hard;   // 내 캐릭터(자동 이동)도 프로처럼
 const DIFF = {
-  easy:   { name: '쉬움',   miss: 0,    aimErr: 0,    mv: MOVE.easy },
-  normal: { name: '보통',   miss: 0.05, aimErr: 0.35, mv: MOVE.normal },
-  hard:   { name: '어려움', miss: 0.03, aimErr: 0.2,  mv: MOVE.hard },
+  // win: 타이밍 판정 창 배율(쉬울수록 넓게), miss: AI가 닿는 공도 놓칠 확률, spread: AI 타구 좌우 폭(쉬울수록 가운데로)
+  easy:   { name: '쉬움',   miss: 0.15, aimErr: 0,    mv: MOVE.easy,   win: 1.7,  spread: 0.55 },
+  normal: { name: '보통',   miss: 0.06, aimErr: 0.35, mv: MOVE.normal, win: 1.3,  spread: 0.8 },
+  hard:   { name: '어려움', miss: 0.03, aimErr: 0.2,  mv: MOVE.hard,   win: 1.0,  spread: 1.0 },
 };
 const DIFF_ORDER = ['easy', 'normal', 'hard'];
 let diffKey = DIFF[localStorage.getItem('pbDiff')] ? localStorage.getItem('pbDiff') : 'easy';
+const winK = () => (window.PB_COLLECT ? 1 : DIFF[diffKey].win);
+const EW = () => EARLY_WIN0 * winK(), LW = () => LATE_WIN0 * winK();
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -480,7 +483,7 @@ function aiShot() {
   else kind = mix([[[20, 40, 45][lv], 'drive'], [[30, 30, 35][lv], 'drop'], [[50, 30, 20][lv], 'clear']]);
   ai.shotKind = kind;
   SHOT[kind]();
-  tx += rand(-d.aimErr, d.aimErr); tz += rand(-d.aimErr, d.aimErr);
+  tx += rand(-d.aimErr, d.aimErr); tz = tz * d.spread + rand(-d.aimErr, d.aimErr);
   ai.contactAt = gameT; ai.hitPt = { x: sh.x, y: sh.y, z: sh.z };
   launch(solveShot({ x: sh.x, y: sh.y, z: sh.z }, { x: tx, z: tz }, ang, clr, vel), 'ai');
   ai.swingT = 0; ai.swingDir = ang < 0 ? 'down' : 'up'; ai.swingH = 'center';
@@ -548,12 +551,12 @@ function swingCore(s, d, h, ago, meta = null) {
   if ((sh.state !== 'toMe' && sh.state !== 'landing') || sh.idealT === null) { showToast('헛스윙 (칠 공 없음)', '#aaa'); return { result: 'none' }; }
   const swingT = gameT - ago;
   // 멈춰 있는 셔틀콕: 멈춘 뒤(또는 멈추기 직전 창 안)에 휘두르면 타이밍 상관없이 그 자리에서 침
-  const frozenHit = sh.frozen && swingT >= sh.idealT - EARLY_WIN;
+  const frozenHit = sh.frozen && swingT >= sh.idealT - EW();
   const frozenWait = frozenHit ? Math.round((swingT - sh.frozenAt) * 1000) : null;
   const dtErr = frozenHit ? 0 : sh.idealT - swingT;
   if (sh.frozen && !frozenHit) { showToast('셔틀이 멈춘 뒤에 치세요', '#ff9a5a'); return { result: 'early', dtErr: sh.idealT - swingT }; }
-  if (dtErr > EARLY_WIN || sh.x > NET_X) { showToast('너무 이름 — 헛스윙', '#ff9a5a'); return { result: 'early', dtErr }; }
-  if (dtErr < -LATE_WIN) { showToast('너무 늦음 — 헛스윙', '#ff9a5a'); return { result: 'late', dtErr }; }
+  if (dtErr > EW() || sh.x > NET_X) { showToast('너무 이름 — 헛스윙', '#ff9a5a'); return { result: 'early', dtErr }; }
+  if (dtErr < -LW()) { showToast('너무 늦음 — 헛스윙', '#ff9a5a'); return { result: 'late', dtErr }; }
   // 스윙 순간의 셔틀콕 위치에서 쳐 내고, 지난 시간만큼 앞으로 돌려서 지금 위치로
   let past = sh.hist.length ? sh.hist[0] : { t: gameT, x: sh.x, y: sh.y, z: sh.z };
   for (const p of sh.hist) if (Math.abs(p.t - swingT) < Math.abs(past.t - swingT)) past = p;
@@ -639,7 +642,7 @@ function update(dt) {
   }
   // 내가 못 친 공: 늦으면 몸을 던짐 (멈춤 모드에선 셔틀이 기다려 주니 안 함)
   if (sh.state === 'toMe' && !me.diveDone && !(COLLECT && freezeOn) && sh.land && !sh.land.net && sh.land.x < NET_X &&
-      (sh.idealT !== null ? gameT > sh.idealT + LATE_WIN : gameT > sh.launchT + sh.land.t - 0.42)) {
+      (sh.idealT !== null ? gameT > sh.idealT + LW() : gameT > sh.launchT + sh.land.t - 0.42)) {
     me.diveDone = true; missReach(me, sh.land.x - 0.3, sh.land.z, true);
   }
 
@@ -784,7 +787,7 @@ const camPos = new THREE.Vector3(-2.6, 3.3, 0.55), camLook = new THREE.Vector3(9
 const CAM_MODES = ['tv', 'zoom', 'fp', 'behind'];
 const CAM_NAME = { tv: '중계 화면', zoom: '중계 확대', fp: '1인칭', behind: '선수 뒤' };
 let camMode = CAM_MODES.includes(localStorage.getItem('pbCam')) ? localStorage.getItem('pbCam') : 'tv';
-const zoomLook = new THREE.Vector3(6.7, 0.9, 0);
+const zoomLook = new THREE.Vector3(6.7, 0.9, 0), fpLook = new THREE.Vector3(11, 1.1, 0);
 function applyCamMode() {
   meAth.setOpacity(camMode === 'tv' || camMode === 'zoom' ? 1 : 0.55);
   for (const m of meAth.parts) m.visible = camMode !== 'fp';   // 1인칭: 내 몸은 숨기고 라켓만
@@ -821,11 +824,11 @@ function render(dt, draw = true) {
       ring.position.copy(shMesh.position); ring.quaternion.copy(camera.quaternion);
       const r = 0.2 + 0.04 * Math.sin(gameT * 8); ring.scale.set(r, r, r);
       ringMat.color.set('#7dff9a'); ringMat.opacity = 0.9;
-    } else if (left < 0.6 && left > -LATE_WIN) {
+    } else if (left < 0.6 && left > -LW()) {
       ring.visible = true;
       ring.position.copy(shMesh.position); ring.quaternion.copy(camera.quaternion);
       const r = 0.15 + Math.max(0, left) * 1.0; ring.scale.set(r, r, r);
-      ringMat.color.set(left <= EARLY_WIN ? '#7dff9a' : '#ffffff'); ringMat.opacity = left <= EARLY_WIN ? 0.9 : 0.4;
+      ringMat.color.set(left <= EW() ? '#7dff9a' : '#ffffff'); ringMat.opacity = left <= EW() ? 0.9 : 0.4;
     }
   }
 
@@ -839,18 +842,21 @@ function render(dt, draw = true) {
   } else if (camMode === 'zoom') {
     // 같은 중계 위치에서 망원으로 당겨 공·선수 쪽을 따라감 (작은 화면용)
     setFov(2 * Math.atan(0.112 / Math.min(camera.aspect, 1.786)) * 180 / Math.PI);
-    const live = sh.state === 'fly' || /serve/.test(sh.state);
+    const live = sh.state !== 'dead';
     const fx = live ? sh.x * 0.6 + (me.x + ai.x) * 0.2 : (me.x + ai.x) / 2;
     const fz = live ? sh.z * 0.5 + (me.z + ai.z) * 0.25 : (me.z + ai.z) / 2;
     zoomLook.lerp(tmpV.set(clamp(fx, 2.6, 10.6), 0.9, clamp(fz * 0.7, -1.6, 1.6)), 1 - Math.exp(-dt * 2.2));
     camPos.set(-25.7, 7.4, zoomLook.z * 0.3); camLook.copy(zoomLook);
   } else if (camMode === 'fp') {
     // 1인칭: 내 선수 눈높이에서 상대 코트를 보고, 셔틀이 날아오면 시선이 따라감
-    setFov(72);
+    // 고개를 돌려 셔틀을 계속 바라봄: 날아오는 공, 머리 위 공, 떨어진 자리(인/아웃 확인)까지
+    setFov(78);
     camPos.lerp(tmpV.set(me.x - 0.25, 1.62, me.z), 1 - Math.exp(-dt * 10));
-    const live = sh.state === 'fly';
-    const lx = live ? Math.max(sh.x, me.x + 2.5) : 11, ly = live ? clamp(sh.y, 0.6, 3.5) * 0.6 + 0.6 : 1.1, lz = live ? sh.z * 0.7 : ai.z * 0.4;
-    camLook.lerp(tmpV.set(lx, ly, lz), 1 - Math.exp(-dt * 5));
+    // 셔틀이 머리 위·뒤로 넘어가도 목이 꺾이지 않게 최소 0.6m 앞을 봄(그만큼 위를 올려다봄)
+    tmpV.set(Math.max(sh.x, camPos.x + 0.6), sh.y, sh.z);
+    if (sh.state === 'dead' && sh.timer < 0.5) tmpV.set(11, 1.1, ai.z * 0.4);   // 다음 랠리 준비: 상대 쪽으로
+    fpLook.lerp(tmpV, 1 - Math.exp(-dt * 14));
+    camLook.copy(fpLook);
   } else {
     setFov(60);
     // 캐릭터를 화면 왼쪽 아래로 비켜서, 라켓 쪽(오른쪽) 타점과 상대 코트가 잘 보이게
@@ -1021,7 +1027,7 @@ function updateHud() {
   const silent = conn && conn.open ? (performance.now() - lastRecv) / 1000 : 0;
   lines.push(`연결: ${conn && conn.open ? '폰 연결됨 (' + net.ice + ')' + (silent > 2 ? ` ⚠ ${silent.toFixed(0)}초째 응답 없음` : '') : '없음'}`);
   for (const l of netLog) lines.push('  ' + l);
-  lines.push(`화면 ${fps}fps · 공 속도 ×${SPD.toFixed(1)} · v20261210h`);
+  lines.push(`화면 ${fps}fps · 가장 느린 프레임 ${quality.worstShown}ms · 해상도 ×${quality.pr}${quality.shadowLow ? ' · 그림자 낮춤' : ''} · 공 속도 ×${SPD.toFixed(1)}`);
   if (r.length) {
     lines.push(`왕복(RTT): 최근 ${r[r.length - 1]}ms · 중앙 ${med(r)}ms · 최대 ${Math.max(...r)}ms`);
     lines.push(`편도 추정: ~${Math.round(med(r) / 2)}ms`);
@@ -1109,9 +1115,23 @@ const RECORD = new URLSearchParams(location.search).has('record');
   setSpeed(SPD);
 }
 window.__pb.tick = (dt, n = 1, draw = true) => { for (let i = 0; i < n; i++) update(dt); render(dt * n, draw); };   // draw=false: 상태만 진행(GPU 그리기 생략)
+// 자동 화질: 프레임이 모자라면 렌더 해상도(픽셀 비율)부터 낮추고, 그래도 모자라면 그림자를 줄임. 여유가 생기면 천천히 되돌림
+const PR_MAX = Math.min(devicePixelRatio || 1, 2);
+const quality = { pr: Math.min(PR_MAX, 1.5), lowFor: 0, goodFor: 0, shadowLow: false, worst: 0, worstShown: 0 };
+function setPR(v) { quality.pr = v; renderer.setPixelRatio(v); renderer.setSize(innerWidth, innerHeight); }
+if (!RECORD) setPR(quality.pr);
+function adaptQuality(curFps) {
+  if (curFps < 50) { quality.lowFor++; quality.goodFor = 0; } else if (curFps >= 58) { quality.goodFor++; quality.lowFor = 0; } else quality.lowFor = quality.goodFor = 0;
+  if (quality.lowFor >= 2) {
+    quality.lowFor = 0;
+    if (quality.pr > 0.75) setPR(Math.max(0.75, quality.pr - 0.25));
+    else if (!quality.shadowLow) { quality.shadowLow = true; renderer.shadowMap.type = THREE.BasicShadowMap; renderer.shadowMap.needsUpdate = true; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); }
+  } else if (quality.goodFor >= 8 && quality.pr < Math.min(PR_MAX, 1.5)) { quality.goodFor = 0; setPR(Math.min(PR_MAX, 1.5, quality.pr + 0.25)); }
+}
 function frame(t) {
   if (RECORD) return;
-  const dt = clamp((t - last) / 1000, 0, 0.1); last = t; fpsAcc += dt; fpsN++; if (fpsAcc > 1) { fps = Math.round(fpsN / fpsAcc); fpsAcc = fpsN = 0; }   // 첫 프레임엔 음수가 나올 수 있음
+  const dt = clamp((t - last) / 1000, 0, 0.1); last = t; fpsAcc += dt; fpsN++; quality.worst = Math.max(quality.worst, dt);
+  if (fpsAcc > 1) { fps = Math.round(fpsN / fpsAcc); fpsAcc = fpsN = 0; quality.worstShown = Math.round(quality.worst * 1000); quality.worst = 0; if (t > 4000) adaptQuality(fps); }   // 첫 프레임엔 음수가 나올 수 있음. 로딩 직후 4초는 건너뜀
   update(dt); render(dt);
   requestAnimationFrame(frame);
 }
