@@ -877,6 +877,7 @@ function applyCamMode() {
 }
 applyCamMode();
 addEventListener('keydown', e => {
+  if (e.target && e.target.closest && e.target.closest('input, textarea, select')) return;   // 메모 입력 중엔 단축키 안 씀
   if ((keyOf(e) === 'c' || keyOf(e) === 'C') && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
     camMode = CAM_MODES[(CAM_MODES.indexOf(camMode) + 1) % CAM_MODES.length]; localStorage.setItem('pbCam', camMode); applyCamMode(); showToast(`카메라 · ${CAM_NAME[camMode]}`, '#e9ecef');
   }
@@ -1064,6 +1065,7 @@ function onData(m) {
 const held = new Set();
 addEventListener('keyup', e => held.delete(e.key));
 addEventListener('keydown', e => {
+  if (e.target && e.target.closest && e.target.closest('input, textarea, select')) return;   // 메모 입력 중엔 단축키 안 씀
   held.add(e.key);
   if (e.key === '1') kbStrength = 'weak';
   if (e.key === '2') kbStrength = 'mid';
@@ -1175,10 +1177,15 @@ function updateCollectPanel() {
   }
   if (acc.length) rows.unshift('판정 정확도 — ' + acc.join(' | '));
   const mins = ((Date.now() - Date.parse(rec.startedAt)) / 60000).toFixed(1);
+  { const mini = document.getElementById('collectMini'); if (mini) { const done = Object.keys(TECH).filter(k => by[k] && by[k].fore + by[k].back >= 20).length; mini.textContent = `${CMODE_NAME[collectMode]} · 스윙 ${rec.swings.length} · 20번 채운 기술 ${done}/9`; } }
   el.textContent = `[${CMODE_NAME[collectMode]} (F → ${CMODE_NAME[CMODES[(CMODES.indexOf(collectMode) + 1) % CMODES.length]]}) · 공 속도 ×${SPD.toFixed(1)} · 기술마다 20번 이상이 목표]\n스윙 ${rec.swings.length}번 (맞힘 ${hits}) · ${mins}분 · 센서 ${rec.motion.length}줄${rec.phone ? '' : ' · 폰 정보 없음'}\n` + rows.join('\n');
 }
 if (COLLECT) {
   setInterval(updateCollectPanel, 1000);
+  // 수집 패널 접기: 1인칭 라켓을 가리지 않게 (상태 기억)
+  { const box = document.getElementById('collect'), fb = document.getElementById('collectFold');
+    const setFold = on => { box.classList.toggle('mini', on); fb.textContent = on ? '펴기 ▴' : '접기 ▾'; localStorage.setItem('pbCollectMini', on ? '1' : '0'); };
+    if (fb) { setFold(localStorage.getItem('pbCollectMini') === '1'); fb.addEventListener('click', () => { setFold(!box.classList.contains('mini')); fb.blur(); }); } }
   const hand = document.getElementById('hand'), note = document.getElementById('note');
   const focusSel = document.getElementById('focus');
   if (focusSel) { focusSel.value = focusKey; focusSel.addEventListener('change', () => { focusKey = focusSel.value; localStorage.setItem('pbFocus', focusKey); rec.focusLog.push([Date.now(), focusKey]); }); }
@@ -1242,6 +1249,7 @@ function setQuality(lv) {
 if (!RECORD) setQuality(quality.mode === 'auto' ? (quality.soft ? 3 : 0) : quality.mode);
 if (!RECORD && quality.soft) setTimeout(() => showToast('그래픽 가속이 꺼져 있어 느려요 — 브라우저 설정에서 하드웨어 가속을 켜 주세요', '#ffd166'), 2500);
 addEventListener('keydown', e => {
+  if (e.target && e.target.closest && e.target.closest('input, textarea, select')) return;   // 메모 입력 중엔 단축키 안 씀
   if ((keyOf(e) === 'g' || keyOf(e) === 'G') && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
     quality.mode = Q_MODES[(Q_MODES.indexOf(quality.mode) + 1) % Q_MODES.length]; localStorage.setItem('pbQual', quality.mode); quality.bad.clear();
     if (quality.mode !== 'auto') setQuality(quality.mode);
