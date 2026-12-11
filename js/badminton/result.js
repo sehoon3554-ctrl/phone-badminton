@@ -58,12 +58,12 @@ const CSS = `
 #result .again { display: flex; align-items: center; gap: 16px; margin-top: auto; }
 #result .go { position: relative; display: flex; align-items: center; gap: 18px; flex: 0 1 520px; min-width: 250px; min-height: 76px; padding: 0 34px 0 30px; border: 0; background: #fff; color: #0a0e18; text-align: left; cursor: pointer; clip-path: polygon(22px 0, 100% 0, calc(100% - 22px) 100%, 0 100%); overflow: hidden; font-family: var(--bc-kr); }
 #result .go:hover { background: #eef2fb; }
-#result .go.armed { background: #3d6fd6; color: #fff; animation: resArm .35s cubic-bezier(.2,.8,.2,1); }   /* 폰을 한 번 휘두름: 버튼이 파랗게 → 한 번 더 휘두르면 다시 시작 */
+#result .go.armed { background: #e0412a; color: #fff; animation: resArm .35s cubic-bezier(.2,.8,.2,1); }   /* 폰을 한 번 휘두름: 버튼이 빨갛게 → 한 번 더 휘두르면 다시 시작 */
 #result .go.armed small { color: #fff; }
 #result .go.armed .ph { background: #fff; }
-#result .go.armed .ph svg { color: #3d6fd6; stroke: #3d6fd6; }
+#result .go.armed .ph svg { color: #e0412a; stroke: #e0412a; }
 #result .go.armed .kc { background: #fff; color: #0a0e18; }
-#result .go.armed .fill { background: repeating-linear-gradient(-60deg, #fff 0 6px, #a9c1ff 6px 9px); background-size: 18px 100%; animation-duration: .4s; }
+#result .go.armed .fill { background: repeating-linear-gradient(-60deg, #fff 0 6px, #ffb3a3 6px 9px); background-size: 18px 100%; animation-duration: .4s; }
 @keyframes resArm { 0% { transform: scale(1); } 40% { transform: scale(1.035); } 100% { transform: scale(1); } }
 #result .go:focus-visible { outline: 3px solid #6f97ff; outline-offset: -3px; clip-path: none; }
 #result .go .ph { width: 46px; height: 46px; flex: none; display: grid; place-items: center; background: #3d6fd6; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
