@@ -710,3 +710,4 @@
   - 다이빙 뒤 걷기: 꼬임 25 → 12%, 최대 기울기 p90 26 → 20° / 런지 뒤: 꼬임 18 → 9%
 - ?v: athlete 20261212r9(game3d·player-preview), game3d 20261212t9(index·collect). 페이지 오류 0, test-shots 통과
 - 타격음: 네트 킬(kill)은 사운드 고르기에 없는 기술이라 고른 적 없는 기본 'mid' 소리가 났음 → 가장 가까운 기술 소리로(kill→smash, block·looseBlock→drop, net→hairpin, shortLift→lift). 폰의 세기·진동도 같은 기술로. ?v hitsound·phone 20261212ks
+- 네트 킬 타격음: 스매시 → 푸시와 같은 소리·세기·진동 (사용자 요청). 상대 네트 킬도 같게. ?v hitsound·phone·game3d 20261212kp

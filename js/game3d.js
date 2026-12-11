@@ -460,7 +460,7 @@ function aiCanReach() {
   return Math.hypot(ai.x - h.x, ai.z - h.z) <= P.reach[h.y < 1.1 ? 0 : h.y < 1.9 ? 1 : 2] + 0.5;
 }
 // 상대(노란 선수) 타격음: 폰과 같은 기술별 소리(사운드 고르기에서 정한 것)를 노트북 스피커로
-const AI_SND = { block: 'drop', looseBlock: 'drop', kill: 'smash', net: 'hairpin', shortLift: 'lift' };
+const AI_SND = { block: 'drop', looseBlock: 'drop', kill: 'push', net: 'hairpin', shortLift: 'lift' };
 const SND_POWER = { smash: 1.0, clear: 0.8, lift: 0.75, longServe: 0.75, drive: 0.55, push: 0.45, drop: 0.2, hairpin: 0.12, shortServe: 0.15 };
 let sndCtx = null;
 function unlockSnd() {   // 브라우저는 클릭·키 입력 뒤에만 소리를 허용

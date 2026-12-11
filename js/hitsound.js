@@ -62,8 +62,8 @@ window.PBHitSound = (() => {
     return loading;
   }
   // p: 0(아주 약하게) ~ 1(스매시). 샘플이 아직 없으면 false를 돌려줘서 합성음으로 대신함
-  // 사운드 고르기 페이지에 없는 기술 → 가장 가까운 기술의 소리 (이전: 네트 킬은 고른 소리가 없어 기본 'mid' 묶음이 났음, 12-11 사용자 "선택하지 않은 소리가 네트 앞에서 세게 때릴 때")
-  const ALIAS = { kill: 'smash', block: 'drop', looseBlock: 'drop', net: 'hairpin', shortLift: 'lift' };
+  // 사운드 고르기 페이지에 없는 기술 → 가장 가까운 기술의 소리 (네트 킬은 푸시와 같은 소리 — 사용자 12-11. 이전: 네트 킬은 고른 소리가 없어 기본 'mid' 묶음이 났음, 12-11 사용자 "선택하지 않은 소리가 네트 앞에서 세게 때릴 때")
+  const ALIAS = { kill: 'push', block: 'drop', looseBlock: 'drop', net: 'hairpin', shortLift: 'lift' };
   const alias = tech => ALIAS[tech] || tech;
   function play(p, tech) {
     tech = alias(tech);
