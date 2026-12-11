@@ -97,7 +97,7 @@ const CSS = `
 `;
 let root = null;
 // 버튼 아래 작은 글: 결과 화면은 직접 고르기 전까지 그대로 있음 (스윙 한 번·시간이 지나도 안 닫힘)
-const HINT = '클릭·Enter, 또는 폰을 두 번 휘두르기';
+const HINT = '클릭·Enter, 또는 라켓을 두 번 휘두르기';
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const PHONE = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="7" y="2.5" width="10" height="16" rx="2" transform="rotate(-14 12 10.5)"/><path d="M5 21.5h1.5M9 21.5h1.5M13 21.5h1.5"/></svg>';
 

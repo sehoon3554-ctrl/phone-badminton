@@ -10,7 +10,7 @@ import { loadEquipment } from './assets/equipment.js?v=20261210k';
 import { G, DRAG, COURT, HALF_W, NET_X, NET_H, SPEED, ANGLE, SERVE_ANGLE, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261212dr';
 import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planMove } from './badminton/physics.js?v=20261212r8';
 import { techFromSwing, techTarget, dirFromSwing } from './badminton/shots.js?v=20261212dr';
-import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261212rd';
+import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261212rk';
 
 // ---------- 규칙·물리 상수 ----------
 // 셔틀 속도 배율: 물리 시간을 이만큼 빠르게/느리게 (수집 모드는 1)
@@ -133,12 +133,12 @@ function restartMatch() {
 //   'GAME START'가 한 번 싹 지나가며 새로 시작하는 느낌. 그동안(약 1.7초) 경기는 멈춤. 메뉴·QR 창이 떠 있으면 닫힌 뒤에 보여 줌
 const GS_OFF = COLLECT || new URLSearchParams(location.search).has('record');   // 수집·기록(자동 측정) 모드엔 없음
 let gsT = 0, gsPend = !GS_OFF, gsWait = false;
-// GAME START: 띠가 들어온 뒤(1초, 이때 스윙은 무시) '준비되면 폰을 한 번 휘두르세요'에서 기다림 → 스윙(또는 Space·Enter·클릭)하면 띠가 빠지며 경기 시작
+// GAME START: 띠가 들어온 뒤(1초, 이때 스윙은 무시) '준비되면 라켓을 한 번 휘두르세요'에서 기다림 → 스윙(또는 Space·Enter·클릭)하면 띠가 빠지며 경기 시작
 function gameStart() { if (!GS_OFF) gsPend = true; }
 const gsEl = document.createElement('div'); gsEl.id = 'gstart'; gsEl.setAttribute('aria-live', 'polite'); document.body.append(gsEl);
 function showGameStart() {
   const n = Math.min(mstat.games.length + 1, 3);
-  gsEl.innerHTML = `<div class="band"><small>GAME ${n} / 3</small><b>GAME START</b><i class="sw"></i></div><div class="rdy"><i></i>준비되면 폰을 한 번 휘두르세요<kbd class="keyonly">Space</kbd></div>`;
+  gsEl.innerHTML = `<div class="band"><small>GAME ${n} / 3</small><b>GAME START</b><i class="sw"></i></div><div class="rdy"><i></i>준비되면 라켓을 한 번 휘두르세요<kbd class="keyonly">Space</kbd></div>`;
   gsEl.classList.remove('on', 'wait', 'out'); void gsEl.offsetWidth; gsEl.classList.add('on');
   gsT = 1.0; gsWait = false; clearTimeout(gsEl._t);
 }
@@ -1399,7 +1399,7 @@ function updServeHint() {
   let t = '';
   // 메뉴가 열린 동안 '일시정지' 자막은 없앰(12-11 사용자): 경기장 화면이 어두워지는 것으로 멈춤을 보여 줌
   if (ovPause) t = '';
-  else if (!COLLECT && !WATCH && !paused && sh.state === 'serveMe' && sh.ready) t = conn ? '<b>내 서브</b> 폰을 휘두르면 서브해요' : '<b>내 서브</b> <kbd>↑</kbd> 또는 <kbd>↓</kbd> 키를 누르면 서브해요';
+  else if (!COLLECT && !WATCH && !paused && sh.state === 'serveMe' && sh.ready) t = conn ? '<b>내 서브</b> 라켓을 휘두르면 서브해요' : '<b>내 서브</b> <kbd>↑</kbd> 또는 <kbd>↓</kbd> 키를 누르면 서브해요';
   else if (!COLLECT && !WATCH && !conn && !gotRecv && sh.state === 'toMe') t = '셔틀이 가까이 오면 <kbd>↑</kbd> 언더핸드 · <kbd>↓</kbd> 오버헤드 스윙';
   if (t !== serveHintTxt) { serveHintTxt = t; if (t) serveHintEl.innerHTML = t; serveHintEl.classList.toggle('on', !!t); serveHintEl.classList.toggle('pz', t.includes('일시정지')); }
 }
