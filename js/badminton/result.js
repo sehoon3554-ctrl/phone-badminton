@@ -1,43 +1,85 @@
-// 경기 결과 화면 (3판 2선승이 끝나면): 승자, 판별 점수, 내 기록, 다시 하기
+// 경기 결과 화면 (3판 2선승이 끝나면): 큰 기울임 '승리/패배', 게임 수 2–1, 판별 점수표, 기록 카드, 다시 하기
 // data: { winner: 'me'|'ai', names: {me, ai}, games: [[me, ai], ...], stats: { hits, misses, longest, maxSpeed, techs: {tech: n} }, techNames: {tech: '이름'} }
 const CSS = `
-#result { position: fixed; inset: 0; display: flex; z-index: 20; background: rgba(6,9,15,.55); opacity: 0; transition: opacity .35s; font-family: var(--bc-kr, system-ui, sans-serif); color: var(--bc-ink, #1c1c22); overflow-y: auto; padding: 12px 0; box-sizing: border-box; }
+#result { position: fixed; inset: 0; z-index: 20; opacity: 0; transition: opacity .35s; font-family: var(--bc-kr, system-ui, sans-serif); color: #f3f5fa; overflow-y: auto; overflow-x: hidden;
+  background: radial-gradient(ellipse at 28% 38%, rgba(18,34,80,.55), rgba(3,5,10,.92) 70%), linear-gradient(0deg, rgba(3,5,10,.9), rgba(3,5,10,.3)); }
 #result.on { opacity: 1; }
-#result .card { margin: auto; width: min(520px, 92vw); background: #fff; border-radius: 4px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.5); transform: translateY(14px); transition: transform .45s cubic-bezier(.2,.8,.2,1); }
-#result.on .card { transform: none; }
-#result .hd { margin: 16px 18px 0; padding-left: 10px; border-left: 3px solid var(--bc-or, #e0702e); font: 600 13px var(--bc-kr); color: var(--bc-mut, #6d6d73); }
-#result .win { display: flex; align-items: baseline; gap: 12px; padding: 18px 18px 12px; font: 700 30px var(--bc-kr); letter-spacing: -.02em; }
-#result .win small { font: 700 20px var(--bc-num); color: var(--bc-mut, #6d6d73); }
-#result .bug { margin: 0 18px 16px; border-radius: 4px; overflow: hidden; border: 1px solid var(--bc-ln, #e4e4e0); }
-#result .bug .r { display: flex; align-items: stretch; height: 34px; background: var(--bc-lt); }
-#result .bug .r + .r { border-top: 1px solid var(--bc-ln, #cfcfca); }
-#result .bug .hr { height: 24px; background: #f3f3f0; font: 600 11px var(--bc-kr); color: var(--bc-mut); }
-#result .bug .cc { width: 18px; height: 12px; align-self: center; margin: 0 9px 0 12px; border: 1px solid rgba(0,0,0,.25); box-sizing: border-box; }
-#result .bug .hr .cc { visibility: hidden; }
-#result .bug .nm { flex: 1; display: flex; align-items: center; font: 700 16px var(--bc-kr); }
-#result .bug .g { width: 56px; display: grid; place-items: center; font: 700 19px var(--bc-num); font-variant-numeric: tabular-nums; color: var(--bc-mut); border-left: 1px solid var(--bc-ln); background: #fff; }
-#result .bug .hr .g { background: none; font: 600 11px var(--bc-kr); }
-#result .bug .g.w { background: var(--bc-or); color: #fff; }
-#result .stats { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 18px; border-top: 1px solid var(--bc-ln); border-bottom: 1px solid var(--bc-ln); }
-#result .st { padding: 12px 4px 10px; text-align: center; }
-#result .st + .st { border-left: 1px solid var(--bc-ln); }
-#result .st b { display: block; font: 700 24px var(--bc-num); font-variant-numeric: tabular-nums; }
-#result .st span { font-size: 12px; font-weight: 600; color: var(--bc-mut); }
-#result .tech { padding: 14px 18px 4px; }
-#result .tr { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; margin-bottom: 7px; }
-#result .tr .nm { width: 64px; }
-#result .tr .bar { flex: 1; height: 8px; background: #eeeeea; border-radius: 2px; overflow: hidden; }
-#result .tr .bar i { display: block; height: 100%; background: var(--bc-or); }
-#result .tr .n { width: 24px; text-align: right; font: 700 14px var(--bc-num); font-variant-numeric: tabular-nums; }
-#result .ft { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 18px 16px; }
-#result .ft span { font-size: 12px; color: var(--bc-mut); }
-#result button { font: 700 15px var(--bc-kr); color: #fff; background: var(--bc-or); border: 0; border-radius: 5px; min-height: 44px; padding: 0 22px; cursor: pointer; flex: none; }
-#result button:hover { filter: brightness(1.06); }
-#result button:focus-visible { outline: 2px solid var(--bc-or); outline-offset: 2px; }
-@media (pointer: coarse) { #result .ft .key { display: none; } }
+#result .sl { position: fixed; top: -10%; bottom: -10%; transform: skewX(-18deg); pointer-events: none; }
+#result .sl.a { left: 54%; width: 9%; background: rgba(61,111,214,.16); }
+#result .sl.b { left: 65%; width: 1.2%; background: rgba(61,111,214,.35); }
+#result .sl.c { left: 67.4%; width: 3%; opacity: .35; background: repeating-linear-gradient(-60deg, transparent 0 6px, rgba(255,255,255,.22) 6px 8px); }
+#result .res { position: relative; box-sizing: border-box; max-width: 1240px; min-height: 100%; margin: 0 auto; padding: clamp(18px, 5vh, 54px) clamp(18px, 4.6vw, 60px) clamp(18px, 4vh, 44px); display: flex; flex-direction: column; gap: clamp(14px, 3.2vh, 30px); }
+#result .res > * { transform: translateX(-30px); opacity: 0; transition: transform .55s cubic-bezier(.2,.8,.2,1), opacity .55s; }
+#result.on .res > * { transform: none; opacity: 1; }
+#result.on .res > :nth-child(2) { transition-delay: .08s; } #result.on .res > :nth-child(3) { transition-delay: .16s; } #result.on .res > :nth-child(4) { transition-delay: .24s; } #result.on .res > :nth-child(5) { transition-delay: .32s; }
+#result .num { font-family: var(--bc-num); font-style: italic; font-weight: 800; line-height: 1; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+#result .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+#result .kick { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 800; color: rgba(220,228,245,.62); letter-spacing: .06em; }
+#result .kick i { width: 40px; height: 5px; background: #ff4d2e; transform: skewX(-30deg); flex: none; }
+#result .win { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 6px 22px; margin-top: 10px; }
+#result h1 { margin: 0; font: italic 900 clamp(64px, 10vw, 128px)/.95 var(--bc-kr); letter-spacing: -.07em; transform: skewX(-7deg); padding: 0 18px 4px 4px; background: linear-gradient(180deg, #fff 45%, #9fb7f0); -webkit-background-clip: text; background-clip: text; color: transparent; }
+#result.lose h1 { background-image: linear-gradient(180deg, #e9edf5 40%, #7d869a); }
+#result .who { display: flex; flex-direction: column; gap: 6px; padding-bottom: 12px; }
+#result .who .tg { align-self: flex-start; padding: 3px 16px 3px 10px; font-weight: 900; font-size: 14px; clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+#result .who span:last-child { font-size: 13px; font-weight: 700; color: rgba(220,228,245,.62); }
+#result .big { display: flex; align-items: center; flex: none; }
+#result .big .side { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+#result .big .num { font-size: clamp(84px, 11.5vw, 150px); font-weight: 900; padding-right: .06em; }
+#result .big .nm { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; }
+#result .big .nm i { width: 16px; height: 8px; transform: skewX(-25deg); }
+#result .big .dash { width: 44px; height: 12px; background: rgba(255,255,255,.5); transform: skewX(-25deg); margin: 0 clamp(12px, 2vw, 26px) 30px; }
+#result .gtab { display: grid; width: min(560px, 100%); }
+#result .gtab > div { height: 44px; display: flex; align-items: center; justify-content: center; }
+#result .gtab .h { height: 26px; font: italic 700 13px var(--bc-num); color: rgba(220,228,245,.62); letter-spacing: .08em; background: rgba(255,255,255,.06); }
+#result .gtab .h:first-child { justify-content: flex-start; padding-left: 16px; font-family: var(--bc-kr); font-style: normal; letter-spacing: 0; }
+#result .gtab .p { justify-content: flex-start; gap: 10px; padding-left: 16px; font-weight: 800; font-size: 17px; background: rgba(16,21,36,.86); }
+#result .gtab .p i { width: 6px; height: 24px; transform: skewX(-14deg); }
+#result .gtab .s { background: rgba(16,21,36,.86); font: italic 800 30px var(--bc-num); color: rgba(255,255,255,.35); }
+#result .gtab .s.w { color: #fff; }
+#result .gtab .s.w.me { background: linear-gradient(180deg, rgba(61,111,214,.6), rgba(61,111,214,.32)); }
+#result .gtab .s.w.ai { background: linear-gradient(180deg, rgba(201,224,58,.34), rgba(201,224,58,.14)); color: #e3f56a; }
+#result .gtab .r2 { border-top: 1px solid rgba(255,255,255,.08); }
+#result .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+#result .st { position: relative; min-height: 132px; box-sizing: border-box; padding: 16px 30px 16px 20px; background: rgba(16,21,36,.86); clip-path: polygon(0 0, 100% 0, calc(100% - 20px) 100%, 0 100%); }
+#result .st::before { content: ''; position: absolute; left: 0; top: 0; width: 100%; height: 4px; background: #3d6fd6; }
+#result .st.hot::before { background: #ff4d2e; }
+#result .st .l { font-size: 12px; font-weight: 800; color: rgba(220,228,245,.62); }
+#result .st .v { display: flex; align-items: baseline; gap: 6px; margin-top: 8px; }
+#result .st .v .num { font-size: clamp(44px, 5vw, 62px); font-weight: 900; padding-right: 4px; }
+#result .st .v em { font: italic 700 18px var(--bc-num); color: rgba(220,228,245,.62); }
+#result .st .v em.ko { font: 800 16px var(--bc-kr); }
+#result .st .ln { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; font-size: 11px; font-weight: 700; color: rgba(220,228,245,.62); }
+#result .st .ln .num { font-size: 14px; color: #fff; }
+#result .st .tr { display: flex; height: 6px; gap: 3px; margin-top: 5px; }
+#result .st .tr i { display: block; transform: skewX(-30deg); }
+#result .tech { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -10px; }
+#result .tech span { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 16px; background: rgba(255,255,255,.06); font-size: 12px; font-weight: 700; color: rgba(220,228,245,.75); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+#result .tech span b { font: italic 800 16px var(--bc-num); color: #fff; }
+#result .again { display: flex; align-items: center; gap: 16px; margin-top: auto; }
+#result button { position: relative; display: flex; align-items: center; gap: 18px; width: min(520px, 100%); min-height: 76px; padding: 0 34px 0 30px; border: 0; background: #fff; color: #0a0e18; text-align: left; cursor: pointer; clip-path: polygon(22px 0, 100% 0, calc(100% - 22px) 100%, 0 100%); overflow: hidden; font-family: var(--bc-kr); }
+#result button:hover { background: #eef2fb; }
+#result button:focus-visible { outline: 3px solid #6f97ff; outline-offset: -3px; clip-path: none; }
+#result button .ph { width: 46px; height: 46px; flex: none; display: grid; place-items: center; background: #3d6fd6; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+#result button .tx { display: flex; flex-direction: column; gap: 3px; line-height: 1.15; }
+#result button b { font: italic 900 26px var(--bc-kr); letter-spacing: -.04em; }
+#result button small { font-size: 12.5px; font-weight: 700; color: #4a5266; }
+#result button .kc { margin-left: auto; padding: 4px 12px; background: #0a0e18; color: #fff; font: 700 14px var(--bc-num); letter-spacing: .06em; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
+#result button .fill { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: repeating-linear-gradient(-60deg, #3d6fd6 0 6px, #6f97ff 6px 9px); background-size: 18px 100%; animation: resStripe 1.2s linear infinite; }
+@keyframes resStripe { to { background-position: 18px 0; } }
+#result button::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 70px; background: linear-gradient(90deg, transparent, rgba(61,111,214,.16), transparent); animation: resSweep 3.4s ease-in-out infinite; }
+@keyframes resSweep { 0% { transform: translateX(-120%) skewX(-20deg); } 60%, 100% { transform: translateX(800%) skewX(-20deg); } }
+#result .meta { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: 11.5px; font-weight: 700; color: rgba(220,228,245,.62); }
+#result .meta .num { font-size: 24px; color: #fff; }
+@media (min-width: 1600px) and (min-height: 900px) { #result .res { zoom: 1.25; } }
+@media (max-width: 700px) { #result .stats { grid-template-columns: repeat(2, 1fr); } }
+@media (max-height: 500px) { #result .res { gap: 12px; } #result h1 { font-size: 64px; } #result .big .num { font-size: 84px; } #result .st { min-height: 0; padding-top: 12px; padding-bottom: 12px; } #result .st .v .num { font-size: 40px; } #result button { min-height: 60px; } #result .gtab > div { height: 36px; } #result .gtab .s { font-size: 24px; } }
+@media (max-width: 520px) { #result .top { flex-direction: column; } #result .big { align-self: flex-end; } #result .again { flex-wrap: wrap; } #result .meta { margin-left: 0; align-items: flex-start; } }
+@media (pointer: coarse) { #result .kc { display: none; } }
+@media (prefers-reduced-motion: reduce) { #result, #result .res > * { transition: none; } #result button .fill, #result button::after { animation: none; } }
 `;
 let root = null;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const PHONE = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="7" y="2.5" width="10" height="16" rx="2" transform="rotate(-14 12 10.5)"/><path d="M5 21.5h1.5M9 21.5h1.5M13 21.5h1.5"/></svg>';
 
 export function showResult(data, onRestart) {
   if (!document.getElementById('resultCss')) { const st = document.createElement('style'); st.id = 'resultCss'; st.textContent = CSS; document.head.append(st); }
@@ -45,24 +87,38 @@ export function showResult(data, onRestart) {
   const { winner, names, games, stats, techNames } = data;
   const youWin = winner === 'me';
   const won = { me: games.filter(g => g[0] > g[1]).length, ai: games.filter(g => g[1] > g[0]).length };
+  const tot = games.reduce((a, g) => [a[0] + g[0], a[1] + g[1]], [0, 0]);   // 총 득점
   const COL = { me: '#3d6fd6', ai: '#c9e03a' };
-  const hdr = `<div class="r hr"><span class="cc"></span><span class="nm"></span>${games.map((_, i) => `<span class="g">${i + 1}게임</span>`).join('')}</div>`;
-  const row = (who, k) => `<div class="r"><span class="cc" style="background:${COL[who]}"></span><span class="nm">${esc(names[who])}</span>${games.map(g => `<span class="g${g[k] > g[1 - k] ? ' w' : ''}">${g[k]}</span>`).join('')}</div>`;
-  const techs = Object.entries(stats.techs || {}).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  const maxN = techs.length ? techs[0][1] : 1;
-  root = document.createElement('div'); root.id = 'result';
-  root.innerHTML = `<div class="card">
-    <div class="hd">2026 폰민턴 오픈 단식 경기 결과</div>
-    <div class="win">${youWin ? `${esc(names.me)} 승리` : `${esc(names.ai)} 승리`}<small>${won.me}–${won.ai}</small></div>
-    <div class="bug">${hdr}${row('me', 0)}${row('ai', 1)}</div>
-    <div class="stats">
-      <div class="st"><b>${stats.hits}</b><span>맞힌 샷</span></div>
-      <div class="st"><b>${stats.misses}</b><span>헛스윙</span></div>
-      <div class="st"><b>${stats.longest}</b><span>최장 랠리</span></div>
-      <div class="st"><b>${Math.round(stats.maxSpeed)}</b><span>최고 km/h</span></div>
+  const n = games.length, tries = stats.hits + stats.misses, rate = tries ? Math.round(stats.hits / tries * 100) : 0;
+  const head = `<div class="h">선수</div>${games.map((_, i) => `<div class="h">GAME ${i + 1}</div>`).join('')}`;
+  const row = (who, k, cls) => `<div class="p${cls}"><i style="background:${COL[who]}"></i>${esc(names[who])}</div>${games.map(g => `<div class="s${cls}${g[k] > g[1 - k] ? ' w ' + who : ''}">${g[k]}</div>`).join('')}`;
+  const techs = Object.entries(stats.techs || {}).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const wName = esc(names[winner]);
+  const sub = `${n}게임 ${n >= 3 ? '접전 끝 ' : ''}${youWin ? '승리' : '패배'}`;
+  root = document.createElement('div'); root.id = 'result'; if (!youWin) root.classList.add('lose');
+  root.innerHTML = `<div class="sl a"></div><div class="sl b"></div><div class="sl c"></div>
+  <div class="res">
+    <div class="top">
+      <div><div class="kick"><i></i>2026 폰민턴 오픈 · 단식 · 경기 종료</div>
+        <div class="win"><h1>${youWin ? '승리' : '패배'}</h1><div class="who"><span class="tg" style="background:${COL[winner]};color:${winner === 'ai' ? '#0b0f05' : '#fff'}">${wName} 승</span><span>${sub}</span></div></div></div>
+      <div class="big"><div class="side"><span class="num" style="color:${youWin ? '#fff' : 'rgba(255,255,255,.4)'}">${won.me}</span><span class="nm"><i style="background:${COL.me}"></i>${esc(names.me)}</span></div><div class="dash"></div>
+        <div class="side"><span class="num" style="color:${youWin ? 'rgba(255,255,255,.4)' : '#fff'}">${won.ai}</span><span class="nm"><i style="background:${COL.ai}"></i>${esc(names.ai)}</span></div></div>
     </div>
-    ${techs.length ? `<div class="tech">${techs.map(([k, n]) => `<div class="tr"><span class="nm">${esc(techNames[k] || k)}</span><span class="bar"><i style="width:${Math.round(n / maxN * 100)}%"></i></span><span class="n">${n}</span></div>`).join('')}</div>` : ''}
-    <div class="ft"><span><span class="key">Enter를 누르거나 </span>폰으로 스윙하면 다시 시작해요</span><button type="button">다시 하기</button></div>
+    <div class="gtab" style="grid-template-columns:minmax(96px,150px) repeat(${Math.max(n, 1)},1fr)">${head}${row('me', 0, '')}${row('ai', 1, ' r2')}</div>
+    <div>
+      <div class="stats">
+        <div class="st hot"><div class="l">내 최고 속도</div><div class="v"><span class="num">${Math.round(stats.maxSpeed)}</span><em>KM/H</em></div></div>
+        <div class="st"><div class="l">최장 랠리</div><div class="v"><span class="num">${stats.longest}</span><em class="ko">타</em></div></div>
+        <div class="st"><div class="l">맞힌 샷</div><div class="v"><span class="num">${stats.hits}</span><em class="ko">번</em></div><div class="ln"><span>헛스윙 <span class="num">${stats.misses}</span></span></div></div>
+        <div class="st"><div class="l">스윙 성공률</div><div class="v"><span class="num">${rate}</span><em>%</em></div>
+          <div class="ln"><span>성공 <span class="num">${stats.hits}</span></span><span>시도 <span class="num">${tries}</span></span></div><div class="tr"><i style="flex:${rate};background:#3d6fd6"></i><i style="flex:${100 - rate};background:rgba(255,255,255,.14)"></i></div></div>
+      </div>
+      ${techs.length ? `<div class="tech" style="margin-top:10px">${techs.map(([k, c]) => `<span>${esc(techNames[k] || k)} <b>${c}</b></span>`).join('')}</div>` : ''}
+    </div>
+    <div class="again">
+      <button type="button"><span class="ph">${PHONE}</span><span class="tx"><b>다시 하기</b><small>폰으로 스윙하면 다시 시작</small></span><span class="kc">ENTER</span><span class="fill"></span></button>
+      <div class="meta"><span>총 득점</span><span><span class="num">${tot[0]}</span> : <span class="num">${tot[1]}</span></span></div>
+    </div>
   </div>`;
   document.body.append(root);
   root.querySelector('button').addEventListener('click', () => onRestart());

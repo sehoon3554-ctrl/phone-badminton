@@ -4,28 +4,34 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>폰 배드민턴 — 실전 데이터 수집</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,600;1,700;1,800;1,900&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="css/game-ui.css?v=20261211tv12">
+<link rel="stylesheet" href="css/game-ui.css?v=20261211ea1">
 <style>
   #prompt { position: fixed; top: 96px; left: 0; right: 0; text-align: center; font-size: 40px; font-weight: 800; text-shadow: 0 2px 8px #000; pointer-events: none; opacity: 0; transition: opacity .15s; }
   #toast { left: 38%; }   /* 오른쪽 아래 수집 패널과 겹치지 않게 */
-  /* 수집 패널: 게임 화면과 같은 밝은 중계 패널. 메뉴는 왼쪽 아래로 옮겨 겹치지 않게 */
-  #dock { right: auto; left: 24px; } #helpPanel { right: auto; left: 24px; }
-  #collect { position: fixed; right: 24px; bottom: 24px; width: min(460px, calc(100vw - 200px)); padding: 0 16px 14px; border-radius: 6px; font: 500 13px var(--bc-kr); color: var(--bc-ink); background: var(--bc-pan); box-shadow: 0 8px 24px rgba(0,0,0,.28); z-index: 3; overflow: hidden; }
-  #collect.mini { padding-bottom: 10px; }
-  #collect .head { display: flex; align-items: center; gap: 10px; margin: 0 -16px 10px; padding: 12px 12px 4px 13px; border-left: 3px solid var(--bc-or); color: var(--bc-ink); }
+  /* 메뉴는 왼쪽(버튼은 왼쪽 아래, 판은 왼쪽에서 밀려 나옴): 오른쪽 아래 수집 패널과 겹치지 않게 */
+  #dock { right: auto; left: 22px; } #helpBtn.on { width: calc(var(--mw) - 110px); }
+  #helpPanel { right: auto; left: 0; padding: 24px 72px 96px 28px; clip-path: polygon(0 0, 100% 0, calc(100% - 50px) 100%, 0 100%); animation-name: eaIn;
+    background: linear-gradient(to bottom left, transparent calc(50% - 1px), var(--me) calc(50% - 1px), var(--me) calc(50% + 5px), transparent calc(50% + 5px)) 100% 0 / 50px 100% no-repeat, linear-gradient(200deg, rgba(14,19,34,.95), rgba(6,8,15,.97)); }
+  @media (max-width: 480px) { #helpPanel { clip-path: none; padding: 24px 22px 96px; } }
+  /* 수집 패널: 게임 화면과 같은 짙은 남색 비스듬한 판 */
+  #collect { position: fixed; right: 22px; bottom: 24px; width: min(460px, calc(100vw - 200px)); box-sizing: border-box; padding: 0 18px 14px 20px; font: 600 13px var(--bc-kr); color: var(--ink); background: linear-gradient(160deg, rgba(14,19,34,.94), rgba(6,8,15,.95)); border-top: 4px solid var(--me); clip-path: polygon(0 0, 100% 0, 100% 100%, 14px 100%, 0 calc(100% - 14px)); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); z-index: 3; overflow: hidden; }
+  #collect .head { display: flex; align-items: center; gap: 10px; margin: 0 -18px 10px -20px; padding: 10px 14px 4px 20px; color: #fff; }
   #collect .head > span:first-child { flex: 1; }
-  #collect .hint { color: var(--bc-mut); font-weight: 500; }
-  #collect pre { margin: 0 0 8px; font: 12px/1.45 ui-monospace, monospace; color: #3a3a40; white-space: pre-wrap; }
-  #collect button { font: 700 13px var(--bc-kr); padding: 8px 14px; border-radius: 5px; border: 0; background: var(--bc-or); color: #fff; cursor: pointer; }
-  #collect input, #collect select { font: 13px var(--bc-kr); background: #fff; color: var(--bc-ink); border: 1px solid var(--bc-ln); border-radius: 4px; padding: 5px 6px; }
-  #collect button.fold { background: #fff; color: var(--bc-ink); border: 1px solid var(--bc-ln); padding: 4px 10px; font-size: 12px; }
-  #collect #collectMini { display: none; color: var(--bc-mut); font-size: 12px; }
-  #collect.mini { padding-bottom: 0; } #collect.mini .head { margin-bottom: 0; }
+  #collect .head b { font: italic 900 16px var(--bc-kr); letter-spacing: -.03em; }
+  #collect .hint { color: var(--dim); font-weight: 600; }
+  #collect pre { margin: 0 0 8px; font: 12px/1.45 ui-monospace, monospace; color: #dfe6f5; white-space: pre-wrap; }
+  #collect button { font: 800 13px var(--bc-kr); padding: 8px 18px; border: 0; background: #fff; color: #0a0e18; cursor: pointer; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+  #collect input, #collect select { font: 13px var(--bc-kr); background: rgba(255,255,255,.07); color: #fff; border: 1px solid rgba(255,255,255,.14); border-radius: 0; padding: 5px 6px; }
+  #collect select option { background: #10152a; }
+  #collect button.fold { background: rgba(255,255,255,.08); color: #fff; padding: 4px 14px; font-size: 12px; }
+  #collect #collectMini { display: none; color: var(--dim); font-size: 12px; }
+  #collect.mini { padding-bottom: 0; } #collect.mini .head { margin-bottom: 0; padding-bottom: 10px; }
   #collect.mini .body, #collect.mini .hint { display: none; }
   #collect.mini #collectMini { display: inline; }
   #collect .row { display: flex; align-items: center; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  #collect button:focus-visible, #collect select:focus-visible, #collect input:focus-visible { outline: 2px solid var(--me-hi); outline-offset: 2px; clip-path: none; }
 </style>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
@@ -65,11 +71,13 @@
 </div>
 <div id="helpPanel" class="hidden">
   <h4>설정</h4>
+  <div class="rows">
   <button class="k" type="button" data-key="f"><kbd>F</kbd> 지시 방식 <span>실전, 멈춤, 원만 노리기</span></button>
   <button class="k" type="button" data-key="s"><kbd>S</kbd> 기록 저장 </button>
   <button class="k" type="button" data-key="c"><kbd>C</kbd> 카메라 <span id="camMode"></span></button>
   <button class="k" type="button" data-key="q"><kbd>Q</kbd> QR 코드 </button>
   <button class="k" type="button" data-key="h"><kbd>H</kbd> 상태 정보 </button>
+  </div>
   <div class="keyonly"><div class="sep"></div>
   <h4>폰 없이 치기</h4>
   <div class="k"><kbd>↑</kbd><kbd>↓</kbd> 시험 스윙</div></div>
@@ -84,6 +92,6 @@
 <script src="js/swing-v2.js?v=20261211d"></script>
 <script>window.PB_COLLECT = true;</script>
 <script>document.getElementById('pairClose').addEventListener('click', () => document.getElementById('pair').classList.add('hidden')); document.getElementById('conn').addEventListener('click', () => document.getElementById('pair').classList.toggle('hidden'));</script>
-<script type="module" src="js/game3d.js?v=20261211tv16"></script>
+<script type="module" src="js/game3d.js?v=20261211ea2"></script>
 </body>
 </html>

@@ -10,7 +10,7 @@ import { loadEquipment } from './assets/equipment.js?v=20261210k';
 import { G, DRAG, COURT, HALF_W, NET_X, NET_H, SPEED, ANGLE, SERVE_ANGLE, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261211a';
 import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planMove } from './badminton/physics.js?v=20261211c';
 import { techFromSwing, techTarget, dirFromSwing } from './badminton/shots.js?v=20261211b';
-import { showResult, hideResult } from './badminton/result.js?v=20261211tv4';
+import { showResult, hideResult } from './badminton/result.js?v=20261211ea1';
 
 // ---------- 규칙·물리 상수 ----------
 // 셔틀 속도 배율: 물리 시간을 이만큼 빠르게/느리게 (수집 모드는 1)
@@ -21,7 +21,7 @@ let SPD = 1.3;   // 난이도를 읽은 뒤 loadSpd로 정함
 function setSpeed(v) {
   SPD = Math.round(clamp(v, SPD_MIN, SPD_MAX) * 10) / 10; phys.spd = SPD; localStorage.setItem('pbSpd4_' + diffKey, SPD);
   const sl = document.getElementById('spd'), lb = document.getElementById('spdVal');
-  if (sl) sl.value = SPD; if (lb) lb.textContent = `×${SPD.toFixed(1)}`;
+  if (sl) { sl.value = SPD; sl.style.setProperty('--p', ((SPD - +sl.min) / (+sl.max - +sl.min) * 100).toFixed(1) + '%'); } if (lb) lb.textContent = `×${SPD.toFixed(1)}`;
 }
 
 
@@ -111,9 +111,10 @@ function inServiceCourt(x, z, by) {
 function hitCaption(tech) {
   // 실제 중계처럼 속도는 빠른 공(스매시·드라이브)에만. 나머지는 기술 이름만 짧게
   const fast = tech === 'smash' || tech === 'drive';
-  const sub = fast && sh.best && sh.kmh > 150 ? '오늘 최고 속도' : mstat.rally >= 8 ? `랠리 ${mstat.rally}타` : '';
-  if (fast) showToast(String(Math.round(sh.kmh)), null, sub, 1.4, { k: TECH[tech].en.toUpperCase(), unit: 'KM/H' });
-  else showToast(TECH[tech].en.toUpperCase(), null, sub, 1.0, { k: null });
+  const best = fast && sh.best && sh.kmh > 150, sub = best ? '오늘 최고 속도' : mstat.rally >= 8 ? `랠리 ${mstat.rally}타` : '';
+  // 큰 비스듬한 속도 자막: 기술 이름(한글) + km/h. 오늘 최고면 빨간 태그 + 이전 최고(이번 공 전까지의 내 최고 속도)
+  if (fast) showToast(String(Math.round(sh.kmh)), null, sub, 1.6, { k: TECH[tech].name, en: TECH[tech].en, unit: 'KM/H', who: 'me', hot: best, prev: best && sh.prevBest > 0 && Math.round(sh.prevBest) < Math.round(sh.kmh) ? Math.round(sh.prevBest) : 0 });
+  else showToast(TECH[tech].name, null, sub, 1.0, { k: null, who: 'me' });
 }
 const GAME_PTS = 11, GAMES_WIN = 2;   // 한 판 점수, 이기는 판 수(3판 2선승)
 const score = { me: 0, ai: 0 }, games = { me: 0, ai: 0 };   // games: 이긴 판 수
@@ -135,28 +136,38 @@ const PNAME = { me: '나', ai: '상대' };
 function showToast(text, color, sub, dur = 1.6, opt = {}) {
   let k = opt.k, v = text;
   if (k === undefined) { const m = /^(\S+)\s{2,}(.+)$/.exec(text); if (m) { k = m[1]; v = m[2]; } else k = null; }
-  const [bg, fg] = opt.who ? PCOL[opt.who] : ['#e0702e', '#fff'];
-  toastEl.style.setProperty('--acc', bg); toastEl.style.color = '';
-  const kr = /[가-힣]/.test(v) && !opt.unit;
-  toastEl.innerHTML = `${k ? `<div class="k${opt.who ? ' who' : ''}" style="color:${fg};--pc:${bg}">${escH(k)}</div>` : `<div class="k" style="padding:0;width:5px"></div>`}<div class="v${kr ? ' kr' : ''}">${escH(v)}${opt.unit ? `<small>${escH(opt.unit)}</small>` : ''}</div>${sub ? `<div class="s">${escH(sub)}</div>` : ''}`;
-  toastEl.classList.remove('in'); void toastEl.offsetWidth; toastEl.classList.add('in'); toastEl.style.opacity = 1; toastT = dur;
+  const pc = opt.who ? PCOL[opt.who][0] : '#3d6fd6', hot = opt.hot || /^(GAME|MATCH)$/.test(k || '');
+  toastEl.style.setProperty('--pc', pc); toastEl.style.color = '';
+  if (opt.unit) {   // 타구 속도: 큰 비스듬한 숫자 자막 (위 태그 = 오늘 최고 속도·랠리 타 수, 아래 띠 = 이전 최고)
+    toastEl.className = 'shot';
+    toastEl.innerHTML = `${sub ? `<div class="tg${hot ? ' hot' : ''}"><span>${escH(sub)}</span></div>` : ''}<div class="main"><div class="kind"><b>${escH(k)}</b><small>${escH(PNAME[opt.who] || '')}${opt.en ? ' · ' + escH(opt.en) : ''}</small></div><div class="spd"><span class="n">${escH(v)}</span><em>${escH(opt.unit)}</em></div><i class="sheen"></i></div>${opt.prev ? `<div class="low"><b>NEW</b>이전 최고 <span class="n">${opt.prev}</span><em>KM/H</em></div>` : ''}`;
+  } else {          // 일반 자막: [키] 큰 글자 [보조]
+    toastEl.className = '';
+    const kr = /[가-힣]/.test(v);
+    toastEl.innerHTML = `${k ? `<div class="k${hot ? ' hot' : ''}${/[가-힣]/.test(k) ? ' kr' : ''}">${escH(k)}</div>` : '<div class="k bare"></div>'}<div class="v${kr ? ' kr' : ''}">${escH(v)}</div>${sub ? `<div class="s">${escH(sub)}</div>` : ''}`;
+  }
+  void toastEl.offsetWidth; toastEl.classList.add('in'); toastEl.style.opacity = 1; toastT = dur;
 }
 // 서브권 표시: 비스듬히 놓인 작은 셔틀콕 (깃털 치마 + 코르크)
-const SHUT_SVG = '<svg viewBox="0 0 16 16"><g transform="rotate(35 8 8)"><path d="M4.2 2.2h7.6L10 9.6H6z" fill="#e0702e"/><path d="M5.6 3.2v5.6M8 2.6v6.6M10.4 3.2v5.6" stroke="#fff" stroke-width=".7" opacity=".7"/><rect x="5.6" y="9.4" width="4.8" height="4.2" rx="2.1" fill="#b9531f"/></g></svg>';
+const SHUT_SVG = '<svg viewBox="0 0 16 16"><g transform="rotate(35 8 8)"><path d="M4.2 2.2h7.6L10 9.6H6z" fill="#f3f5fa"/><path d="M5.6 3.2v5.6M8 2.6v6.6M10.4 3.2v5.6" stroke="#0a0e18" stroke-width=".7" opacity=".45"/><rect x="5.6" y="9.4" width="4.8" height="4.2" rx="2.1" fill="#ff4d2e"/></g></svg>';
 let lastPts = { me: 0, ai: 0 };
 function updateScoreEl() {
   const done = mstat.games, gIdx = done.length;
   const row = who => {
     const past = COLLECT ? '' : done.map(g => { const mine = who === 'me' ? g[0] : g[1], oth = who === 'me' ? g[1] : g[0]; return `<div class="gm${mine > oth ? ' w' : ''}">${mine}</div>`; }).join('');
     const up = score[who] !== lastPts[who] && score[who] > 0 ? ' up' : '';
-    return `<div class="row"><div class="cc" style="background:${PCOL[who][0]}"></div><div class="nm">${PNAME[who]}</div><div class="sv">${server === who ? SHUT_SVG : ''}</div>${past}<div class="pt${up}">${score[who]}</div></div>`;
+    return `<div class="row ${who}"><div class="cc"></div><div class="sv">${server === who ? SHUT_SVG : ''}</div><div class="nm">${PNAME[who]}${server === who ? '<small>서브</small>' : ''}</div>${past}<div class="pt${up}"><span>${score[who]}</span></div>${tag[who] ? `<div class="tag"><i></i>${tag[who]}</div>` : ''}</div>`;
   };
-  // 게임 포인트 / 매치 포인트: 한 점만 더 따면 판(경기)이 끝나는 쪽이 있을 때
-  let tag = '';
-  if (!COLLECT && sh.state !== 'over' && !sh.newGame) for (const w of ['me', 'ai']) if (score[w] === GAME_PTS - 1) tag = games[w] === GAMES_WIN - 1 ? 'MATCH POINT' : 'GAME POINT';
-  // 중계 점수판: 위 탭(대회명) + 두 줄(색 칩·이름·서브 셔틀·지난 판·현재 점수) + 아래 탭(종목·게임)
-  const top = COLLECT ? '폰민턴' : '2026 폰민턴 오픈', bot = COLLECT ? '실전 데이터 수집' : sh.state === 'over' || sh.newGame === 'match' ? '경기 종료' : `단식 ${Math.min(gIdx + 1, 3)}게임`;
-  document.getElementById('score').innerHTML = `<div class="tt">${top}</div><div class="tbl">${row('me')}${row('ai')}</div><div class="ft"><div class="bt">${bot}</div>${tag ? `<div class="tag">${tag}</div>` : ''}</div>`;
+  // 게임 포인트 / 매치 포인트: 한 점만 더 따면 판(경기)이 끝나는 쪽이 있을 때 (빨간 태그 + 누구인지)
+  // 그 선수 점수 칸 바로 오른쪽에 붙는 빨간 태그 (글자는 GAME POINT / MATCH POINT만)
+  const tag = { me: '', ai: '' };
+  if (!COLLECT && sh.state !== 'over' && !sh.newGame) for (const w of ['me', 'ai']) if (score[w] === GAME_PTS - 1) tag[w] = games[w] === GAMES_WIN - 1 ? 'MATCH POINT' : 'GAME POINT';
+  // 중계 점수판: 위 흰 띠(대회명 + GAME n/3) + 두 줄(선수 색 띠·서브 셔틀·이름·지난 판·현재 점수) + 아래 띠(랠리 타 수·난이도)
+  const over = sh.state === 'over' || sh.newGame === 'match';
+  const head = COLLECT ? '<div class="tt"><span class="t">폰민턴 · 실전 데이터 수집</span></div>'
+    : `<div class="tt"><span class="t">2026 폰민턴 오픈</span><span class="g">${over ? '경기 종료' : `GAME <b>${Math.min(gIdx + 1, 3)}</b> / 3`}</span></div>`;
+  const foot = COLLECT ? '' : `<div class="ft"><div class="bt">랠리 <b class="rl">${mstat.rally}</b><i></i>난이도 ${DIFF[diffKey].name}</div></div>`;
+  document.getElementById('score').innerHTML = `${head}<div class="tbl">${row('me')}${row('ai')}</div>${foot}`;
   lastPts = { ...score };
   document.querySelectorAll('#diffSeg button').forEach(b => b.classList.toggle('on', b.dataset.d === diffKey));
   if (arena) arena.setScore(score.me, score.ai);
@@ -189,9 +200,9 @@ function resetRally() {
 
 const FLAT = new Set(['push', 'drive', 'kill']), FLAT_BAND = [1.15, 1.85];
 function launch(s, hitter) {
-  mstat.rally++;
+  mstat.rally++; { const rl = document.querySelector('#score .rl'); if (rl) rl.textContent = mstat.rally; }   // 점수판 아래 '랠리 N'
   sh.kmh = Math.hypot(s.vx, s.vy, s.vz) * 3.6;
-  if (hitter === 'me') { sh.best = sh.kmh > mstat.maxSpeed && mstat.hits > 3; mstat.maxSpeed = Math.max(mstat.maxSpeed, sh.kmh); }
+  if (hitter === 'me') { sh.prevBest = mstat.maxSpeed; sh.best = sh.kmh > mstat.maxSpeed && mstat.hits > 3; mstat.maxSpeed = Math.max(mstat.maxSpeed, sh.kmh); }
   Object.assign(sh, { x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, lastHitter: hitter, netted: false, trail: [], hist: [], frozen: false, isServe: false });
   if (hitter === 'ai') {
     sh.state = 'toMe';
@@ -413,7 +424,7 @@ const GRACE = 0.45;   // 내 코트에 떨어진 뒤에도 늦게 도착한 스�
 let paused = false;
 const timeEl = document.createElement('div'); timeEl.id = 'timeout';
 // 일시정지: 중계의 타임아웃 자막처럼. 터치 기기는 화면을 누르면 계속
-timeEl.innerHTML = '<div class="cap"><div class="k">타임아웃</div><div class="v"><span class="key"><kbd>T</kbd> 를 누르면 계속해요</span><span class="touch">화면을 누르면 계속해요</span></div></div>';
+timeEl.innerHTML = '<div class="cap"><div class="k"><small>PAUSED</small>타임아웃</div><div class="v"><span class="key"><kbd>T</kbd> 를 누르면 계속해요</span><span class="touch">화면을 누르면 계속해요</span></div></div>';
 timeEl.addEventListener('click', () => { if (paused) togglePause(false); });
 document.body.append(timeEl);
 function togglePause(on = !paused) { paused = on; timeEl.style.display = paused ? 'flex' : 'none'; if (!paused) last = performance.now(); }
@@ -1106,7 +1117,7 @@ toggleHud(localStorage.getItem('pbHud') === 'on');
 const helpPanel = document.getElementById('helpPanel'), helpBtn = document.getElementById('helpBtn');
 function toggleHelp(on = helpPanel && helpPanel.classList.contains('hidden')) {
   if (!helpPanel) return;
-  helpPanel.classList.toggle('hidden', !on); if (helpBtn) helpBtn.classList.toggle('on', !!on);
+  helpPanel.classList.toggle('hidden', !on); if (helpBtn) { helpBtn.classList.toggle('on', !!on); const t = helpBtn.querySelector('span'); if (t) t.textContent = on ? '메뉴 닫기' : '메뉴'; }
 }
 if (helpBtn) helpBtn.addEventListener('click', () => toggleHelp());
 addEventListener('pointerdown', e => { if (helpPanel && !e.target.closest('#helpPanel, #helpBtn')) toggleHelp(false); });
