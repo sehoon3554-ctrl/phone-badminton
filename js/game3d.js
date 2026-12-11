@@ -199,11 +199,11 @@ function resetRally() {
 }
 
 const FLAT = new Set(['push', 'drive', 'kill']), FLAT_BAND = [1.15, 1.85];
-function launch(s, hitter) {
+function launch(s, hitter, isServe = false) {   // isServe: 서브 표시를 먼저 켜야 받는 쪽 계획(planAI)이 서브 리시브로 알아봄
   mstat.rally++; { const rl = document.querySelector('#score .rl'); if (rl) rl.textContent = mstat.rally; }   // 점수판 아래 '랠리 N'
   sh.kmh = Math.hypot(s.vx, s.vy, s.vz) * 3.6;
   if (hitter === 'me') { sh.prevBest = mstat.maxSpeed; sh.best = sh.kmh > mstat.maxSpeed && mstat.hits > 3; mstat.maxSpeed = Math.max(mstat.maxSpeed, sh.kmh); }
-  Object.assign(sh, { x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, lastHitter: hitter, netted: false, trail: [], hist: [], frozen: false, isServe: false });
+  Object.assign(sh, { x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, lastHitter: hitter, netted: false, trail: [], hist: [], frozen: false, isServe });
   if (hitter === 'ai') {
     sh.state = 'toMe';
     // 내 캐릭터는 자동 이동. 수집 모드면 지시한 기술에 맞는 높이·손 쪽에서 치도록
@@ -275,17 +275,19 @@ function planAI(elapsed = 0) {
   if (!COLLECT && (land.x > COURT + 0.15 || Math.abs(land.z) > HALF_W + 0.15 || (sh.isServe && !inServiceCourt(land.x, land.z, 'me')))) { ai.tx = AI_HOME.x; ai.tz = 0; return; } // 아웃은 그냥 둠 (수집 모드는 계속 받아 줌)
   // elapsed: 폰 스윙이 늦게 도착해 셔틀을 앞으로 돌린 시간 — AI는 실제 타구 순간부터 반응한 것으로 침
   // 내 드롭: 예전엔 대부분(63/78) 아예 못 받아 드롭이 그냥 득점이었음 → 몸을 뻗어 겨우 받게(대개 짧게 뜸) 해서 '드롭 → 짧은 공 → 빈 곳에 스매시' 흐름을 만듦
-  const mvB = !COLLECT && lastTech === 'drop' && d.mv ? { ...d.mv, reach: d.mv.reach.map(r => r + 0.45), lunge: d.mv.lunge + 0.35, diveSave: 0.6 } : d.mv;
+  // 서브 받기: 상대가 서브를 못 받는 건 말이 안 됨 (12-11 사용자) → 리시브는 손이 더 닿고 놓치지 않음 (자체 대전: 내 서브 69개 중 14개를 못 받음)
+  const srvRecv = !COLLECT && sh.isServe; ai.srvRecv = srvRecv;
+  const mvB = !COLLECT && (lastTech === 'drop' || srvRecv) && d.mv ? { ...d.mv, reach: d.mv.reach.map(r => r + 0.45), lunge: d.mv.lunge + 0.35, diveSave: 0.6 } : d.mv;
   const mv = mvAfterDive(ai, mvB && elapsed > 0 ? { ...mvB, react: Math.max(0, mvB.react - elapsed) } : mvB);
   // 납작한 공(푸시·드라이브)은 떨어지기 전에 가슴 높이에서 끊어 받음 → 다시 납작하게 되받는 빠른 주고받기 (자체 대전: 납작→납작 5.6%)
   const flatIn = !COLLECT && FLAT.has(lastTech);
   const p = (flatIn && planIntercept(sh, 'ai', ai, mv, 0, FLAT_BAND)) || planIntercept(sh, 'ai', ai, mv);
-  if (!p && COLLECT) {   // 수집 모드: 칠 지점을 못 찾아도 떨어지기 직전에 받아 줌
+  if (!p && (COLLECT || srvRecv)) {   // 수집 모드: 칠 지점을 못 찾아도 떨어지기 직전에 받아 줌
     ai.hitAt = gameT + Math.max(0.2, land.t - 0.1); ai.tx = clamp(land.x + 0.6, 7.5, 14.7); ai.tz = land.z + 0.45;
     ai.reactAt = gameT; ai.willHit = true; ai.hitPt = { x: land.x, y: 0.4, z: land.z }; return;
   }
   if (!p) { planDive(land); return; }
-  if (!p.reachable && p.dive && !ai.dive && (COLLECT || Math.random() < mv.diveSave)) {   // 수집 모드: 다음 지시 공을 보내야 하니 항상 받아 냄
+  if (!p.reachable && p.dive && !ai.dive && (COLLECT || srvRecv || Math.random() < mv.diveSave)) {   // 수집 모드: 다음 지시 공을 보내야 하니 항상 받아 냄
     // 런지로도 안 닿는 공: 몸을 던져 받아 냄 (영상: 다이빙 리트리브가 타구의 약 4%, 랠리당 0.4회)
     const q = p.dive;
     ai.hitAt = gameT + q.t; ai.willHit = true; ai.saveDive = true; ai.stretch = 2; ai.late = true; ai.hitPt = { x: q.x, y: q.y, z: q.z };
@@ -297,7 +299,7 @@ function planAI(elapsed = 0) {
   }
   ai.hitAt = gameT + p.t;
   goTo(ai, p.sx, p.sz, gameT + mv.react, ai.hitAt + mv.carry); ai.reactAt = 0; ai.stretch = p.reach || 0; ai.late = !!p.late;
-  ai.willHit = COLLECT || (p.reachable && Math.random() >= d.miss);   // 수집 모드: AI는 놓치지 않음(지시 공을 계속 보내야 함)
+  ai.willHit = COLLECT || (p.reachable && (srvRecv || Math.random() >= d.miss));   // 수집 모드: AI는 놓치지 않음(지시 공을 계속 보내야 함)
   if (ai.willHit) { me.splitFrom = ai.hitAt - 0.25; me.splitTo = ai.hitAt; }
   ai.hitPt = { x: p.x, y: p.y, z: p.z };
   ai.jumpy = (p.y > 2.55 || (diffKey !== 'easy' && p.y > 2.1 && Math.random() < (diffKey === 'hard' ? 0.6 : 0.3)));   // 점프 스매시 — 영상: 오버헤드 57개 중 36개가 뒤코트 포함 점프 (이전: 미드 코트에서만)
@@ -414,7 +416,7 @@ function aiServe() {
   if (short) { ang = rand(2, 6); tx = rand(NET_X - 1.98 - 0.6, NET_X - 1.98 - 0.25); }
   else { ang = rand(38, 42); tx = rand(0.3, diffKey === 'easy' ? 1.6 : 0.9); }
   const tz = -serveSign * rand(0.5, 2.2);
-  launch(solveShot(sp, { x: tx, z: tz }, ang, short ? 0.06 : 0.15), 'ai'); sh.isServe = true;
+  launch(solveShot(sp, { x: tx, z: tz }, ang, short ? 0.06 : 0.15), 'ai', true);
   aiHitSound(short ? 'shortServe' : 'longServe');
   ai.swingT = 0; ai.swingDir = 'up';
 }
@@ -497,7 +499,7 @@ function swingCore(s, d, h, ago, meta = null) {
     }
     const from = servePt(me, true);
     me.hitPt = from;
-    launch(solveShot(from, target, TECH[tech].ang, TECH[tech].clear, TECH[tech].v), 'me'); sh.isServe = true;
+    launch(solveShot(from, target, TECH[tech].ang, TECH[tech].clear, TECH[tech].v), 'me', true);
     hitCaption(tech);
     lastTech = tech; if (WATCH) aiHitSound(tech);   // 관전 모드: 폰이 없으니 내 선수 타구음도 노트북에서
     return { result: 'hit', tech, from };
@@ -549,7 +551,7 @@ function resolvePoint() {
   else if (sh.isServe && !inServiceCourt(sh.x, sh.z, h)) { winner = other; why = 'SERVICE FAULT'; }
   else if (sh.x >= lo && sh.x <= hi && Math.abs(sh.z) <= HALF_W) { winner = h; why = h === 'me' ? 'WINNER' : 'MISS'; }
   else { winner = other; why = 'OUT'; }
-  score[winner]++; server = winner; updateScoreEl();
+  score[winner]++; server = winner; updateScoreEl(); mstat.lastWhy = why;
   const rallyN = mstat.rally; mstat.longest = Math.max(mstat.longest, mstat.rally); mstat.rally = 0;
   if (arena) arena.cheer(winner === 'me' ? 1 : 0.5);
   glogPush({ ev: 'point', winner, why, by: h, last: h === 'me' ? lastTech : ai.shotKind, rally: rallyN, score: [score.me, score.ai], games: [games.me, games.ai] });
@@ -704,7 +706,7 @@ function update(dt) {
 
   if (sh.state === 'toAI' && ai.hitAt !== null && gameT >= ai.hitAt) {
     ai.hitAt = null;
-    if (ai.willHit && (COLLECT || aiCanReach()) && !sh.netted && !(ai.dive && !ai.saveDive)) aiShot();   // 넘어져 있으면 못 침
+    if (ai.willHit && (COLLECT || ai.srvRecv || aiCanReach()) && !sh.netted && !(ai.dive && !ai.saveDive)) aiShot();   // 넘어져 있으면 못 침
     else { ai.swingT = 0; ai.swingDir = 'up'; ai.willHit = false; }
   }
 
