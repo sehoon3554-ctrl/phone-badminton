@@ -209,6 +209,7 @@ const BONE_ORDER = ['hips', 'spine', 'chest', 'neck', 'head',
 // player.py와 같은 값: 손잡이 축은 아래팔 축에서 엄지 쪽으로 60도, 주먹 중심 = 손목 + 0.062(손가락 방향) + 0.024(손바닥 쪽)
 const GRIP_ANG = Math.PI / 3, GRIP_E1 = 0.062, GRIP_E3 = 0.024;
 const GRIP_ON_RACKET = 0.005;  // 라켓 원점(wrist[1], 손잡이 끝에서 39mm)에서 손잡이를 따라 주먹 중심까지
+const LH_ROLL = -0.4, LH_FLEX = 0.4;   // 빈손(왼손) 굴림·굽힘(rad) — r10
 const FA_REST = 0.21;          // 모델의 팔꿈치 → 해부학적 손목 길이 (L_FA .27 은 주먹 중심까지)
 const _bm = new THREE.Matrix4(), _bx = V(), _by = V(), _bz = V();
 function basisQuat(out, dir, ref) {
@@ -276,9 +277,9 @@ const SW = {
     // 영상: 준비~백스윙 동안 라켓 손목은 어깨 높이(어깨-손목 높이차 0±0.05m), 머리 뒤(어깨 중심에서 옆으로 0.13~0.23m)에서
     //   라켓을 등 뒤로 떨어뜨렸다가, 타격 0.2초 뒤에도 손목이 어깨보다 0.13m 위, 0.3초에 어깨 높이로 천천히 내려옴
     //   왼손목은 백스윙 내내 어깨보다 0.05~0.1m 위, 타격 0.2초 뒤까지 유지; 팔로스루에서 어깨선이 반대로 50~60° 돌아감
-    { h: [-0.05, 1.35, 0.28], d: [-0.35, 0.85, 0.35], l: [0.35, 1.35, -0.22], tw: -1.4 },
-    { h: [-0.22, 1.36, 0.15], d: [-0.25, -0.92, 0.25], l: [0.45, 1.5, -0.15], tw: -2.2, e: [0.6, 0.8, 0] },
-    { h: null, d: [0.3, 0.94, 0.05], l: [0.25, 1.4, -0.18], tw: -0.8 },
+    { h: [-0.05, 1.35, 0.28], d: [-0.35, 0.85, 0.35], l: [0.55, 1.5, -0.2], tw: -1.4 },
+    { h: [-0.22, 1.36, 0.15], d: [-0.25, -0.92, 0.25], l: [0.65, 1.6, -0.1], tw: -2.2, e: [0.6, 0.8, 0] },
+    { h: null, d: [0.3, 0.94, 0.05], l: [0.4, 1.42, -0.18], tw: -0.8 },
     { h: [0.42, 1.28, -0.12], d: [0.1, -0.5, -0.85], l: [-0.05, 0.92, -0.3], tw: 1.6, e: [-0.3, 0, 1] },
   ],
   drive: [
@@ -571,6 +572,10 @@ export function makeAthlete(scene, o = {}) {
       } else {
         hx.wp.copy(elbow[i]).addScaledVector(fd, FA_REST);
         basisQuat(hx.wq, fd, armN[i]).multiply(hx.K);
+        // 빈손(왼손): 모델 휴식 자세의 손은 손등 쪽으로 젖혀져 있어 아래팔을 따라 그대로 두면 손바닥이 앞·위로 뒤집혀 손목이 꺾인 듯 보였음(r10,
+        //   노란 선수). 손바닥 쪽으로 23° 굽히고 엄지 쪽으로 23° 돌려 힘을 뺀 손으로 (비틀림은 아래 forearmtw가 아래팔에 나눠 줌)
+        hx.wq.premultiply(_q2.setFromAxisAngle(fd, LH_ROLL));
+        _pc.crossVectors(fd, armN[i]).normalize(); hx.wq.premultiply(_q2.setFromAxisAngle(_pc, LH_FLEX));
       }
       sv.c.copy(hx.wp).sub(elbow[i]);
       setBone(`forearm_${s}`, elbow[i], sv.c, armN[i]);
@@ -1161,6 +1166,9 @@ export function makeAthlete(scene, o = {}) {
       // 런지 중 왼팔(균형 팔)은 뒤·아래로 거의 곧게 뻗음 (영상 런지·수비: 왼팔 고도 -45~-49°로 뻗은 팔). 이전: 손 목표가 어깨에 가까워
       //   팔꿈치를 크게 굽혀야 했고, 그 팔꿈치가 몸통 뒤로 70° 넘게 빠졌음
       if (!i && lungeAmt > 0.05 && !useLegPole) { const L = tmp.length(), mn = lerp(ARM_MIN, 0.53, clamp(lungeAmt, 0, 1)); if (L > 1e-4 && L < mn) tmp.multiplyScalar(mn / L); }
+      // 왼팔을 어깨 높이 위로 들 때(오버헤드 준비·받기 자세)는 셔틀 쪽으로 거의 곧게 뻗음(어깨→손 0.53m, 팔꿈치 약 150°) (r10: 손 목표가
+      //   어깨에 가까워 아래팔만 머리 옆으로 세워 접혔고, 중계 화면 뒤에서 보면 손이 아래팔 끝에 가려 잘린 듯 보였음)
+      if (!i && !useLegPole) { const L = tmp.length(), k = sstep((tmp.dot(U) / Math.max(L, 1e-6) + 0.15) / 0.35); if (L > 1e-4 && k > 0 && L < 0.53) tmp.multiplyScalar(lerp(L, 0.53, k) / L); }
       armT.copy(sh[i]).add(tmp);
       const tl = tmp.length();
       if (tl > 1e-4) {
