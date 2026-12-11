@@ -123,12 +123,23 @@
     if (v <= 0) return;
     navigator.vibrate(Math.round(10 + 2.5 * v));   // 실제 라켓처럼 맞는 순간 한 번만 (센 기술은 더 길게)
   }
+  // 헛스윙 '휙': 잡음에 대역 필터를 빠르게 쓸어 올렸다 내림 (파일 없이 합성 → 라이선스 걱정 없음)
+  function whoosh() {
+    if (!actx) return;
+    const t = actx.currentTime, len = 0.26, buf = actx.createBuffer(1, Math.ceil(actx.sampleRate * len), actx.sampleRate), ch = buf.getChannelData(0);
+    for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+    const n = actx.createBufferSource(); n.buffer = buf;
+    const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.6;
+    bp.frequency.setValueAtTime(500, t); bp.frequency.exponentialRampToValueAtTime(2600, t + 0.11); bp.frequency.exponentialRampToValueAtTime(800, t + len);
+    const g = actx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.55, t + 0.09); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    n.connect(bp).connect(g).connect(actx.destination); n.start(t); n.stop(t + len);
+  }
   function hitFeedback(r, tech) {
     if (r === 'hit') {
       const p = POWER[tech] ?? 0.5;
       vib(p, tech);
       if (!(window.PBHitSound && PBHitSound.play(p, tech))) { hitSound(p); if (window.PBHitSound) PBHitSound.last = PBHitSound.ready ? '합성음' : '합성음(소리 파일 아직 못 불러옴)'; }   // 실제 타구음 샘플(기술별), 없으면 합성음
-    } else if (navigator.vibrate) navigator.vibrate(8);   // 헛스윙: 아주 짧게
+    } else { if (navigator.vibrate) navigator.vibrate(8); whoosh(); }   // 헛스윙(결과 화면에서 다시 시작하려고 휘두른 것 포함): 짧은 진동 + 바람 가르는 '휙' 소리
   }
 
   function send(o) { if (conn && conn.open) conn.send(o); }

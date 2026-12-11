@@ -258,3 +258,6 @@ body:has(#result) #score, body:has(#result) #event, body:has(#result) #dock, bod
 body > canvas { transition: filter .25s ease; }
 body.paused > canvas { filter: brightness(.55) saturate(.7) blur(2px); }
 @media (prefers-reduced-motion: reduce) { body > canvas { transition: none; } }
+
+/* 듀스: 점수판 아래 띠에 빨간 DEUCE */
+#score .ft b.du { padding: 0 6px; background: var(--hot); color: #fff; font-style: italic; letter-spacing: .06em; }

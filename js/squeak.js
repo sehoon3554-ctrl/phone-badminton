@@ -8,17 +8,18 @@
 window.PBSqueak = (() => {
   const base = new URL('../assets/sounds/', document.currentScript ? document.currentScript.src : location.href);
   const FILES = Array.from({ length: 10 }, (_, i) => `squeak_${String(i + 1).padStart(2, '0')}.mp3?v=20261211sq`);
+  // 12-11 사용자 플레이: '끽 소리가 좀 더 자주 나야겠다' → 문턱 속도·쿨다운·감쇠를 풀어 약 2배로
   const CFG = {
-    STOP_V: 3.0,      // 이 속도(m/s) 이상으로 달리다 멈춰야 급정지
+    STOP_V: 2.6,      // 이 속도(m/s) 이상으로 달리다 멈춰야 급정지
     STOP_END: 0.9,    // 최고 속도에서 이만큼 아래로 떨어지면 멈춘 것으로 봄
     STOP_WIN: 0.55,   // 최고 속도 → 멈춤까지 걸린 시간(초) 한도 (천천히 서는 건 소리 없음)
-    CUT_V: 2.6,       // 방향 전환: 먼저 달리던 속도
+    CUT_V: 2.2,       // 방향 전환: 먼저 달리던 속도
     CUT_V2: 1.6,      // 방향 전환: 반대쪽으로 다시 붙은 속도
     CUT_DOT: -0.35,   // 두 방향의 코사인(이보다 작으면 꺾음, -1 = 정반대)
     CUT_WIN: 0.7,     // 먼저 달린 때부터 이 시간 안에 꺾어야 함
-    COOL: 1.6,        // 선수별 쿨다운(초)
+    COOL: 1.1,        // 선수별 쿨다운(초)
     GAP: 0.3,         // 두 선수 소리 사이 최소 간격
-    DECAY: 0.5,       // 한 랠리에서 이미 난 횟수만큼 확률을 이 비율로 줄임 (긴 랠리에도 몇 번만)
+    DECAY: 0.72,       // 한 랠리에서 이미 난 횟수만큼 확률을 이 비율로 줄임 (긴 랠리에도 몇 번만)
     GAIN: 0.2,        // 가까운 선수 기본 볼륨 (타격음 0.6~1.0보다 확실히 작게)
   };
   let ctx = null, bank = null, loading = null, lastAny = -9, nRally = 0;

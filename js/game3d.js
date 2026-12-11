@@ -117,7 +117,9 @@ function hitCaption(tech) {
   if (fast) showToast(String(Math.round(sh.kmh)), null, sub, 1.6, { k: TECH[tech].name, en: TECH[tech].en, unit: 'KM/H', who: 'me', hot: best, prev: best && sh.prevBest > 0 && Math.round(sh.prevBest) < Math.round(sh.kmh) ? Math.round(sh.prevBest) : 0 });
   else showToast(TECH[tech].name, null, sub, 1.0, { k: null, who: 'me' });
 }
-const GAME_PTS = 11, GAMES_WIN = 2;   // 한 판 점수, 이기는 판 수(3판 2선승)
+const GAME_PTS = 11, GAME_CAP = 15, GAMES_WIN = 2;   // 한 판 점수, 듀스 상한, 이기는 판 수(3판 2선승)
+// 듀스(12-11 사용자): 10:10부터는 2점 차로 이겨야 함. 14:14면 다음 1점(15점)을 낸 쪽이 이김 (실제 21점·30점 상한을 11점에 맞춤)
+const wonGame = (a, b) => a >= GAME_CAP || (a >= GAME_PTS && a - b >= 2);
 const score = { me: 0, ai: 0 }, games = { me: 0, ai: 0 };   // games: 이긴 판 수
 // 경기 기록(결과 화면용): 판별 점수, 맞힌 샷·헛스윙, 최장 랠리(타 수), 내 최고 타구 속도, 기술별 횟수
 const newStats = () => ({ games: [], hits: 0, misses: 0, rally: 0, longest: 0, maxSpeed: 0, techs: {} });
@@ -162,12 +164,13 @@ function updateScoreEl() {
   // 게임 포인트 / 매치 포인트: 한 점만 더 따면 판(경기)이 끝나는 쪽이 있을 때 (빨간 태그 + 누구인지)
   // 그 선수 점수 칸 바로 오른쪽에 붙는 빨간 태그 (글자는 GAME POINT / MATCH POINT만)
   const tag = { me: '', ai: '' };
-  if (!COLLECT && sh.state !== 'over' && !sh.newGame) for (const w of ['me', 'ai']) if (score[w] === GAME_PTS - 1) tag[w] = games[w] === GAMES_WIN - 1 ? 'MATCH POINT' : 'GAME POINT';
+  if (!COLLECT && sh.state !== 'over' && !sh.newGame) for (const w of ['me', 'ai']) if (wonGame(score[w] + 1, score[w === 'me' ? 'ai' : 'me'])) tag[w] = games[w] === GAMES_WIN - 1 ? 'MATCH POINT' : 'GAME POINT';
   // 중계 점수판: 위 흰 띠(대회명 + GAME n/3) + 두 줄(선수 색 띠·서브 셔틀·이름·지난 판·현재 점수) + 아래 띠(랠리 타 수·난이도)
   const over = sh.state === 'over' || sh.newGame === 'match';
+  const deuce = !COLLECT && !over && !sh.newGame && score.me === score.ai && score.me >= GAME_PTS - 1;   // 10:10 이후 동점: 2점 차가 나야 끝남
   const head = COLLECT ? '<div class="tt"><span class="t">폰민턴 · 실전 데이터 수집</span></div>'
     : `<div class="tt"><span class="t">2026 폰민턴 오픈</span><span class="g">${over ? '경기 종료' : `GAME <b>${Math.min(gIdx + 1, 3)}</b> / 3`}</span></div>`;
-  const foot = COLLECT ? '' : `<div class="ft"><div class="bt">랠리 <b class="rl">${mstat.rally}</b><i></i>난이도 ${DIFF[diffKey].name}</div></div>`;
+  const foot = COLLECT ? '' : `<div class="ft"><div class="bt">랠리 <b class="rl">${mstat.rally}</b><i></i>난이도 ${DIFF[diffKey].name}${deuce ? '<i></i><b class="du">DEUCE</b>' : ''}</div></div>`;
   document.getElementById('score').innerHTML = `${head}<div class="tbl">${row('me')}${row('ai')}</div>${foot}`;
   lastPts = { ...score };
   document.querySelectorAll('#diffSeg button').forEach(b => b.classList.toggle('on', b.dataset.d === diffKey));
@@ -616,9 +619,9 @@ function resolvePoint() {
   showToast(PNAME[winner], null, WHY[why] || rl, 1.6, { k: 'POINT', who: winner });   // 아웃·네트·폴트면 이유, 아니면 긴 랠리 타 수
   const scEl = document.getElementById('score'); scEl.classList.remove('pulse'); void scEl.offsetWidth; scEl.classList.add('pulse');
   sh.state = 'dead'; sh.timer = 1.4;
-  // 한 판 11점(사용자 요청, 듀스 없음): 먼저 11점 → 판 끝. 잠깐 보여 주고 0:0으로 새 판, 이긴 쪽이 먼저 서브
+  // 한 판 11점, 10:10부터 듀스(2점 차), 15점 상한: 판 끝. 잠깐 보여 주고 0:0으로 새 판, 이긴 쪽이 먼저 서브
   // 3판 2선승(사용자 요청): 2판 먼저 이기면 경기 끝 → MATCH 자막 뒤 판 수·점수 모두 0으로 새 경기
-  if (!COLLECT && score[winner] >= GAME_PTS) {
+  if (!COLLECT && wonGame(score[winner], score[winner === 'me' ? 'ai' : 'me'])) {
     games[winner]++; mstat.games.push([score.me, score.ai]);
     if (games[winner] >= GAMES_WIN) { sh.timer = 2.6; sh.newGame = 'match'; sh.matchWinner = winner; showToast(`${PNAME[winner]} 승리`, null, `게임 ${games.me}–${games.ai}`, 2.6, { k: 'MATCH', who: winner }); }
     else { sh.timer = 3.4; sh.newGame = 'game'; showToast(`${PNAME[winner]} ${score[winner]}–${score[winner === 'me' ? 'ai' : 'me']}`, null, `게임 ${games.me}–${games.ai}`, 3.2, { k: 'GAME', who: winner }); }
@@ -1212,7 +1215,7 @@ function onData(m) {
     // 되돌릴 시간: 시계 보정이 있으면 실제 측정값, 없으면 폰 대기 + 왕복/2
     const agoMs = delay !== null && delay > 0 && delay < 1500 ? delay : (m.lagMs || 0) + (net.rtts.length ? med(net.rtts) / 2 : 0);
     const result = onSwing(m.s, m.d, h, agoMs / 1000, m);
-    if (result === 'ignored') return;
+    if (result === 'ignored') { if (sh.state === 'over' && !m.soft) send({ t: 'result', r: 'none' }); return; }   // 결과 화면에서 다시 시작하려고 휘두름 → 폰이 '휙' 소리로 인식됐음을 알려 줌
     lastSwing = { s: m.s, d: m.d, h, peak: m.peak, vz: m.vz, yaw: m.yaw, detect: m.detect, delay, ago: Math.round(agoMs), result };
     send({ t: 'result', r: result, tech: result === 'hit' ? lastTech : null });   // 폰이 기술별로 진동·소리 세기를 다르게
   }
