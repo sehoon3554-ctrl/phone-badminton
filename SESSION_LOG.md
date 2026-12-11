@@ -666,3 +666,4 @@
   - ?v: game3d·game-ui.css 20261212ov(index·collect). 페이지 오류 0(index 일반·관전·record, collect)
 - 게임(세트) 끝: GAME START 전에 'WIN/LOSE 11 : 7' 카드(게임 n/3, 게임 수 1–0). 라켓을 한 번 휘두르면(또는 Space·클릭) GAME START로 넘어가고, 이 스윙을 준비 신호로 봐서 GAME START는 기다리지 않고 지나감. 경기 끝(마지막 게임)은 그대로 결과 화면.
 - 운동화 소리 또 절반: 발 디딤 0.45 → 0.22, 급정지·방향 전환 확률 ×0.5.
+- 듀스 알림: 10:10부터 동점이 될 때마다 하단 자막 'DEUCE n : n · 2점 앞서야 이겨요'. 14:14는 'GOLDEN POINT · 듀스 없음 · 다음 1점을 내면 이겨요', 점수판 아래 표시도 GOLDEN POINT.
