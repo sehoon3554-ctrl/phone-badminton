@@ -856,7 +856,8 @@ const camPos = new THREE.Vector3(-2.6, 3.3, 0.55), camLook = new THREE.Vector3(9
 // 카메라 모드: 중계(전체) → 중계 확대(공을 따라 망원 줌) → 1인칭(내 눈높이) → 선수 뒤
 const CAM_MODES = ['tv', 'zoom', 'fp', 'behind'];
 const CAM_NAME = { tv: '중계 화면', zoom: '중계 확대', fp: '1인칭', behind: '선수 뒤' };
-let camMode = CAM_MODES.includes(localStorage.getItem('pbCam')) ? localStorage.getItem('pbCam') : 'tv';
+// 12-11 사용자: 1인칭이 더 재밌어서 기본을 1인칭으로. 예전에 저장된 선택(pbCam)은 무시하고 새 키(pbCam2)로 다시 시작 (관전 모드는 중계 화면)
+let camMode = CAM_MODES.includes(localStorage.getItem('pbCam2')) ? localStorage.getItem('pbCam2') : (new URLSearchParams(location.search).has('watch') || localStorage.getItem('pbWatch') === '1' ? 'tv' : 'fp');
 const zoomLook = new THREE.Vector3(6.7, 0.9, 0), fpLook = new THREE.Vector3(11, 1.1, 0);
 function applyCamMode() {
   meAth.setOpacity(camMode === 'tv' || camMode === 'zoom' ? 1 : 0.55);
@@ -869,7 +870,7 @@ addEventListener('keydown', e => {
   if (e.key === 'Enter' && sh.state === 'over') { restartMatch(); return; }
   if (keyOf(e) === 'v' && !COLLECT) { setWatch(!WATCH); showToast(WATCH ? '관전 모드' : '직접 치기', null, WATCH ? '두 선수 모두 자동' : ''); return; }
   if ((keyOf(e) === 'c' || keyOf(e) === 'C') && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
-    camMode = CAM_MODES[(CAM_MODES.indexOf(camMode) + 1) % CAM_MODES.length]; localStorage.setItem('pbCam', camMode); applyCamMode(); showToast(CAM_NAME[camMode], null, '카메라');
+    camMode = CAM_MODES[(CAM_MODES.indexOf(camMode) + 1) % CAM_MODES.length]; localStorage.setItem('pbCam2', camMode); applyCamMode(); showToast(CAM_NAME[camMode], null, '카메라');
   }
 });
 const tmpV = new THREE.Vector3();
