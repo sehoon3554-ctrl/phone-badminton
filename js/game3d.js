@@ -1409,6 +1409,9 @@ function syncOverlayPause() {
   if (open && sh.state !== 'over') { if (!paused) togglePause(true); ovPause = true; }
   else if (!open && ovPause) { ovPause = false; if (paused) togglePause(false); }
   timeEl.classList.toggle('ov', ovPause);
+  // QR 창·라켓 보정 중엔 GAME START를 띄우지 않음: 이미 떠 있으면 거두고, 창이 닫히면 처음부터 다시 띄움
+  const gate = !pairEl.classList.contains('hidden') || (calibEl && !calibEl.classList.contains('hidden'));
+  if (gate && (gsT > 0 || gsWait)) { gsT = 0; gsWait = false; gsPend = true; clearTimeout(gsEl._t); gsEl.classList.remove('on', 'wait', 'out'); }
 }
 // 폰 타임 버튼(·수집 모드 T 키): 일반 게임엔 따로 '타임'이 없고 Esc와 같음 — 메뉴를 열면 멈추고, 닫으면 계속 (12-11 사용자)
 //   수집 모드는 메뉴가 경기를 멈추지 않으니 예전처럼 타임 자막으로 멈춤. 결과 화면에선 무시

@@ -655,3 +655,4 @@
 - 그냥 관전 모드(실수 포함 자동): 남색:AI 쉬움 0.93→0.94, 보통 0.81→0.80, 어려움 0.62→0.68
 - ?v: config·physics·shots 20261212g1(game3d·physics·shots·test-shots), game3d 20261212g1(index·collect). 페이지 오류 0(index 일반·관전·simhuman, collect, player-preview), test-shots 통과
 - main(5ffaad1, GAME START 준비 스윙 포함) 위에서 다시 잼: 결과 같음(시드별 동일)
+- GAME START는 QR 창·라켓 보정이 닫힌 뒤에 뜸. 떠 있는 중에 QR/보정 창이 열리면 거두고, 닫히면 처음부터 다시.
