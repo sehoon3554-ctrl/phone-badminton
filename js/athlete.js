@@ -28,9 +28,13 @@ const OVER_RISE = 0.08, OVER_SIDE_LEAN = 0.32;
 //   타점이 이 범위 밖(옆·뒤)이면 넘친 만큼 몸 전체(발 디딤·골반·어깨·스윙 키프레임 기준틀)를 타점 쪽으로 돌림(최대 HIT_YAW_MAX).
 //   이전: 몸은 늘 네트를 보고 타점만 옆·뒤에 있어, 타격 순간 타점이 가슴 뒤(몸통 앞 방향과 90° 넘음)인 타구가 13%였음
 //   실제 선수: 뒤 백핸드 코너는 등을 네트로 돌려 앞에서 치고, 옆 드라이브·런지는 라켓 쪽으로 몸을 열어 몸 앞~옆에서 침
+const BH_HI = [1.6, 0.5];   // 머리 위 백핸드 백스윙으로 섞는 타점 높이 시작·폭
+// 머리 위 백핸드 손 자리(몸 기준 앞·위·오른쪽): 팔꿈치를 어깨 위로 들어 셔틀 쪽을 가리키고 아래팔은 왼가슴 앞(몸통 밖 0.28m)으로 늘어뜨림
+const BH_K0 = [0.3, 1.25, -0.05], BH_K1 = [0.32, 1.33, -0.2];
 const HIT_ARC = { over: [-0.3, 0.7], drive: [0.2, 0.85], under: [-0.2, 0.75], back: [-1.1, -0.2] }, HIT_YAW_MAX = 2.0;
 const DIVE_LEAD = 0.25;   // 골반 스프링이 뒤처지는 만큼 다이빙 몸 내밀기 목표를 앞으로(m)
 const DIVE_REACH = 1.3;   // 다이빙으로 받아 낼 때 몸통을 셔틀 쪽으로 더 내미는 최대(m) — 타격 0.45초 전부터 서서히
+const DIVE_FAST = [0.27, 15, 0.7];   // 몸을 던진 뒤 이 시간(초) 안에 치는 다이빙 받기: 골반 속도 상한(m/s)을 올리고 스프링 뒤처짐 보정(DIVE_LEAD 대신, m)을 늘려 몸이 셔틀까지 따라오게 (m1: 0.2초에 친 2m 다이빙이 0.19m 모자랐음)
 const DIVE_TL = 0.7;   // 다이빙 시간표 앞당기기 계산에 쓰는 몸통 내밀기 몫(m)
 const BH_HOP = [0, 0.22, 0.8, 0.5];   // 머리 위 백핸드: [뛰기 시작 여유(m), 최대 뜀(m), 뜀/모자란 거리, 골반 옮김 최대(m)]
 const REACH_LEN = 1.0, REACH_SHIFT = 0.3, REACH_TILT = 0.4;   // 어깨→라켓 헤드 닿는 거리, 먼 타점으로 골반 옮김·상체 기울임 최대   // 오버헤드 타격 때 골반 올림(m), 라켓 반대쪽 옆 기울임(≈18°)
@@ -671,6 +675,9 @@ export function makeAthlete(scene, o = {}) {
       //   0.5~1.0배 아래, 팔꿈치도 어깨 아래(0.2~0.6배). 이전: 타점 높이와 상관없이 손이 얼굴 높이(1.35m)·팔꿈치는 머리 옆까지 올라가
       //   위팔이 어깨에 대해 150° 넘게 꼬였음
       if (which === 'h' && kind === 'back' && hit && (fr === K[0] || fr === K[1])) { const lw = clamp((1.5 - hit.y) / 0.6, 0, 1); out.y -= 0.25 * lw; out.addScaledVector(f, 0.15 * lw); }   // 내린 만큼 몸통 앞으로(팔이 몸통을 뚫지 않게)
+      // 머리 위 백핸드(m1): 백스윙 손을 왼어깨 높이로 들고(팔꿈치는 위·셔틀 쪽) 그 자리에서 위로 채 올림. 이전: 손이 가슴 높이(1.3m)에
+      //   있다가 머리 위 타점으로 올라가며 아래팔이 가슴 앞을 가로질러 지나감(머리 위 백핸드 235개 중 227개, 스윙마다 약 8프레임 팔이 몸통 안)
+      if (which === 'h' && kind === 'back' && hit && (fr === K[0] || fr === K[1])) { const hw = clamp((hit.y - BH_HI[0]) / BH_HI[1], 0, 1); if (hw > 0) { const q = fr === K[1] ? BH_K1 : BH_K0; toWorld(_bhW, q, base); out.lerp(_bhW, hw); } }
       return out;
     };
     const A = i < 0 ? READY : frames[i], B = i < 0 ? K[0] : frames[i + 1];
@@ -686,6 +693,7 @@ export function makeAthlete(scene, o = {}) {
     const eA = A.e || B.e, eB = B.e || A.e;
     elbW = eA ? lerp(A.e ? 1 : 0, B.e ? 1 : 0, s) : 0;
     if (eA) elbE.set(lerp(eA[0], eB[0], s), lerp(eA[1], eB[1], s), lerp(eA[2], eB[2], s));
+    if (kind === 'back' && hit && eA) { const hw = clamp((hit.y - BH_HI[0]) / BH_HI[1], 0, 1) * (A === K[1] ? 1 - s : B === K[1] ? s : 0); if (hw > 0) elbE.lerp(_bhE, hw); }   // 머리 위 백핸드 백스윙: 팔꿈치를 위로
     return lerp(A.tw, B.tw, s);
   }
 
@@ -1081,7 +1089,7 @@ export function makeAthlete(scene, o = {}) {
     return true;
   }
   const reachHit = V(), _rd = V(), _rv = V(), _rh = V(), reachKD = V(), reachKH = V(), _rq = new THREE.Quaternion(), _rq0 = new THREE.Quaternion(); let reachW = 0, reachPath = false;
-  const elbE = V(), _eh = V(); let elbW = 0;   // 스윙 키프레임의 팔꿈치 방향(몸통 기준)과 섞는 비율
+  const elbE = V(), _eh = V(), _bhE = V(0.5, 0.85, -0.1), _bhW = V(); let elbW = 0;   // 스윙 키프레임의 팔꿈치 방향(몸통 기준)과 섞는 비율
   const footYaw = [V(1, 0, 0), V(1, 0, 0)], footYawOn = [false, false], FOOT_PIVOT = 100 * Math.PI / 180;
   function placeBody(handTarget, leftTarget, racketDir) {
     const fdt = stepDt;
@@ -1089,7 +1097,7 @@ export function makeAthlete(scene, o = {}) {
     if (fdt) {   // 손 목표도 골반이 부드럽게 옮겨진 만큼 같이 (라켓 손은 타격 순간엔 셔틀에 그대로). 이전: 런지가 풀리는 순간(lungeAmt 0.3)
       //   원래 골반 목표가 0.45m 건너뛰어 두 손이 한 프레임에 0.45m 튐
       // 다이빙 중엔 골반이 몸 던지는 시간표를 더 바짝 따라감(스프링 ω 30 → 100, 속도 상한 7.5 → 10.5m/s). 이전: 6m/s로 몸을 던질 때 스프링이 0.3~0.4m 뒤처짐
-      _rh.copy(P); if (diveOn) smoothPelvis(fdt, 100, 10.5); else smoothPelvis(fdt); _rh.subVectors(P, _rh);
+      _rh.copy(P); if (diveOn) { const fast = diveTc !== null && diveTc < DIVE_FAST[0]; smoothPelvis(fdt, 100, fast ? DIVE_FAST[1] : 10.5); } else smoothPelvis(fdt); _rh.subVectors(P, _rh);
       handTarget.addScaledVector(_rh, 1 - reachW); leftTarget.add(_rh);
     }
     if (stepDt) { smoothPose(stepDt, handTarget, leftTarget, racketDir, exactHit); stepDt = 0; }
@@ -1356,7 +1364,7 @@ export function makeAthlete(scene, o = {}) {
           // 어깨에서 셔틀이 팔+라켓보다 멀면 몸통을 셔틀 쪽으로 더 내밂(최대 DIVE_REACH). 이전: 몸이 거의 바닥에 엎어진 채
           //   1.0~1.4m 높이 셔틀을 쳐 라켓 헤드가 0.6~1.5m 떨어졌음
           tmp.copy(P).addScaledVector(U, 0.46).addScaledVector(Rt, 0.19).sub(reachHit).negate();
-          const dl = tmp.length(), short = dl - (ARM_MAX + HEAD_OFF - 0.05 - DIVE_LEAD);
+          const dl = tmp.length(), short = dl - (ARM_MAX + HEAD_OFF - 0.05 - (diveTc !== null && diveTc < DIVE_FAST[0] ? DIVE_FAST[2] : DIVE_LEAD));
           if (short > 0 && dl > 1e-3) {
             const sh0 = tmp.multiplyScalar(Math.min(DIVE_REACH, short) * wP / dl);
             P.add(sh0); handT[0].add(sh0);

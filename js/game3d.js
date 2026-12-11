@@ -1,14 +1,14 @@
 // 노트북 쪽 3D 게임 화면 + PeerJS 호스트
 // 좌표(미터): x = 내 코트 끝(0) → AI 코트 끝(13.4), y = 위, z = 옆 (+z가 화면 오른쪽, 내 캐릭터의 오른손 쪽)
 import * as THREE from 'three';
-import { makeAthlete } from './athlete.js?v=20261212r10';
+import { makeAthlete } from './athlete.js?v=20261212m1';
 import { buildArena } from './arena.js?v=20261212cl';
 import { loadPeople } from './assets/people.js?v=20261210m';
 import { loadVenue } from './assets/venue.js?v=20261210j';
 import { makeShuttle } from './models.js?v=20261210h';
 import { loadEquipment } from './assets/equipment.js?v=20261210k';
 import { G, COURT, HALF_W, NET_X, NET_H, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261212g2';
-import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime } from './badminton/physics.js?v=20261212g2';
+import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime } from './badminton/physics.js?v=20261212m1';
 import { techFromSwing, techTarget, dirFromSwing } from './badminton/shots.js?v=20261212g2';
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261212tc';
 
@@ -96,6 +96,9 @@ const EW = () => EARLY_WIN0 * winK(), LW = () => LATE_WIN0 * Math.max(winK(), 1.
 // 목표 자리로: at(반응 시각)부터 움직이기 시작, arriveAt(칠 시각)에 맞춰 도착하도록 속도 조절 (null = 홈 복귀 속도)
 // 어깨 위 공은 칠 때 이미 셔틀 뒤 자리에 서 있게 칠 시각에 맞춰 도착(뒤로 물러나며 치지 않게). 낮은 공은 런지로 들어가며 치므로 carry만큼 늦게 도착해도 됨
 const arriveCarry = (p, P) => p.y >= 1.1 ? 0 : P.carry;
+// 머리 위 공을 셔틀 뒤까지 걸어서 못 가면: 타격 LEAP_PRE초 전에 뒤로 뛰어(가위차기) 공중에서 셔틀 뒤(p.leap)로 물러나며 침
+const LEAP_PRE = 0.3, LEAP_POST = 0.06;
+function setLeap(o, p, at) { o.leap = p && p.leap && isFinite(at) ? { x: p.leap.x, z: p.leap.z, at, from: null } : null; }
 function goTo(o, x, z, at = gameT, arriveAt = null) {
   if (at <= gameT) { o.tx = x; o.tz = z; o.arriveAt = arriveAt; o.pend = null; }
   else o.pend = { x, z, at, arriveAt };
@@ -239,8 +242,8 @@ function resetRally() {
   // 서버는 숏 서비스 라인 바로 뒤 센터 가까이, 리시버는 서비스 코트 가운데 (실제 경기 영상)
   const srvX = server === 'me' ? [NET_X - 1.98 - 1.0, NET_X + 3.6] : [NET_X - 3.6, NET_X + 1.98 + 1.0];   // 실제 경기: 서버는 숏 서비스 라인 1m 뒤(라인 안 밟음), 리시버는 베이스라인에서 3.1m
   const zS = sz * 0.6, zR = -sz * 0.8;   // 수집 모드도 실제 규칙대로 대각선   // 리시버는 대각선(서로 오른쪽 코트끼리 → z 부호 반대)
-  Object.assign(me, { tx: srvX[0], tz: server === 'me' ? zS : zR, contactAt: null, diveDone: false, pend: null, arriveAt: null, saveDive: false, diveAt: null });
-  Object.assign(ai, { tx: srvX[1], tz: server === 'me' ? zR : zS, hitAt: null, contactAt: null, diveAt: null, jumpy: false, pend: null, arriveAt: null, saveDive: false });
+  Object.assign(me, { tx: srvX[0], tz: server === 'me' ? zS : zR, leap: null, contactAt: null, diveDone: false, pend: null, arriveAt: null, saveDive: false, diveAt: null });
+  Object.assign(ai, { tx: srvX[1], tz: server === 'me' ? zR : zS, leap: null, hitAt: null, contactAt: null, diveAt: null, jumpy: false, pend: null, arriveAt: null, saveDive: false });
   Object.assign(sh, { trail: [], hist: [], netted: false, vx: 0, vy: 0, vz: 0, idealT: null, frozen: false });
   if (COLLECT) { prompt = choosePrompt(server === 'me' ? 'serve' : 'rally'); if (server === 'me') showPrompt(); }
   // 점수가 난 뒤: 두 선수가 서브 자리로 걸어 들어가고, 둘 다 서야 서브 시작 (수집 모드는 바로)
@@ -268,6 +271,7 @@ function launch(s, hitter, isServe = false) {   // isServe: 서브 표시를 먼
     const okP = q => q && q.reachable ? q : null;
     if (!p && !COLLECT && sh.loose) p = okP(planIntercept(sh, 'me', me, mvMe, 0, [NET_H - 0.05, 1.85]));   // 네트 위로 뜬 공: 높을 때 끊어 네트 킬
     if (!p && !COLLECT && FLAT.has(ai.shotKind)) { const q = planIntercept(sh, 'me', me, mvMe, 0, FLAT_BAND); p = sRec > 0 ? okP(q) : q; }   // 상대의 납작한 공: 가슴 높이에서 끊어 받기
+    if (p && p.fb && !want) { const q = planIntercept(sh, 'me', me, mvMe, 0); if (q && q.reachable && !q.fb) p = q; }   // 끊어 칠 높이에선 셔틀 앞에 서게 되면 떨어지길 기다려 셔틀 뒤에서 (m1)
     if (!p) p = planIntercept(sh, 'me', me, mvMe, 0, null, !!want && want.side === 'back');
     if (sRec > 0 && !(p && p.reachable)) { const q = planIntercept(sh, 'me', me, mvMe0, 0); if (q && (q.reachable || !p)) p = q; }   // 서브 직후 여유를 둔 타점이 안 되면 원래대로
     if (p && WATCH && !COLLECT) { const L = predictLand(sh); if (L.net || L.x < -0.15 || Math.abs(L.z) > HALF_W + 0.15) p = null; }   // 관전: 네트에 걸리거나 나가는 공은 그냥 둠 (AI와 같음)
@@ -280,7 +284,8 @@ function launch(s, hitter, isServe = false) {   // isServe: 서브 표시를 먼
       const sl = recvSlack(me, mvMe, 1, predictLand(sh), lastTech, me.contactAt);
       if (Math.random() < touchBeat(sl + 0.1, SMASH_BEAT_ME[diffKey])) beat = true;
     }
-    if (p) { sh.idealT = beat ? null : gameT + p.t; goTo(me, p.sx, p.sz, gameT + mvMe.react, gameT + p.t + arriveCarry(p, MOVE_ME)); } else sh.idealT = null;
+    me.leap = null;
+    if (p) { sh.idealT = beat ? null : gameT + p.t; goTo(me, p.sx, p.sz, gameT + mvMe.react, gameT + p.t + arriveCarry(p, MOVE_ME)); if (!beat) setLeap(me, p, sh.idealT); } else sh.idealT = null;
     if (!p && want) {   // 수집 모드: 칠 지점을 못 찾으면 바닥에 닿기 직전을 칠 시점으로
       const L = predictLand(sh);
       if (!L.net && L.x < NET_X) { sh.idealT = gameT + Math.max(0.2, L.t - 0.12); me.tx = clamp(L.x - 0.6, -1.3, 5.9); me.tz = L.z + (want.side === 'back' ? 0.4 : -0.45); me.hitPt = { x: L.x, y: 0.4, z: L.z }; }
@@ -389,7 +394,7 @@ function planAI(elapsed = 0) {
   const d = aiDiff();
   const land = predictLand(sh);
   const ownAt = ai.contactAt, ownJump = ai.jumpy;   // 방금 AI가 친 공(스매시 뒤 자세 회복)
-  ai.hitAt = null; ai.contactAt = null; ai.diveAt = null; ai.jumpy = false; ai.saveDive = false; ai.stretch = 0; ai.late = false;
+  ai.hitAt = null; ai.contactAt = null; ai.diveAt = null; ai.jumpy = false; ai.leap = null; ai.saveDive = false; ai.stretch = 0; ai.late = false;
   if (land.net || land.x < NET_X) return;
   if (!COLLECT && (land.x > COURT + 0.15 || Math.abs(land.z) > HALF_W + 0.15 || (sh.isServe && !inServiceCourt(land.x, land.z, 'me')))) { ai.tx = AI_HOME.x; ai.tz = 0; return; } // 아웃은 그냥 둠 (수집 모드는 계속 받아 줌)
   // elapsed: 폰 스윙이 늦게 도착해 셔틀을 앞으로 돌린 시간 — AI는 실제 타구 순간부터 반응한 것으로 침
@@ -403,7 +408,8 @@ function planAI(elapsed = 0) {
   const mv = mvAfterDive(ai, mvB && elapsed > 0 ? { ...mvB, react: Math.max(0, mvB.react - elapsed) } : mvB);
   // 납작한 공(푸시·드라이브)은 떨어지기 전에 가슴 높이에서 끊어 받음 → 다시 납작하게 되받는 빠른 주고받기 (자체 대전: 납작→납작 5.6%)
   const flatIn = !COLLECT && FLAT.has(lastTech);
-  const p = (!COLLECT && sh.loose && planIntercept(sh, 'ai', ai, mv, 0, [NET_H - 0.05, 1.85])) || (flatIn && planIntercept(sh, 'ai', ai, mv, 0, FLAT_BAND)) || planIntercept(sh, 'ai', ai, mv);   // 뜬 공: 높을 때 끊어 네트 킬
+  let p = (!COLLECT && sh.loose && planIntercept(sh, 'ai', ai, mv, 0, [NET_H - 0.05, 1.85])) || (flatIn && planIntercept(sh, 'ai', ai, mv, 0, FLAT_BAND)) || planIntercept(sh, 'ai', ai, mv);   // 뜬 공: 높을 때 끊어 네트 킬
+  if (p && p.fb && (sh.loose || flatIn)) { const q = planIntercept(sh, 'ai', ai, mv); if (q && q.reachable && !q.fb) p = q; }   // 끊어 칠 높이에선 셔틀 앞에 서게 되면 떨어지길 기다려 셔틀 뒤에서 (m1)
   if (!p && (COLLECT || srvRecv)) {   // 수집 모드: 칠 지점을 못 찾아도 떨어지기 직전에 받아 줌
     ai.hitAt = gameT + Math.max(0.2, land.t - 0.1); ai.tx = clamp(land.x + 0.6, 7.5, 14.7); ai.tz = land.z + 0.45;
     ai.reactAt = gameT; ai.willHit = true; ai.hitPt = { x: land.x, y: 0.4, z: land.z }; return;
@@ -420,7 +426,7 @@ function planAI(elapsed = 0) {
     return;
   }
   ai.hitAt = gameT + p.t;
-  goTo(ai, p.sx, p.sz, gameT + mv.react, ai.hitAt + arriveCarry(p, mv)); ai.reactAt = 0; ai.stretch = p.reach || 0; ai.late = !!p.late;
+  goTo(ai, p.sx, p.sz, gameT + mv.react, ai.hitAt + arriveCarry(p, mv)); setLeap(ai, p, ai.hitAt); ai.reactAt = 0; ai.stretch = p.reach || 0; ai.late = !!p.late;
   ai.willHit = COLLECT || (p.reachable && (srvRecv || Math.random() >= d.miss));   // 수집 모드: AI는 놓치지 않음(지시 공을 계속 보내야 함)
   // 내 스매시: 잘 맞은(타이밍) 가파른·옆줄 쪽·몸 쪽 스매시는 AI가 못 받기도 함 (12-12 실전 어려움: AI가 내 스매시를 100% 받아 "스매시가 너무 안 먹힌다")
   if (!COLLECT && !srvRecv && ai.willHit && lastTech === 'smash' && smashQ && Math.random() < smashBeat(smashQ)) ai.willHit = false;
@@ -433,7 +439,7 @@ function planAI(elapsed = 0) {
   if (ai.willHit) { me.splitFrom = ai.hitAt - 0.25; me.splitTo = ai.hitAt; }
   ai.hitPt = { x: p.x, y: p.y, z: p.z };
   ai.jumpy = (p.y > 2.55 || (diffKey !== 'easy' && p.y > 2.1 && Math.random() < (diffKey === 'hard' ? 0.6 : 0.3)));   // 점프 스매시 — 영상: 오버헤드 57개 중 36개가 뒤코트 포함 점프 (이전: 미드 코트에서만)
-  if (!ai.willHit) planDive(land);
+  if (!ai.willHit) { ai.leap = null; planDive(land); }
 }
 // 못 받는 공: 떨어지기 직전에 몸을 던짐 (너무 멀면 포기)
 function planDive(land) {
@@ -823,6 +829,9 @@ function moveToward(o, speed, dt) {
 function moveModel(o, P, dt) {
   if (o.vx === undefined) { o.vx = 0; o.vz = 0; }
   const f = o === me ? 1 : -1, K2 = accK();
+  const lp = o.leap, leapOn = lp && !o.dive && gameT >= lp.at - LEAP_PRE && gameT < lp.at + LEAP_POST;
+  if (lp && gameT >= lp.at + 0.25) o.leap = null;
+  if (leapOn) { if (!lp.from) lp.from = { x: o.x, z: o.z }; o.tx = lp.x; o.tz = lp.z; o.arriveAt = lp.at; }   // 공중: 셔틀 뒤로
   const dx = o.tx - o.x, dz = o.tz - o.z, dist = Math.hypot(dx, dz);
   let wx = 0, wz = 0;
   if (dist > 0.004) {
@@ -836,11 +845,12 @@ function moveModel(o, P, dt) {
       if (disc > 0) cap = Math.min(cap, Math.max(P.vMin * moveK(), 1.12 * (T - Math.sqrt(disc)) / (2 * k)));
     }
     if (o.splitFrom != null && gameT >= o.splitFrom && gameT < o.splitTo) cap = Math.min(cap, P.split);
+    if (leapOn) cap = Math.max(cap, dist / Math.max(0.12, lp.at - gameT) * 1.15);   // 뛰어 물러남: 공중에서 남은 거리를 타격 시각까지
     const v = Math.min(cap, Math.sqrt(2 * (o.walkBack ? 1.6 : P.dec * K2) * dist));   // 걸어 돌아올 땐 마지막 0.7m쯤에 걸쳐 천천히 섬(r9: 1.5m/s 그대로 와서 딱 서며 몸만 네트로 돌아 다리가 옆으로 쏠렸음)
     wx = ux * v; wz = uz * v;
   }
   let ex = wx - o.vx, ez = wz - o.vz; const e = Math.hypot(ex, ez);
-  const lim = (Math.hypot(wx, wz) > Math.hypot(o.vx, o.vz) ? (o.walkBack ? 2.5 / K2 : P.acc) : P.dec) * K2 * dt;   // 걸어 돌아갈 땐 0.6초쯤에 걸쳐 걸음을 붙임(r9: 0.15초 만에 1.5m/s → 돌아서기도 전에 몸이 옆으로 끌려가 다리가 한쪽으로 쏠렸음)
+  const lim = (Math.hypot(wx, wz) > Math.hypot(o.vx, o.vz) ? (o.walkBack ? 2.5 / K2 : P.acc) : P.dec) * K2 * dt * (leapOn ? 2.5 : 1);   // 걸어 돌아갈 땐 0.6초쯤에 걸쳐 걸음을 붙임(r9: 0.15초 만에 1.5m/s → 돌아서기도 전에 몸이 옆으로 끌려가 다리가 한쪽으로 쏠렸음)
   if (e > lim) { ex *= lim / e; ez *= lim / e; }
   o.vx += ex; o.vz += ez;
   o.x += o.vx * dt; o.z += o.vz * dt;
@@ -1052,6 +1062,11 @@ function athleteInput(o, isMe) {
   if (isMe && kind === 'over' && hit && hit.y > 2.3 && o.x < 3.4 && sh.idealT !== null && (sh.state === 'toMe' || u >= 0)) {   // u=0(타격 프레임)도 공중 (이전: 타격 한 프레임만 바닥으로 떨어졌다 다시 뜸)
     const tj = sh.state === 'toMe' ? gameT - sh.idealT : u;
     if (tj > -0.3 && tj < 0.25) jump = 0.55 * Math.sin(Math.PI * (tj + 0.3) / 0.55);
+  }
+  // 뛰어 물러나며 치기(가위차기, setLeap): 타격 0.3초 전 뛰어 0.25초 뒤 내려옴
+  if (o.leap && hit && (kind === 'over' || kind === 'back') && !o.dive) {
+    const tj = gameT - o.leap.at;
+    if (tj > -0.3 && tj < 0.25) jump = Math.max(jump, 0.55 * Math.sin(Math.PI * (tj + 0.3) / 0.55));
   }
   const dive = o.dive ? { t: gameT - o.dive.t0, sx: o.dive.sx, sz: o.dive.sz, dx: o.dive.dx, dz: o.dive.dz, dist: o.dive.dist } : null;
   // 상대가 치기 직전(0.18초 전~0.06초 후) 스플릿 스텝

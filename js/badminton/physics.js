@@ -117,7 +117,7 @@ function travelTime(P, f, who, dx, dz) {
 }
 // 칠 지점과 몸이 설 자리: 편한 자리(타점 0.75m 뒤·옆)에 제때 못 가면 팔·런지를 뻗어(reach) 더 멀리서 침.
 // 네트 앞 낮은 공은 프로처럼 늘 런지 거리(lunge)에서 침. 런지로도 안 되면 다이빙으로 닿는 점(dive)을 같이 돌려줌
-const HIGH_Y = 1.5, MID_Y = 1.1;   // 머리 위 공은 몸이 셔틀보다 뒤(셔틀→몸 방향의 네트 쪽 성분 ≤ -0.45), 어깨~가슴 높이는 셔틀과 거의 같은 선이거나 뒤(≤ -0.1)
+const HIGH_Y = 1.5, MID_Y = 1.1, LEAP_Y = 1.75, LEAP_D = 0.6;   // 머리 위 공은 몸이 셔틀보다 뒤(셔틀→몸 방향의 네트 쪽 성분 ≤ -0.45), 어깨~가슴 높이는 셔틀과 거의 같은 선이거나 뒤(≤ -0.1)
 function planMove(b0, side, who, P, band = null, backhand = false) {
   const b = copy(b0), f = side === 'me' ? 1 : -1;
   const offX = -0.6 * f, offZ = -0.45 * f * (backhand ? -0.9 : 1);
@@ -152,15 +152,22 @@ function planMove(b0, side, who, P, band = null, backhand = false) {
       hx = BN * f; hz = sz * Math.sqrt(1 - BN * BN); hOk = false;
     }
     const atH = r => { const d = Math.min(r, Math.max(gl, 0.7)); return { x: clamp(b.x + hx * d, lo, hi), z: b.z + hz * d }; };
+    // 뛰어 물러나며 치기(가위차기): 머리 위(≥LEAP_Y) 공에 셔틀 뒤 자리까지 걸어서는 못 가면 LEAP_D 앞까지만 달려가고 나머지는 점프로 뒤로 물러나며 침
+    //   (m1: 머리 위 공 661개 중 36개를 셔틀보다 0.1~1.1m 앞에 선 채 몸만 돌려 침). leap: 점프로 갈 자리
+    const leapOk = high && !hOk && b.y >= LEAP_Y;
+    const toLeap = B => { const lx = who.x - B.x, lz = who.z - B.z, ll = Math.hypot(lx, lz), k = ll > 1e-6 ? Math.min(LEAP_D, ll) / ll : 0; return { x: B.x + lx * k, z: B.z + lz * k, leap: B }; };
     if (high && !hOk) for (let r = 0.75; r < R + 0.07; r += 0.15) { cands.push(atH(Math.min(r, R))); nH = cands.length; }
+    if (leapOk) for (let r = 0.75; r < R + 0.07; r += 0.15) { cands.push(toLeap(atH(Math.min(r, R)))); nH = cands.length; }
     const fbFrom = high && !hOk ? nH : Infinity;   // 이 번호부터는 셔틀 앞에 서는 자리(시간 없을 때만)
     for (let r = lowNet ? Math.min(P.lunge, R) : 0.9; r < R + 0.07; r += 0.15) cands.push(at(Math.min(r, R)));
     for (let ci = 0; ci < cands.length && (!best || ci < best.ci); ci++) {
       const B = cands[ci];
       const fb = ci >= fbFrom;
       if (travelTime(P, f, who, B.x - who.x, B.z - who.z) <= tAv + P.carry) {
-        const reach = Math.hypot(B.x - b.x, B.z - b.z);
+        const reach = Math.hypot((B.leap || B).x - b.x, (B.leap || B).z - b.z);
         best = { ...pt, sx: B.x, sz: B.z, reachable: true, reach, ci, fb, late: ci > 0 && reach > R - 0.1 };   // late: 끝까지 뻗어야 닿음
+        if (B.leap) best.leap = { x: B.leap.x, z: B.leap.z };
+        else if (fb && leapOk) { const L = toLeap(atH(0.75)), lx = L.leap.x - B.x, lz = L.leap.z - B.z, ll = Math.hypot(lx, lz), k = ll > LEAP_D ? LEAP_D / ll : 1; best.leap = { x: B.x + lx * k, z: B.z + lz * k }; }   // 그래도 셔틀 앞: 점프로 갈 수 있는 만큼 뒤로
         if (tFirst === null) tFirst = t;
         break;
       }
