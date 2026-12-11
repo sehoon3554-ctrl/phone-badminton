@@ -1,7 +1,7 @@
 // 노트북 쪽 3D 게임 화면 + PeerJS 호스트
 // 좌표(미터): x = 내 코트 끝(0) → AI 코트 끝(13.4), y = 위, z = 옆 (+z가 화면 오른쪽, 내 캐릭터의 오른손 쪽)
 import * as THREE from 'three';
-import { makeAthlete } from './athlete.js?v=20261212m2';
+import { makeAthlete } from './athlete.js?v=20261212m3';
 import { buildArena } from './arena.js?v=20261212cl';
 import { loadPeople } from './assets/people.js?v=20261210m';
 import { loadVenue } from './assets/venue.js?v=20261210j';
@@ -1119,12 +1119,14 @@ if (equip) for (const [ath, col] of [[meAth, '#ffd60a'], [aiAth, '#3a86ff']]) {
   r.add(equip.makeRacket(col));
 }
 // 타격 자세 종류: 높으면 오버헤드, 몸 반대쪽이면 백핸드, 낮으면 언더
-const OVER_BH = 0.6;   // 머리 위 공을 백핸드로 치는 왼쪽 거리(m)
+const OVER_BH = 0.6, OVER_Y = 1.6;   // 머리 위 공을 백핸드로 치는 왼쪽 거리(m)
 function strokeKind(o, pt, facing) {
   const rel = (pt.z - o.z) * facing;
   // 머리 위 공: 몸 왼쪽(백핸드 쪽)이라도 머리 위·왼어깨 위까지는 돌아 들어가는 포핸드 오버헤드(라운드 더 헤드)로 (m2 실제 경기 영상: 라켓 손목이
   //   어깨 위인 타구의 57~75%가 왼팔을 든 포핸드 오버헤드, 이전 게임 22~26% — 셔틀이 몸 중심에서 0.15m만 왼쪽이어도 백핸드였음)
   if (pt.y >= 1.8) return rel < -OVER_BH ? 'back' : 'over';
+  // m3: 머리 높이(1.6m 이상)의 백핸드 쪽 공도 왼쪽으로 OVER_BH 안이면 돌아 들어가는 오버헤드 (높은 백핸드에서 팔이 몸통을 지나던 것도 줄어듦)
+  if (pt.y >= OVER_Y) return rel < -OVER_BH ? 'back' : rel < 0 ? 'over' : 'drive';
   if (pt.y >= 1.0) return rel < 0 ? 'back' : 'drive';
   return rel < -0.05 ? 'back' : 'under';
 }

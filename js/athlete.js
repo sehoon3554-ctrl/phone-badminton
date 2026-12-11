@@ -213,7 +213,11 @@ const BONE_ORDER = ['hips', 'spine', 'chest', 'neck', 'head',
 // player.py와 같은 값: 손잡이 축은 아래팔 축에서 엄지 쪽으로 60도, 주먹 중심 = 손목 + 0.062(손가락 방향) + 0.024(손바닥 쪽)
 const GRIP_ANG = Math.PI / 3, GRIP_E1 = 0.062, GRIP_E3 = 0.024;
 const GRIP_ON_RACKET = 0.005;  // 라켓 원점(wrist[1], 손잡이 끝에서 39mm)에서 손잡이를 따라 주먹 중심까지
-const LH_ROLL = -0.4, LH_FLEX = 0.4;   // 빈손(왼손) 굴림·굽힘(rad) — r10
+const LH_ROLL = -0.4, LH_FLEX = 0.4;   // 빈손(왼손) 굴림·굽힘(rad) — r10 (텍스처 선수 손: 손가락 없는 덩어리라 그대로)
+// m3: 정점 색 모델(player.glb, 노랑 선수)의 빈손은 위 값으로는 손바닥이 앞·바깥, 엄지가 몸 바깥을 향했음(앞에서 본 노랑 선수 왼손이
+//   뒤집혀 보임, 사용자 지적). 아래팔 축 둘레로 90° 더 돌려(엎침 쪽) 손바닥이 몸·허벅지 쪽, 엄지가 앞·위를 보게 하고,
+//   굽힘은 0(돌린 뒤엔 같은 축 굽힘이 옆으로 꺾임이 됨)
+const LH_PROC = [LH_ROLL - Math.PI / 2, 0];
 const FA_REST = 0.21;          // 모델의 팔꿈치 → 해부학적 손목 길이 (L_FA .27 은 주먹 중심까지)
 const _bm = new THREE.Matrix4(), _bx = V(), _by = V(), _bz = V();
 function basisQuat(out, dir, ref) {
@@ -453,7 +457,7 @@ export function makeAthlete(scene, o = {}) {
     const by = Object.fromEntries(bones.map(x => [x.n, x]));
     const setK = (n, dir, ref) => { const x = by[n]; basisQuat(x.K, dir, ref).invert().multiply(x.rq); };
     for (const n of ['hips', 'spine', 'chest', 'neck', 'head']) setK(n, U0, R0);
-    const rest = { grip: V(), gripC: V(), wa: V(), faLen: FA_REST };
+    const rest = { grip: V(), gripC: V(), wa: V(), faLen: FA_REST, lh: base.map ? [LH_ROLL, LH_FLEX] : LH_PROC };
     SIDES.forEach((s, i) => {
       const sg = i ? 1 : -1;
       const shP = rp(`upperarm_${s}`), elP = rp(`forearm_${s}`), waP = rp(`hand_${s}`);
@@ -581,8 +585,9 @@ export function makeAthlete(scene, o = {}) {
         basisQuat(hx.wq, fd, armN[i]).multiply(hx.K);
         // 빈손(왼손): 모델 휴식 자세의 손은 손등 쪽으로 젖혀져 있어 아래팔을 따라 그대로 두면 손바닥이 앞·위로 뒤집혀 손목이 꺾인 듯 보였음(r10,
         //   노란 선수). 손바닥 쪽으로 23° 굽히고 엄지 쪽으로 23° 돌려 힘을 뺀 손으로 (비틀림은 아래 forearmtw가 아래팔에 나눠 줌)
-        hx.wq.premultiply(_q2.setFromAxisAngle(fd, LH_ROLL));
-        _pc.crossVectors(fd, armN[i]).normalize(); hx.wq.premultiply(_q2.setFromAxisAngle(_pc, LH_FLEX));
+        const [lr, lf] = S.rest.lh || [LH_ROLL, LH_FLEX];
+        hx.wq.premultiply(_q2.setFromAxisAngle(fd, lr));
+        if (lf) { _pc.crossVectors(fd, armN[i]).normalize(); hx.wq.premultiply(_q2.setFromAxisAngle(_pc, lf)); }
       }
       sv.c.copy(hx.wp).sub(elbow[i]);
       setBone(`forearm_${s}`, elbow[i], sv.c, armN[i]);
