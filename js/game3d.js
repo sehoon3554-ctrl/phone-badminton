@@ -226,6 +226,10 @@ function launch(s, hitter) {
       sh.idealT = gameT + q.t; me.hitPt = { x: q.x, y: q.y, z: q.z }; me.saveDive = true; me.diveDone = true;
       me.diveAt = Math.max(gameT + mvMe.react, sh.idealT - 0.34); me.diveTo = { x: q.x, z: q.z };
       goTo(me, q.sx, q.sz, gameT + mvMe.react, me.diveAt);
+    } else if (!COLLECT && p && p.reachable && p.y < 1.2 && p.reach > MOVE_ME.reach[0] - 0.4 && !me.dive && Math.random() < (WATCH ? 0.5 : 0.7)) {
+      // 끝까지 뻗어야 겨우 닿는 낮은 공: 남색 선수도 AI처럼 몸을 던져 받음 (12-11 사용자: 내 선수 다이빙·슬라이딩이 너무 적음 — 10분에 AI 22번, 나 2번)
+      sh.idealT = gameT + p.t; me.hitPt = { x: p.x, y: p.y, z: p.z }; me.saveDive = true; me.diveDone = true;
+      me.diveAt = Math.max(gameT + mvMe.react, sh.idealT - 0.34); me.diveTo = { x: p.x, z: p.z };
     }
     sh.land = predictLand(sh); sh.launchT = gameT;
     if (want) { showPrompt(); want.idealAt = p ? Date.now() + p.t * 1000 : null; want.hit = p ? { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2) } : null; }
@@ -503,7 +507,8 @@ function swingCore(s, d, h, ago, meta = null) {
   //   높은 공은 떨어지는 속도가 2~6m/s라 0.1~0.2초만 늦어도 1.9m 아래로 내려가 클리어가 드라이브·푸시로 바뀌었음
   //   (멈춤 모드는 셔틀이 타점에 멈춰 있어 이런 일이 없었음 → 실전에서만 클리어가 안 되던 원인)
   const techY = me.hitPt ? me.hitPt.y : past.y;
-  const tech = COLLECT && prompt && labelOn ? prompt.tech : techFromSwing(s, d, techY, past.x, f);
+  let tech = COLLECT && prompt && labelOn ? prompt.tech : techFromSwing(s, d, techY, past.x, f);
+  if (me.saveDive && !COLLECT && tech !== 'lift' && tech !== 'hairpin') tech = s === 'weak' || (f && f.soft) ? 'hairpin' : 'lift';   // 몸을 던져 받은 공은 공격 못 하고 올리거나 네트로 버팀
   const dirH = COLLECT ? null : dirFromSwing(f, techY);   // 폰 방향 인식(내 위치 기준). 키보드·예전 폰은 null → 예전 방식
   const tgt = COLLECT && prompt ? { ...prompt.target } : dirH ? techTarget(tech, s, dirH, past.z) : techTarget(tech, s, h);
   // 타이밍이 어긋날수록 떨어지는 곳이 흩어짐 (수집 모드는 덜)
