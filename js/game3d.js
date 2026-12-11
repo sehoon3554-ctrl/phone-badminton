@@ -132,15 +132,21 @@ function restartMatch() {
 // GAME START (12-11 사용자): 0:0에서 시작할 때마다(첫 경기, 다시 하기, 다음 게임, 점수 초기화) 화면을 살짝 어둡게 하고
 //   'GAME START'가 한 번 싹 지나가며 새로 시작하는 느낌. 그동안(약 1.7초) 경기는 멈춤. 메뉴·QR 창이 떠 있으면 닫힌 뒤에 보여 줌
 const GS_OFF = COLLECT || new URLSearchParams(location.search).has('record');   // 수집·기록(자동 측정) 모드엔 없음
-let gsT = 0, gsPend = !GS_OFF;
+let gsT = 0, gsPend = !GS_OFF, gsWait = false;
+// GAME START: 띠가 들어온 뒤(1초, 이때 스윙은 무시) '준비되면 폰을 한 번 휘두르세요'에서 기다림 → 스윙(또는 Space·Enter·클릭)하면 띠가 빠지며 경기 시작
 function gameStart() { if (!GS_OFF) gsPend = true; }
 const gsEl = document.createElement('div'); gsEl.id = 'gstart'; gsEl.setAttribute('aria-live', 'polite'); document.body.append(gsEl);
 function showGameStart() {
   const n = Math.min(mstat.games.length + 1, 3);
-  gsEl.innerHTML = `<div class="band"><small>GAME ${n} / 3</small><b>GAME START</b><i class="sw"></i></div>`;
-  gsEl.classList.remove('on'); void gsEl.offsetWidth; gsEl.classList.add('on');
-  gsT = 1.7; clearTimeout(gsEl._t); gsEl._t = setTimeout(() => gsEl.classList.remove('on'), 1750);
+  gsEl.innerHTML = `<div class="band"><small>GAME ${n} / 3</small><b>GAME START</b><i class="sw"></i></div><div class="rdy"><i></i>준비되면 폰을 한 번 휘두르세요<kbd class="keyonly">Space</kbd></div>`;
+  gsEl.classList.remove('on', 'wait', 'out'); void gsEl.offsetWidth; gsEl.classList.add('on');
+  gsT = 1.0; gsWait = false; clearTimeout(gsEl._t);
 }
+function gsGo() {   // 준비 완료 → 띠가 오른쪽으로 빠지고 경기 계속
+  if (!gsWait) return; gsWait = false; gsEl.classList.add('out');
+  clearTimeout(gsEl._t); gsEl._t = setTimeout(() => gsEl.classList.remove('on', 'wait', 'out'), 450);
+}
+gsEl.addEventListener('pointerdown', () => gsGo());
 let server = 'me', gameT = 0, lastSwing = null, kbStrength = 'mid', lastTech = null;
 
 const toastEl = document.getElementById('toast');
@@ -513,7 +519,8 @@ function resultTick() {
 }
 function onSwing(s, d, h = 'center', ago = 0, meta = null) {
   if (paused) return 'paused';
-  if (gsT > 0) return 'ignored';   // GAME START 화면 동안은 스윙 무시
+  if (gsT > 0) return 'ignored';   // GAME START 띠가 들어오는 동안은 스윙 무시
+  if (gsWait) { if (meta && meta.soft) return 'ignored'; gsGo(); return 'ready'; }   // '준비되면 휘두르세요' → 이 스윙은 시작 신호(치는 스윙 아님)
   // 스윽 민 약한 스윙(soft): 칠 공이 판정 창 안이거나 내 서브일 때만 받음. 아니면 손이 흔들린 것으로 보고 조용히 무시
   if (meta && meta.soft) {
     const e = sh.idealT === null ? null : sh.idealT - (gameT - ago);   // +: 이름, -: 늦음
@@ -964,6 +971,7 @@ function applyCamMode() {
 applyCamMode();
 addEventListener('keydown', e => {
   if (e.target && e.target.closest && e.target.closest('input, textarea, select')) return;   // 메모 입력 중엔 단축키 안 씀
+  if ((e.key === 'Enter' || e.key === ' ') && gsWait && !paused) { e.preventDefault(); gsGo(); return; }
   if ((e.key === 'Enter' || e.key === ' ') && sh.state === 'over') { if (document.activeElement && document.activeElement.closest('#result .dif')) return; e.preventDefault(); if (gameT - overAt > 1) restartMatch(); return; }   // 난이도 버튼에 포커스면 그 버튼만 누름
   if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && sh.state === 'over' && resultShown()) { const i = DIFF_ORDER.indexOf(diffKey) + (e.key === 'ArrowRight' ? 1 : -1); if (i >= 0 && i < DIFF_ORDER.length) setDiff(DIFF_ORDER[i]); return; }
   if (keyOf(e) === 'v' && !COLLECT) { setWatch(!WATCH); showToast(WATCH ? '관전 모드' : '직접 치기', null, WATCH ? '두 선수 모두 자동' : ''); return; }
@@ -1234,7 +1242,7 @@ function onData(m) {
     // 되돌릴 시간: 시계 보정이 있으면 실제 측정값, 없으면 폰 대기 + 왕복/2
     const agoMs = delay !== null && delay > 0 && delay < 1500 ? delay : (m.lagMs || 0) + (net.rtts.length ? med(net.rtts) / 2 : 0);
     const result = onSwing(m.s, m.d, h, agoMs / 1000, m);
-    if (result === 'ignored' || result === 'arm' || result === 'restart') { send({ t: 'result', r: result }); return; }   // 결과 화면 스윙(arm·restart) → 폰 '휙'+진동, 무시한 스윙 → 폰 화면을 그 전 스윙으로 되돌림   // 결과 화면에서 다시 시작하려고 휘두름 → 폰이 '휙' 소리로 인식됐음을 알려 줌
+    if (result === 'ignored' || result === 'arm' || result === 'restart' || result === 'ready') { send({ t: 'result', r: result }); return; }   // 결과 화면 스윙(arm·restart) → 폰 '휙'+진동, 무시한 스윙 → 폰 화면을 그 전 스윙으로 되돌림   // 결과 화면에서 다시 시작하려고 휘두름 → 폰이 '휙' 소리로 인식됐음을 알려 줌
     lastSwing = { s: m.s, d: m.d, h, peak: m.peak, vz: m.vz, yaw: m.yaw, detect: m.detect, delay, ago: Math.round(agoMs), result };
     send({ t: 'result', r: result, tech: result === 'hit' ? lastTech : null });   // 폰이 기술별로 진동·소리 세기를 다르게
   }
@@ -1549,7 +1557,7 @@ function frame(t) {
   const dt = clamp((t - last) / 1000, 0, 0.1); last = t; fpsAcc += dt; fpsN++; quality.worst = Math.max(quality.worst, dt);
   if (fpsAcc > 1) { fps = Math.round(fpsN / fpsAcc); fpsAcc = fpsN = 0; quality.worstShown = Math.round(quality.worst * 1000); quality.worst = 0; if (t > 4000) adaptQuality(fps); }   // 첫 프레임엔 음수가 나올 수 있음. 로딩 직후 4초는 건너뜀
   if (paused) { updServeHint(); render(0); }
-  else if (gsT > 0) { gsT -= dt; render(0); }   // GAME START: 경기를 잠깐 멈춘 채 보여 줌
+  else if (gsT > 0 || gsWait) { if (gsT > 0 && (gsT -= dt) <= 0) { gsWait = true; gsEl.classList.add('wait'); } render(0); }   // GAME START: 준비 스윙까지 경기를 멈춘 채 보여 줌
   else if (gsPend && !resultShown() && sh.state !== 'over') { gsPend = false; showGameStart(); render(0); }
   else { update(dt); render(dt); }
   requestAnimationFrame(frame);

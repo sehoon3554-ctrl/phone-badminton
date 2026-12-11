@@ -174,7 +174,7 @@
     }
     else if (m.t === 'paused') setPaused(m.on);
     else if (m.t === 'ping') send({ t: 'pong', a: m.a, b: Date.now(), hz });
-    else if (m.t === 'result' && (m.r === 'arm' || m.r === 'restart')) {
+    else if (m.t === 'result' && (m.r === 'arm' || m.r === 'restart' || m.r === 'ready')) {   // ready: GAME START 준비 스윙
       // 결과 화면에서 다시 시작하려고 휘두름: 두 번 다 '휙' + 길게 진동 (두 번째는 두 번 울려 다시 시작을 알림). 스윙 기록에는 안 넣음
       whoosh(); if (navigator.vibrate) navigator.vibrate(m.r === 'restart' ? [160, 70, 220] : 140);
       if (prevShown) { last = prevShown.last; lastResult = prevShown.lastResult; }
