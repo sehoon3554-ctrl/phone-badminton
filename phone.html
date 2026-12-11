@@ -44,7 +44,7 @@
   #pill { position: relative; margin-left: auto; display: flex; align-items: center; gap: 9px; height: 36px; padding: 0 14px 0 22px; background: var(--panel); color: #fff;
     font: 800 14px var(--kr); white-space: nowrap; clip-path: polygon(12px 0, 100% 0, 100% 100%, 0 100%); }
   .dot { width: 5px; height: 15px; flex: none; background: var(--st); transform: skewX(-14deg); }
-  body.ok .dot { box-shadow: -7px 4px 0 -1px var(--st), -14px 7px 0 -2px var(--st); margin-left: 12px; }
+  body.ok .dot { width: 17px; height: 15px; transform: none; background: linear-gradient(var(--st), var(--st)) 0 100% / 4px 7px no-repeat, linear-gradient(var(--st), var(--st)) 6.5px 100% / 4px 11px no-repeat, linear-gradient(var(--st), var(--st)) 13px 100% / 4px 15px no-repeat; }   /* 연결됨: 아래를 맞춘 막대 3개가 점점 커짐 (12-11 사용자) */
   .busy .dot { animation: blink 1s infinite; }
   body:not(.ok) #pill { color: var(--dim); }
   body.slot1 #pill { box-shadow: inset 5px 0 0 #3d6fd6; }  body.slot2 #pill { box-shadow: inset 5px 0 0 #c9e03a; }   /* 2인 대전: 내 자리 색 (P1 남색 · P2 노랑) */
