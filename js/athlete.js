@@ -20,7 +20,7 @@ const HEAD_OFF = 0.52;                                    // 손 → 라켓 헤�
 //   [앞(네트) 방향, 옆 방향]: 골반-앞발 0.45/0.60m, 보폭 0.85/1.2m; 골반 0.72m = 골반비 0.70
 const LUNGE_FOOT_TO_HIT = 0.55, LUNGE_HIP_BACK = [0.45, 0.6], LUNGE_HIP_Y = 0.72, LUNGE_STANCE = [0.85, 1.2];
 const P_MIN = 0.64;   // 골반 중심 최저 높이 (고관절 0.59 = 다리 편 높이의 0.62배, 영상 런지 최저값)
-const HIP_TWIST = 0.8;   // 골반 회전 / 어깨 회전 (영상 오버헤드: 백스윙 0.8~0.9, 타격 0.6)
+const HIP_TWIST = 0.8, CROSS_TURN = 0.6;   // 골반 회전 / 어깨 회전 (영상 오버헤드: 백스윙 0.8~0.9, 타격 0.6)
 const ARM_MAX = 0.545;   // 어깨→손목 최대 거리 = 팔꿈치 약 153° (영상 타격 순간 팔꿈치 139~154°, 이전 게임 170°로 곧게 폄)
 const ARM_MIN = 0.15;    // 어깨→손목 최소 거리 = 팔꿈치 최대 굽힘 약 150° (사람 한계 145~150°)
 const OVER_RISE = 0.08, OVER_SIDE_LEAN = 0.32;
@@ -252,7 +252,9 @@ const KT_KIND = { over: [-0.45, -0.12, 0, 0.3, 0.56] };
 // 받기(서브 리시브) 자세: 라켓은 머리 위, 헤드는 뒤·왼쪽(몸 안쪽)으로 약 50° 기울임. 팔꿈치가 바깥으로 들린 이 팔 모양에서
 //   라켓이 아래팔에서 팔꿈치 반대쪽(안쪽)으로 꺾여야 손이 아래팔을 크게 비틀지 않고 쥠. 이전: 라켓을 거의 수직(d 0.15,0.97,0.1)으로
 //   세워 아래팔이 준비 자세 기준 110° 한계까지 비틀린 채(손목 메시 94° 꼬임) 받기 내내 머물렀음
-const RECEIVE = { h: [0.12, 1.72, 0.32], d: [-0.35, 0.6, -0.72], l: [0.4, 1.3, -0.25] };
+// r6: 손을 머리 위(1.72m)·몸 바로 위에 두고 라켓을 머리 뒤로 눕히던 자세는 뒤(중계 카메라)에서 보면 팔꿈치가 접혀 꺾인 듯 보였음(사용자 지적).
+//   단식 리시브처럼 손은 얼굴 높이·몸 앞(0.4m), 라켓은 거의 세우고 머리 살짝 안쪽 → 팔꿈치 약 95°, 아래팔 비틀림 29° → 2°
+const RECEIVE = { h: [0.4, 1.42, 0.33], d: [0.1, 0.88, -0.45], l: [0.4, 1.15, -0.25] };
 // 준비 자세 라켓 손: 영상(상대가 칠 때) 손목 높이 1.07m·어깨→손목 고도 -18° → 몸 앞으로 더 내밂 (x 0.32 → 0.45)
 const READY = { h: [0.45, 1.12, 0.3], d: [0.35, 0.85, 0.2], l: [0.32, 1.0, -0.28], tw: 0 };
 // 왼팔(l): 영상 런지·수비 타격 때 왼팔은 뒤·아래로 뻗어 균형(어깨→손목 고도 -45~-49°), 준비 자세 -55°,
@@ -688,11 +690,22 @@ export function makeAthlete(scene, o = {}) {
   let diveTc = null;   // 다이빙 받아 내기: 다이빙 시간표에서 치는 순간(초)
   const lungeSm = V(), lungeDirSm = V(1, 0, 0); let lungeSmOn = false, lungeLatSm = 0;   // 골반이 따라가는(연속인) 런지 목표
   // lungeFix: 한 번 디딘 런지 앞발 자리(몸이 더 움직여도 발은 끌려가지 않게)
+  let crossSm = 0, crossSg = 1;   // 크로스오버 때 골반·상체를 가는 쪽으로 여는 정도(부드럽게)와 방향
   let crossW = 0, lastFoot = -1, overSw = false, remD = Infinity;   // remD: 멈출 자리까지 남은 거리(m)   // lastFoot: 마지막으로 내디딘 발 (크로스오버는 엄격히 번갈아)
-  const crossRd = V();
+  const crossRd = V(), homes = [V(), V()], homeD = [0, 0];
   //   발 바꾸기는 공중 후반(점프 시간 50%→95%)에 빠르게: 영상은 착지 0.1초 전까지 오른발 1.0m 뒤 → 착지 때 1.2m 앞.
   const SCISSOR = { R: [-0.5, 0.55], L: [0.5, -0.65], T: 0.55 };
   // 런지 한 걸음 시간: 멀수록 길게 (영상 런지 앞발 0.8~1.1m를 약 0.25~0.3초). 이전: 거리와 상관없이 0.17초 → 1.5m를 디디면 발목 12m/s 넘음
+  // 사이드 스텝(chassé) 빠르기: 영상 걸음 간격 0.20~0.23초, 옆 이동 평균 1.5·최대 2.7m/s. 이전: 걸음 시간이 빠를수록 길어지고
+  //   (2.2m/s에서 0.36초) 두 발이 엄격히 번갈아 한 바퀴 0.72초 → 몸이 1.6m 가는 동안 발은 0.8m씩만 따라와 두 발이 모두 몸 뒤로
+  //   처지고 뒷다리가 옆으로 수평으로 들렸음. dur: [기본, 옆 속도당 줄임, 최소, 최대], vel: 목표를 속도×만큼 앞,
+  //   lead: 걸음 시간×만큼 더 앞(걸음 동안 몸이 가는 거리), ov: 앞 발이 이만큼 내려오면 뒷발 출발(chassé 의 짧은 공중), far: 처진 발 거리(m)
+  let legLean = 0, inited2 = false; const LEG_LEAN = [0.35, 0.15];   // [골반 옆 벗어남(m)당 상체 옆 기울임, 최대(≈8.5°)]
+  // r7 (사용자: "옆으로 갈 때 다리 한쪽이 끌려감, 배드민턴 스텝을 찾아봐"): 사이드 스텝(chassé)은 앞발이 옆으로 나가고 뒷발이 밀어
+  //   앞발 옆으로 모으며(두 발이 교차하지 않음) 짧게 두 발이 다 뜨는 '스킵' 리듬. 이전: 뒷발이 앞발이 75% 내려올 때까지 바닥에 남아
+  //   몸이 지나가는 동안 몸 뒤로 처졌고, 발을 겨우 0.045m 들어 바닥을 끄는 것처럼 보였음 → ov 0.75 → 0.6(뒷발이 더 일찍 밀고 모음),
+  //   lift: [앞발, 모으는 발] 드는 높이(m)
+  const SHUF = { dur: [0.25, 0.025, 0.17, 0.24], vel: 0.12, lead: 0.8, ov: 0.6, far: 0.7, lift: [0.085, 0.065] };
   const lungeStepDur = d => clamp(0.11 + 0.15 * d, 0.17, 0.32);
   function stepFeet(dt, speed, lungeFoot, lungeTarget, airborne) {
     const latV = vel.dot(r), fwdV = vel.dot(f);
@@ -707,27 +720,38 @@ export function makeAthlete(scene, o = {}) {
     if (lungeTarget || airborne || stance || speed < 1.2 || fwdV > -0.3 || latV > -0.25) crossW = 0;
     else if (speed > 1.6 && fwdV < -0.5 && latV < -0.5) crossW = 1;
     if (crossW) crossRd.set(-vel.z, 0, vel.x).normalize();   // 진행 방향의 오른쪽
+    crossSm += (crossW - crossSm) * (1 - Math.exp(-dt * 8)); crossSg = latV < 0 ? 1 : -1;
     const crossedNow = feet[1].p.dot(r) - feet[0].p.dot(r) < 0.05;   // 오른발이 왼발보다 왼쪽(교차 상태)
     // 서브·리시브 자세에서는 속도만큼 발을 앞서 딛지 않음 (발이 정확히 자기 자리에 서서 선을 밟지 않게)
     const velLead = stance === 'serve' || stance === 'receive' ? 0 : 1;
+    // 두 발의 목표 자리를 먼저 구함 (어느 발이 먼저 디딜지 고르는 데 씀)
     for (let i = 0; i < 2; i++) {
-      const ft = feet[i], other = feet[1 - i];
       const fwd = stance === 'receive' ? (i ? -0.32 : 0.3) : stance === 'serve' ? (i ? 0.22 : -0.2) : (i ? 0.06 : -0.04);
       // 기다리는 자세 폭: 영상 준비 자세 두 발 폭 ÷ 다리 길이 0.85 (이전 게임 0.38) → 기본 반폭 0.17 → 0.26 (서브·리시브 자세는 그대로)
       const hw = ((stance ? 0.17 : 0.26) + 0.17 * splitW + 0.1 * shufW) * (1 - (overSw ? 0.2 : 0.35 * Math.abs(faLead)) * (stance ? 0 : 1));   // 이동 중엔 스탠스를 넓게, 앞뒤로 벌리면 좌우는 좁게
       const fo = fwd + (i ? fa : -fa);
-      const home = tmp.copy(G).addScaledVector(r, i ? hw : -hw).addScaledVector(f, fo).addScaledVector(vel, 0.13 * velLead);
+      const home = homes[i].copy(G).addScaledVector(r, i ? hw : -hw).addScaledVector(f, fo).addScaledVector(vel, 0.13 * velLead);
       if (shufW > 0.5) {   // 앞발은 진행 방향으로 크게, 뒷발은 몸 쪽으로 모음
-        home.copy(G).addScaledVector(f, fo * 0.5).addScaledVector(vel, 0.2)
+        home.copy(G).addScaledVector(f, fo * 0.5).addScaledVector(vel, SHUF.vel)
           .addScaledVector(r, i === lead ? sg * (hw + 0.06) : sg * hw * 0.05);   // 뒷발은 몸 중심 너머까지 붙임 (영상: 두 발이 거의 닿을 만큼 모음)
       }
-      if (crossW) home.copy(G).addScaledVector(vel, 0.15).addScaledVector(crossRd, i ? 0.06 : -0.06);   // 크로스오버: 진행선 양옆으로 번갈아 (거의 한 줄로 뛰듯)
+      if (crossW) home.copy(G).addScaledVector(vel, 0.15).addScaledVector(crossRd, i ? 0.1 : -0.1);   // 크로스오버: 진행선 양옆으로 번갈아 (거의 한 줄로 뛰듯). 0.06 → 0.1: 무릎이 서로 붙는 안짱다리처럼 보였음
       if (i === lungeFoot && lungeTarget) home.copy(lungeTarget);
       else if (lungeTarget) {   // 뒷발: 제자리에 두되 런지가 길면 뒤에서 끌려옴 (뒷다리는 곧게)
         tmp2.copy(lungeTarget).sub(G).setY(0); const L = tmp2.length();
         if (L > 1e-3) home.addScaledVector(tmp2, Math.max(0, L - 1.17) / L);
       }
       home.y = 0;
+      homeD[i] = Math.hypot(feet[i].p.x - home.x, feet[i].p.z - home.z);
+    }
+    // 두 발이 다 디뎌 있고 둘 다 옮겨야 하면, 목표에서 훨씬(0.25m 넘게) 먼 발이 먼저 (런지에서 돌아올 때 뻗었던 발부터 거둠).
+    //   이전: 늘 왼발부터 → 백핸드 쪽 런지(오른발이 왼발 너머로 나감) 뒤 왼발이 먼저 떠서, 발 교차 금지 규칙에 밀려 몸이 가는
+    //   반대쪽으로 1m 넘게 디디고 다리가 옆으로 수평으로 들려 "다리가 날아오는" 모양이 됨
+    const first = feet[0].t >= 1 && feet[1].t >= 1 && homeD[1] > homeD[0] + 0.25 ? 1 : 0;
+    for (let n = 0; n < 2; n++) {
+      const i = n ? 1 - first : first;
+      const ft = feet[i], other = feet[1 - i];
+      const home = tmp.copy(homes[i]);
       if (airborne) {   // 점프 중: 몸을 따라감 (점프 스매시면 가위차기로 앞뒤 발을 바꿈)
         if (jumpT > 0) {
           const sc = sstep((jumpT / SCISSOR.T - 0.5) / 0.45), S = i ? SCISSOR.R : SCISSOR.L;
@@ -771,16 +795,19 @@ export function makeAthlete(scene, o = {}) {
       //   다른 발이 몸에서 0.7m 넘게 처져 있으면 같은 발을 연달아 딛지 않고, 처진 발은 미끄럼·착지를 기다리지 않고 바로 따라옴
       const otherLag = other.t >= 1 && lastFoot === i && Math.hypot(other.p.x - G.x, other.p.z - G.z) > 0.7;
       const otherOk = crossW ? (other.t >= 1 || (other.t > 0.45 && dist > 0.9)) && lastFoot !== i
-        : shuf ? other.t >= 1 && (other.slideT <= 0.15 || dist > 0.7) : (other.t >= 1 || other.t > 0.7 || dist > 0.8);
+        : shuf ? other.t >= SHUF.ov && (other.slideT <= 0.15 || dist > 0.7) : (other.t >= 1 || other.t > 0.7 || dist > 0.8);
       // 달릴 때(1.5m/s 이상): 디딘 발이 몸 뒤 0.45m를 넘으면 다른 발이 아직 공중이어도 떼어 냄 (두 발이 함께 뜨는 달리기 — 영상 걸음 시간 0.4초·초당 4걸음)
       const behind = speed > 1.5 && !isLunge && !shuf ? -((ft.p.x - G.x) * vel.x + (ft.p.z - G.z) * vel.z) / speed : 0;
-      if (dist > thr && (otherOk || behind > 0.45) && !(otherLag && !isLunge)) {
+      // 디딘 발이 몸에서 너무 멀면(0.7m 넘게, 다리가 50° 넘게 눕음) 다른 발을 기다리지 않고 바로 따라옴. 이전: 교대 규칙 때문에
+      //   빠른 옆·뒤 이동에서 처진 발이 몸에서 0.9m까지 떨어져, 닿지 않는 다리가 곧게 펴진 채 옆으로 수평으로 들려 끌려옴
+      const far = !isLunge && !stance && dist > 0.4 && Math.hypot(ft.p.x - G.x, ft.p.z - G.z) > SHUF.far;
+      if (dist > thr && (otherOk || behind > 0.45 || far) && !(otherLag && !isLunge)) {
         // 한 걸음 시간: 영상은 빠를수록 길게 딛는다 (걸음 시간 0.5m/s 0.17초 → 1.5 0.27 → 2.5 0.37 → 3.5 0.40초,
         //   이전 게임은 속도와 상관없이 약 0.23초). 옆 스텝도 0.3초 안팎.
-        ft.dur = isLunge ? lungeStepDur(dist) : shuf ? clamp(0.14 + Math.abs(latV) * 0.1, 0.18, 0.34) : clamp(0.1 + speed * 0.11, 0.17, 0.45);
+        ft.dur = isLunge ? lungeStepDur(dist) : shuf ? clamp(SHUF.dur[0] - Math.abs(latV) * SHUF.dur[1], SHUF.dur[2], SHUF.dur[3]) : clamp(0.1 + speed * 0.11, 0.17, 0.45);
         // 발은 걸음이 끝날 때 몸보다 조금 앞에 닿아야 함: 걸음 시간의 0.85배만큼 앞 (이전 0.5배 → 달릴 때 두 발이 몸 뒤 0.9~1.4m에 끌려
         //   골반이 바닥(0.64m)까지 주저앉음: 전체 프레임의 33%). 곧 멈출 거면 멈출 자리 0.25m 너머까지만.
-        const leadT = (shuf ? 0.05 : Math.max(0.1, ft.dur * 0.85)) * velLead, leadMax = Math.max(0, remD + 0.25 - speed * 0.13);
+        const leadT = (shuf ? ft.dur * SHUF.lead : Math.max(0.1, ft.dur * 0.85)) * velLead, leadMax = Math.max(0, remD + 0.25 - speed * 0.13);
         ft.from.copy(ft.p); ft.to.copy(home).addScaledVector(vel, speed * leadT > leadMax ? leadMax / Math.max(speed, 1e-3) : leadT); ft.to.y = 0;
         ft.cross = !!crossW && !isLunge;
         if (ft.cross) {   // 크로스오버: 오른발이 왼발 너머(왼쪽)로 건너 딛고(깊이 최대 0.45m, 영상 중앙값 0.4m), 왼발은 다시 그 너머로 나가 풂
@@ -790,10 +817,17 @@ export function makeAthlete(scene, o = {}) {
           ft.bulge.copy(crossRd).multiplyScalar(i ? 0.08 : -0.08);
         } else if (!isLunge) {   // 발이 서로 교차하지 않게: 오른발(i=1)은 항상 왼발보다 r 쪽
           // 영상 사이드 스텝: 뒷발이 붙을 때 두 발 중심 좌우 간격 하위 10% 0.05m(신발이 거의 닿음) → 최소 간격 0.12m
-          const side = i ? 1 : -1, gap = (ft.to.dot(r) - other.p.dot(r)) * side, minGap = shuf ? 0.12 : 0.2;
-          if (gap < minGap) ft.to.addScaledVector(r, side * (minGap - gap));
+          // 달릴 때(1.2m/s 넘게, 사이드 스텝 아님)는 다른 발의 지금 자리가 아니라 발이 닿을 때의 몸 중심선 기준(제 쪽으로 0.08m):
+          //   다른 발도 곧 앞으로 나가므로. 이전: 대각선 뒤로 달릴 때 진행 쪽으로 앞서 디뎌야 할 발이 아직 뒤에 남은 다른 발 바깥으로
+          //   밀려, 한쪽 발이 몸 옆 0.8m에 계속 남아 다리가 옆으로 뻗은 채 끌려옴(1120프레임 "하체가 날아옴")
+          const run = !shuf && speed > 1.2, side = i ? 1 : -1;
+          const ref = run ? tmp2.copy(G).addScaledVector(vel, leadT).dot(r) : other.p.dot(r);
+          const gap = (ft.to.dot(r) - ref) * side, minGap = run ? 0.08 : shuf ? 0.12 : 0.2;
+          // 밀어내는 양은 0.2m까지만: 다른 발이 런지 등으로 멀리 건너가 있으면 그 발이 다음 걸음에 풂.
+          //   이전: 끝없이 밀어 몸이 가는 반대쪽으로 1m 넘게 디뎌 다리가 옆으로 수평으로 뻗었음
+          if (gap < minGap) ft.to.addScaledVector(r, side * Math.min(minGap - gap, 0.2));
         }
-        ft.t = 0; ft.slideT = 0; ft.shuf = shuf; lastFoot = i;
+        ft.t = 0; ft.slideT = 0; ft.shuf = shuf ? (i === lead ? 1 : 2) : 0; lastFoot = i;
       }
     }
   }
@@ -812,7 +846,10 @@ export function makeAthlete(scene, o = {}) {
     f.set(Math.cos(walkYaw), 0, Math.sin(walkYaw)); r.set(-f.z, 0, f.x);
     walkW += (1 - walkW) * (1 - Math.exp(-dt * 6));
     const endW = remD === Infinity ? 0 : 1 - sstep((remD - 0.08) / 0.45);   // 다 와서는 평소 서 있는 자세로
-    const w = walkW * (1 - endW); walkArm = w;
+    const w = walkW * (1 - endW);
+    // 팔은 다 와서 서 있어도 걷는 자세(라켓을 앞-아래로 편하게 듦)를 유지: 상대가 아직 걸어오는 동안(최대 약 2초) 준비 자세로
+    //   라켓을 머리 옆에 세우고 기다리던 것(사용자 지적 821프레임 "서브 자세를 안 하고 위로 들고 있음"). 둘 다 서면 서브·리시브 자세로
+    const wa = walkW * (1 - 0.15 * endW); walkArm = wa;
     shufW *= Math.exp(-dt * 10); splitW = 0; airY = 0; lungeAmt *= Math.exp(-dt * 14); stance = null; lungeHeld = false;
 
     // 발
@@ -875,9 +912,9 @@ export function makeAthlete(scene, o = {}) {
     P.y = Math.max(P.y, 0.76);
     // 손: 평소 자세 ↔ 걷는 자세(팔을 내려 다리와 반대로 흔듦, 라켓은 앞-아래로 편하게)
     toWorld(handT[1], READY.h, G); toWorld(handT[0], READY.l, G); dirWorld(D, READY.d);
-    tmp.copy(G).addScaledVector(r, 0.25).addScaledVector(f, 0.1 - 0.13 * sp); tmp.y = P.y - 0.05 + Math.abs(sp) * 0.02; handT[1].lerp(tmp, w);
-    tmp.copy(G).addScaledVector(r, -0.26).addScaledVector(f, 0.03 + 0.2 * sp); tmp.y = P.y - 0.07 + Math.max(0, sp) * 0.04; handT[0].lerp(tmp, w);
-    tmp.copy(f).multiplyScalar(0.8).addScaledVector(UP, -0.5).addScaledVector(r, -0.12).normalize(); D.lerp(tmp, w).normalize();
+    tmp.copy(G).addScaledVector(r, 0.25).addScaledVector(f, 0.1 - 0.13 * sp); tmp.y = P.y - 0.05 + Math.abs(sp) * 0.02; handT[1].lerp(tmp, wa);
+    tmp.copy(G).addScaledVector(r, -0.26).addScaledVector(f, 0.03 + 0.2 * sp); tmp.y = P.y - 0.07 + Math.max(0, sp) * 0.04; handT[0].lerp(tmp, wa);
+    tmp.copy(f).multiplyScalar(0.8).addScaledVector(UP, -0.5).addScaledVector(r, -0.12).normalize(); D.lerp(tmp, wa).normalize();
     placeBody(handT[1], handT[0], D);
   }
 
@@ -1274,7 +1311,9 @@ export function makeAthlete(scene, o = {}) {
         swPrevU = u; swKind = inp.swing.kind;
       } else { swU0 = null; swPrevU = null; }
       let uPose = inp.swing ? inp.swing.u : 0;
-      if (inp.swing && swU0 < -0.0 && swU0 > -0.8 && uPose < 0) {
+      // 서브는 빼고: 서브 준비(u=-0.01에서 기다림)가 "늦게 시작한 스윙"으로 잡혀 u=-0.8(준비 자세 = 라켓을 위로 세움)로 바뀌어,
+      //   서브를 기다리는 내내 라켓을 머리 옆에 들고 있었음 (두 선수 모두). 이제 라켓 면을 셔틀 바로 뒤에 낮게 댄 서브 자세
+      if (inp.swing && inp.swing.kind !== 'serve' && swU0 < -0.0 && swU0 > -0.8 && uPose < 0) {
         const keep = Math.min(0.12, -swU0 * 0.5);
         if (uPose < -keep) uPose = -0.8 + (uPose - swU0) * (0.8 - keep) / (-keep - swU0);
       }
@@ -1325,6 +1364,9 @@ export function makeAthlete(scene, o = {}) {
 
       // ---- 점프(점프 스매시)
       stance = inp.stance || null;
+      // 서브를 친 뒤(팔로스루 중) 0.1초 뒤부터는 서브 자세(발 고정·앞뒤 벌림)를 풂. 이전: 서브 뒤 0.6초 동안 2m/s로 물러나는데도
+      //   서브 자세라 발이 몸보다 앞서 딛지 않아 두 발이 몸 앞 0.5~0.7m에 남고, 둘 다 공중에 뜬 채 다리가 앞으로 뻗어 끌려옴
+      if (stance === 'serve' && inp.swing && inp.swing.u > 0.1) stance = null;
       airY = (inp.jump || 0) * 0.42 + (inp.split || 0) * 0.07;
       // 머리 위 백핸드(타점 2.1m 넘음)가 어깨에서 멀면 타격 ±0.25초에 작게 뛰어오르며 뻗음(최대 0.18m, 영상 머리 위 백핸드도 발이 뜸).
       //   이전: 몸이 타점에서 0.75~1.0m 떨어진 채 제자리에서 쳐, 라켓 헤드가 셔틀에서 0.3~0.4m 떨어졌음
@@ -1340,6 +1382,15 @@ export function makeAthlete(scene, o = {}) {
       // ---- 골반
       const lean = 0.2 + Math.min(speed, 5) * 0.035;
       U.copy(UP).addScaledVector(f, lean).addScaledVector(vel, 0.025);
+      // 골반이 두 발 가운데에서 옆으로 벗어나 다리가 한쪽으로 기울면 상체도 그 기울기를 조금(약 1/3) 이어받음 (사용자 지적: 하체는
+      //   쏠렸는데 상체만 똑바로 서 있어 어색함). 한 프레임 전 골반·발목으로 구하고 부드럽게(0.1초). 런지·공중은 따로 기울이므로 뺌
+      {
+        const mx = (ankle[0].x + ankle[1].x) / 2, mz = (ankle[0].z + ankle[1].z) / 2;
+        const off = inited2 ? ((P.x - mx) * r.x + (P.z - mz) * r.z) : 0;
+        const want = clamp(off * LEG_LEAN[0], -LEG_LEAN[1], LEG_LEAN[1]) * (1 - clamp(lungeAmt * 2, 0, 1)) * (airY > 0.03 ? 0 : 1);
+        legLean += (want - legLean) * (1 - Math.exp(-dt * 10)); inited2 = true;
+        U.addScaledVector(r, legLean);
+      }
       // 런지 숙임: 영상 네트 런지 상체 기울기 18°, 측면 24° (이전: 런지 길이에 비례해 29°까지)
       if (LT) U.addScaledVector(LD, lerp(0.1, 0.42, LL) * lungeAmt);   // 옆 런지는 셔틀 쪽으로 더 기울여 어깨가 나감 (0.22 → 0.42: 손목-골반 거리 0.61 → 영상 0.8배 쪽으로)
       // 오버헤드 타격 전후: 다리를 펴며 골반을 올리고 상체를 라켓 반대쪽으로 옆 기울임 (영상 골반비 0.91, 무릎 146~148°, 옆 기울기 20~24°)
@@ -1352,8 +1403,11 @@ export function makeAthlete(scene, o = {}) {
       //   부호: tw > 0 이면 오른(라켓) 어깨가 앞(네트 쪽)으로 = 위에서 볼 때 U축 +방향 회전 (키프레임 주석과 같음).
       //   이전: -tw 로 돌려 모든 스윙에서 상체가 반대로 돌았음 — 오버헤드·드라이브 백스윙에 라켓 어깨가 네트 쪽으로 나오고
       //   가슴이 반대편을 봄(노란 선수 하이볼 때 몸이 거꾸로 돎), 라켓 손은 몸 뒤에 있으니 팔이 몸통 뒤로 꺾여 보임
-      tmp.copy(Ft).applyAxisAngle(U, tw * 0.6 * HIP_TWIST); Rh.copy(tmp).cross(U).normalize();
-      Ft.applyAxisAngle(U, tw * 0.6); Rt.copy(Ft).cross(U).normalize();
+      // 크로스오버(뒤 백핸드 코너로 갈 때): 골반을 가는 쪽으로 약 35°, 상체는 그 절반 엶. 이전: 몸이 네트를 똑바로 본 채 발만
+      //   교차해 두 무릎이 붙고 다리가 꼬인 것처럼 보였음 (실제 선수는 디딤발을 축으로 몸을 돌리고 건너 딛음)
+      const crY = crossSm * CROSS_TURN * crossSg;
+      tmp.copy(Ft).applyAxisAngle(U, tw * 0.6 * HIP_TWIST + crY); Rh.copy(tmp).cross(U).normalize();
+      Ft.applyAxisAngle(U, tw * 0.6 + crY * 0.5); Rt.copy(Ft).cross(U).normalize();
       // 상체는 비틀고, 골반(Rh)은 HIP_TWIST 만큼만
       P.copy(G).addScaledVector(f, -0.02);
       if (LT) {   // 런지: 골반은 앞발 뒤 0.5m (G 뒤로 갈 수도 있음 — 몸이 셔틀에서 영상만큼 떨어짐)
@@ -1385,7 +1439,7 @@ export function makeAthlete(scene, o = {}) {
       for (let i = 0; i < 2; i++) {
         ankle[i].copy(feet[i].p); ankle[i].y = 0.08;
         // 발 드는 높이: 영상 걸음 중 발 최고 높이 중앙값 옆 0.06 / 앞 0.08 / 뒤 0.07m (이전 게임 0.10–0.11m)
-        if (feet[i].t < 1) ankle[i].y += Math.sin(Math.PI * feet[i].t) * (feet[i].shuf ? 0.045 : 0.05 + speed * 0.012 + (feet[i].cross ? 0.04 : 0));   // 교차하는 발은 조금 더 듦
+        if (feet[i].t < 1) ankle[i].y += Math.sin(Math.PI * feet[i].t) * (feet[i].shuf ? SHUF.lift[feet[i].shuf - 1] : 0.05 + speed * 0.012 + (feet[i].cross ? 0.04 : 0));   // 교차하는 발은 조금 더 듦
         if (airY > 0.03) {
           ankle[i].y = airY * 0.75 + 0.08;
           if (jumpT > 0) {   // 가위차기: 앞으로 넘어오는 오른다리는 무릎을 들어 발이 더 높이, 왼발이 먼저 내려옴
