@@ -336,7 +336,7 @@
       const r = lastResult.r;
       res.className = r === 'hit' ? 'hit' : r === 'none' ? 'none' : 'miss';
       res.textContent = r === 'hit' ? '맞힘' + (TECH_NAME[lastResult.tech] ? ' · ' + TECH_NAME[lastResult.tech] : '') : LR[r] || r;
-      if (r === 'hit' && window.PBHitSound && PBHitSound.last) res.textContent += ' · 🔊' + PBHitSound.last + (PBHitSound.failed.length ? ` · 실패 ${PBHitSound.failed.length}` : '');
+      if (r === 'hit' && /[?&]dev\b/.test(location.search) && window.PBHitSound && PBHitSound.last) res.textContent += ' · 🔊' + PBHitSound.last + (PBHitSound.failed.length ? ` · 실패 ${PBHitSound.failed.length}` : '');
     } else res.className = 'wait';
     big.className = last ? '' : 'idle';
     big.textContent = !last ? '휘둘러 보세요' : game === 'pingpong' ? LSIDE[last.side] || '-' : LD[last.d] || '-';
