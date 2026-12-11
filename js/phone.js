@@ -62,6 +62,7 @@
       tries = 0; lastRecv = performance.now(); nlog('경기장 화면과 연결됨');
       msg.textContent = '';
       setConn('ok');
+      calSent = null; sendCal();   // 다시 붙으면 보정 상태 다시 알림
       startBtn.disabled = false; startBtn.textContent = '시작하기';
       if (started) startBtn.style.display = 'none';
     });
@@ -309,7 +310,15 @@
   const LS = { weak: '약', mid: '중', strong: '강' }, LD = { up: '언더핸드 ↑', down: '오버헤드 ↓' }, LH = { left: '← 왼쪽', center: '가운데', right: '오른쪽 →' };
   const LR = { paused: '타임 중 (멈춤)', wait: '제자리로 가는 중', early: '빨랐어요', late: '늦었어요', none: '헛스윙' };
   const strEls = [...document.querySelectorAll('#str > div')];
+  // 보정 상태를 경기장 화면에도 알림 → 경기장 화면에 '라켓 보정 중' 카드가 뜨고 경기가 멈춤 (바뀔 때만 보냄)
+  let calSent = null;
+  function sendCal() {
+    const st = cal ? { t: 'calib', on: true, i: cal.i, N: CAL_N, steps: G.steps.map(k => G.name[k]), n: G.steps.map(k => cal.got[k].length) } : { t: 'calib', on: false };
+    const k = JSON.stringify(st); if (k === calSent || !(conn && conn.open)) return;
+    calSent = k; send(st);
+  }
   function draw() {
+    sendCal();
     // 정면 보정 카드: 단계 + 진행 막대
     const calEl = $('cal');
     calEl.classList.toggle('hidden', !cal);

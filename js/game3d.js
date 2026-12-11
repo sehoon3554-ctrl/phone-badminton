@@ -477,7 +477,7 @@ timeEl.innerHTML = '<div class="cap"><div class="k"><small>PAUSED</small>타임�
 timeEl.addEventListener('click', () => { if (paused) togglePause(false); });
 document.body.append(timeEl);
 // 폰(라켓)에도 알려 줌: 폰의 타임 버튼이 '계속'으로 바뀜. send는 연결이 없으면 아무것도 안 함
-function togglePause(on = !paused) { paused = on; timeEl.style.display = paused ? 'flex' : 'none'; if (!paused) last = performance.now(); send({ t: 'paused', on: paused }); }
+function togglePause(on = !paused) { paused = on; document.body.classList.toggle('paused', paused); timeEl.style.display = paused ? 'flex' : 'none'; if (!paused) last = performance.now(); send({ t: 'paused', on: paused }); }
 // 한글 입력 상태에서도 단축키가 되게: e.key는 'ㄹ'이 되므로 물리 키(e.code: KeyF)로 글자를 구함
 function keyOf(e) { return e.code && /^Key[A-Z]$/.test(e.code) ? (e.shiftKey ? e.code[3] : e.code[3].toLowerCase()) : e.key; }
 // 결과 화면은 사용자가 고르기 전까지 그대로 둠 (이전: 결과가 뜬 뒤 1.5초가 지나면 아무 스윙·방향키 한 번에 바로 새 경기 → 결과를 읽기도 전에 사라짐).
@@ -1146,7 +1146,7 @@ function startPeer() {
     c.on('data', d => { lastRecv = performance.now(); onData(d); });
     c.on('close', () => {
       if (conn !== c) return;
-      conn = null; nlog('폰 연결 닫힘');
+      conn = null; nlog('폰 연결 닫힘'); showCalib(null);
       // 폰이 몇 초 안에 스스로 다시 붙는 경우가 많아서, 바로 QR 화면을 띄우지 않고 6초 기다림
       showToast('PHONE LOST', '#ff9a5a', '폰 다시 연결하는 중…');
       clearTimeout(overlayTimer);
@@ -1190,6 +1190,8 @@ function onData(m) {
     if (rtt <= net.bestRtt || net.offset === null || net.rtts.length % 40 === 0) { net.bestRtt = rtt; net.offset = m.b - (m.a + rtt / 2); }
     if (m.hz) net.hz = m.hz;
     if (COLLECT) rec.sync.push([now, rtt, Math.round(m.b - (m.a + rtt / 2))]);   // [노트북 ms, 왕복, 폰시계−노트북시계]
+  } else if (m.t === 'calib') {   // 폰 정면 보정 중 → '라켓 보정 중' 카드 + 경기 멈춤
+    showCalib(m);
   } else if (m.t === 'pause') {   // 폰의 타임 버튼 (Esc와 같음: 메뉴 열고 멈춤 / 닫고 계속)
     pauseKey();
   } else if (m.t === 'raw') {
@@ -1305,9 +1307,21 @@ addEventListener('pointerdown', e => { if (helpPanel && !e.target.closest('#help
 // 메뉴·QR 창이 열려 있으면 경기를 멈춤 (이전: Esc로 메뉴를 열어도 뒤에서 랠리가 계속돼 점수를 잃음). 닫으면 바로 계속.
 //   멈춤 자막(타임아웃)은 메뉴를 가리지 않게 숨김(.ov). 탭을 벗어나면(다른 탭·창 최소화) 타임을 걸어 둠
 let ovPause = false;
+const calibEl = document.getElementById('calib');
+function showCalib(m) {
+  if (!calibEl) return;
+  const on = !!(m && m.on) && !COLLECT;
+  if (on) {
+    const name = m.steps[m.i] || '', n = m.n[m.i] || 0;
+    document.getElementById('calibStep').textContent = `${m.i + 1} / ${m.steps.length}단계 · ${name} ${Math.min(n, m.N)} / ${m.N}번`;
+    document.getElementById('calibSub').textContent = m.steps.map(s => `${s} ${m.N}번`).join(' → ') + ' 휘두르면 끝나요';
+    document.getElementById('calibProg').innerHTML = m.n.map((c, si) => (si ? '<i class="gap"></i>' : '') + Array.from({ length: m.N }, (_, j) => `<i class="${j < c ? 'on' : ''}"></i>`).join('')).join('');
+  }
+  calibEl.classList.toggle('hidden', !on);
+}
 function syncOverlayPause() {
   if (COLLECT || RECORD) return;
-  const open = (helpPanel && !helpPanel.classList.contains('hidden')) || !pairEl.classList.contains('hidden');
+  const open = (helpPanel && !helpPanel.classList.contains('hidden')) || !pairEl.classList.contains('hidden') || (calibEl && !calibEl.classList.contains('hidden'));
   if (open && sh.state !== 'over') { if (!paused) togglePause(true); ovPause = true; }
   else if (!open && ovPause) { ovPause = false; if (paused) togglePause(false); }
   timeEl.classList.toggle('ov', ovPause);
@@ -1321,7 +1335,7 @@ function pauseKey() {
   if (open || paused) { toggleHelp(false); pairEl.classList.add('hidden'); if (paused && !ovPause) togglePause(false); }
   else toggleHelp(true);
 }
-for (const el of [helpPanel, pairEl]) if (el) new MutationObserver(syncOverlayPause).observe(el, { attributes: true, attributeFilter: ['class'] });
+for (const el of [helpPanel, pairEl, calibEl]) if (el) new MutationObserver(syncOverlayPause).observe(el, { attributes: true, attributeFilter: ['class'] });
 setTimeout(syncOverlayPause);
 document.addEventListener('visibilitychange', () => { if (document.hidden && !paused && !COLLECT && !RECORD && sh.state !== 'over') toggleHelp(true); });   // 탭을 벗어나면 메뉴를 열어 멈춤
 // 처음 하는 사람용 안내(화면 위 가운데): 내 서브 차례인데 아무도 알려 주지 않아 멈춰 있는 것처럼 보였음 → 칠 때까지 띄워 둠.
@@ -1330,7 +1344,8 @@ const serveHintEl = document.createElement('div'); serveHintEl.id = 'serveHint';
 let serveHintTxt = '', gotRecv = false;   // gotRecv: 서브 말고 날아온 공을 한 번이라도 맞혔는지
 function updServeHint() {
   let t = '';
-  if (ovPause && helpPanel && !helpPanel.classList.contains('hidden')) t = '<b>일시정지</b> 메뉴를 닫으면 계속해요';
+  // 메뉴가 열린 동안 '일시정지' 자막은 없앰(12-11 사용자): 경기장 화면이 어두워지는 것으로 멈춤을 보여 줌
+  if (ovPause) t = '';
   else if (!COLLECT && !WATCH && !paused && sh.state === 'serveMe' && sh.ready) t = conn ? '<b>내 서브</b> 폰을 휘두르면 서브해요' : '<b>내 서브</b> <kbd>↑</kbd> 또는 <kbd>↓</kbd> 키를 누르면 서브해요';
   else if (!COLLECT && !WATCH && !conn && !gotRecv && sh.state === 'toMe') t = '셔틀이 가까이 오면 <kbd>↑</kbd> 언더핸드 · <kbd>↓</kbd> 오버헤드 스윙';
   if (t !== serveHintTxt) { serveHintTxt = t; if (t) serveHintEl.innerHTML = t; serveHintEl.classList.toggle('on', !!t); serveHintEl.classList.toggle('pz', t.includes('일시정지')); }
