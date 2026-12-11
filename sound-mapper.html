@@ -48,9 +48,9 @@ const KEY = 'pbSoundMap1', VKEY = 'pbVibMap1';
 document.getElementById('nclips').textContent = D.clips.length;
 const audio = {}; for (const c of D.clips) { const a = new Audio(c.src); a.preload = 'auto'; audio[c.id] = a; }
 let map;   // tech -> Set(clipId)
-// 진동: 0~100. 폰 진동은 세기(진폭)를 못 바꿔서, 게임과 같은 규칙으로 길이(최대 260ms)·횟수로 세기를 냄
+// 진동: 0~100. 폰 진동은 세기(진폭)를 못 바꿔서, 게임과 같은 규칙으로 길이(최대 260ms)로 세기를 냄. 타구는 항상 한 번만 울림
 let vibs = (() => { try { const j = JSON.parse(localStorage.getItem(VKEY)); if (j) return j; } catch (e) {} return { ...D.vib }; })();
-function vibPattern(v) { if (v <= 0) return 0; const ms = Math.round(10 + 2.5 * v); return v >= 80 ? [ms, 25, Math.round(ms * 0.6)] : ms; }
+function vibPattern(v) { if (v <= 0) return 0; return Math.round(10 + 2.5 * v); }
 function saveVib() { localStorage.setItem(VKEY, JSON.stringify(vibs)); }
 function defaults() { const m = {}; for (const [t] of D.techs) m[t] = new Set(); for (const c of D.clips) for (const t of c.def) m[t].add(c.id); return m; }
 function load() { try { const j = JSON.parse(localStorage.getItem(KEY)); if (j) { const m = {}; for (const [t] of D.techs) m[t] = new Set(j[t] || []); return m; } } catch (e) {} return defaults(); }
