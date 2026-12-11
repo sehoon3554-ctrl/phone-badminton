@@ -117,6 +117,7 @@ function travelTime(P, f, who, dx, dz) {
 }
 // 칠 지점과 몸이 설 자리: 편한 자리(타점 0.75m 뒤·옆)에 제때 못 가면 팔·런지를 뻗어(reach) 더 멀리서 침.
 // 네트 앞 낮은 공은 프로처럼 늘 런지 거리(lunge)에서 침. 런지로도 안 되면 다이빙으로 닿는 점(dive)을 같이 돌려줌
+const HIGH_Y = 1.5, MID_Y = 1.1;   // 머리 위 공은 몸이 셔틀보다 뒤(셔틀→몸 방향의 네트 쪽 성분 ≤ -0.45), 어깨~가슴 높이는 셔틀과 거의 같은 선이거나 뒤(≤ -0.1)
 function planMove(b0, side, who, P, band = null, backhand = false) {
   const b = copy(b0), f = side === 'me' ? 1 : -1;
   const offX = -0.6 * f, offZ = -0.45 * f * (backhand ? -0.9 : 1);
@@ -130,7 +131,7 @@ function planMove(b0, side, who, P, band = null, backhand = false) {
     const px = b.x; step(b, 1 / 240); t += 1 / 240;
     if (hitsNet(px, b)) return null;
     if (b.y <= 0.3) break;
-    if (best && t > tFirst + 0.15) break;   // 가장 이른 점에서 0.15초 안이면 덜 뻗고 치는 점을 고름
+    if (best && t > tFirst + (best.fb ? 0.35 : 0.15)) break;   // 가장 이른 점에서 0.15초 안이면 덜 뻗고 치는 점을 고름(셔틀 앞에 서야 하는 높은 공은 0.35초까지 셔틀 뒤 자리를 찾음)
     const mine = side === 'me' ? b.x <= 6.58 : b.x >= 6.82;
     if (!mine || b.y > yHi || b.y < yLo || Math.abs(b.z) > HALF_W + 1.0) continue;
     if (smash && (b.x - who.x) * f > 0.7) continue;
@@ -142,12 +143,24 @@ function planMove(b0, side, who, P, band = null, backhand = false) {
     const comfort = { x: clamp(b.x + offX, lo, hi), z: clamp(b.z + offZ, -4.2, 4.2) };
     const at = r => gl <= r ? (gl < 0.7 ? comfort : { x: who.x, z: who.z }) : { x: clamp(b.x + gx * r, lo, hi), z: b.z + gz * r };
     const cands = lowNet ? [] : [comfort];
+    // 머리 위 높은 공: 셔틀 뒤로 들어가 몸 앞·라켓 쪽에서 침(실제 선수). 몸이 셔틀보다 네트 쪽에 서는 자리는 뒤로 미룸(시간이 없을 때만)
+    const high = !smash && b.y >= MID_Y && !lowNet, BN = b.y >= HIGH_Y ? -0.45 : -0.1;
+    let nH = 0;
+    let hx = gx, hz = gz, hOk = true;
+    if (high && gx * f > BN) {
+      const sz = Math.abs(gz) > 0.05 ? Math.sign(gz) : -f * (backhand ? -1 : 1);
+      hx = BN * f; hz = sz * Math.sqrt(1 - BN * BN); hOk = false;
+    }
+    const atH = r => { const d = Math.min(r, Math.max(gl, 0.7)); return { x: clamp(b.x + hx * d, lo, hi), z: b.z + hz * d }; };
+    if (high && !hOk) for (let r = 0.75; r < R + 0.07; r += 0.15) { cands.push(atH(Math.min(r, R))); nH = cands.length; }
+    const fbFrom = high && !hOk ? nH : Infinity;   // 이 번호부터는 셔틀 앞에 서는 자리(시간 없을 때만)
     for (let r = lowNet ? Math.min(P.lunge, R) : 0.9; r < R + 0.07; r += 0.15) cands.push(at(Math.min(r, R)));
     for (let ci = 0; ci < cands.length && (!best || ci < best.ci); ci++) {
       const B = cands[ci];
+      const fb = ci >= fbFrom;
       if (travelTime(P, f, who, B.x - who.x, B.z - who.z) <= tAv + P.carry) {
         const reach = Math.hypot(B.x - b.x, B.z - b.z);
-        best = { ...pt, sx: B.x, sz: B.z, reachable: true, reach, ci, late: ci > 0 && reach > R - 0.1 };   // late: 끝까지 뻗어야 닿음
+        best = { ...pt, sx: B.x, sz: B.z, reachable: true, reach, ci, fb, late: ci > 0 && reach > R - 0.1 };   // late: 끝까지 뻗어야 닿음
         if (tFirst === null) tFirst = t;
         break;
       }

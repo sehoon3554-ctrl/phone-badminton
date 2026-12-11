@@ -29,7 +29,9 @@ const OVER_RISE = 0.08, OVER_SIDE_LEAN = 0.32;
 //   이전: 몸은 늘 네트를 보고 타점만 옆·뒤에 있어, 타격 순간 타점이 가슴 뒤(몸통 앞 방향과 90° 넘음)인 타구가 13%였음
 //   실제 선수: 뒤 백핸드 코너는 등을 네트로 돌려 앞에서 치고, 옆 드라이브·런지는 라켓 쪽으로 몸을 열어 몸 앞~옆에서 침
 const HIT_ARC = { over: [-0.3, 0.7], drive: [0.2, 0.85], under: [-0.2, 0.75], back: [-1.1, -0.2] }, HIT_YAW_MAX = 2.0;
-const DIVE_REACH = 0.7;   // 다이빙으로 받아 낼 때 몸통을 셔틀 쪽으로 더 내미는 최대(m)
+const DIVE_LEAD = 0.25;   // 골반 스프링이 뒤처지는 만큼 다이빙 몸 내밀기 목표를 앞으로(m)
+const DIVE_REACH = 1.3;   // 다이빙으로 받아 낼 때 몸통을 셔틀 쪽으로 더 내미는 최대(m) — 타격 0.45초 전부터 서서히
+const DIVE_TL = 0.7;   // 다이빙 시간표 앞당기기 계산에 쓰는 몸통 내밀기 몫(m)
 const BH_HOP = [0, 0.22, 0.8, 0.5];   // 머리 위 백핸드: [뛰기 시작 여유(m), 최대 뜀(m), 뜀/모자란 거리, 골반 옮김 최대(m)]
 const REACH_LEN = 1.0, REACH_SHIFT = 0.3, REACH_TILT = 0.4;   // 어깨→라켓 헤드 닿는 거리, 먼 타점으로 골반 옮김·상체 기울임 최대   // 오버헤드 타격 때 골반 올림(m), 라켓 반대쪽 옆 기울임(≈18°)
 
@@ -984,18 +986,18 @@ export function makeAthlete(scene, o = {}) {
   //   골반이 한 프레임에 0.1~0.3m 건너뛰던 것 — 골반 8m/s 넘는 프레임). G가 순간이동하면(다이빙 시작) 월드 위치는 이어지게 오프셋을 옮김
   const pOff = V(), pOffV = V(), pPrevG = V(), pPrevW = V(); let pOn = false;
   const P_W = 30, P_VMAX = 7.5;
-  function smoothPelvis(dt) {
+  function smoothPelvis(dt, pw = P_W, pv = P_VMAX) {
     tmp.copy(P).sub(G);
     if (!pOn || dt > 0.25) { pOn = true; pOff.copy(tmp); pOffV.set(0, 0, 0); pPrevG.copy(G); pPrevW.copy(P); return; }
     if (pPrevG.distanceTo(G) > 0.3) pOff.sub(tmp2.copy(G).sub(pPrevG));
     pPrevG.copy(G);
     for (let n = Math.ceil(dt * 240) || 1, sd = dt / n, j = 0; j < n; j++) {
-      pOffV.addScaledVector(tmp2.copy(tmp).sub(pOff), P_W * P_W * sd).addScaledVector(pOffV, -2 * P_W * sd);
+      pOffV.addScaledVector(tmp2.copy(tmp).sub(pOff), pw * pw * sd).addScaledVector(pOffV, -2 * pw * sd);
       pOff.addScaledVector(pOffV, sd);
     }
     P.copy(G).add(pOff);
     // 골반 수평 속도 상한(가장 빠른 달리기보다 조금 위): 빠르게 달리며 런지할 때 몸 중심 속도 + 런지 오프셋이 더해져 12m/s까지 나왔음
-    tmp.copy(P).sub(pPrevW).setY(0); const dh = tmp.length(), mx = P_VMAX * dt;
+    tmp.copy(P).sub(pPrevW).setY(0); const dh = tmp.length(), mx = pv * dt;
     if (dh > mx) { P.addScaledVector(tmp, mx / dh - 1); pOff.copy(P).sub(G); }
     pPrevW.copy(P);
   }
@@ -1062,7 +1064,8 @@ export function makeAthlete(scene, o = {}) {
     poseDt = fdt;
     if (fdt) {   // 손 목표도 골반이 부드럽게 옮겨진 만큼 같이 (라켓 손은 타격 순간엔 셔틀에 그대로). 이전: 런지가 풀리는 순간(lungeAmt 0.3)
       //   원래 골반 목표가 0.45m 건너뛰어 두 손이 한 프레임에 0.45m 튐
-      _rh.copy(P); smoothPelvis(fdt); _rh.subVectors(P, _rh);
+      // 다이빙 중엔 골반이 몸 던지는 시간표를 더 바짝 따라감(스프링 ω 30 → 100, 속도 상한 7.5 → 10.5m/s). 이전: 6m/s로 몸을 던질 때 스프링이 0.3~0.4m 뒤처짐
+      _rh.copy(P); if (diveOn) smoothPelvis(fdt, 100, 10.5); else smoothPelvis(fdt); _rh.subVectors(P, _rh);
       handTarget.addScaledVector(_rh, 1 - reachW); leftTarget.add(_rh);
     }
     if (stepDt) { smoothPose(stepDt, handTarget, leftTarget, racketDir, exactHit); stepDt = 0; }
@@ -1252,8 +1255,8 @@ export function makeAthlete(scene, o = {}) {
         if (inp.swing && inp.swing.hit && inp.dive.t - inp.swing.u >= 0) diveTc = inp.dive.t - inp.swing.u;
         const t0 = inp.dive.t, tc = diveTc;
         let tS = null;
-        if (tc !== null && tc < 0.36) {   // 앞당길 만큼: 셔틀이 다이빙 방향으로 골반보다 0.9m(어깨·팔·라켓) + 몸통 내밀기(DIVE_REACH) 넘게 앞이면 그만큼 시간표를 당김
-          const L1d = Math.min(1.0, inp.dive.dist + 0.6), need = (inp.swing && inp.swing.hit ? (inp.swing.hit.x - inp.dive.sx) * inp.dive.dx + (inp.swing.hit.z - inp.dive.sz) * inp.dive.dz : 0) - 0.9 - DIVE_REACH;
+        if (tc !== null && tc < 0.36) {   // 앞당길 만큼: 셔틀이 다이빙 방향으로 골반보다 0.9m(어깨·팔·라켓) + 몸통 내밀기(DIVE_TL) 넘게 앞이면 그만큼 시간표를 당김
+          const L1d = Math.min(1.0, inp.dive.dist + 0.6), need = (inp.swing && inp.swing.hit ? (inp.swing.hit.x - inp.dive.sx) * inp.dive.dx + (inp.swing.hit.z - inp.dive.sz) * inp.dive.dz : 0) - 0.9 - DIVE_TL;
           const hipAt = q => q <= 0.2 ? L1d * 0.45 * sstep(q / 0.2) : lerp(L1d * 0.45, inp.dive.dist + 0.1, sstep((q - 0.2) / 0.25));
           if (hipAt(tc) < need) { tS = Math.min(0.36, tc * 1.8); for (let q = tc; q <= tS; q += 0.01) if (hipAt(q) >= need) { tS = q; break; } }
         }
@@ -1314,17 +1317,21 @@ export function makeAthlete(scene, o = {}) {
         handT[1].lerpVectors(A.hr, B.hr, w); handT[0].lerpVectors(A.hl, B.hl, w);
         handT[0].y = Math.max(handT[0].y, 0.05); handT[1].y = Math.max(handT[1].y, 0.12);
         D.lerpVectors(A.d, B.d, w).normalize();
+        // r8: 타격 순간 라켓 헤드-셔틀 거리 중앙 0.35m(0.2~0.7) → 0: 몸통 내밀기를 0.45초 전부터 서서히, 골반 스프링이 뒤처지는 만큼(DIVE_LEAD) 더 앞으로,
+        //   손은 셔틀에서 라켓 길이만큼 앞에. 이전엔 타격 0.18초 전에 0.7m를 한꺼번에 내밀어 골반 속도 상한에 걸려 몸이 못 따라옴
         // 몸을 던지며 받아 내는 순간(타격 ±0.18초): 라켓 헤드가 셔틀에 닿게 손·라켓을 셔틀 쪽으로 (일반 스윙과 같은 닿기 처리).
         //   이전: 손 목표만 셔틀 자리라 라켓 헤드가 셔틀 너머·옆으로 0.5~1.9m 빗나간 채 침
-        if (inp.swing && inp.swing.hit && Math.abs(inp.swing.u) < 0.18) {
+        if (inp.swing && inp.swing.hit && Math.abs(inp.swing.u) < 0.45) {
           reachW = 1 - sstep(Math.abs(inp.swing.u) / 0.18); reachHit.copy(inp.swing.hit);
-          handT[1].lerp(reachHit, reachW); D.lerp(tmp.copy(reachHit).sub(P).normalize(), reachW).normalize();
+          const wP = sstep(1 - Math.abs(inp.swing.u) / 0.45);   // 몸통 내밀기는 타격 0.45초 전부터 서서히(골반 속도 상한 안에서 따라오게)
+          D.lerp(tmp.copy(reachHit).sub(P).normalize(), reachW).normalize();
+          handT[1].lerp(tmp.copy(reachHit).addScaledVector(D, -HEAD_OFF), reachW);   // 손은 셔틀에서 라켓 길이만큼 앞(이전: 손이 셔틀 자리라 헤드가 셔틀을 지나침)
           // 어깨에서 셔틀이 팔+라켓보다 멀면 몸통을 셔틀 쪽으로 더 내밂(최대 DIVE_REACH). 이전: 몸이 거의 바닥에 엎어진 채
           //   1.0~1.4m 높이 셔틀을 쳐 라켓 헤드가 0.6~1.5m 떨어졌음
           tmp.copy(P).addScaledVector(U, 0.46).addScaledVector(Rt, 0.19).sub(reachHit).negate();
-          const dl = tmp.length(), short = dl - (ARM_MAX + HEAD_OFF - 0.05);
+          const dl = tmp.length(), short = dl - (ARM_MAX + HEAD_OFF - 0.05 - DIVE_LEAD);
           if (short > 0 && dl > 1e-3) {
-            const sh0 = tmp.multiplyScalar(Math.min(DIVE_REACH, short) * reachW / dl);
+            const sh0 = tmp.multiplyScalar(Math.min(DIVE_REACH, short) * wP / dl);
             P.add(sh0); handT[0].add(sh0);
           }
         }

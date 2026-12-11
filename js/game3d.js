@@ -1,14 +1,14 @@
 // 노트북 쪽 3D 게임 화면 + PeerJS 호스트
 // 좌표(미터): x = 내 코트 끝(0) → AI 코트 끝(13.4), y = 위, z = 옆 (+z가 화면 오른쪽, 내 캐릭터의 오른손 쪽)
 import * as THREE from 'three';
-import { makeAthlete } from './athlete.js?v=20261211r9';
+import { makeAthlete } from './athlete.js?v=20261211r8b';
 import { buildArena } from './arena.js?v=20261211tv2';
 import { loadPeople } from './assets/people.js?v=20261210m';
 import { loadVenue } from './assets/venue.js?v=20261210j';
 import { makeShuttle } from './models.js?v=20261210h';
 import { loadEquipment } from './assets/equipment.js?v=20261210k';
 import { G, DRAG, COURT, HALF_W, NET_X, NET_H, SPEED, ANGLE, SERVE_ANGLE, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261212dr';
-import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planMove } from './badminton/physics.js?v=20261212dr';
+import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planMove } from './badminton/physics.js?v=20261212r8';
 import { techFromSwing, techTarget, dirFromSwing } from './badminton/shots.js?v=20261212dr';
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261212fs';
 
@@ -92,6 +92,8 @@ const EW = () => EARLY_WIN0 * winK(), LW = () => LATE_WIN0 * winK();
 
 
 // 목표 자리로: at(반응 시각)부터 움직이기 시작, arriveAt(칠 시각)에 맞춰 도착하도록 속도 조절 (null = 홈 복귀 속도)
+// 어깨 위 공은 칠 때 이미 셔틀 뒤 자리에 서 있게 칠 시각에 맞춰 도착(뒤로 물러나며 치지 않게). 낮은 공은 런지로 들어가며 치므로 carry만큼 늦게 도착해도 됨
+const arriveCarry = (p, P) => p.y >= 1.1 ? 0 : P.carry;
 function goTo(o, x, z, at = gameT, arriveAt = null) {
   if (at <= gameT) { o.tx = x; o.tz = z; o.arriveAt = arriveAt; o.pend = null; }
   else o.pend = { x, z, at, arriveAt };
@@ -231,7 +233,7 @@ function launch(s, hitter, isServe = false) {   // isServe: 서브 표시를 먼
     if (!p && !COLLECT && FLAT.has(ai.shotKind)) p = planIntercept(sh, 'me', me, mvMe, 0, FLAT_BAND);   // 상대의 납작한 공: 가슴 높이에서 끊어 받기
     if (!p) p = planIntercept(sh, 'me', me, mvMe, 0, null, !!want && want.side === 'back');
     if (p && WATCH && !COLLECT) { const L = predictLand(sh); if (L.net || L.x < -0.15 || Math.abs(L.z) > HALF_W + 0.15) p = null; }   // 관전: 네트에 걸리거나 나가는 공은 그냥 둠 (AI와 같음)
-    if (p) { sh.idealT = gameT + p.t; goTo(me, p.sx, p.sz, gameT + mvMe.react, sh.idealT + MOVE_ME.carry); } else sh.idealT = null;
+    if (p) { sh.idealT = gameT + p.t; goTo(me, p.sx, p.sz, gameT + mvMe.react, sh.idealT + arriveCarry(p, MOVE_ME)); } else sh.idealT = null;
     if (!p && want) {   // 수집 모드: 칠 지점을 못 찾으면 바닥에 닿기 직전을 칠 시점으로
       const L = predictLand(sh);
       if (!L.net && L.x < NET_X) { sh.idealT = gameT + Math.max(0.2, L.t - 0.12); me.tx = clamp(L.x - 0.6, -1.3, 5.9); me.tz = L.z + (want.side === 'back' ? 0.4 : -0.45); me.hitPt = { x: L.x, y: 0.4, z: L.z }; }
@@ -317,7 +319,7 @@ function planAI(elapsed = 0) {
     return;
   }
   ai.hitAt = gameT + p.t;
-  goTo(ai, p.sx, p.sz, gameT + mv.react, ai.hitAt + mv.carry); ai.reactAt = 0; ai.stretch = p.reach || 0; ai.late = !!p.late;
+  goTo(ai, p.sx, p.sz, gameT + mv.react, ai.hitAt + arriveCarry(p, mv)); ai.reactAt = 0; ai.stretch = p.reach || 0; ai.late = !!p.late;
   ai.willHit = COLLECT || (p.reachable && (srvRecv || Math.random() >= d.miss));   // 수집 모드: AI는 놓치지 않음(지시 공을 계속 보내야 함)
   if (ai.willHit) { me.splitFrom = ai.hitAt - 0.25; me.splitTo = ai.hitAt; }
   ai.hitPt = { x: p.x, y: p.y, z: p.z };
