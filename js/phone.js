@@ -20,13 +20,14 @@
   // 연결 상태 표시: 위쪽 알약 + 시작 전 큰 제목
   function setConn(state) {
     const S = {
-      wait: { cls: 'busy', pill: '연결 중', head: '노트북에 연결 중', sub: '잠시만 기다려 주세요' },
-      ok:   { cls: 'ok', pill: '연결됨', head: '연결됨', sub: '폰을 라켓처럼 쥐고 시작하세요' },
-      lost: { cls: 'lost busy', pill: '끊김 · 재연결 중', head: '연결이 끊겼어요', sub: '다시 연결하는 중이에요' },
-      noid: { cls: 'lost', pill: '연결 안 됨', head: 'QR 코드로 접속하세요', sub: '노트북 게임 화면의 QR 코드를 폰 카메라로 찍어 주세요' },
+      wait: { cls: 'busy', tag: 'CONNECTING', pill: '연결 중', head: '노트북에 연결 중', sub: '잠시만 기다려 주세요' },
+      ok:   { cls: 'ok', tag: 'READY', pill: '연결됨', head: '연결됨', sub: '폰을 라켓처럼 쥐고 시작하세요' },
+      lost: { cls: 'lost busy', tag: 'RECONNECTING', pill: '끊김 · 재연결 중', head: '연결이 끊겼어요', sub: '다시 연결하는 중이에요' },
+      noid: { cls: 'lost', tag: 'NO LINK', pill: '연결 안 됨', head: 'QR 코드로 접속하세요', sub: '노트북 게임 화면의 QR 코드를 폰 카메라로 찍어 주세요' },
     }[state];
-    document.body.className = S.cls;
-    statusEl.textContent = S.pill; headline.textContent = S.head; sub.textContent = S.sub;
+    // 연결 상태 클래스만 바꿈 (live·paused 같은 다른 상태는 그대로)
+    document.body.classList.remove('busy', 'ok', 'lost'); document.body.classList.add(...S.cls.split(' '));
+    statusEl.textContent = S.pill; headline.textContent = S.head; sub.textContent = S.sub; $('heroTag').textContent = S.tag;
   }
 
   const hostId = location.hash.slice(1);
@@ -133,6 +134,20 @@
   function send(o) { if (conn && conn.open) conn.send(o); }
   window.PBPhoneSend = send;   // 음성 피드백(js/voice.js)이 노트북에 보낼 때
 
+  // ---------- 타임(일시정지): 배드민턴만. 노트북이 멈춤/계속을 정하고 {t:'paused', on}으로 알려 줌 ----------
+  const pauseBtn = $('pauseBtn');
+  let paused = false;
+  function setPaused(on) {
+    paused = !!on;
+    document.body.classList.toggle('paused', paused);
+    pauseBtn.classList.toggle('on', paused); pauseBtn.setAttribute('aria-pressed', paused);
+    pauseBtn.firstElementChild.textContent = paused ? '계속' : '타임';
+  }
+  function showPauseBtn() { pauseBtn.classList.toggle('hidden', !started || game !== 'badminton'); if (game !== 'badminton') setPaused(false); }
+  const askPause = () => { send({ t: 'pause' }); if (navigator.vibrate) navigator.vibrate(20); };
+  pauseBtn.addEventListener('click', askPause);
+  $('pauseCap').addEventListener('click', () => { if (paused) askPause(); });
+
   // 노트북 판정 결과 (맞힘·빠름·늦음·헛스윙): 화면 색 번쩍 + 결과 표시
   const TECH_NAME = { clear: '클리어', drop: '드롭', smash: '스매시', drive: '드라이브', push: '푸시', hairpin: '헤어핀', lift: '리프트', shortServe: '숏 서브', longServe: '롱 서브' };
   let lastResult = null;   // { r, tech }
@@ -143,11 +158,12 @@
       rawOn = !!m.raw;
       if (rawOn) send({ t: 'info', ua: navigator.userAgent, game, mode: det.o.mode, calib: det.calib, hz, orientSrc, screen: [screen.width, screen.height] });
     }
+    else if (m.t === 'paused') setPaused(m.on);
     else if (m.t === 'ping') send({ t: 'pong', a: m.a, b: Date.now(), hz });
     else if (m.t === 'result') {
       hitFeedback(m.r, m.tech);
       lastResult = { r: m.r, tech: m.tech };
-      flashEl.style.background = { hit: '#1f8a4c', early: '#9a5a17', late: '#9a5a17', none: '#2c3548' }[m.r] || '#2c3548';
+      flashEl.style.background = { hit: '#3d6fd6', early: '#b8321c', late: '#b8321c', none: '#2a3350' }[m.r] || '#2a3350';
       flashEl.classList.add('go');
       setTimeout(() => flashEl.classList.remove('go'), 60);
       draw();
@@ -167,6 +183,7 @@
     window.addEventListener('devicemotion', onMotion);
     if (window.__pbStartHook) window.__pbStartHook();
     started = true;
+    document.body.classList.add('live'); showPauseBtn();
     hero.classList.add('hidden'); live.classList.remove('hidden');
     keepAwake();
     setTimeout(() => { if (!samples) msg.textContent = '센서 값이 안 들어와요. HTTPS 주소인지, 폰 브라우저인지 확인하세요.'; }, 1500);
@@ -238,6 +255,7 @@
     if (!GAMES[g]) return;
     game = g; G = GAMES[g]; det.o.game = g; loadCalib();
     document.title = g === 'pingpong' ? '폰 탁구 — 라켓' : '폰 배드민턴 — 라켓';
+    showPauseBtn();   // 탁구 게임에는 타임이 없음
     if (started && !calibrated()) startCalib(); else draw();
   }
   function startCalib() { cal = { i: 0, got: Object.fromEntries(G.steps.map(k => [k, []])) }; draw(); }
@@ -304,7 +322,7 @@
       if (an) {
         an.style.display = game === 'badminton' ? '' : 'none';
         an.className = step === 'down' ? 'down' : 'up';
-        $('calTip').innerHTML = step === 'down' ? '폰을 라켓처럼 쥐고<br><b style="color:#ffd166">머리 위에서 앞-아래로</b><br>내려치세요' : '폰을 라켓처럼 쥐고<br><b style="color:#7dff9a">허리 아래에서 앞-위로</b><br>올려치세요';
+        $('calTip').innerHTML = step === 'down' ? '폰을 라켓처럼 쥐고<br><b style="color:#8fb0ff">머리 위에서 <span class="nw">앞-아래로</span></b><br>내려치세요' : '폰을 라켓처럼 쥐고<br><b style="color:#e3f56a">허리 아래에서 <span class="nw">앞-위로</span></b><br>올려치세요';
       }
       $('calProg').innerHTML = G.steps.map((k, si) => Array.from({ length: CAL_N }, (_, j) => {
         const n = cal.got[k].length;

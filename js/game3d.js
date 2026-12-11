@@ -431,7 +431,8 @@ const timeEl = document.createElement('div'); timeEl.id = 'timeout';
 timeEl.innerHTML = '<div class="cap"><div class="k"><small>PAUSED</small>타임아웃</div><div class="v"><span class="key"><kbd>T</kbd> 를 누르면 계속해요</span><span class="touch">화면을 누르면 계속해요</span></div></div>';
 timeEl.addEventListener('click', () => { if (paused) togglePause(false); });
 document.body.append(timeEl);
-function togglePause(on = !paused) { paused = on; timeEl.style.display = paused ? 'flex' : 'none'; if (!paused) last = performance.now(); }
+// 폰(라켓)에도 알려 줌: 폰의 타임 버튼이 '계속'으로 바뀜. send는 연결이 없으면 아무것도 안 함
+function togglePause(on = !paused) { paused = on; timeEl.style.display = paused ? 'flex' : 'none'; if (!paused) last = performance.now(); send({ t: 'paused', on: paused }); }
 // 한글 입력 상태에서도 단축키가 되게: e.key는 'ㄹ'이 되므로 물리 키(e.code: KeyF)로 글자를 구함
 function keyOf(e) { return e.code && /^Key[A-Z]$/.test(e.code) ? (e.shiftKey ? e.code[3] : e.code[3].toLowerCase()) : e.key; }
 function onSwing(s, d, h = 'center', ago = 0, meta = null) {
@@ -993,6 +994,7 @@ function startPeer() {
       pairEl.classList.add('hidden');
       net.rtts = []; net.offset = null; net.bestRtt = Infinity;
       send({ t: 'config', game: 'badminton', raw: COLLECT });   // 수집 모드면 폰이 센서 원본을 실시간으로 보냄
+      send({ t: 'paused', on: paused });   // 다시 붙은 폰에 타임 상태 알려 줌
       setTimeout(readIceType, 1500);
     });
     c.on('data', d => { lastRecv = performance.now(); onData(d); });
@@ -1042,6 +1044,8 @@ function onData(m) {
     if (rtt <= net.bestRtt || net.offset === null || net.rtts.length % 40 === 0) { net.bestRtt = rtt; net.offset = m.b - (m.a + rtt / 2); }
     if (m.hz) net.hz = m.hz;
     if (COLLECT) rec.sync.push([now, rtt, Math.round(m.b - (m.a + rtt / 2))]);   // [노트북 ms, 왕복, 폰시계−노트북시계]
+  } else if (m.t === 'pause') {   // 폰의 타임 버튼 (T 키와 같음)
+    togglePause();
   } else if (m.t === 'raw') {
     if (COLLECT) { for (const r of m.m || []) rec.motion.push(r); for (const r of m.o || []) rec.orient.push(r); for (const r of m.oa || []) rec.orientAbs.push(r); }
   } else if (m.t === 'info') {

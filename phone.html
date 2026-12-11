@@ -3,69 +3,109 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#0f1420">
+<meta name="theme-color" content="#0a0e18">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>폰 배드민턴 — 라켓</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,600;1,700;1,800;1,900&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
+  /* 노트북 게임 화면(css/game-ui.css)과 같은 중계 스타일: 짙은 남색 판, 비스듬히 잘린 모서리, 굵은 기울임 글자, 나 = 파랑, 빨간 태그, 사선 줄무늬
+     폰은 라켓처럼 쥐고 휘두르므로: 글자는 크게, 누르는 곳은 48px 이상, 밝은 방에서도 읽히게 판은 불투명에 가깝게 */
   :root {
-    --bg: #0f1420; --card: #182030; --card2: #222c40; --line: rgba(255,255,255,.08);
-    --text: #f1f4f9; --dim: #8b96aa; --accent: #4dabf7; --ok: #38d97a; --warn: #ffb547; --bad: #ff6b6b;
-    --st: var(--warn);   /* 연결 상태 색 */
+    --navy: #0a0e18; --panel: #121a2e; --panel2: #1b2540; --line: rgba(255,255,255,.12);
+    --text: #f3f5fa; --dim: rgba(220,228,245,.7); --me: #3d6fd6; --me-hi: #6f97ff; --op: #c9e03a; --op-hi: #e3f56a; --hot: #ff4d2e; --ok: #2ad07c;
+    --num: "Barlow Condensed", "Pretendard Variable", system-ui, sans-serif;
+    --kr: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+    --st: var(--op);   /* 연결 상태 색 */
+    --stripe: repeating-linear-gradient(-60deg, transparent 0 6px, rgba(255,255,255,.2) 6px 8px);
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", system-ui, sans-serif;
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--navy); color: var(--text); font-family: var(--kr); -webkit-font-smoothing: antialiased;
     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; touch-action: manipulation; }
   body { position: fixed; inset: 0; display: flex; flex-direction: column;
-    padding: max(14px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
-    background: radial-gradient(120% 60% at 50% 0%, #1a2540 0%, var(--bg) 65%); }
-  body.ok { --st: var(--ok); }  body.lost { --st: var(--bad); }
+    padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    background: linear-gradient(to bottom right, transparent calc(50% - 1px), rgba(61,111,214,.35) calc(50% - 1px), rgba(61,111,214,.35) calc(50% + 3px), transparent calc(50% + 3px)) 100% 0 / 60px 190px no-repeat,
+      radial-gradient(120% 55% at 50% 0%, #17213f 0%, var(--navy) 70%); }
+  body.ok { --st: var(--ok); }  body.lost { --st: var(--hot); }
   button { font: inherit; color: inherit; border: 0; cursor: pointer; }
   .hidden { display: none !important; }
+  @keyframes stripe { to { background-position: 18px 0; } }
+  @keyframes blink { 50% { opacity: .3; } }
+  @keyframes sweep { 0% { transform: translateX(-120%) skewX(-20deg); } 60%, 100% { transform: translateX(700%) skewX(-20deg); } }
+  @keyframes capIn { from { transform: translateX(-30px); opacity: 0; } to { transform: none; opacity: 1; } }
 
-  /* 위쪽 막대: 이름 + 연결 상태 */
-  #top { display: flex; align-items: center; justify-content: space-between; min-height: 38px; }
-  #brand { font-size: 16px; font-weight: 800; letter-spacing: -.3px; }
-  #pill { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: color-mix(in srgb, var(--st) 15%, transparent);
-    color: var(--st); font-size: 14px; font-weight: 800; transition: background .3s, color .3s; }
-  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--st); flex: none; }
-  .busy .dot { animation: pulse 1.2s infinite; }
-  @keyframes pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--st) 70%, transparent); } 100% { box-shadow: 0 0 0 9px transparent; } }
+  /* ---------- 위쪽 막대: 이름 태그 + (경기 중) 타임 버튼 + 연결 상태 ---------- */
+  #top { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+  #brand { display: flex; align-items: center; height: 30px; padding: 0 22px 0 12px; margin-left: -16px; padding-left: 16px; background: #fff; color: var(--navy);
+    font: 900 15px var(--kr); letter-spacing: -.02em; white-space: nowrap; clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
+  #brand b { margin-right: 8px; font: italic 800 15px var(--num); letter-spacing: .06em; color: var(--me); }
+  #pill { position: relative; margin-left: auto; display: flex; align-items: center; gap: 9px; height: 36px; padding: 0 14px 0 22px; background: var(--panel); color: #fff;
+    font: 800 14px var(--kr); white-space: nowrap; clip-path: polygon(12px 0, 100% 0, 100% 100%, 0 100%); }
+  .dot { width: 5px; height: 15px; flex: none; background: var(--st); transform: skewX(-14deg); }
+  body.ok .dot { box-shadow: -7px 4px 0 -1px var(--st), -14px 7px 0 -2px var(--st); margin-left: 12px; }
+  .busy .dot { animation: blink 1s infinite; }
+  body:not(.ok) #pill { color: var(--dim); }
+  body.lost #pill { color: #ffb4a6; }
+  /* 타임(일시정지): 라켓을 쥐는 아래쪽이 아니라 위쪽(라켓 머리 쪽)에 둬서 휘두르다 손바닥에 눌리지 않게 */
+  #pauseBtn { position: relative; display: flex; align-items: center; gap: 10px; min-height: 48px; min-width: 112px; padding: 0 22px 0 18px; margin-left: -16px; padding-left: 20px;
+    background: #fff; color: var(--navy); font: italic 900 20px/1 var(--kr); letter-spacing: -.04em; clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); overflow: hidden; }
+  #pauseBtn::before { content: ''; flex: none; width: 13px; height: 17px; background: linear-gradient(90deg, currentColor 0 4px, transparent 4px 9px, currentColor 9px); transform: skewX(-10deg); }
+  #pauseBtn:active { filter: brightness(.88); }
+  #pauseBtn.on { background: var(--me); color: #fff; }
+  #pauseBtn.on::before { width: 0; height: 0; background: none; border-left: 14px solid #fff; border-top: 9px solid transparent; border-bottom: 9px solid transparent; transform: none; }
+  #pauseBtn.on::after { content: ''; position: absolute; inset: 0; background: var(--stripe); background-size: 18px 100%; opacity: .6; animation: stripe 1.2s linear infinite; pointer-events: none; }
+  #pauseBtn span { position: relative; }
+  /* 경기 화면에서는 이름 태그 대신 타임 버튼 */
+  body.live #brand { display: none; }
 
   main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 
-  /* 시작 전 화면 */
-  #hero { flex: 1; display: flex; flex-direction: column; align-items: center; text-align: center; }
-  #heroMid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
-  #ring { width: 168px; height: 168px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 14px;
-    background: radial-gradient(circle, color-mix(in srgb, var(--st) 18%, transparent) 0%, transparent 70%); border: 2px solid color-mix(in srgb, var(--st) 45%, transparent); transition: border-color .3s; }
-  .busy #ring { animation: breathe 1.8s ease-in-out infinite; }
-  @keyframes breathe { 50% { transform: scale(1.04); } }
-  #ring svg { width: 84px; height: 84px; color: var(--st); transition: color .3s; }
-  #headline { font-size: 30px; font-weight: 800; letter-spacing: -.8px; }
-  #sub { font-size: 15px; color: var(--dim); line-height: 1.5; max-width: 300px; min-height: 22px; }
+  /* ---------- 시작 전 화면 ---------- */
+  #hero { flex: 1; display: flex; flex-direction: column; }
+  #heroMid { flex: 1; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 10px; padding: 0 4px; }
+  #ring { position: relative; width: 150px; height: 112px; display: grid; place-items: center; margin-bottom: 14px; background: var(--panel); border-left: 7px solid var(--st);
+    clip-path: polygon(0 0, 100% 0, calc(100% - 26px) 100%, 0 100%); overflow: hidden; }
+  #ring::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(-60deg, transparent 0 8px, rgba(255,255,255,.05) 8px 11px); }
+  .busy #ring::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 40px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.16), transparent); animation: sweep 1.8s ease-out infinite; }
+  #ring svg { position: relative; width: 74px; height: 74px; margin-right: 18px; color: #fff; }
+  #heroTag { display: inline-flex; align-items: center; gap: 8px; height: 26px; padding: 0 18px 0 12px; background: var(--st); color: #fff; font: italic 800 14px var(--num); letter-spacing: .1em;
+    clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+  body.ok #heroTag { color: #062414; }
+  #headline { font: italic 900 38px/1.08 var(--kr); letter-spacing: -.05em; padding-right: 6px; word-break: keep-all; }
+  #sub { font: 600 17px/1.5 var(--kr); color: var(--dim); max-width: 320px; min-height: 26px; word-break: keep-all; }
 
-  /* 버튼 */
-  .btn { width: 100%; min-height: 60px; border-radius: 18px; font-size: 19px; font-weight: 800; letter-spacing: -.3px;
-    background: var(--accent); color: #fff; box-shadow: 0 12px 30px -12px rgba(77,171,247,.8); transition: transform .1s, background .2s; }
-  .btn:active { transform: scale(.98); }
-  .btn:disabled { background: var(--card); color: var(--dim); box-shadow: none; border: 1px solid var(--line); }
-  .ghost { min-height: 50px; padding: 0 18px; border-radius: 16px; background: var(--card); font-size: 15px; font-weight: 700; border: 1px solid var(--line); }
-  .ghost:active { background: var(--card2); }
+  /* ---------- 버튼 ---------- */
+  .btn { position: relative; width: 100%; min-height: 68px; font: italic 900 24px/1 var(--kr); letter-spacing: -.04em; background: var(--me); color: #fff;
+    clip-path: polygon(16px 0, 100% 0, calc(100% - 16px) 100%, 0 100%); overflow: hidden; transition: filter .15s; }
+  .btn:not(:disabled)::before { content: ''; position: absolute; inset: 0; background: var(--stripe); background-size: 18px 100%; opacity: .5; animation: stripe 1.2s linear infinite; }
+  .btn:not(:disabled)::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 60px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.22), transparent); animation: sweep 3s ease-in-out infinite; }
+  .btn:active { filter: brightness(1.15); }
+  .btn:disabled { background: var(--panel); color: var(--dim); font-style: normal; font-weight: 800; font-size: 19px; }
+  .ghost { position: relative; min-height: 52px; padding: 0 18px; background: var(--panel); color: #fff; font: 800 16px var(--kr); letter-spacing: -.02em;
+    clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+  .ghost:active { background: var(--panel2); }
 
-  /* 안내·오류 띠 */
-  #warn { margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: rgba(255,107,107,.12); color: #ffb3b3; font-size: 14px; line-height: 1.45; text-align: center; }
+  /* ---------- 안내·오류 띠: 빨간 태그 ---------- */
+  #warn { position: relative; margin-top: 12px; padding: 12px 18px 12px 22px; background: #3a1410; color: #ffd4cb; font: 700 15px/1.45 var(--kr); word-break: keep-all; border-left: 7px solid var(--hot);
+    clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+  #warn::before { content: 'NOTICE'; display: block; width: max-content; margin-bottom: 4px; padding: 1px 10px; background: var(--hot); color: #fff; font: italic 800 12px var(--num); letter-spacing: .12em; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
 
-  /* 정면 보정 카드 */
-  #cal { margin-top: 22px; padding: 22px 20px 14px; border-radius: 24px; background: var(--card); border: 1px solid var(--line); }
-  #calStep { font-size: 13px; font-weight: 800; color: var(--accent); letter-spacing: .2px; }
-  #calText { font-size: 28px; font-weight: 900; margin: 8px 0 6px; letter-spacing: -.7px; }
-  #calHow { font-size: 14px; color: var(--dim); line-height: 1.5; }
+  /* ---------- 정면 보정 카드 ---------- */
+  #cal { position: relative; margin-top: 16px; padding: 0 18px 12px; background: linear-gradient(160deg, #141c33, #0c111f); border-top: 5px solid var(--me);
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%); }
+  #calStep { display: inline-block; margin: 0 0 12px -18px; padding: 6px 22px 6px 18px; background: #fff; color: var(--navy); font: 900 14px var(--kr); clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+  #calText { font: italic 900 34px/1.1 var(--kr); letter-spacing: -.05em; margin: 2px 0 6px; }
+  #calHow { font: 600 14px/1.5 var(--kr); color: var(--dim); }
   /* 보정 동작 애니메이션: 옆에서 본 사람이 폰을 쥐고 휘두름 */
-  #calAnim { display: flex; align-items: center; gap: 12px; margin: 6px 0 10px; }
-  #calAnim svg { width: 150px; height: 112px; flex: none; }
-  #calAnim .tip { font-size: 15px; font-weight: 700; line-height: 1.45; }
+  #calAnim { display: flex; align-items: center; gap: 12px; margin: 4px 0 10px; }
+  #calAnim svg { width: 150px; height: 112px; flex: none; background: rgba(255,255,255,.04); }
+  #calAnim .tip { font: 700 16px/1.45 var(--kr); word-break: keep-all; }
+  #calAnim .nw { white-space: nowrap; }
+  /* 보정 중에는 스윙 결과 대신 보정 카드만 (작은 화면에서 겹치지 않게) */
+  #cal:not(.hidden) + #swing { display: none; }
+  #cal:not(.hidden) ~ #foot { margin-top: auto; }
   #calAnim .arm { transform-box: view-box; transform-origin: 62px 44px; }
   #calAnim.up .arm { animation: calUp 1.8s cubic-bezier(.5,0,.3,1) infinite; }
   #calAnim.down .arm { animation: calDown 1.8s cubic-bezier(.5,0,.3,1) infinite; }
@@ -73,77 +113,104 @@
   #calAnim.up .arcUp, #calAnim.down .arcDown { display: inline; }
   @keyframes calUp { 0%, 20% { transform: rotate(125deg); } 55% { transform: rotate(-50deg); } 75% { transform: rotate(-50deg); } 100% { transform: rotate(125deg); } }
   @keyframes calDown { 0%, 20% { transform: rotate(-130deg); } 55% { transform: rotate(50deg); } 75% { transform: rotate(50deg); } 100% { transform: rotate(-130deg); } }
-  #cal.ok { animation: calOk .35s; } @keyframes calOk { 0% { box-shadow: 0 0 0 0 #7dff9a; } 100% { box-shadow: 0 0 0 14px transparent; } }
-  #calProg { display: flex; gap: 6px; margin: 20px 0 12px; }
-  #calProg i { flex: 1; height: 8px; border-radius: 4px; background: var(--card2); transition: background .2s; }
-  #calProg i.done { background: var(--ok); }
-  #calProg i.now { background: color-mix(in srgb, var(--accent) 60%, var(--card2)); }
-  #calProg b { flex: 0 0 6px; }
-  #calFoot { display: flex; align-items: center; justify-content: space-between; min-height: 36px; }
-  #calNote { font-size: 14px; font-weight: 700; color: var(--warn); }
-  #calSkip { background: none; color: var(--dim); font-size: 14px; font-weight: 600; padding: 8px 2px; }
+  #cal.ok { animation: calOk .35s; } @keyframes calOk { 0% { background: #23407e; } 100% { background: #141c33; } }
+  #calProg { display: flex; gap: 5px; margin: 18px 0 8px; }
+  #calProg i { flex: 1; height: 14px; background: var(--panel2); transform: skewX(-20deg); transition: background .2s; }
+  #calProg i.done { background: var(--me-hi); }
+  #calProg i.now { background: repeating-linear-gradient(-60deg, var(--me) 0 4px, var(--panel2) 4px 7px); }
+  #calProg b { flex: 0 0 8px; }
+  #calFoot { display: flex; align-items: center; justify-content: space-between; min-height: 48px; }
+  #calNote { font: 800 15px var(--kr); color: #ff9a85; }
+  #calSkip { min-height: 48px; padding: 0 4px 0 16px; background: none; color: var(--dim); font: 700 15px var(--kr); text-decoration: underline; text-underline-offset: 4px; }
 
-  /* 스윙 결과 */
-  #swing { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 18px; }
-  #result { font-size: 16px; font-weight: 800; padding: 8px 18px; border-radius: 999px; min-height: 37px; }
-  #result.hit { background: rgba(56,217,122,.16); color: var(--ok); }
-  #result.miss { background: rgba(255,181,71,.15); color: var(--warn); }
-  #result.none { background: var(--card); color: var(--dim); }
+  /* ---------- 스윙 결과 ---------- */
+  #swing { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 16px; padding: 0 4px; min-height: 0; }
+  #result { position: relative; display: inline-flex; align-items: center; min-height: 40px; max-width: 100%; padding: 6px 24px 6px 18px; font: italic 900 20px/1.2 var(--kr); letter-spacing: -.03em;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%); overflow: hidden; border-left: 7px solid transparent; }
+  #result.hit { background: var(--me); color: #fff; border-left-color: #fff; }
+  #result.hit::after { content: ''; position: absolute; inset: 0; background: var(--stripe); background-size: 18px 100%; opacity: .45; animation: stripe 1.2s linear infinite; }
+  #result.miss { background: var(--hot); color: #fff; border-left-color: #fff; }
+  #result.none { background: var(--panel2); color: #fff; border-left-color: var(--dim); }
   #result.wait { visibility: hidden; }
-  #big { font-size: 48px; font-weight: 900; letter-spacing: -1.6px; line-height: 1.1; }
-  #big.idle { font-size: 28px; color: var(--dim); font-weight: 700; letter-spacing: -.6px; }
-  #chips { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; min-height: 36px; }
-  #chips span { font-size: 15px; font-weight: 700; padding: 8px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
-  #chips .fore { color: #7dd3ff; } #chips .back { color: #ffd166; }
-  /* 세기: 약·중·강 막대 */
-  #str { display: flex; gap: 8px; align-items: flex-end; width: 210px; margin-top: 6px; }
-  #str div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 13px; color: var(--dim); font-weight: 700; }
-  #str i { display: block; width: 100%; border-radius: 7px; background: var(--card2); transition: background .15s; }
-  #str div:nth-child(1) i { height: 18px; } #str div:nth-child(2) i { height: 32px; } #str div:nth-child(3) i { height: 46px; }
-  #str .on i { background: var(--warn); } #str .on { color: var(--text); }
-  #meter { width: 100%; max-width: 300px; height: 6px; background: var(--card); border-radius: 3px; overflow: hidden; margin-top: 10px; }
-  #bar { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--warn)); border-radius: 3px; }
+  #big { font: italic 900 56px/1.05 var(--kr); letter-spacing: -.06em; padding-right: 8px; }
+  #big.idle { font-size: 34px; color: var(--dim); letter-spacing: -.05em; }
+  #chips { display: flex; gap: 6px; flex-wrap: wrap; min-height: 40px; }
+  #chips span { display: inline-flex; align-items: center; height: 40px; padding: 0 20px 0 16px; background: #fff; color: var(--navy); font: 800 17px var(--kr);
+    clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+  #chips .fore { background: var(--me-hi); color: #fff; } #chips .back { background: var(--op); color: #141a05; }
+  /* 세기: 약·중·강 막대 (비스듬한 막대) */
+  #str { display: flex; gap: 8px; align-items: flex-end; width: 240px; margin-top: 4px; }
+  #str div { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font: 800 15px var(--kr); color: var(--dim); }
+  #str i { display: block; width: 100%; background: var(--panel2); transform: skewX(-14deg); transition: background .15s; }
+  #str div:nth-child(1) i { height: 18px; } #str div:nth-child(2) i { height: 34px; } #str div:nth-child(3) i { height: 50px; }
+  #str .on i { background: repeating-linear-gradient(-60deg, var(--me) 0 6px, var(--me-hi) 6px 9px); } #str .on { color: #fff; }
+  #str div:nth-child(3).on i { background: repeating-linear-gradient(-60deg, var(--hot) 0 6px, #ff7a5c 6px 9px); }
+  #meter { width: 100%; height: 10px; background: var(--panel); margin-top: 8px; overflow: hidden; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+  #bar { height: 100%; width: 0; background: linear-gradient(90deg, var(--me), var(--me-hi) 60%, var(--hot)); }
 
-  #foot { display: flex; gap: 10px; padding-top: 12px; }
+  /* 타임 중: 노트북의 타임아웃 자막과 같은 모양. 눌러도 계속 */
+  #pauseCap { position: absolute; inset: 0; z-index: 2; display: none; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; padding: 0;
+    background: rgba(10,14,24,.96); text-align: left; }
+  body.paused #pauseCap { display: flex; }
+  #pauseCap .k { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 18px 54px 18px 28px; margin-left: -16px; background: linear-gradient(100deg, #0f1528, #17213f); color: #fff;
+    font: italic 900 52px/1 var(--kr); letter-spacing: -.06em; clip-path: polygon(0 0, 100% 0, calc(100% - 24px) 100%, 0 100%); animation: capIn .35s cubic-bezier(.2,.8,.2,1); }
+  #pauseCap .k::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 8px; background: var(--hot); }
+  #pauseCap .k small { align-self: flex-start; padding: 3px 14px; background: var(--hot); font: italic 800 15px var(--num); letter-spacing: .12em; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+  #pauseCap .v { display: flex; align-items: center; min-height: 40px; margin: -4px 0 0 40px; padding: 0 28px; background: #fff; color: var(--navy); font: 800 16px var(--kr);
+    clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
+
+  /* ---------- 아래 버튼들 ---------- */
+  #foot { display: flex; gap: 6px; padding-top: 12px; }
   #foot .ghost { flex: 1; }
-  #foot #diagBtn { flex: 0 0 auto; color: var(--dim); }
-  /* 음성 피드백: 녹음 중이면 빨간 점 + 소리 크기 막대 */
-  #voiceRow { display: flex; gap: 10px; align-items: center; padding-top: 10px; }
+  #foot #diagBtn { flex: 0 0 96px; color: var(--dim); }
+  /* 음성 피드백: 녹음 중이면 빨간 REC + 소리 크기 막대 */
+  #voiceRow { display: flex; gap: 10px; align-items: center; padding-top: 6px; }
   #voiceBtn { flex: 1; }
-  #voiceBtn.rec { color: #ffb3b3; border-color: rgba(255,107,107,.5); }
-  #voiceBtn.rec::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #ff5b5b; margin-right: 8px; vertical-align: 1px; animation: recb 1s steps(2) infinite; }
-  @keyframes recb { 50% { opacity: .2; } }
-  #voiceLv { flex: 0 0 72px; height: 8px; border-radius: 4px; background: var(--card); overflow: hidden; border: 1px solid var(--line); }
-  #voiceLv i { display: block; height: 100%; width: 0; background: #7dff9a; transition: width .08s; }
-  #heard { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: var(--card); font-size: 14px; line-height: 1.45; }
-  #heard.dim { color: var(--dim); }
+  #voiceBtn.rec { background: #3a1410; color: #ffd4cb; box-shadow: inset 6px 0 0 var(--hot); }
+  #voiceBtn.rec::before { content: 'REC'; display: inline-block; margin-right: 10px; padding: 1px 8px; background: var(--hot); color: #fff; font: italic 800 13px var(--num); letter-spacing: .1em; vertical-align: 1px; animation: blink 1s steps(2) infinite; }
+  #voiceLv { flex: 0 0 76px; height: 16px; background: var(--panel); overflow: hidden; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+  #voiceLv i { display: block; height: 100%; width: 0; background: repeating-linear-gradient(90deg, var(--op) 0 4px, transparent 4px 6px); transition: width .08s; }
+  #heard { margin-top: 8px; padding: 10px 14px; background: var(--panel); border-left: 4px solid var(--op); font: 700 15px/1.45 var(--kr); word-break: keep-all; }
+  #heard.dim { color: var(--dim); border-left-color: var(--line); }
 
-  /* 진단 (기본 접힘) */
-  #diag { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; justify-content: flex-end; background: rgba(5,8,14,.65); }
+  /* ---------- 진단 (기본 접힘) ---------- */
+  #diag { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; justify-content: flex-end; background: rgba(3,5,10,.72); }
   #sheet { max-height: 85%; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-user-select: text; user-select: text;
-    background: #131a28; border-radius: 22px 22px 0 0; padding: 18px 18px max(18px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
-  #sheet h3 { margin: 0; font-size: 18px; display: flex; justify-content: space-between; align-items: center; }
-  #sheet h4 { margin: 18px 0 8px; font-size: 12px; color: var(--dim); font-weight: 700; letter-spacing: .3px; }
-  #sheet pre { margin: 0; font: 11.5px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; color: #aeb9cc; white-space: pre-wrap; word-break: break-all; background: #0c111b; padding: 10px 12px; border-radius: 12px; }
-  #diagClose { background: var(--card2); border-radius: 10px; padding: 7px 14px; font-size: 14px; font-weight: 700; }
-  .seg { display: flex; background: var(--card); border-radius: 12px; padding: 4px; gap: 4px; }
-  .seg button { flex: 1; padding: 10px; border-radius: 9px; background: none; color: var(--dim); font-size: 14px; font-weight: 700; }
-  .seg button.on { background: var(--accent); color: #fff; }
+    background: linear-gradient(160deg, #121a2f, #080b14); border-top: 5px solid var(--me); padding: 0 18px max(18px, env(safe-area-inset-bottom)); }
+  #sheet h3 { margin: 0 0 4px; padding-top: 6px; display: flex; justify-content: space-between; align-items: center; font: italic 900 26px var(--kr); letter-spacing: -.04em; }
+  #sheet h4 { display: flex; align-items: center; gap: 8px; margin: 18px 0 8px; font: 800 13px var(--kr); color: var(--dim); letter-spacing: .04em; }
+  #sheet h4::before { content: ''; width: 12px; height: 4px; background: var(--me); transform: skewX(-30deg); }
+  #sheet pre { margin: 0; font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; color: #c3cde0; white-space: pre-wrap; word-break: break-all; background: rgba(255,255,255,.05); padding: 10px 12px; border-left: 3px solid rgba(255,255,255,.14); }
+  #diagClose { min-height: 48px; margin-right: -18px; padding: 0 24px 0 26px; background: #fff; color: var(--navy); font: italic 900 16px var(--kr); clip-path: polygon(12px 0, 100% 0, 100% 100%, 0 100%); }
+  .seg { display: flex; gap: 6px; }
+  .seg button { flex: 1; min-height: 48px; background: rgba(255,255,255,.07); color: rgba(255,255,255,.75); font: 800 15px var(--kr); clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
+  .seg button.on { background: #fff; color: var(--navy); }
+  .seg button.on::after { content: ''; display: inline-block; width: 13px; height: 10px; margin-left: 7px; background: repeating-linear-gradient(90deg, var(--hot) 0 3px, transparent 3px 5px); transform: skewX(-20deg); }
 
   /* 맞힘·헛스윙 색 번쩍 */
   #flash { position: fixed; inset: 0; pointer-events: none; opacity: 0; z-index: 5; transition: opacity .4s ease-out; }
-  #flash.go { opacity: .9; transition: none; }
+  #flash.go { opacity: .85; transition: none; }
+
+  button:focus-visible { outline: 3px solid var(--me-hi); outline-offset: -3px; clip-path: none; }
 
   @media (max-height: 720px) {
-    #ring { width: 136px; height: 136px; } #ring svg { width: 68px; height: 68px; }
-    #headline { font-size: 26px; } #big { font-size: 40px; } #cal { margin-top: 12px; padding: 18px 16px 12px; } #calText { font-size: 24px; }
-    #swing { gap: 14px; }
+    #ring { width: 124px; height: 92px; } #ring svg { width: 60px; height: 60px; }
+    #headline { font-size: 32px; } #big { font-size: 46px; } #big.idle { font-size: 30px; } #cal { margin-top: 10px; } #calText { font-size: 28px; }
+    #calAnim svg { width: 124px; height: 93px; } #swing { gap: 12px; } #pauseCap .k { font-size: 44px; }
+  }
+  @media (max-width: 370px) { #calAnim svg { width: 118px; height: 88px; } #calAnim .tip { font-size: 15px; } }
+  @media (max-width: 360px) { #headline { font-size: 34px; } #big { font-size: 50px; } #foot #diagBtn { flex-basis: 84px; } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; }
+    .btn::after, .busy #ring::after { display: none; }
+    #flash, #flash.go { transition: none; } #flash.go { opacity: .5; }
   }
 </style>
 </head>
 <body class="busy">
 <div id="top">
-  <div id="brand">폰 라켓</div>
+  <div id="brand"><b>PHONMINTON</b>폰 라켓</div>
+  <button id="pauseBtn" class="hidden" aria-pressed="false"><span>타임</span></button>
   <div id="pill"><span class="dot"></span><span id="status">연결 중</span></div>
 </div>
 
@@ -156,12 +223,12 @@
         <path d="M31 12l15 17M28 17l15 17M42 9L29 30M48 15L35 36" stroke-width="1.5" opacity=".5"/>
         <path d="M29 34L13 52"/><path d="M10 49l6 6" stroke-width="5"/>
       </svg></div>
+      <div id="heroTag">PHONE RACKET</div>
       <div id="headline">노트북에 연결 중</div>
       <div id="sub">잠시만 기다려 주세요</div>
     </div>
     <button id="start" class="btn" disabled>연결 기다리는 중</button>
   </section>
-
   <!-- 시작 후 -->
   <section id="live" class="hidden" style="flex:1;display:flex;flex-direction:column;min-height:0">
     <div id="cal" class="hidden">
@@ -170,19 +237,19 @@
       <div id="calAnim" class="up">
         <svg viewBox="0 0 150 112" aria-hidden="true">
           <!-- 노트북(정면) 쪽 표시 -->
-          <text x="146" y="12" font-size="10" fill="#8b95a5" text-anchor="end">노트북 →</text>
+          <text x="146" y="12" font-size="10" fill="#c3cde0" text-anchor="end" font-weight="700">노트북 →</text>
           <!-- 휘두르는 길 -->
-          <path class="arcUp" d="M 38 70 A 34 34 0 0 0 92 24" fill="none" stroke="#7dff9a" stroke-width="2.5" stroke-dasharray="4 4"/>
-          <path class="arcUp" d="M 92 24 l -9 -1 M 92 24 l -3 8" stroke="#7dff9a" stroke-width="2.5" fill="none"/>
-          <path class="arcDown" d="M 36 18 A 34 34 0 0 1 92 70" fill="none" stroke="#ffd166" stroke-width="2.5" stroke-dasharray="4 4"/>
-          <path class="arcDown" d="M 92 70 l -2 -9 M 92 70 l -9 -1" stroke="#ffd166" stroke-width="2.5" fill="none"/>
+          <path class="arcUp" d="M 38 70 A 34 34 0 0 0 92 24" fill="none" stroke="#c9e03a" stroke-width="2.5" stroke-dasharray="4 4"/>
+          <path class="arcUp" d="M 92 24 l -9 -1 M 92 24 l -3 8" stroke="#c9e03a" stroke-width="2.5" fill="none"/>
+          <path class="arcDown" d="M 36 18 A 34 34 0 0 1 92 70" fill="none" stroke="#6f97ff" stroke-width="2.5" stroke-dasharray="4 4"/>
+          <path class="arcDown" d="M 92 70 l -2 -9 M 92 70 l -9 -1" stroke="#6f97ff" stroke-width="2.5" fill="none"/>
           <!-- 사람 (옆모습, 오른쪽이 앞) -->
-          <circle cx="60" cy="26" r="8" fill="none" stroke="#e9ecef" stroke-width="3"/>
-          <path d="M 60 35 L 60 72 M 60 72 L 50 104 M 60 72 L 74 104" stroke="#e9ecef" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+          <circle cx="60" cy="26" r="8" fill="none" stroke="#f3f5fa" stroke-width="3"/>
+          <path d="M 60 35 L 60 72 M 60 72 L 50 104 M 60 72 L 74 104" stroke="#f3f5fa" stroke-width="3.5" stroke-linecap="round" fill="none"/>
           <!-- 팔 + 폰 (어깨를 중심으로 돎) -->
           <g class="arm">
-            <path d="M 62 44 L 92 44" stroke="#e9ecef" stroke-width="3.5" stroke-linecap="round"/>
-            <rect x="90" y="38" width="20" height="12" rx="3" fill="#7dd3ff"/>
+            <path d="M 62 44 L 92 44" stroke="#f3f5fa" stroke-width="3.5" stroke-linecap="round"/>
+            <rect x="90" y="38" width="20" height="12" rx="3" fill="#fff"/>
           </g>
         </svg>
         <div class="tip" id="calTip"></div>
@@ -192,6 +259,7 @@
       <div id="calFoot"><div id="calNote"></div><button id="calSkip">건너뛰기</button></div>
     </div>
     <div id="swing">
+      <div id="pauseCap" role="button" aria-label="계속하기"><div class="k"><small>PAUSED</small>타임아웃</div><div class="v">눌러서 계속해요</div></div>
       <div id="result" class="wait">-</div>
       <div id="big" class="idle">휘둘러 보세요</div>
       <div id="chips"></div>
@@ -229,7 +297,7 @@
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="js/swing-v2.js?v=20261211d"></script>
 <script src="js/hitsound.js?v=20261210x5"></script>
-<script src="js/phone.js?v=20261211v1"></script>
+<script src="js/phone.js?v=20261211ea1"></script>
 <script src="js/voice.js?v=20261211v1"></script>
 </body>
 </html>
