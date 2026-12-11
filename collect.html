@@ -5,21 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>폰 배드민턴 — 실전 데이터 수집</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="css/game-ui.css?v=20261211tv10">
+<link rel="stylesheet" href="css/game-ui.css?v=20261211tv11">
 <style>
   #prompt { position: fixed; top: 96px; left: 0; right: 0; text-align: center; font-size: 40px; font-weight: 800; text-shadow: 0 2px 8px #000; pointer-events: none; opacity: 0; transition: opacity .15s; }
   #toast { left: 38%; }   /* 오른쪽 아래 수집 패널과 겹치지 않게 */
   /* 수집 패널: 게임 화면과 같은 밝은 중계 패널. 메뉴는 왼쪽 아래로 옮겨 겹치지 않게 */
   #dock { right: auto; left: 24px; } #helpPanel { right: auto; left: 24px; }
-  #collect { position: fixed; right: 24px; bottom: 24px; width: min(460px, calc(100vw - 200px)); padding: 0 16px 14px; border-radius: 6px; font: 500 13px var(--bc-kr); color: var(--bc-ink); background: var(--bc-pan); box-shadow: 0 10px 30px rgba(0,0,0,.45); z-index: 3; overflow: hidden; }
-  #collect .head { display: flex; align-items: center; gap: 10px; margin: 0 -16px 10px; padding: 7px 10px 7px 16px; background: var(--bc-or); color: #fff; }
+  #collect { position: fixed; right: 24px; bottom: 24px; width: min(460px, calc(100vw - 200px)); padding: 0 16px 14px; border-radius: 6px; font: 500 13px var(--bc-kr); color: var(--bc-ink); background: var(--bc-pan); box-shadow: 0 8px 24px rgba(0,0,0,.28); z-index: 3; overflow: hidden; }
+  #collect.mini { padding-bottom: 10px; }
+  #collect .head { display: flex; align-items: center; gap: 10px; margin: 0 -16px 10px; padding: 12px 12px 4px 13px; border-left: 3px solid var(--bc-or); color: var(--bc-ink); }
   #collect .head > span:first-child { flex: 1; }
-  #collect .hint { color: rgba(255,255,255,.85); font-weight: 500; }
+  #collect .hint { color: var(--bc-mut); font-weight: 500; }
   #collect pre { margin: 0 0 8px; font: 12px/1.45 ui-monospace, monospace; color: #3a3a40; white-space: pre-wrap; }
   #collect button { font: 700 13px var(--bc-kr); padding: 8px 14px; border-radius: 5px; border: 0; background: var(--bc-or); color: #fff; cursor: pointer; }
   #collect input, #collect select { font: 13px var(--bc-kr); background: #fff; color: var(--bc-ink); border: 1px solid var(--bc-ln); border-radius: 4px; padding: 5px 6px; }
-  #collect button.fold { background: rgba(255,255,255,.2); padding: 4px 10px; font-size: 12px; }
-  #collect #collectMini { display: none; color: #fff; font-size: 12px; }
+  #collect button.fold { background: #fff; color: var(--bc-ink); border: 1px solid var(--bc-ln); padding: 4px 10px; font-size: 12px; }
+  #collect #collectMini { display: none; color: var(--bc-mut); font-size: 12px; }
   #collect.mini { padding-bottom: 0; } #collect.mini .head { margin-bottom: 0; }
   #collect.mini .body, #collect.mini .hint { display: none; }
   #collect.mini #collectMini { display: inline; }
@@ -62,24 +63,26 @@
   </div>
 </div>
 <div id="helpPanel" class="hidden">
-  <h4>단축키</h4>
-  <div class="k"><kbd>F</kbd> 실전 지시 → 멈춤 지시 → 원만 노리기</div>
-  <div class="k"><kbd>S</kbd> 기록 저장</div>
-  <div class="k"><kbd>C</kbd> 카메라 <span id="camMode"></span></div>
-  <div class="k"><kbd>Q</kbd> QR 코드</div>
-  <div class="k"><kbd>H</kbd> 상태 정보</div>
-  <div class="k"><kbd>↑</kbd><kbd>↓</kbd> 폰 없이 시험 스윙</div>
+  <h4>설정</h4>
+  <button class="k" type="button" data-key="f"><kbd>F</kbd> 지시 방식 <span>실전, 멈춤, 원만 노리기</span></button>
+  <button class="k" type="button" data-key="s"><kbd>S</kbd> 기록 저장 </button>
+  <button class="k" type="button" data-key="c"><kbd>C</kbd> 카메라 <span id="camMode"></span></button>
+  <button class="k" type="button" data-key="q"><kbd>Q</kbd> QR 코드 </button>
+  <button class="k" type="button" data-key="h"><kbd>H</kbd> 상태 정보 </button>
+  <div class="keyonly"><div class="sep"></div>
+  <h4>폰 없이 치기</h4>
+  <div class="k"><kbd>↑</kbd><kbd>↓</kbd> 시험 스윙</div></div>
   <div class="sep"></div>
   <div class="links"><a href="index.html">일반 게임</a></div>
 </div>
 <div id="dock">
-  <button id="helpBtn" type="button"><i></i><i></i><i></i><span>MENU</span><kbd class="keyonly">Esc</kbd></button>
+  <button id="helpBtn" type="button"><i></i><i></i><i></i><span>메뉴</span><kbd class="keyonly">Esc</kbd></button>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="js/swing-v2.js?v=20261211c"></script>
 <script>window.PB_COLLECT = true;</script>
 <script>document.getElementById('pairClose').addEventListener('click', () => document.getElementById('pair').classList.add('hidden')); document.getElementById('conn').addEventListener('click', () => document.getElementById('pair').classList.toggle('hidden'));</script>
-<script type="module" src="js/game3d.js?v=20261211tv10"></script>
+<script type="module" src="js/game3d.js?v=20261211tv11"></script>
 </body>
 </html>

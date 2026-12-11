@@ -6,7 +6,7 @@
 <title>폰민턴 — 게임 화면</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="css/game-ui.css?v=20261211tv10">
+<link rel="stylesheet" href="css/game-ui.css?v=20261211tv11">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
@@ -16,6 +16,7 @@
 <div id="event"><button id="conn" type="button"><i></i><span>폰 연결하기</span></button></div>
 <div id="hud" class="hidden"></div>
 <div id="toast"></div>
+<div id="rotate">가로로 돌리면 경기장이 크게 보여요</div>
 
 <div id="pair">
   <div class="card">
@@ -35,8 +36,7 @@
   <div class="seg" id="diffSeg"><button data-d="easy">쉬움</button><button data-d="normal">보통</button><button data-d="hard">어려움</button></div>
   <h4>공 속도 <span class="keyonly">[ ]</span></h4>
   <label id="spdBox"><input id="spd" type="range" min="0.6" max="1.8" step="0.1" value="1.1"> <b id="spdVal">×1.1</b><em>×1.0 = 실제 프로</em></label>
-  <div class="sep"></div>
-  <h4>설정</h4>
+  <details class="more" open><summary>설정</summary>
   <button class="k" type="button" data-key="c"><kbd>C</kbd> 카메라 <span id="camMode"></span></button>
   <button class="k" type="button" data-key="v"><kbd>V</kbd> 관전 모드 <span>두 선수 모두 자동</span></button>
   <button class="k" type="button" data-key="t"><kbd>T</kbd> 타임 <span>멈추기, 다시 누르면 계속</span></button>
@@ -51,9 +51,10 @@
   <div class="k"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 세기 <span>약, 중, 강</span></div></div>
   <div class="sep"></div>
   <div class="links"><a href="2d.html">2D 버전</a><a href="pingpong.html">탁구</a><a href="collect.html">실전 데이터 수집</a></div>
+  </details>
 </div>
 <div id="dock">
-  <button id="helpBtn" type="button"><i></i><i></i><i></i><span>MENU</span><kbd class="keyonly">Esc</kbd></button>
+  <button id="helpBtn" type="button"><i></i><i></i><i></i><span>메뉴</span><kbd class="keyonly">Esc</kbd></button>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
@@ -69,6 +70,6 @@
   if (new URLSearchParams(location.search).has('watch') || localStorage.getItem('pbWatch') === '1') close();
 })();
 </script>
-<script type="module" src="js/game3d.js?v=20261211tv10"></script>
+<script type="module" src="js/game3d.js?v=20261211tv11"></script>
 </body>
 </html>

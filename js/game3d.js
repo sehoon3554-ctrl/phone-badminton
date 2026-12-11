@@ -138,7 +138,7 @@ function showToast(text, color, sub, dur = 1.6, opt = {}) {
   const [bg, fg] = opt.who ? PCOL[opt.who] : ['#e0702e', '#fff'];
   toastEl.style.setProperty('--acc', bg); toastEl.style.color = '';
   const kr = /[가-힣]/.test(v) && !opt.unit;
-  toastEl.innerHTML = `${k ? `<div class="k" style="color:${fg}">${escH(k)}</div>` : `<div class="k" style="padding:0;width:5px"></div>`}<div class="v${kr ? ' kr' : ''}">${escH(v)}${opt.unit ? `<small>${escH(opt.unit)}</small>` : ''}</div>${sub ? `<div class="s">${escH(sub)}</div>` : ''}`;
+  toastEl.innerHTML = `${k ? `<div class="k${opt.who ? ' who' : ''}" style="color:${fg};--pc:${bg}">${escH(k)}</div>` : `<div class="k" style="padding:0;width:5px"></div>`}<div class="v${kr ? ' kr' : ''}">${escH(v)}${opt.unit ? `<small>${escH(opt.unit)}</small>` : ''}</div>${sub ? `<div class="s">${escH(sub)}</div>` : ''}`;
   toastEl.classList.remove('in'); void toastEl.offsetWidth; toastEl.classList.add('in'); toastEl.style.opacity = 1; toastT = dur;
 }
 // 서브권 표시: 비스듬히 놓인 작은 셔틀콕 (깃털 치마 + 코르크)
@@ -1049,6 +1049,7 @@ function setDiff(k) {
 }
 document.querySelectorAll('#diffSeg button').forEach(b => b.addEventListener('click', () => setDiff(b.dataset.d)));
 // 메뉴의 설정 줄: 누르면 그 단축키를 누른 것과 같음 (터치 기기에서도 카메라·관전 모드 등을 바꿀 수 있게)
+{ const more = document.querySelector('#helpPanel details.more'); if (more && innerHeight < 560) more.open = false; }   // 폰 가로: 설정은 접어 두고 난이도·공 속도만
 document.querySelectorAll('#helpPanel button[data-key]').forEach(b => b.addEventListener('click', () => {
   const k = b.dataset.key; dispatchEvent(new KeyboardEvent('keydown', { key: k, code: 'Key' + k.toUpperCase() }));
 }));

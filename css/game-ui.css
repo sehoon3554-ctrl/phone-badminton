@@ -149,3 +149,22 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 .seg button.on { background: var(--bc-ink); }
 #helpPanel button.k:hover { background: #f3f3f0; }
 #timeout .cap { filter: drop-shadow(0 2px 6px rgba(0,0,0,.35)); }
+/* 메뉴 '설정' 접기: 낮은 화면(폰 가로)에서는 접힌 채로 시작 */
+#helpPanel details.more { margin: 0; }
+#helpPanel details.more > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; margin: 12px 16px 8px; padding-top: 12px; border-top: 1px solid var(--bc-ln); font: 700 12px var(--bc-kr); color: var(--bc-mut); cursor: pointer; }
+#helpPanel details.more > summary::-webkit-details-marker { display: none; }
+#helpPanel details.more > summary::after { content: ''; width: 7px; height: 7px; border-right: 2px solid var(--bc-mut); border-bottom: 2px solid var(--bc-mut); transform: rotate(45deg); margin-right: 4px; }
+#helpPanel details.more[open] > summary::after { transform: rotate(-135deg); margin-top: 4px; }
+#helpPanel details.more > *:not(summary):not(.k):not(.sep) { margin-left: 16px; margin-right: 16px; }
+@media (pointer: coarse) { #helpPanel details.more > summary { min-height: 32px; } }
+/* 메뉴 버튼: 한글 */
+#helpBtn > span { font: 700 13px var(--bc-kr); letter-spacing: 0; }
+/* 자막 키: 큰 색 면 대신 짙은 남색 + 선수 색 띠 */
+#toast .k.who { background: #1f2d4d !important; color: #fff !important; border-left: 5px solid var(--pc); }
+#timeout .k { background: #1f2d4d; }
+#timeout .k { border-left: 4px solid var(--bc-or); }
+/* 폰 세로: 가로로 돌리라는 안내 */
+#rotate { display: none; }
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 700px) {
+  #rotate { display: block; position: fixed; left: 50%; top: 68%; transform: translateX(-50%); z-index: 3; padding: 10px 16px 10px 13px; background: #fff; color: var(--bc-ink); border-left: 3px solid var(--bc-or); border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,.3); font: 600 14px var(--bc-kr); white-space: nowrap; pointer-events: none; }
+}
