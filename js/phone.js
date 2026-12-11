@@ -20,10 +20,10 @@
   // 연결 상태 표시: 위쪽 알약 + 시작 전 큰 제목
   function setConn(state) {
     const S = {
-      wait: { cls: 'busy', tag: 'CONNECTING', pill: '연결 중', head: '노트북에 연결 중', sub: '잠시만 기다려 주세요' },
+      wait: { cls: 'busy', tag: 'CONNECTING', pill: '연결 중', head: '경기장 화면에 연결 중', sub: '잠시만 기다려 주세요' },
       ok:   { cls: 'ok', tag: 'READY', pill: '연결됨', head: '연결됨', sub: '폰을 라켓처럼 쥐고 시작하세요' },
       lost: { cls: 'lost busy', tag: 'RECONNECTING', pill: '끊김 · 재연결 중', head: '연결이 끊겼어요', sub: '다시 연결하는 중이에요' },
-      noid: { cls: 'lost', tag: 'NO LINK', pill: '연결 안 됨', head: 'QR 코드로 접속하세요', sub: '노트북 게임 화면의 QR 코드를 폰 카메라로 찍어 주세요' },
+      noid: { cls: 'lost', tag: 'NO LINK', pill: '연결 안 됨', head: 'QR 코드로 접속하세요', sub: '경기장 화면의 QR 코드를 폰 카메라로 찍어 주세요' },
     }[state];
     // 연결 상태 클래스만 바꿈 (live·paused 같은 다른 상태는 그대로)
     document.body.classList.remove('busy', 'ok', 'lost'); document.body.classList.add(...S.cls.split(' '));
@@ -48,7 +48,7 @@
       peer.on('open', () => { nlog('중계 서버 접속'); openConn(); });
       peer.on('error', err => {
         nlog('오류: ' + err.type);
-        if (!isOpen()) { msg.textContent = err.type === 'peer-unavailable' ? '노트북을 찾을 수 없어요. 노트북 게임 화면이 열려 있는지 확인하세요.' : '연결 오류: ' + err.type; retry(); }
+        if (!isOpen()) { msg.textContent = err.type === 'peer-unavailable' ? '경기장 화면을 찾을 수 없어요. 경기장 화면이 열려 있는지 확인하세요.' : '연결 오류: ' + err.type; retry(); }
       });
       peer.on('disconnected', () => { nlog('중계 서버 끊김(게임 연결은 유지)'); setTimeout(() => { try { if (!peer.destroyed && peer.disconnected) peer.reconnect(); } catch (e) {} }, 1000); });
     } else if (!peer.disconnected) openConn();
@@ -59,7 +59,7 @@
     const c = peer.connect(hostId, { serialization: 'json', reliable: false });
     conn = c;
     c.on('open', () => {
-      tries = 0; lastRecv = performance.now(); nlog('노트북과 연결됨');
+      tries = 0; lastRecv = performance.now(); nlog('경기장 화면과 연결됨');
       msg.textContent = '';
       setConn('ok');
       startBtn.disabled = false; startBtn.textContent = '시작하기';
@@ -240,7 +240,7 @@
   // 탁구: 포핸드 3번 → 백핸드 3번 (손목 회전 방향으로 구분) — 노트북이 {t:'config', game:'pingpong'}을 보내면 전환
   const CAL_N = 3;
   const GAMES = {
-    badminton: { steps: ['up', 'down'], key: 'pbCalib', of: d => d.d, name: { up: '올려치기', down: '내려치기' } },
+    badminton: { steps: ['up', 'down'], key: 'pbCalib', of: d => d.d, name: { up: '언더핸드 스윙', down: '오버헤드 스윙' } },
     pingpong: { steps: ['fore', 'back'], key: 'ttCalib', of: d => d.side, name: { fore: '포핸드', back: '백핸드' } },
   };
   let game = 'badminton', G = GAMES[game];
@@ -306,7 +306,7 @@
   diagEl.addEventListener('click', e => { if (e.target === diagEl) diagEl.classList.add('hidden'); });
 
   const LSIDE = { fore: '포핸드', back: '백핸드' };
-  const LS = { weak: '약', mid: '중', strong: '강' }, LD = { up: '올려치기 ↑', down: '내려치기 ↓' }, LH = { left: '← 왼쪽', center: '가운데', right: '오른쪽 →' };
+  const LS = { weak: '약', mid: '중', strong: '강' }, LD = { up: '언더핸드 ↑', down: '오버헤드 ↓' }, LH = { left: '← 왼쪽', center: '가운데', right: '오른쪽 →' };
   const LR = { paused: '타임 중 (멈춤)', wait: '제자리로 가는 중', early: '빨랐어요', late: '늦었어요', none: '헛스윙' };
   const strEls = [...document.querySelectorAll('#str > div')];
   function draw() {
@@ -322,7 +322,8 @@
       if (an) {
         an.style.display = game === 'badminton' ? '' : 'none';
         an.className = step === 'down' ? 'down' : 'up';
-        $('calTip').innerHTML = step === 'down' ? '폰을 라켓처럼 쥐고<br><b style="color:#8fb0ff">머리 위에서 <span class="nw">앞-아래로</span></b><br>내려치세요' : '폰을 라켓처럼 쥐고<br><b style="color:#e3f56a">허리 아래에서 <span class="nw">앞-위로</span></b><br>올려치세요';
+        an.setAttribute('aria-label', `뒤에서 본 ${G.name[step]} 동작`);
+        $('calTip').innerHTML = step === 'down' ? '폰을 라켓처럼 쥐고 <b style="color:#8fb0ff">머리 위에서 <span class="nw">앞-아래로</span></b> 휘두르세요' : '폰을 라켓처럼 쥐고 <b style="color:#e3f56a">허리 아래에서 <span class="nw">앞-위로</span></b> 휘두르세요';
       }
       $('calProg').innerHTML = G.steps.map((k, si) => Array.from({ length: CAL_N }, (_, j) => {
         const n = cal.got[k].length;
@@ -359,7 +360,7 @@
       `수직속도 ${last.vUp.toFixed(2)} m/s   회전z ${last.side === 'fore' ? '+' : '−'}   좌우각 ${last.lat == null ? '-' : last.lat.toFixed(0) + '°'}\n` +
       `꼭짓점→전송 ${last.lagMs}ms\n`) +
       `센서 ${hz || '-'}Hz (${samples}개)   방향센서 ${orientCount ? '○ ' + orientSrc : '× (좌우 판정 불가)'}`;
-    $('dev').textContent = `노트북 ID  ${hostId}\n내 ID      ${peer && peer.id || '-'}\n연결       ${isOpen() ? '열림' : '닫힘'}\n게임       ${game} · 판정 ${det.o.mode}\n화면       ${screen.width}×${screen.height} @${devicePixelRatio}\n${navigator.userAgent}`;
+    $('dev').textContent = `경기장 ID  ${hostId}\n내 ID      ${peer && peer.id || '-'}\n연결       ${isOpen() ? '열림' : '닫힘'}\n게임       ${game} · 판정 ${det.o.mode}\n화면       ${screen.width}×${screen.height} @${devicePixelRatio}\n${navigator.userAgent}`;
   }
   setMode(det.o.mode);
   setInterval(draw, 500);
