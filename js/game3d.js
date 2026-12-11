@@ -1131,7 +1131,7 @@ function onData(m) {
     if (rtt <= net.bestRtt || net.offset === null || net.rtts.length % 40 === 0) { net.bestRtt = rtt; net.offset = m.b - (m.a + rtt / 2); }
     if (m.hz) net.hz = m.hz;
     if (COLLECT) rec.sync.push([now, rtt, Math.round(m.b - (m.a + rtt / 2))]);   // [노트북 ms, 왕복, 폰시계−노트북시계]
-  } else if (m.t === 'pause') {   // 폰의 타임 버튼 (T 키와 같음)
+  } else if (m.t === 'pause') {   // 폰의 타임 버튼 (Esc와 같음: 메뉴 열고 멈춤 / 닫고 계속)
     pauseKey();
   } else if (m.t === 'raw') {
     if (COLLECT) { for (const r of m.m || []) rec.motion.push(r); for (const r of m.o || []) rec.orient.push(r); for (const r of m.oa || []) rec.orientAbs.push(r); }
@@ -1190,7 +1190,7 @@ addEventListener('keydown', e => {
   if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
   if (keyOf(e) === 'h' || keyOf(e) === 'H') toggleHud();
   if (!COLLECT && (keyOf(e) === 'l' || keyOf(e) === 'L')) saveGameLog();
-  if (keyOf(e) === 't' || keyOf(e) === 'T') pauseKey();
+  if (COLLECT && (keyOf(e) === 't' || keyOf(e) === 'T')) pauseKey();   // 일반 게임은 Esc가 타임(메뉴)
   if (e.key === '?' || e.key === '/') toggleHelp();
   if (e.key === 'Escape' && !resultShown()) { if (!pairEl.classList.contains('hidden')) pairEl.classList.add('hidden'); else toggleHelp(); }   // Esc: QR 창이 떠 있으면 닫기, 아니면 메뉴(열면 멈춤, 닫으면 계속)
 });
@@ -1243,15 +1243,18 @@ function syncOverlayPause() {
   else if (!open && ovPause) { ovPause = false; if (paused) togglePause(false); }
   timeEl.classList.toggle('ov', ovPause);
 }
-// T 키·폰 타임 버튼: 메뉴·QR 창 때문에 멈춘 중이면 창을 닫고 타임 상태로 둠(뒤에서 랠리가 다시 돌지 않게). 결과 화면에선 무시
+// 폰 타임 버튼(·수집 모드 T 키): 일반 게임엔 따로 '타임'이 없고 Esc와 같음 — 메뉴를 열면 멈추고, 닫으면 계속 (12-11 사용자)
+//   수집 모드는 메뉴가 경기를 멈추지 않으니 예전처럼 타임 자막으로 멈춤. 결과 화면에선 무시
 function pauseKey() {
   if (sh.state === 'over') return;
-  if (ovPause) { ovPause = false; timeEl.classList.remove('ov'); toggleHelp(false); pairEl.classList.add('hidden'); }
-  else togglePause();
+  if (COLLECT || RECORD) { togglePause(); return; }
+  const open = (helpPanel && !helpPanel.classList.contains('hidden')) || !pairEl.classList.contains('hidden');
+  if (open || paused) { toggleHelp(false); pairEl.classList.add('hidden'); if (paused && !ovPause) togglePause(false); }
+  else toggleHelp(true);
 }
 for (const el of [helpPanel, pairEl]) if (el) new MutationObserver(syncOverlayPause).observe(el, { attributes: true, attributeFilter: ['class'] });
 setTimeout(syncOverlayPause);
-document.addEventListener('visibilitychange', () => { if (document.hidden && !paused && !COLLECT && !RECORD && sh.state !== 'over') togglePause(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !paused && !COLLECT && !RECORD && sh.state !== 'over') toggleHelp(true); });   // 탭을 벗어나면 메뉴를 열어 멈춤
 // 처음 하는 사람용 안내(화면 위 가운데): 내 서브 차례인데 아무도 알려 주지 않아 멈춰 있는 것처럼 보였음 → 칠 때까지 띄워 둠.
 //   폰이 없으면 첫 공을 맞힐 때까지 받는 법도 알려 줌
 const serveHintEl = document.createElement('div'); serveHintEl.id = 'serveHint'; document.body.append(serveHintEl);
