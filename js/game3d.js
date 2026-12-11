@@ -7,7 +7,7 @@ import { loadPeople } from './assets/people.js?v=20261210m';
 import { loadVenue } from './assets/venue.js?v=20261210j';
 import { makeShuttle } from './models.js?v=20261210h';
 import { loadEquipment } from './assets/equipment.js?v=20261210k';
-import { G, DRAG, COURT, HALF_W, NET_X, NET_H, SPEED, ANGLE, SERVE_ANGLE, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261211a';
+import { G, DRAG, COURT, HALF_W, NET_X, NET_H, SPEED, ANGLE, SERVE_ANGLE, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261211dv';
 import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planMove } from './badminton/physics.js?v=20261211c';
 import { techFromSwing, techTarget, dirFromSwing } from './badminton/shots.js?v=20261211b';
 import { showResult, hideResult, resultShown, setResultHint } from './badminton/result.js?v=20261211za';
@@ -226,10 +226,6 @@ function launch(s, hitter) {
       sh.idealT = gameT + q.t; me.hitPt = { x: q.x, y: q.y, z: q.z }; me.saveDive = true; me.diveDone = true;
       me.diveAt = Math.max(gameT + mvMe.react, sh.idealT - 0.34); me.diveTo = { x: q.x, z: q.z };
       goTo(me, q.sx, q.sz, gameT + mvMe.react, me.diveAt);
-    } else if (!COLLECT && p && p.reachable && p.y < 1.2 && p.reach > MOVE_ME.reach[0] - 0.4 && !me.dive && Math.random() < (WATCH ? 0.5 : 0.7)) {
-      // 끝까지 뻗어야 겨우 닿는 낮은 공: 남색 선수도 AI처럼 몸을 던져 받음 (12-11 사용자: 내 선수 다이빙·슬라이딩이 너무 적음 — 10분에 AI 22번, 나 2번)
-      sh.idealT = gameT + p.t; me.hitPt = { x: p.x, y: p.y, z: p.z }; me.saveDive = true; me.diveDone = true;
-      me.diveAt = Math.max(gameT + mvMe.react, sh.idealT - 0.34); me.diveTo = { x: p.x, z: p.z };
     }
     sh.land = predictLand(sh); sh.launchT = gameT;
     if (want) { showPrompt(); want.idealAt = p ? Date.now() + p.t * 1000 : null; want.hit = p ? { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2) } : null; }
@@ -279,7 +275,7 @@ function planAI(elapsed = 0) {
   if (!COLLECT && (land.x > COURT + 0.15 || Math.abs(land.z) > HALF_W + 0.15 || (sh.isServe && !inServiceCourt(land.x, land.z, 'me')))) { ai.tx = AI_HOME.x; ai.tz = 0; return; } // 아웃은 그냥 둠 (수집 모드는 계속 받아 줌)
   // elapsed: 폰 스윙이 늦게 도착해 셔틀을 앞으로 돌린 시간 — AI는 실제 타구 순간부터 반응한 것으로 침
   // 내 드롭: 예전엔 대부분(63/78) 아예 못 받아 드롭이 그냥 득점이었음 → 몸을 뻗어 겨우 받게(대개 짧게 뜸) 해서 '드롭 → 짧은 공 → 빈 곳에 스매시' 흐름을 만듦
-  const mvB = !COLLECT && lastTech === 'drop' && d.mv ? { ...d.mv, reach: d.mv.reach.map(r => r + 0.45), lunge: d.mv.lunge + 0.35, diveSave: 1 } : d.mv;
+  const mvB = !COLLECT && lastTech === 'drop' && d.mv ? { ...d.mv, reach: d.mv.reach.map(r => r + 0.45), lunge: d.mv.lunge + 0.35, diveSave: 0.6 } : d.mv;
   const mv = mvAfterDive(ai, mvB && elapsed > 0 ? { ...mvB, react: Math.max(0, mvB.react - elapsed) } : mvB);
   // 납작한 공(푸시·드라이브)은 떨어지기 전에 가슴 높이에서 끊어 받음 → 다시 납작하게 되받는 빠른 주고받기 (자체 대전: 납작→납작 5.6%)
   const flatIn = !COLLECT && FLAT.has(lastTech);
@@ -315,20 +311,21 @@ function planDive(land) {
 // 못 받는 공에 대한 반응: 1~3.2m 떨어졌을 때만 30% 확률로 몸을 던지고, 아니면 팔을 뻗어 닿으려다 놓침
 function missReach(o, tx, tz, isMe) {
   const d = Math.hypot(tx - o.x, tz - o.z);
-  if (d >= 1.0 && d <= 3.2 && Math.random() < 0.3) { startDive(o, tx, tz); return; }
+  if (d >= DIVE_MIN && d <= 3.2 && Math.random() < 0.15) { startDive(o, tx, tz); return; }   // 12-11 사용자: 다이빙은 정말 급하고 먼 공일 때만
   o.contactAt = gameT; o.hitPt = { x: tx, y: 0.35, z: tz }; o.hitKind = null;
   o.tx = o.x + (tx - o.x) * 0.35; o.tz = o.z + (tz - o.z) * 0.35;   // 한 발 더 뻗음
 }
 // 다이빙 뒤 일어나기: 영상(다이빙 리트리브) 출발 → 다시 선 자세까지 ≈1.25초. 그 전엔 움직이지도 치지도 못함 (사용자 결정:
 //   넘어진 채로 다음 공을 바로 치던 것 금지. 상대가 그 틈을 노려도 됨)
 const DIVE_T = 1.3;
-const DIVE_REACH = 3.1;   // 다이빙으로 받아 낼 수 있는 몸 중심 → 타점 최대 거리 (던진 거리 2m + 팔·라켓)
+const DIVE_REACH = 3.1;
+const DIVE_MIN = 2.4;   // 몸 중심 → 타점이 이보다 가까우면 몸을 던지지 않고 런지로 뻗어 침 (12-11 사용자: 두 선수 다 다이빙이 너무 잦음 — 10분 77랠리에 69번)   // 다이빙으로 받아 낼 수 있는 몸 중심 → 타점 최대 거리 (던진 거리 2m + 팔·라켓)
 const downLeft = o => o.dive ? Math.max(0, o.dive.t0 + DIVE_T - gameT) : 0;
 // 일어나는 동안: 반응(첫발)을 일어난 뒤로 미루고, 그 전 타점은 고르지 않음
 function mvAfterDive(o, mv) { const d = downLeft(o); return d > 0 ? { ...mv, react: Math.max(mv.react, d + 0.05), tMin: d + 0.1 } : mv; }
 function startDive(o, tx, tz) {
   const dx = tx - o.x, dz = tz - o.z, d = Math.hypot(dx, dz);
-  if (d < 0.5 || d > 4.2 || o.dive) return;
+  if (d < DIVE_MIN || d > 4.2 || o.dive) return;
   const dist = clamp(d - 0.9, 0.3, 2.0);
   o.dive = { t0: gameT, sx: o.x, sz: o.z, dx: dx / d, dz: dz / d, dist };
   o.x = o.tx = o.x + dx / d * dist; o.z = o.tz = o.z + dz / d * dist;
