@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,600;1,700;1,800;1,900&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="css/game-ui.css?v=20261211ea1">
+<link rel="stylesheet" href="css/game-ui.css?v=20261211za">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
@@ -28,7 +28,7 @@
     <div id="pairUrl"></div>
     <div class="rec"><div id="qrRec"></div><div><b>스윙 기록 모드</b><br>노트북 없이 폰만으로 스윙을 기록해요</div></div>
     <button id="pairClose" type="button">닫기</button>
-    <div class="foot">폰 없이 키보드 방향키로도 칠 수 있어요. 이 창은 오른쪽 위 연결 버튼이나 <kbd>Q</kbd>로 다시 열어요.</div>
+    <div class="foot">폰 없이 키보드 방향키(<kbd>↑</kbd><kbd>↓</kbd>)로도 칠 수 있어요. <kbd>Esc</kbd>로 닫고, 오른쪽 위 연결 버튼이나 <kbd>Q</kbd>로 다시 열어요. 이 창이 떠 있는 동안 경기는 멈춰 있어요.</div>
   </div>
 </div>
 
@@ -75,6 +75,6 @@
   if (new URLSearchParams(location.search).has('watch') || localStorage.getItem('pbWatch') === '1') close();
 })();
 </script>
-<script type="module" src="js/game3d.js?v=20261211qa"></script>
+<script type="module" src="js/game3d.js?v=20261211za"></script>
 </body>
 </html>

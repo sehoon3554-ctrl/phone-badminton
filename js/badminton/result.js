@@ -58,6 +58,7 @@ const CSS = `
 #result .again { display: flex; align-items: center; gap: 16px; margin-top: auto; }
 #result button { position: relative; display: flex; align-items: center; gap: 18px; width: min(520px, 100%); min-height: 76px; padding: 0 34px 0 30px; border: 0; background: #fff; color: #0a0e18; text-align: left; cursor: pointer; clip-path: polygon(22px 0, 100% 0, calc(100% - 22px) 100%, 0 100%); overflow: hidden; font-family: var(--bc-kr); }
 #result button:hover { background: #eef2fb; }
+#result button.armed small { color: #c2361c; }
 #result button:focus-visible { outline: 3px solid #6f97ff; outline-offset: -3px; clip-path: none; }
 #result button .ph { width: 46px; height: 46px; flex: none; display: grid; place-items: center; background: #3d6fd6; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
 #result button .tx { display: flex; flex-direction: column; gap: 3px; line-height: 1.15; }
@@ -72,12 +73,14 @@ const CSS = `
 #result .meta .num { font-size: 24px; color: #fff; }
 @media (min-width: 1600px) and (min-height: 900px) { #result .res { zoom: 1.25; } }
 @media (max-width: 700px) { #result .stats { grid-template-columns: repeat(2, 1fr); } }
-@media (max-height: 500px) { #result .res { gap: 12px; } #result h1 { font-size: 64px; } #result .big .num { font-size: 84px; } #result .st { min-height: 0; padding-top: 12px; padding-bottom: 12px; } #result .st .v .num { font-size: 40px; } #result button { min-height: 60px; } #result .gtab > div { height: 36px; } #result .gtab .s { font-size: 24px; } }
+@media (max-height: 500px) { #result .again { position: sticky; bottom: 6px; z-index: 2; } #result .again .meta { display: none; } #result .res { gap: 12px; } #result h1 { font-size: 64px; } #result .big .num { font-size: 84px; } #result .st { min-height: 0; padding-top: 12px; padding-bottom: 12px; } #result .st .v .num { font-size: 40px; } #result button { min-height: 60px; } #result .gtab > div { height: 36px; } #result .gtab .s { font-size: 24px; } }
 @media (max-width: 520px) { #result .top { flex-direction: column; } #result .big { align-self: flex-end; } #result .again { flex-wrap: wrap; } #result .meta { margin-left: 0; align-items: flex-start; } }
 @media (pointer: coarse) { #result .kc { display: none; } }
 @media (prefers-reduced-motion: reduce) { #result, #result .res > * { transition: none; } #result button .fill, #result button::after { animation: none; } }
 `;
 let root = null;
+// 버튼 아래 작은 글: 결과 화면은 직접 고르기 전까지 그대로 있음 (스윙 한 번·시간이 지나도 안 닫힘)
+const HINT = '클릭·Enter, 또는 폰을 두 번 휘두르기';
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const PHONE = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="7" y="2.5" width="10" height="16" rx="2" transform="rotate(-14 12 10.5)"/><path d="M5 21.5h1.5M9 21.5h1.5M13 21.5h1.5"/></svg>';
 
@@ -116,13 +119,15 @@ export function showResult(data, onRestart) {
       ${techs.length ? `<div class="tech" style="margin-top:10px">${techs.map(([k, c]) => `<span>${esc(techNames[k] || k)} <b>${c}</b></span>`).join('')}</div>` : ''}
     </div>
     <div class="again">
-      <button type="button"><span class="ph">${PHONE}</span><span class="tx"><b>다시 하기</b><small>폰으로 스윙하면 다시 시작</small></span><span class="kc">ENTER</span><span class="fill"></span></button>
+      <button type="button"><span class="ph">${PHONE}</span><span class="tx"><b>다시 하기</b><small>${esc(HINT)}</small></span><span class="kc">ENTER</span><span class="fill"></span></button>
       <div class="meta"><span>총 득점</span><span><span class="num">${tot[0]}</span> : <span class="num">${tot[1]}</span></span></div>
     </div>
   </div>`;
   document.body.append(root);
-  root.querySelector('button').addEventListener('click', () => onRestart());
+  const btn = root.querySelector('button'); btn.addEventListener('click', () => onRestart());
   requestAnimationFrame(() => requestAnimationFrame(() => root && root.classList.add('on')));
 }
 export function hideResult() { if (root) { root.remove(); root = null; } }
+// 다시 하기 버튼 아래 글 바꾸기 (null이면 기본 안내). 폰 스윙 확인·관전 모드 남은 시간 표시용
+export function setResultHint(t) { const el = root && root.querySelector('button small'); if (el) el.textContent = t || HINT; if (root) root.querySelector('button').classList.toggle('armed', !!t); }
 export const resultShown = () => !!root;

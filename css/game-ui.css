@@ -188,6 +188,11 @@ kbd { display: inline-grid; place-items: center; min-width: 24px; height: 22px; 
 #timeout .v { align-self: flex-end; display: flex; align-items: center; gap: 6px; height: 34px; margin-left: -18px; padding: 0 26px; background: #fff; color: #0a0e18; font: 800 14px var(--bc-kr); white-space: nowrap; clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
 #timeout .v kbd { background: #0a0e18; color: #fff; }
 #timeout .touch { display: none; }
+#timeout.ov { display: none !important; }   /* 메뉴·QR 창 때문에 멈춘 동안엔 자막 숨김 (메뉴를 가리거나 터치를 막지 않게) */
+#serveHint { position: fixed; left: 0; right: 0; margin: 0 auto; width: max-content; top: 22px; z-index: 3; display: none; align-items: center; gap: 8px; padding: 10px 26px 10px 22px; background: var(--panel); color: #fff; font: 700 15px var(--bc-kr); white-space: nowrap; pointer-events: none; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); box-shadow: inset 5px 0 0 var(--me); filter: drop-shadow(0 8px 18px rgba(0,0,0,.45)); }
+#serveHint.on { display: flex; animation: eaIn .35s cubic-bezier(.2,.8,.2,1); }
+#serveHint b { padding: 2px 10px; background: var(--me); font: 900 13px var(--bc-kr); clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
+#serveHint kbd { background: #fff; color: #0a0e18; }
 @media (pointer: coarse) { #timeout { pointer-events: auto; } #timeout .touch { display: inline; } #timeout .key { display: none; } }
 
 /* ---------- 폰 세로: 가로로 돌리라는 안내 ---------- */
@@ -221,3 +226,7 @@ kbd { display: inline-grid; place-items: center; min-width: 24px; height: 22px; 
   #score .tag::before, #toast .k.hot::after, #toast.shot .tg::after, #conn.need::before, #conn.need i, #score .tag i, #pairStatus::before { animation: none !important; }
   #toast .sheen, #helpBtn.on::after { display: none; }
 }
+/* 결과 화면이 떠 있으면 뒤의 점수판·연결 버튼·메뉴 버튼을 숨김 (반투명 배경 너머로 겹쳐 보였음) */
+body:has(#result) #score, body:has(#result) #event, body:has(#result) #dock, body:has(#result) #serveHint, body:has(#result) #toast { visibility: hidden; }
+#serveHint.pz { right: var(--mw); }   /* 메뉴가 열린 동안의 '일시정지' 표시: 메뉴를 뺀 화면 가운데 */
+@media (max-width: 1000px), (max-height: 500px) { #serveHint { top: 146px; font-size: 13.5px; padding: 8px 20px 8px 18px; } }   /* 좁은 화면: 점수판과 겹치지 않게 아래로 */
