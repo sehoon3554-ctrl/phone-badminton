@@ -162,6 +162,7 @@
   // 노트북 판정 결과 (맞힘·빠름·늦음·헛스윙): 화면 색 번쩍 + 결과 표시
   const TECH_NAME = { clear: '클리어', drop: '드롭', smash: '스매시', drive: '드라이브', push: '푸시', hairpin: '헤어핀', lift: '리프트', shortServe: '숏 서브', longServe: '롱 서브' };
   let lastResult = null;   // { r, tech }
+  const hist = [];   // 최근 스윙(판정 받은 것)들, [0]이 방금 것
   const flashEl = $('flash');
   function onData(m) {
     if (m.t === 'config') {
@@ -175,6 +176,10 @@
     else if (m.t === 'result') {
       hitFeedback(m.r, m.tech);
       lastResult = { r: m.r, tech: m.tech };
+      if (last && !cal) {   // 같은 스윙에 판정이 또 오면 새 줄을 만들지 않고 고침
+        const e = { sw: last, r: m.r, tech: m.tech, d: last.d, side: last.side, h: last.h, s: last.s };
+        if (hist[0] && hist[0].sw === last) hist[0] = e; else { hist.unshift(e); if (hist.length > 6) hist.pop(); }
+      }
       flashEl.style.background = { hit: '#3d6fd6', early: '#b8321c', late: '#b8321c', none: '#2a3350' }[m.r] || '#2a3350';
       flashEl.classList.add('go');
       setTimeout(() => flashEl.classList.remove('go'), 60);
@@ -371,6 +376,14 @@
       if (LH[last.h]) chips.push(`<span>${LH[last.h]}</span>`);
     }
     $('chips').innerHTML = chips.join('');
+    // 이전 스윙 목록: 방금 것([0])은 위 큰 글씨에 있으니 그 앞의 것들만 (최대 5개)
+    const prev = game === 'pingpong' || cal ? [] : hist.slice(1, 6);
+    $('hist').classList.toggle('hidden', !prev.length);
+    $('histList').innerHTML = prev.map(e => {
+      const name = e.r === 'hit' ? (TECH_NAME[e.tech] || '맞힘') : (LR[e.r] || e.r);
+      const det = [LD[e.d], LSIDE[e.side], LH[e.h], LS[e.s]].filter(Boolean).map(x => x.replace(/ ?[↑↓←→] ?/g, '')).join(' · ');
+      return `<li class="${e.r === 'hit' ? 'hit' : 'miss'}"><b>${name}</b><span>${det}</span></li>`;
+    }).join('');
     strEls.forEach((el, i) => el.classList.toggle('on', !!last && ['weak', 'mid', 'strong'].indexOf(last.s) >= i));
 
     // 진단 (열려 있을 때만 갱신)

@@ -165,6 +165,15 @@
     clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
 
   /* ---------- 아래 버튼들 ---------- */
+  /* 이전 스윙 기록: 최근 것이 위, 오래될수록 흐리게 (12-11 사용자: 전에 친 것도 어떻게 인식됐는지 보고 싶다) */
+  #hist { width: 100%; min-height: 0; overflow: hidden; }
+  #hist .h { font: 800 12px var(--kr); color: var(--dim); margin-bottom: 6px; }
+  #hist ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  #hist li { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px; background: var(--panel); font: 700 13px var(--kr); color: var(--ink); white-space: nowrap; overflow: hidden; }
+  #hist li b { min-width: 64px; font-weight: 900; }
+  #hist li.miss b { color: #ff8a6e; } #hist li.hit b { color: #fff; }
+  #hist li span { color: var(--dim); font-weight: 700; }
+  #hist li:nth-child(2) { opacity: .85; } #hist li:nth-child(3) { opacity: .7; } #hist li:nth-child(4) { opacity: .55; } #hist li:nth-child(5) { opacity: .42; }
   #foot { display: flex; gap: 6px; padding-top: 12px; }
   #foot .ghost { flex: 1; }
   #foot #diagBtn { flex: 0 0 96px; color: var(--dim); }
@@ -250,6 +259,7 @@
       <div id="chips"></div>
       <div id="str"><div><i></i>약</div><div><i></i>중</div><div><i></i>강</div></div>
       <div id="meter"><div id="bar"></div></div>
+      <div id="hist" class="hidden"><div class="h">스윙 기록</div><ol id="histList"></ol></div>
     </div>
     <div id="foot">
       <button id="calBtn" class="ghost">정면 보정 다시</button>
@@ -282,7 +292,7 @@
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="js/swing-v2.js?v=20261211d"></script>
 <script src="js/hitsound.js?v=20261211rv"></script>
-<script src="js/phone.js?v=20261211lt"></script>
+<script src="js/phone.js?v=20261211hs"></script>
 <script src="js/voice.js?v=20261211v1"></script>
 </body>
 </html>
