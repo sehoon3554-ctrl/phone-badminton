@@ -147,7 +147,7 @@ function resetRally() {
   // 서버는 숏 서비스 라인 바로 뒤 센터 가까이, 리시버는 서비스 코트 가운데 (실제 경기 영상)
   const srvX = server === 'me' ? [NET_X - 1.98 - 1.0, NET_X + 3.6] : [NET_X - 3.6, NET_X + 1.98 + 1.0];   // 실제 경기: 서버는 숏 서비스 라인 1m 뒤(라인 안 밟음), 리시버는 베이스라인에서 3.1m
   const zS = sz * 0.6, zR = -sz * 0.8;   // 수집 모드도 실제 규칙대로 대각선   // 리시버는 대각선(서로 오른쪽 코트끼리 → z 부호 반대)
-  Object.assign(me, { tx: srvX[0], tz: server === 'me' ? zS : zR, contactAt: null, diveDone: false, pend: null, arriveAt: null });
+  Object.assign(me, { tx: srvX[0], tz: server === 'me' ? zS : zR, contactAt: null, diveDone: false, pend: null, arriveAt: null, saveDive: false, diveAt: null });
   Object.assign(ai, { tx: srvX[1], tz: server === 'me' ? zR : zS, hitAt: null, contactAt: null, diveAt: null, jumpy: false, pend: null, arriveAt: null, saveDive: false });
   Object.assign(sh, { trail: [], hist: [], netted: false, vx: 0, vy: 0, vz: 0, idealT: null, frozen: false });
   if (COLLECT) { prompt = choosePrompt(server === 'me' ? 'serve' : 'rally'); if (server === 'me') showPrompt(); }
@@ -174,7 +174,15 @@ function launch(s, hitter) {
       const L = predictLand(sh);
       if (!L.net && L.x < NET_X) { sh.idealT = gameT + Math.max(0.2, L.t - 0.12); me.tx = clamp(L.x - 0.6, -1.3, 5.9); me.tz = L.z + (want.side === 'back' ? 0.4 : -0.45); me.hitPt = { x: L.x, y: 0.4, z: L.z }; }
     }
-    me.hitPt = p ? { x: p.x, y: p.y, z: p.z } : null; me.contactAt = null; me.diveDone = false;
+    me.hitPt = p ? { x: p.x, y: p.y, z: p.z } : null; me.contactAt = null; me.diveDone = false; me.saveDive = false; me.diveAt = null;
+    // 뛰어서는 안 닿는 공: 남색 선수도 몸을 던져 받으러 감 (AI와 같은 방식). 칠 시각은 다이빙 타점, 스윙 타이밍이 맞으면 받아 넘김
+    //   관전 모드는 자동 스윙이라 AI와 같은 확률(diveSave)로만 몸을 던짐
+    if (!COLLECT && p && !p.reachable && p.dive && !me.dive && (!WATCH || Math.random() < MOVE_ME.diveSave)) {
+      const q = p.dive;
+      sh.idealT = gameT + q.t; me.hitPt = { x: q.x, y: q.y, z: q.z }; me.saveDive = true; me.diveDone = true;
+      me.diveAt = Math.max(gameT + mvMe.react, sh.idealT - 0.34); me.diveTo = { x: q.x, z: q.z };
+      goTo(me, q.sx, q.sz, gameT + mvMe.react, me.diveAt);
+    }
     sh.land = predictLand(sh); sh.launchT = gameT;
     if (want) { showPrompt(); want.idealAt = p ? Date.now() + p.t * 1000 : null; want.hit = p ? { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2) } : null; }
     { const h = homeFor('ai'); goTo(ai, h.x, h.z); }
@@ -405,7 +413,7 @@ function onSwing(s, d, h = 'center', ago = 0, meta = null) {
 function swingCore(s, d, h, ago, meta = null) {
   const f = meta && meta.vMag != null ? meta : null;
   const planHit = me.hitPt;   // 기다리던 타점: 타격 순간 스윙 종류를 이걸로 (한 프레임 자세 바뀜 방지)
-  if (downLeft(me) > 0 && sh.state !== 'serveMe') { showToast('MISS', '#ff9a5a', 'DOWN'); return { result: 'late' }; }   // 넘어져 있는 동안은 못 침 (이전: 치면 바로 일어남)
+  if (downLeft(me) > 0 && sh.state !== 'serveMe' && !me.saveDive) { showToast('MISS', '#ff9a5a', 'DOWN'); return { result: 'late' }; }   // 넘어져 있는 동안은 못 침 (이전: 치면 바로 일어남)
   me.swingT = 0; me.swingDir = d; me.swingH = h; me.contactAt = gameT; me.hitKind = sh.state === 'serveMe' ? 'serve' : null;
   if (sh.state === 'serveMe') {
     const tech = COLLECT && prompt && labelOn ? prompt.tech : f && window.SwingV2 ? SwingV2.badmintonTech(f, 1.1, true) : d === 'up' ? 'longServe' : 'shortServe';
@@ -447,7 +455,7 @@ function swingCore(s, d, h, ago, meta = null) {
   tgt.x += rand(-1, 1) * miss; tgt.z += rand(-1, 1) * miss;
   tgt.x = clamp(tgt.x, NET_X + 0.5, COURT - 0.45); tgt.z = clamp(tgt.z, -HALF_W + 0.35, HALF_W - 0.35);
   const from = { x: past.x, y: past.y, z: past.z };
-  me.hitKind = planHit ? lockedKind(me, planHit, 1) : null;
+  me.hitKind = planHit ? lockedKind(me, planHit, 1) : null; me.saveDive = false;
   me.hitPt = from;
   launch(solveShot(from, tgt, TECH[tech].ang, TECH[tech].clear, TECH[tech].v), 'me');
   const ff = Math.max(0, gameT - past.t);
@@ -564,6 +572,12 @@ function update(dt) {
     //   이전: 3.7m 떨어진 데서 던져도 쳐 내 라켓이 셔틀에서 1.3~1.9m 떨어진 채 공이 넘어감
     if (ai.saveDive && !COLLECT && Math.hypot(ai.diveTo.x - ai.x, ai.diveTo.z - ai.z) > DIVE_REACH) { ai.saveDive = false; ai.willHit = false; }
     if (sh.state === 'toAI') { if (ai.saveDive) startDive(ai, ai.diveTo.x, ai.diveTo.z); else missReach(ai, ai.diveTo.x + 0.3, ai.diveTo.z, false); }
+  }
+  if (me.diveAt !== null && me.diveAt !== undefined && gameT >= me.diveAt) {   // 남색 선수 다이빙 받기: 몸 던지는 순간
+    me.diveAt = null;
+    if (sh.state !== 'toMe') me.saveDive = false;
+    else if (Math.hypot(me.diveTo.x - me.x, me.diveTo.z - me.z) > DIVE_REACH) { me.saveDive = false; sh.idealT = null; missReach(me, me.diveTo.x - 0.3, me.diveTo.z, true); }   // 던져도 못 닿음
+    else startDive(me, me.diveTo.x, me.diveTo.z);
   }
   // 내가 못 친 공: 늦으면 몸을 던짐 (멈춤 모드에선 셔틀이 기다려 주니 안 함)
   if (sh.state === 'toMe' && !me.diveDone && !(COLLECT && freezeOn) && sh.land && !sh.land.net && sh.land.x < NET_X &&
