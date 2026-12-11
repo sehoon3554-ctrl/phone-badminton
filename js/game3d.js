@@ -468,6 +468,12 @@ function unlockSnd() {   // 브라우저는 클릭·키 입력 뒤에만 소리�
   try { if (!sndCtx) sndCtx = new (window.AudioContext || window.webkitAudioContext)(); if (sndCtx.state === 'suspended') sndCtx.resume(); window.PBHitSound && PBHitSound.load(sndCtx); } catch (e) {}
 }
 addEventListener('pointerdown', unlockSnd); addEventListener('keydown', unlockSnd);
+// 소리 꺼짐 표시: 소리가 막혀 있는 동안만 (사용자 12-11: 시작 버튼 대신 표시만)
+{
+  const el = document.getElementById('sndOff');
+  const upd = () => { if (el) el.classList.toggle('hidden', RECORD || !!(sndCtx && sndCtx.state === 'running')); };
+  if (el) { upd(); addEventListener('pointerdown', () => setTimeout(upd, 50)); addEventListener('keydown', () => setTimeout(upd, 50)); setInterval(upd, 1000); }
+}
 function aiHitSound(kind) {
   if (!sndCtx || !window.PBHitSound) return;
   const tech = AI_SND[kind] || kind;

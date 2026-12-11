@@ -701,3 +701,4 @@
 - 남겨 둔 것: hitsound.js가 manifest의 candidates(객체 21개)까지 파일로 받으려다 404 21번(소리는 정상) — 동작이 바뀌는 수정이라 이번엔 손대지 않음
 - hitsound: manifest의 candidates(객체 목록)를 소리 파일로 받지 않음 → 경기 화면의 404 21번 없앰
 - game3d: RECORD 선언을 맨 위로 옮김 (모델을 불러오는 동안 키·탭 전환을 하면 가끔 나던 'Cannot access RECORD before initialization' 오류)
+- 소리 꺼짐 표시: 노트북 화면을 클릭·키 입력하기 전(브라우저가 소리를 막은 동안) 오른쪽 위 연결 표시 아래에 '클릭하면 소리 켜짐'(노랑, 스피커 아이콘). 소리가 켜지면 사라짐. 시작 버튼 대신 표시만 (사용자 선택). ?v game3d·game-ui.css 20261212sn

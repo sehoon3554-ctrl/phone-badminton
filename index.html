@@ -7,14 +7,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,600;1,700;1,800;1,900&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="css/game-ui.css?v=20261212cl">
+<link rel="stylesheet" href="css/game-ui.css?v=20261212sn">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
 </head>
 <body>
 <div id="score"></div>
-<div id="event"><button id="conn" type="button"><i></i><span>폰 연결하기</span></button></div>
+<div id="event"><button id="conn" type="button"><i></i><span>폰 연결하기</span></button><button id="sndOff" type="button" class="hidden" aria-label="화면을 클릭하면 소리가 켜져요"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 9.5l5 5m0-5l-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>클릭하면 소리 켜짐</span></button></div>
 <div id="hud" class="hidden"></div>
 <div id="toast"></div>
 <div id="rotate">가로로 돌리면 경기장이 크게 보여요</div>
@@ -91,6 +91,6 @@
   if (new URLSearchParams(location.search).has('watch') || localStorage.getItem('pbWatch') === '1') close();
 })();
 </script>
-<script type="module" src="js/game3d.js?v=20261212rc"></script>
+<script type="module" src="js/game3d.js?v=20261212sn"></script>
 </body>
 </html>

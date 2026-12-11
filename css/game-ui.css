@@ -58,6 +58,10 @@ canvas { display: block; }
 #conn.need i { position: relative; background: #fff; animation: eaPulse 1.2s infinite; }
 #conn.need::after { content: 'QR'; position: relative; font: italic 800 13px var(--bc-num); letter-spacing: .06em; padding: 3px 9px 3px 7px; background: #fff; color: #0a0e18; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
 #conn span { position: relative; }
+/* 소리 꺼짐: 브라우저는 노트북 화면을 한 번 클릭·키 입력해야 소리를 허용 (폰 스윙은 해당 안 됨) → 그 전까지 알려 줌 */
+#sndOff { display: inline-flex; align-items: center; gap: 8px; height: 30px; margin-top: 6px; padding: 0 14px 0 20px; border: 0; background: var(--panel); color: #ffd166; font: 800 13px var(--bc-kr); clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%); cursor: pointer; pointer-events: auto; }
+#sndOff svg { width: 17px; height: 17px; }
+#sndOff.hidden { display: none; }
 #watchChip { display: none !important; }
 /* 상태 정보 (H 키, 기본 숨김) */
 #hud { position: fixed; right: 22px; top: 70px; font: 11px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 10px 14px; white-space: pre; pointer-events: none; z-index: 4; background: var(--panel); color: #dfe6f5; border-left: 3px solid var(--me); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
