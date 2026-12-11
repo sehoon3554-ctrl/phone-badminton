@@ -13,7 +13,7 @@ const SPD_MIN = 0.5, SPD_MAX = 1.5;
 // 공 속도는 난이도와 상관없이 하나 (기본 ×1.0 = 실제 프로 속도, 사용자 요청 12-11). 메뉴 '공 속도' 슬라이더·[ ] 키로 0.5~1.5
 const SPD_DEF = 1.0;
 const LABEL_S = { weak: '약', mid: '중', strong: '강' };
-const LABEL_D = { up: '올려치기↑', down: '내려치기↓' };
+const LABEL_D = { up: '언더핸드 스윙↑', down: '오버헤드 스윙↓' };
 const LABEL_H = { left: '←왼쪽', center: '가운데', right: '오른쪽→' };
 
 // ---------- 기술 ----------
@@ -31,6 +31,8 @@ const TECH = {
   lift:       { name: '리프트', en: 'LIFT',   ang: 36,  zone: [12.2, 13.2], cat: 'net' },
   shortServe: { name: '숏 서브', en: 'SHORT SERVE',  ang: 4, clear: 0.06,  zone: [8.8, 9.4],   cat: 'serve' },
   longServe:  { name: '롱 서브', en: 'LONG SERVE',  ang: 40,  zone: [12.2, 13.1], cat: 'serve' },
+  // 네트 킬: 네트 앞에서 뜬 공(느슨한 블록·네트샷)을 위에서 내리꽂음 — 영상 위너 14개 중 7개가 네트 킬·네트샷. 폰 판정(SwingV2)에는 없음, 키보드·관전만
+  kill:       { name: '네트 킬', en: 'KILL',    ang: -5, v: 35, clear: 0.06, zone: [8.4, 10.0],  cat: 'push' },
 };
 // 이 높이 구간에서 치도록 내 캐릭터가 자리를 잡음
 const BAND = { high: [1.9, 2.6], mid: [1.2, 1.7], push: [1.25, 1.8], net: [0.3, 1.0] };   // 판정 구간(1.1m/1.9m)과 겹치지 않게 여유
@@ -66,10 +68,10 @@ const MOVE = {
 };
 const MOVE_ME = MOVE.me;   // 내 캐릭터(자동 이동): 프로처럼 움직이되, 더 일찍 끊어 쳐서 스윙할 시간이 줄지 않게 예전 어려움 값 그대로
 const DIFF = {
-  // win: 타이밍 판정 창 배율(쉬울수록 넓게), miss: AI가 닿는 공도 놓칠 확률, spread: AI 타구 좌우 폭(쉬울수록 가운데로)
-  easy:   { name: '초보자',   miss: 0.15, aimErr: 0,    mv: MOVE.easy,   win: 1.7,  spread: 0.55 },
-  normal: { name: '중급자',   miss: 0.06, aimErr: 0.35, mv: MOVE.normal, win: 1.3,  spread: 0.8 },
-  hard:   { name: '상급자', miss: 0.03, aimErr: 0.2,  mv: MOVE.hard,   win: 1.0,  spread: 1.0 },
+  // win: 타이밍 판정 창 배율(쉬울수록 넓게), miss: AI가 닿는 공도 놓칠 확률(영상엔 이런 헛스윙이 없어 낮춤 — 실점은 네트·아웃 범실로, game3d.js ERR), spread: AI 타구 좌우 폭(쉬울수록 가운데로)
+  easy:   { name: '초보자',   miss: 0.05, aimErr: 0,    mv: MOVE.easy,   win: 1.7,  spread: 0.55 },
+  normal: { name: '중급자',   miss: 0.006, aimErr: 0.35, mv: MOVE.normal, win: 1.3,  spread: 0.8 },
+  hard:   { name: '상급자', miss: 0.004, aimErr: 0.2,  mv: MOVE.hard,   win: 1.0,  spread: 1.0 },
 };
 const DIFF_ORDER = ['easy', 'normal', 'hard'];
 const rand = (a, b) => a + Math.random() * (b - a);

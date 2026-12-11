@@ -7,9 +7,9 @@ import { loadPeople } from './assets/people.js?v=20261210m';
 import { loadVenue } from './assets/venue.js?v=20261210j';
 import { makeShuttle } from './models.js?v=20261210h';
 import { loadEquipment } from './assets/equipment.js?v=20261210k';
-import { G, DRAG, COURT, HALF_W, NET_X, NET_H, SPEED, ANGLE, SERVE_ANGLE, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261211zb';
-import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planMove } from './badminton/physics.js?v=20261211zb';
-import { techFromSwing, techTarget, dirFromSwing } from './badminton/shots.js?v=20261211zb';
+import { G, DRAG, COURT, HALF_W, NET_X, NET_H, SPEED, ANGLE, SERVE_ANGLE, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261211pt';
+import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planMove } from './badminton/physics.js?v=20261211pt';
+import { techFromSwing, techTarget, dirFromSwing } from './badminton/shots.js?v=20261211pt';
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261211zc';
 
 // ---------- 규칙·물리 상수 ----------
@@ -204,7 +204,7 @@ function launch(s, hitter, isServe = false) {   // isServe: 서브 표시를 먼
   mstat.rally++; { const rl = document.querySelector('#score .rl'); if (rl) rl.textContent = mstat.rally; }   // 점수판 아래 '랠리 N'
   sh.kmh = Math.hypot(s.vx, s.vy, s.vz) * 3.6;
   if (hitter === 'me') { sh.prevBest = mstat.maxSpeed; sh.best = sh.kmh > mstat.maxSpeed && mstat.hits > 3; mstat.maxSpeed = Math.max(mstat.maxSpeed, sh.kmh); }
-  Object.assign(sh, { x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, lastHitter: hitter, netted: false, trail: [], hist: [], frozen: false, isServe });
+  Object.assign(sh, { x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, lastHitter: hitter, netted: false, trail: [], hist: [], frozen: false, isServe, loose: nextLoose && !isServe }); nextLoose = false;
   if (hitter === 'ai') {
     sh.state = 'toMe';
     // 내 캐릭터는 자동 이동. 수집 모드면 지시한 기술에 맞는 높이·손 쪽에서 치도록
@@ -212,8 +212,10 @@ function launch(s, hitter, isServe = false) {   // isServe: 서브 표시를 먼
     // 이동 모델(게임과 같음): 반응 시간 뒤 출발, 칠 시각에 맞춰 도착. 수집 지시가 있으면 그 기술 높이·손 쪽에서 치도록
     const mvMe = mvAfterDive(me, MOVE_ME);
     let p = want ? planIntercept(sh, 'me', me, mvMe, 0, BAND[TECH[want.tech].cat], want.side === 'back') : null;
+    if (!p && !COLLECT && sh.loose) p = planIntercept(sh, 'me', me, mvMe, 0, [NET_H - 0.05, 1.85]);   // 네트 위로 뜬 공: 높을 때 끊어 네트 킬
     if (!p && !COLLECT && FLAT.has(ai.shotKind)) p = planIntercept(sh, 'me', me, mvMe, 0, FLAT_BAND);   // 상대의 납작한 공: 가슴 높이에서 끊어 받기
     if (!p) p = planIntercept(sh, 'me', me, mvMe, 0, null, !!want && want.side === 'back');
+    if (p && WATCH && !COLLECT) { const L = predictLand(sh); if (L.net || L.x < -0.15 || Math.abs(L.z) > HALF_W + 0.15) p = null; }   // 관전: 네트에 걸리거나 나가는 공은 그냥 둠 (AI와 같음)
     if (p) { sh.idealT = gameT + p.t; goTo(me, p.sx, p.sz, gameT + mvMe.react, sh.idealT + MOVE_ME.carry); } else sh.idealT = null;
     if (!p && want) {   // 수집 모드: 칠 지점을 못 찾으면 바닥에 닿기 직전을 칠 시점으로
       const L = predictLand(sh);
@@ -262,6 +264,7 @@ function homeFor(who) {
   if (sh.lastHitter === who) {
     const hv = Math.hypot(sh.vx, sh.vz);
     if (hv > 22 && Math.abs(sh.vy) < 0.3 * hv) dd += 0.5;
+    else if (hv > 22 && sh.vy < -0.15 * hv) dd += 0.5;   // 방금 스매시: 블록이 짧게 올 것 → 앞으로 따라 들어가 네트 킬 준비 (영상 스매시 → 블록 → 네트 킬)
     else if (hv < 22) { const L = predictLand(sh); if (!L.net && Math.abs(L.x - NET_X) < 2.3) dd += 0.3; }
   }
   return { x: H.x + sgn * dd, z: clamp(opp.z * 0.25, -0.6, 0.6) };
@@ -282,7 +285,7 @@ function planAI(elapsed = 0) {
   const mv = mvAfterDive(ai, mvB && elapsed > 0 ? { ...mvB, react: Math.max(0, mvB.react - elapsed) } : mvB);
   // 납작한 공(푸시·드라이브)은 떨어지기 전에 가슴 높이에서 끊어 받음 → 다시 납작하게 되받는 빠른 주고받기 (자체 대전: 납작→납작 5.6%)
   const flatIn = !COLLECT && FLAT.has(lastTech);
-  const p = (flatIn && planIntercept(sh, 'ai', ai, mv, 0, FLAT_BAND)) || planIntercept(sh, 'ai', ai, mv);
+  const p = (!COLLECT && sh.loose && planIntercept(sh, 'ai', ai, mv, 0, [NET_H - 0.05, 1.85])) || (flatIn && planIntercept(sh, 'ai', ai, mv, 0, FLAT_BAND)) || planIntercept(sh, 'ai', ai, mv);   // 뜬 공: 높을 때 끊어 네트 킬
   if (!p && (COLLECT || srvRecv)) {   // 수집 모드: 칠 지점을 못 찾아도 떨어지기 직전에 받아 줌
     ai.hitAt = gameT + Math.max(0.2, land.t - 0.1); ai.tx = clamp(land.x + 0.6, 7.5, 14.7); ai.tz = land.z + 0.45;
     ai.reactAt = gameT; ai.willHit = true; ai.hitPt = { x: land.x, y: 0.4, z: land.z }; return;
@@ -341,7 +344,7 @@ function aiCanReach() {
   return Math.hypot(ai.x - h.x, ai.z - h.z) <= P.reach[h.y < 1.1 ? 0 : h.y < 1.9 ? 1 : 2] + 0.5;
 }
 // 상대(노란 선수) 타격음: 폰과 같은 기술별 소리(사운드 고르기에서 정한 것)를 노트북 스피커로
-const AI_SND = { block: 'drop', kill: 'smash', net: 'hairpin', shortLift: 'lift' };
+const AI_SND = { block: 'drop', looseBlock: 'drop', kill: 'smash', net: 'hairpin', shortLift: 'lift' };
 const SND_POWER = { smash: 1.0, clear: 0.8, lift: 0.75, longServe: 0.75, drive: 0.55, push: 0.45, drop: 0.2, hairpin: 0.12, shortServe: 0.15 };
 let sndCtx = null;
 function unlockSnd() {   // 브라우저는 클릭·키 입력 뒤에만 소리를 허용
@@ -354,6 +357,29 @@ function aiHitSound(kind) {
   const tech = AI_SND[kind] || kind;
   PBHitSound.play((SND_POWER[tech] ?? 0.5) * 0.85, tech);
 }
+// ---- 범실 모델 (영상 26점: 위너 54% · 압박받은 리턴 범실 27% · 아웃 19%, 닿는 공을 그냥 놓친 점수 0) ----
+//  press: 스매시·킬을 받거나 늦게(다이빙·끝까지 뻗어) 받은 리턴, attack: 스매시·킬·드라이브·푸시, high: 리프트·클리어, touch: 네트샷·드롭·블록
+//  AI 타구는 늘, 남색 타구는 관전 모드에서만 (사람이 칠 땐 자기 스윙이 범실을 만듦). 서브는 범실 없음(영상 서비스 폴트 0)
+const ERR = { press: { net: 0.065, out: 0.015 }, attack: { net: 0.01, out: 0.018 }, high: { net: 0.003, out: 0.016 }, touch: { net: 0.02, out: 0 } };
+const ERR_K = { easy: 1.3, normal: 1, hard: 0.55 };   // 어려움은 랠리가 길어 타구당 범실을 낮춤
+const LOOSE_P = 0.5;   // 압박받은 블록·네트 리턴이 네트 위로 뜨는 비율 → 상대가 앞으로 들어와 네트 킬 (영상: 스매시 → 블록 → 네트 킬 6/26점)
+function errPick(kind, pressed, k = 1) {
+  const g = pressed ? 'press' : /smash|kill|drive|push/.test(kind) ? 'attack' : /lift|clear|shortLift/.test(kind) ? 'high' : 'touch';
+  const r = Math.random(), e = ERR[g];
+  return r < e.net * k ? 'net' : r < (e.net + e.out) * k ? 'out' : null;
+}
+// 아웃: 목표를 라인 밖으로. high는 길게, 나머지는 옆으로. toMe: AI → 내 코트(끝선 x=0), 아니면 AI 코트(끝선 x=COURT)
+function errTarget(tgt, kind, toMe) {
+  if (/lift|clear|shortLift/.test(kind)) return { x: toMe ? rand(-0.6, -0.15) : COURT + rand(0.15, 0.6), z: tgt.z };
+  return { x: tgt.x, z: (tgt.z >= 0 ? 1 : -1) * (HALF_W + rand(0.15, 0.55)) };
+}
+// 네트: 제대로 친 공의 속도를 조금씩 줄여 네트에 걸리는 궤적을 찾음 (solveShot은 늘 네트를 넘기므로)
+function netErr(s0) {
+  for (let k = 0.96; k > 0.3; k -= 0.03) { const s = { ...s0, vx: s0.vx * k, vy: s0.vy * k, vz: s0.vz * k }; if (predictLand(s).net) return s; }
+  for (let a = 0.05; a < 0.6; a += 0.05) { const s = { ...s0, vy: s0.vy - a * Math.hypot(s0.vx, s0.vz) }; if (predictLand(s).net) return s; }
+  return s0;
+}
+let nextLoose = false;   // 다음 launch가 네트 위로 뜬 느슨한 공인지 (받는 쪽이 높게 끊어 네트 킬)
 function aiShot() {
   const kind0 = ai.hitPt ? lockedKind(ai, ai.hitPt, -1) : null;   // 기다리던 스윙 종류를 타격 순간에도 그대로 (이전: 실제 셔틀 위치로 다시 골라 오버↔백 등이 한 프레임에 바뀜)
   ai.contactAt = gameT; ai.hitPt = { x: sh.x, y: sh.y, z: sh.z }; ai.hitKind = kind0;
@@ -382,10 +408,14 @@ function aiShot() {
     kill:  () => { vel = 35; ang = -5; clr = 0.06; tx = rand(1.4, 2.8); },
     drive: () => { vel = 45; ang = 10; clr = 0.08; tx = rand(0.2, 1.5); },
     block: () => { ang = 10; clr = 0.05; tx = rand(4.6, 5.4); tz = rand(-2.0, 2.0); },
+    looseBlock: () => { ang = rand(22, 28); clr = rand(0.3, 0.45); tx = rand(5.3, 5.9); tz = rand(-1.8, 1.8); },   // 압박받아 네트 위로 뜬 블록·네트 리턴
   };
   let kind;
   const forced = ai.saveDive || ai.late;   // 늦음: 팔·런지를 끝까지 뻗어야 닿음 / 다이빙
-  if (forced && lastTech === 'drop') kind = mix([[70, 'shortLift'], [30, 'net']]);   // 내 드롭에 몰려서 겨우 받음: 대개 미드 코트로 짧게 뜸 → 스매시 마무리 기회
+  const inLoose = !!sh.loose;   // 남색의 뜬 블록·네트 리턴
+  const pressed = forced || lastTech === 'smash' || lastTech === 'kill' || (spd > 14 && sh.vy < 0);
+  if (inLoose && !forced && sh.y >= NET_H - 0.1 && sh.x < 9.2) kind = mix([[[40, 85, 90][lv], lv ? 'kill' : 'push'], [[60, 15, 10][lv], 'net']]);   // 네트 위로 뜬 공: 앞으로 들어와 내리꽂음
+  else if (forced && lastTech === 'drop') kind = mix([[70, 'shortLift'], [30, 'net']]);   // 내 드롭에 몰려서 겨우 받음: 대개 미드 코트로 짧게 뜸 → 스매시 마무리 기회
   else if (forced) kind = sh.y < 1.5 ? mix([[55, 'lift'], [45, 'net']]) : mix([[50, 'clear'], [50, 'drop']]);
   else if (sh.x > 10.2 && sh.y > 1.8) kind = mix([[[0, 55, 80][lv] + (ai.jumpy ? 40 : 0), 'smash'], [[30, 25, 12][lv], 'drop'], [[70, 20, 8][lv], 'clear']]);
   else if (!forced && (lastTech === 'push' || lastTech === 'drive' || lastTech === 'kill') && sh.y >= 0.9 && sh.y < 2.1) kind = mix([[[35, 45, 45][lv], 'push'], [[25, 35, 40][lv], 'drive'], [[25, 12, 8][lv], 'lift'], [[15, 8, 7][lv], 'net']]);   // 납작한 공을 받음: 납작하게 되받아 빠른 주고받기 (12-11 사용자: 푸시로 빠르게 오가는 재미가 없음)
@@ -395,13 +425,19 @@ function aiShot() {
   else if (sh.x < 8.9 && sh.y >= NET_H - 0.05) kind = mix([[[20, 60, 80][lv], lv ? 'kill' : 'push'], [[80, 40, 20][lv], 'net']]);
   else if (sh.x < 8.9) kind = mix([[[45, 45, 50][lv], 'net'], [[45, 30, 25][lv], 'lift'], [[10, 25, 25][lv], 'push']]);
   else kind = mix([[[30, 50, 50][lv], 'drive'], [[30, 25, 30][lv], 'drop'], [[40, 25, 20][lv], 'clear']]);
+  if (!COLLECT && pressed && (kind === 'block' || kind === 'net') && Math.random() < LOOSE_P) kind = 'looseBlock';
+  const err = COLLECT ? null : errPick(kind, pressed, ERR_K[diffKey]);
   ai.shotKind = kind;
-  glogPush({ ev: 'hit', who: 'ai', tech: kind, x: +sh.x.toFixed(2), y: +sh.y.toFixed(2), z: +sh.z.toFixed(2), forced: !!forced, inTech: lastTech, inKmh: Math.round(sh.kmh || 0) });
+  glogPush({ ev: 'hit', who: 'ai', tech: kind, err, x: +sh.x.toFixed(2), y: +sh.y.toFixed(2), z: +sh.z.toFixed(2), forced: !!forced, inTech: lastTech, inKmh: Math.round(sh.kmh || 0) });
   aiHitSound(kind);   // 상대 타구음은 노트북(화면)에서, 내 타구음은 폰(라켓)에서
   SHOT[kind]();
   tx += rand(-d.aimErr, d.aimErr); tz = tz * d.spread + rand(-d.aimErr, d.aimErr);
+  if (err === 'out') ({ x: tx, z: tz } = errTarget({ x: tx, z: tz }, kind, true));
   ai.contactAt = gameT; ai.hitPt = { x: sh.x, y: sh.y, z: sh.z }; ai.hitKind = kind0;
-  launch(solveShot({ x: sh.x, y: sh.y, z: sh.z }, { x: tx, z: tz }, ang, clr, vel), 'ai');
+  let shot = solveShot({ x: sh.x, y: sh.y, z: sh.z }, { x: tx, z: tz }, ang, clr, vel);
+  if (err === 'net') shot = netErr(shot);
+  nextLoose = kind === 'looseBlock' && !err;
+  launch(shot, 'ai');
   ai.swingT = 0; ai.swingDir = ang < 0 ? 'down' : 'up'; ai.swingH = 'center';
 }
 
@@ -534,7 +570,15 @@ function swingCore(s, d, h, ago, meta = null) {
   const from = { x: past.x, y: past.y, z: past.z };
   me.hitKind = planHit ? lockedKind(me, planHit, 1) : null; me.saveDive = false;
   me.hitPt = from;
-  launch(solveShot(from, tgt, TECH[tech].ang, TECH[tech].clear, TECH[tech].v), 'me');
+  // 관전 모드만: 남색도 AI와 같은 범실 모델·뜬 리턴 (사람이 칠 땐 자기 스윙이 결과를 만듦)
+  const inFast = Math.hypot(sh.vx, sh.vy, sh.vz) > 14 && sh.vy < 0;   // AI와 같은 기준: 빠르게 내려오는 공을 받음
+  const wErr = WATCH && !COLLECT ? errPick(tech, ai.shotKind === 'smash' || ai.shotKind === 'kill' || inFast || Math.abs(dtErr) > 0.12) : null;
+  const wLoose = WATCH && !COLLECT && !wErr && tech === 'hairpin' && (ai.shotKind === 'smash' || ai.shotKind === 'kill') && Math.random() < LOOSE_P;
+  const tgt2 = wErr === 'out' ? errTarget(tgt, tech, false) : tgt;
+  let mShot = wLoose ? solveShot(from, { x: rand(NET_X + 0.8, NET_X + 1.4), z: tgt.z }, rand(22, 28), rand(0.3, 0.45)) : solveShot(from, tgt2, TECH[tech].ang, TECH[tech].clear, TECH[tech].v);
+  if (wErr === 'net') mShot = netErr(mShot);
+  nextLoose = wLoose;
+  launch(mShot, 'me');
   const ff = Math.max(0, gameT - past.t);
   for (let t = 0; t < ff; t += 1 / 240) { const px = sh.x; step(sh, 1 / 240); if (!sh.netted && hitsNet(px, sh)) { sh.netted = true; sh.vx = sh.vz = 0; sh.vy = Math.min(sh.vy, 0); } if (sh.y <= 0) { sh.y = 0.01; break; } }
   lastTech = tech;   // planAI가 이번 타구 종류를 보게 먼저 (이전: 지난 타구로 판단 → 드롭·납작한 공 대응이 한 박자 늦음)
@@ -644,12 +688,13 @@ function autoPlay() {
     return;
   }
   if ((sh.state === 'toMe' || sh.state === 'landing') && sh.idealT !== null) {
-    // 가끔(7%) 늦게 휘둘러 랠리가 끝나게
-    if (!autoPlan || autoPlan.idealT !== sh.idealT) autoPlan = { idealT: sh.idealT, at: sh.idealT + (Math.random() < 0.07 ? 0.4 : rand(-0.04, 0.03)) };
+    // 일부러 늦게 휘두르지 않음(이전 7%) — 영상엔 닿는 공을 놓친 점수가 없음. 랠리는 대신 네트·아웃 범실로 끝남(ERR)
+    if (!autoPlan || autoPlan.idealT !== sh.idealT) autoPlan = { idealT: sh.idealT, at: sh.idealT + rand(-0.04, 0.03) };
     if (gameT >= autoPlan.at) {
       autoPlan.at = Infinity;
       const y = me.hitPt ? me.hitPt.y : sh.y, r = Math.random(), h = pick(['left', 'center', 'right']);
-      if (y >= 1.9) r < 0.6 ? onSwing('strong', 'down', h) : r < 0.8 ? onSwing('weak', 'down', h) : onSwing('mid', 'up', h);        // 스매시 60%·드롭·클리어
+      if (sh.loose && y >= NET_H - 0.1 && y < 1.9 && me.hitPt && me.hitPt.x > NET_X - 2.2) onSwing('strong', 'down', h);   // 뜬 블록·네트 리턴 → 네트 킬
+      else if (y >= 1.9) r < 0.6 ? onSwing('strong', 'down', h) : r < 0.8 ? onSwing('weak', 'down', h) : onSwing('mid', 'up', h);        // 스매시 60%·드롭·클리어
       else if (y >= 1.1) r < 0.5 ? onSwing('mid', 'up', h) : onSwing('mid', 'down', h);                                                 // 드라이브·푸시
       else r < 0.55 ? onSwing('strong', 'up', h) : onSwing('weak', 'down', h);                                                           // 리프트·헤어핀
     }
@@ -1263,7 +1308,7 @@ function updServeHint() {
   let t = '';
   if (ovPause && helpPanel && !helpPanel.classList.contains('hidden')) t = '<b>일시정지</b> 메뉴를 닫으면 계속해요';
   else if (!COLLECT && !WATCH && !paused && sh.state === 'serveMe' && sh.ready) t = conn ? '<b>내 서브</b> 폰을 휘두르면 서브해요' : '<b>내 서브</b> <kbd>↑</kbd> 또는 <kbd>↓</kbd> 키를 누르면 서브해요';
-  else if (!COLLECT && !WATCH && !conn && !gotRecv && sh.state === 'toMe') t = '셔틀이 가까이 오면 <kbd>↑</kbd> 올려치기 · <kbd>↓</kbd> 내려치기';
+  else if (!COLLECT && !WATCH && !conn && !gotRecv && sh.state === 'toMe') t = '셔틀이 가까이 오면 <kbd>↑</kbd> 언더핸드 · <kbd>↓</kbd> 오버헤드 스윙';
   if (t !== serveHintTxt) { serveHintTxt = t; if (t) serveHintEl.innerHTML = t; serveHintEl.classList.toggle('on', !!t); serveHintEl.classList.toggle('pz', t.includes('일시정지')); }
 }
 const connEl = document.getElementById('conn');
@@ -1315,7 +1360,7 @@ function updateCollectPanel() {
     const k = w.prompt.tech; by[k] = by[k] || { fore: 0, back: 0, ok: 0, n: 0 }; by[k][w.prompt.side]++;
     if (w.techOk != null) { by[k].n++; if (w.techOk) by[k].ok++; }
   }
-  const rows = Object.keys(TECH).map(k => { const b = by[k] || {}; return `${TECH[k].name.padEnd(5, '　')} 포 ${b.fore || 0}  백 ${b.back || 0}${b.n ? `   판정 ${b.ok}/${b.n}` : ''}`; });
+  const rows = Object.keys(TECH).filter(k => k !== 'kill').map(k => { const b = by[k] || {}; return `${TECH[k].name.padEnd(5, '　')} 포 ${b.fore || 0}  백 ${b.back || 0}${b.n ? `   판정 ${b.ok}/${b.n}` : ''}`; });
   // 판정 정확도 (멈춤 모드 / 실제 속도 따로)
   const acc = [];
   for (const [label, fr] of [['멈춤', true], ['실전', false]]) {
@@ -1330,7 +1375,7 @@ function updateCollectPanel() {
   }
   if (acc.length) rows.unshift('판정 정확도 — ' + acc.join(' | '));
   const mins = ((Date.now() - Date.parse(rec.startedAt)) / 60000).toFixed(1);
-  { const mini = document.getElementById('collectMini'); if (mini) { const done = Object.keys(TECH).filter(k => by[k] && by[k].fore + by[k].back >= 20).length; mini.textContent = `${CMODE_NAME[collectMode]} · 스윙 ${rec.swings.length} · 20번 채운 기술 ${done}/9`; } }
+  { const mini = document.getElementById('collectMini'); if (mini) { const done = Object.keys(TECH).filter(k => k !== 'kill' && by[k] && by[k].fore + by[k].back >= 20).length; mini.textContent = `${CMODE_NAME[collectMode]} · 스윙 ${rec.swings.length} · 20번 채운 기술 ${done}/9`; } }
   el.textContent = `[${CMODE_NAME[collectMode]} (F → ${CMODE_NAME[CMODES[(CMODES.indexOf(collectMode) + 1) % CMODES.length]]}) · 공 속도 ×${SPD.toFixed(1)} · 기술마다 20번 이상이 목표]\n스윙 ${rec.swings.length}번 (맞힘 ${hits}) · ${mins}분 · 센서 ${rec.motion.length}줄${rec.phone ? '' : ' · 폰 정보 없음'}\n` + rows.join('\n');
 }
 if (COLLECT) {

@@ -1,11 +1,12 @@
 // 스윙 → 기술 판정, 기술 → 떨어질 목표 (기술·위치 인식 작업은 여기서)
-import { TECH, LAT } from './config.js?v=20261211zb';
+import { TECH, LAT } from './config.js?v=20261211pt';
 
 // 폰 판정(세기·위아래)과 타점 높이로 기술 고르기 (기술을 직접 판정하기 전까지의 임시 규칙)
 function techFromSwing(s, d, y, x, f = null) {
   // 폰이 보낸 스윙 특징이 있으면 실전 기록으로 만든 규칙(js/swing-v2.js의 badmintonTech)
   if (f && f.vMag != null && window.SwingV2 && SwingV2.badmintonTech) return SwingV2.badmintonTech(f, y, false);
   if (y >= 1.9) return d === 'up' ? 'clear' : s === 'strong' ? 'smash' : 'drop';
+  if (y >= 1.45 && x > 4.5 && d === 'down' && s === 'strong') return 'kill';   // 네트 앞(네트에서 2.2m 안) 어깨 높이 공을 세게 내려침 → 네트 킬 (이전: 푸시)
   if (y >= 1.1) return d === 'up' ? 'drive' : 'push';
   if (x > 4.2) return d === 'up' && s !== 'weak' ? 'lift' : 'hairpin';
   return d === 'up' ? 'lift' : 'drive';
