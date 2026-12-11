@@ -322,6 +322,28 @@
   $('calBtn').addEventListener('click', startCalib);
   $('calSkip').addEventListener('click', () => { cal = null; draw(); });
 
+  // ---------- 스윙 힘 자동 적응 (사용자 12-11: 기준이 힘센 남자 한 명 기록이라 힘이 약한 사람은 스매시가 안 나올까 걱정 → 플레이하며 자동으로) ----------
+  //   기술·세기 기준(세기값 73·117·183 등)은 기준 선수의 센 스윙(상위 15% 세기 ≈ 206, 네트 플레이가 많은 구간도 버티게 195로 둠)에 맞춘 값.
+  //   이 폰으로 친 최근 스윙 80개(살짝 민 것 빼고)의 상위 15% 세기가 그보다 낮으면 세기값을 그 비율만큼 키워서 보냄.
+  //   힘센 사람은 그대로(키우기만, 줄이지 않음). 최대 1/0.6배. 처음 몇 번은 조금만 적용(표본 12개에서 전부).
+  //   폰마다 저장(localStorage) → 다음에 같은 폰으로 하면 바로 맞음. 탁구는 해당 없음
+  const POW_REF = 195, POW_MIN = 0.6, POW_N = 80;
+  let powHist = []; try { powHist = JSON.parse(localStorage.getItem('pbPow') || '[]').filter(Number.isFinite).slice(-POW_N); } catch (e) {}
+  const powK = () => {
+    if (powHist.length < 4) return 1;
+    const a = powHist.slice().sort((x, y) => x - y), p85 = a[Math.min(a.length - 1, Math.floor(0.85 * (a.length - 1) + 0.5))];
+    const raw = Math.max(POW_MIN, Math.min(1, p85 / POW_REF));
+    return 1 - (1 - raw) * Math.min(1, powHist.length / 12);
+  };
+  function powAdapt(d) {
+    if (game === 'pingpong' || d.peak == null) return;
+    if (!d.soft && d.peak >= 40) { powHist.push(d.peak); if (powHist.length > POW_N) powHist.shift(); try { localStorage.setItem('pbPow', JSON.stringify(powHist.map(v => Math.round(v)))); } catch (e) {} }
+    const k = powK();
+    d.peakRaw = d.peak; d.powK = +k.toFixed(3);
+    if (k >= 0.999) return;
+    d.peak = d.peak / k; if (d.vMag != null) d.vMag = d.vMag / k;
+    const o = det.o.strength; d.s = d.peak < o[0] ? 'weak' : d.peak < o[1] ? 'mid' : 'strong';
+  }
   det.onSwing = d => {
     if (d.soft && cal) return;   // 보정은 제대로 휘두른 스윙만
     // 진동·소리는 노트북이 판정한 결과(기술)를 받은 뒤 hitFeedback()에서 세기별로 냄
@@ -346,8 +368,9 @@
       }
       last = d; draw(); return;
     }
+    powAdapt(d);   // 사람마다 다른 힘: 이 폰 주인의 센 스윙 세기에 맞춰 세기값을 키움 (약한 사람도 스매시가 나오게)
     const ts = Date.now() - (performance.now() - d.peakT);   // 꼭짓점 순간의 시각(노트북 시계 비교용)
-    send({ t: 'swing', s: d.s, d: d.d, h: d.h, side: d.side, gz: d.gz, pre: d.pre, dur: d.dur, vMag: d.vMag, gyroPk: d.gyroPk, pkG: d.pkG, gpost: d.gpost, soft: d.soft, dh600: d.dh600, dh100: d.dh100, orientSrc, scrH: d.scrH, lat: d.lat, peakT: epoch(d.peakT), fireT: epoch(d.fireT), mode: det.o.mode, peak: d.peak, vz: d.vUp, yaw: d.lat == null ? 0 : d.lat, ts, detect: d.lagMs, lagMs: d.lagMs });
+    send({ t: 'swing', s: d.s, d: d.d, h: d.h, side: d.side, gz: d.gz, pre: d.pre, dur: d.dur, vMag: d.vMag, gyroPk: d.gyroPk, pkG: d.pkG, gpost: d.gpost, soft: d.soft, peakRaw: d.peakRaw, powK: d.powK, dh600: d.dh600, dh100: d.dh100, orientSrc, scrH: d.scrH, lat: d.lat, peakT: epoch(d.peakT), fireT: epoch(d.fireT), mode: det.o.mode, peak: d.peak, vz: d.vUp, yaw: d.lat == null ? 0 : d.lat, ts, detect: d.lagMs, lagMs: d.lagMs });
     prevShown = { last, lastResult };   // 이 스윙이 무시되면 되돌릴 화면
     last = d; lastResult = null; draw();
   };
@@ -436,7 +459,7 @@
     $('calState').textContent = !calibrated() ? '보정 안 됨 → 좌우는 항상 가운데' :
       `보정됨: ${G.steps.map(k => G.name[k] + ' ' + c[k].toFixed(0) + '°').join(', ')}`;
     info.textContent = (!last || last.peak == null ? '아직 스윙 없음\n' :
-      `세기 ${LS[last.s] || '-'} · 세기값 ${last.peak.toFixed(0)}  (기준 ${det.o.strength[0]} / ${det.o.strength[1]})\n` +
+      `세기 ${LS[last.s] || '-'} · 세기값 ${last.peak.toFixed(0)}${last.powK && last.powK < 0.999 ? ` (실제 ${last.peakRaw.toFixed(0)} × 힘 보정 ${(1 / last.powK).toFixed(2)})` : ''}  (기준 ${det.o.strength[0]} / ${det.o.strength[1]})\n` +
       `수직속도 ${last.vUp.toFixed(2)} m/s   회전z ${last.side === 'fore' ? '+' : '−'}   좌우각 ${last.lat == null ? '-' : last.lat.toFixed(0) + '°'}\n` +
       `꼭짓점→전송 ${last.lagMs}ms\n`) +
       `센서 ${hz || '-'}Hz (${samples}개)   방향센서 ${orientCount ? '○ ' + orientSrc : '× (좌우 판정 불가)'}`;
