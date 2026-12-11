@@ -456,3 +456,4 @@ body:has(#helpPanel:not(.hidden)) #dock > #event { display: none; }
 #toast.op .spd .n { background-image: linear-gradient(180deg, #fff 40%, #f4fbc8); }
 #toast.op .kind small, #toast.op .spd em { color: rgba(255,255,255,.75); }
 #toast.op .tg:not(.hot) { background: var(--op); color: #0f1b33; }
+#toast .kind b { font: italic 900 32px/1 var(--bc-num); letter-spacing: .01em; }   /* 기술 이름 영어 (12-11 사용자) */
