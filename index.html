@@ -53,8 +53,9 @@
   <div class="k"><kbd>↑</kbd> 올려치기 <kbd>↓</kbd> 내려치기</div>
   <div class="k"><kbd>←</kbd><kbd>→</kbd> 누른 채 치면 좌우</div>
   <div class="k"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 세기 <span>약, 중, 강</span></div></div>
-  <div class="sep"></div>
-  <div class="links"><a href="2d.html">2D 버전</a><a href="pingpong.html">탁구</a><a href="collect.html">실전 데이터 수집</a></div>
+  <div class="sep devonly" style="display:none"></div>
+  <div class="links devonly" style="display:none"><a href="2d.html">2D 버전</a><a href="pingpong.html">탁구</a><a href="collect.html">실전 데이터 수집</a></div>
+  <script>if (new URLSearchParams(location.search).has('dev')) document.querySelectorAll('.devonly').forEach(e => e.style.display = '');</script>
   </details>
 </div>
 <div id="dock">
