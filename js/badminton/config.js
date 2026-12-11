@@ -10,8 +10,8 @@ const LAT = { left: -2.2, center: 0, right: 2.2 };   // 내 타구 좌우 목표
 const EARLY_WIN0 = 0.20, LATE_WIN0 = 0.16;   // 어려움 기준. 난이도별 배율은 DIFF.win
 const ME_HOME = { x: 2.7, z: 0 }, AI_HOME = { x: 10.7, z: 0 };   // 실제 선수 홈: 자기 베이스라인에서 2.7m
 const SPD_MIN = 0.5, SPD_MAX = 1.5;
-// 난이도마다 따로 기억 (기본: 쉬움 ×0.8, 보통·어려움 ×1.3)
-const SPD_DEF = { easy: 0.8, normal: 1.3, hard: 1.3 };
+// 공 속도는 난이도와 상관없이 하나 (기본 ×1.0 = 실제 프로 속도, 사용자 요청 12-11). 메뉴 '공 속도' 슬라이더·[ ] 키로 0.5~1.5
+const SPD_DEF = 1.0;
 const LABEL_S = { weak: '약', mid: '중', strong: '강' };
 const LABEL_D = { up: '올려치기↑', down: '내려치기↓' };
 const LABEL_H = { left: '←왼쪽', center: '가운데', right: '오른쪽→' };
@@ -67,9 +67,9 @@ const MOVE = {
 const MOVE_ME = MOVE.me;   // 내 캐릭터(자동 이동): 프로처럼 움직이되, 더 일찍 끊어 쳐서 스윙할 시간이 줄지 않게 예전 어려움 값 그대로
 const DIFF = {
   // win: 타이밍 판정 창 배율(쉬울수록 넓게), miss: AI가 닿는 공도 놓칠 확률, spread: AI 타구 좌우 폭(쉬울수록 가운데로)
-  easy:   { name: '쉬움',   miss: 0.15, aimErr: 0,    mv: MOVE.easy,   win: 1.7,  spread: 0.55 },
-  normal: { name: '보통',   miss: 0.06, aimErr: 0.35, mv: MOVE.normal, win: 1.3,  spread: 0.8 },
-  hard:   { name: '어려움', miss: 0.03, aimErr: 0.2,  mv: MOVE.hard,   win: 1.0,  spread: 1.0 },
+  easy:   { name: '초보자',   miss: 0.15, aimErr: 0,    mv: MOVE.easy,   win: 1.7,  spread: 0.55 },
+  normal: { name: '중급자',   miss: 0.06, aimErr: 0.35, mv: MOVE.normal, win: 1.3,  spread: 0.8 },
+  hard:   { name: '상급자', miss: 0.03, aimErr: 0.2,  mv: MOVE.hard,   win: 1.0,  spread: 1.0 },
 };
 const DIFF_ORDER = ['easy', 'normal', 'hard'];
 const rand = (a, b) => a + Math.random() * (b - a);

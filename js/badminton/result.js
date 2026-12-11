@@ -56,27 +56,38 @@ const CSS = `
 #result .tech span { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 16px; background: rgba(255,255,255,.06); font-size: 12px; font-weight: 700; color: rgba(220,228,245,.75); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
 #result .tech span b { font: italic 800 16px var(--bc-num); color: #fff; }
 #result .again { display: flex; align-items: center; gap: 16px; margin-top: auto; }
-#result button { position: relative; display: flex; align-items: center; gap: 18px; width: min(520px, 100%); min-height: 76px; padding: 0 34px 0 30px; border: 0; background: #fff; color: #0a0e18; text-align: left; cursor: pointer; clip-path: polygon(22px 0, 100% 0, calc(100% - 22px) 100%, 0 100%); overflow: hidden; font-family: var(--bc-kr); }
-#result button:hover { background: #eef2fb; }
-#result button.armed small { color: #c2361c; }
-#result button:focus-visible { outline: 3px solid #6f97ff; outline-offset: -3px; clip-path: none; }
-#result button .ph { width: 46px; height: 46px; flex: none; display: grid; place-items: center; background: #3d6fd6; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
-#result button .tx { display: flex; flex-direction: column; gap: 3px; line-height: 1.15; }
-#result button b { font: italic 900 26px var(--bc-kr); letter-spacing: -.04em; }
-#result button small { font-size: 12.5px; font-weight: 700; color: #4a5266; }
-#result button .kc { margin-left: auto; padding: 4px 12px; background: #0a0e18; color: #fff; font: 700 14px var(--bc-num); letter-spacing: .06em; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
-#result button .fill { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: repeating-linear-gradient(-60deg, #3d6fd6 0 6px, #6f97ff 6px 9px); background-size: 18px 100%; animation: resStripe 1.2s linear infinite; }
+#result .go { position: relative; display: flex; align-items: center; gap: 18px; flex: 0 1 520px; min-width: 250px; min-height: 76px; padding: 0 34px 0 30px; border: 0; background: #fff; color: #0a0e18; text-align: left; cursor: pointer; clip-path: polygon(22px 0, 100% 0, calc(100% - 22px) 100%, 0 100%); overflow: hidden; font-family: var(--bc-kr); }
+#result .go:hover { background: #eef2fb; }
+#result .go.armed small { color: #c2361c; }
+#result .go:focus-visible { outline: 3px solid #6f97ff; outline-offset: -3px; clip-path: none; }
+#result .go .ph { width: 46px; height: 46px; flex: none; display: grid; place-items: center; background: #3d6fd6; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+#result .go .tx { display: flex; flex-direction: column; gap: 3px; line-height: 1.15; }
+#result .go b { font: italic 900 26px var(--bc-kr); letter-spacing: -.04em; }
+#result .go small { font-size: 12.5px; font-weight: 700; color: #4a5266; }
+#result .go .kc { margin-left: auto; padding: 4px 12px; background: #0a0e18; color: #fff; font: 700 14px var(--bc-num); letter-spacing: .06em; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
+#result .go .fill { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: repeating-linear-gradient(-60deg, #3d6fd6 0 6px, #6f97ff 6px 9px); background-size: 18px 100%; animation: resStripe 1.2s linear infinite; }
 @keyframes resStripe { to { background-position: 18px 0; } }
-#result button::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 70px; background: linear-gradient(90deg, transparent, rgba(61,111,214,.16), transparent); animation: resSweep 3.4s ease-in-out infinite; }
+#result .go::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 70px; background: linear-gradient(90deg, transparent, rgba(61,111,214,.16), transparent); animation: resSweep 3.4s ease-in-out infinite; }
 @keyframes resSweep { 0% { transform: translateX(-120%) skewX(-20deg); } 60%, 100% { transform: translateX(800%) skewX(-20deg); } }
+#result .dif { display: flex; flex-direction: column; gap: 7px; flex: none; }
+#result .dif .dl { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 800; color: rgba(220,228,245,.62); }
+#result .dif .dl em { font-style: normal; font-weight: 700; padding: 1px 8px; background: rgba(255,255,255,.08); }
+#result .dif kbd { min-width: 20px; height: 18px; font-size: 11px; }
+#result .dif .dl kbd:first-of-type { margin-left: 4px; }
+#result .ds { display: flex; gap: 5px; }
+#result .ds button { height: 46px; min-width: 86px; padding: 0 16px; border: 0; background: rgba(255,255,255,.08); color: rgba(255,255,255,.75); font: 800 16px var(--bc-kr); cursor: pointer; clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
+#result .ds button:hover { background: rgba(255,255,255,.16); }
+#result .ds button.on { background: #3d6fd6; color: #fff; }
+#result .ds button.on::after { content: ''; display: inline-block; width: 13px; height: 10px; margin-left: 7px; background: repeating-linear-gradient(90deg, #ff4d2e 0 3px, transparent 3px 5px); transform: skewX(-20deg); }
+#result .ds button:focus-visible { outline: 3px solid #6f97ff; outline-offset: -3px; clip-path: none; }
 #result .meta { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: 11.5px; font-weight: 700; color: rgba(220,228,245,.62); }
 #result .meta .num { font-size: 24px; color: #fff; }
 @media (min-width: 1600px) and (min-height: 900px) { #result .res { zoom: 1.25; } }
 @media (max-width: 700px) { #result .stats { grid-template-columns: repeat(2, 1fr); } }
-@media (max-height: 500px) { #result .again { position: sticky; bottom: 6px; z-index: 2; } #result .again .meta { display: none; } #result .res { gap: 12px; } #result h1 { font-size: 64px; } #result .big .num { font-size: 84px; } #result .st { min-height: 0; padding-top: 12px; padding-bottom: 12px; } #result .st .v .num { font-size: 40px; } #result button { min-height: 60px; } #result .gtab > div { height: 36px; } #result .gtab .s { font-size: 24px; } }
+@media (max-height: 500px) { #result .ds button { height: 40px; min-width: 64px; padding: 0 12px; font-size: 14px; } #result .dif .dl em { display: none; } #result .again { position: sticky; bottom: 0; z-index: 2; margin: 0 -12px; padding: 14px 12px 6px; background: linear-gradient(0deg, rgba(3,5,10,.97) 70%, rgba(3,5,10,0)); } #result .again .meta { display: none; } #result .res { gap: 12px; } #result h1 { font-size: 64px; } #result .big .num { font-size: 84px; } #result .st { min-height: 0; padding-top: 12px; padding-bottom: 12px; } #result .st .v .num { font-size: 40px; } #result .go { min-height: 60px; } #result .gtab > div { height: 36px; } #result .gtab .s { font-size: 24px; } }
 @media (max-width: 520px) { #result .top { flex-direction: column; } #result .big { align-self: flex-end; } #result .again { flex-wrap: wrap; } #result .meta { margin-left: 0; align-items: flex-start; } }
-@media (pointer: coarse) { #result .kc { display: none; } }
-@media (prefers-reduced-motion: reduce) { #result, #result .res > * { transition: none; } #result button .fill, #result button::after { animation: none; } }
+@media (pointer: coarse) { #result .kc, #result .dif kbd { display: none; } }
+@media (prefers-reduced-motion: reduce) { #result, #result .res > * { transition: none; } #result .go .fill, #result .go::after { animation: none; } }
 `;
 let root = null;
 // 버튼 아래 작은 글: 결과 화면은 직접 고르기 전까지 그대로 있음 (스윙 한 번·시간이 지나도 안 닫힘)
@@ -84,10 +95,10 @@ const HINT = '클릭·Enter, 또는 폰을 두 번 휘두르기';
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const PHONE = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="7" y="2.5" width="10" height="16" rx="2" transform="rotate(-14 12 10.5)"/><path d="M5 21.5h1.5M9 21.5h1.5M13 21.5h1.5"/></svg>';
 
-export function showResult(data, onRestart) {
+export function showResult(data, onRestart, onDiff) {
   if (!document.getElementById('resultCss')) { const st = document.createElement('style'); st.id = 'resultCss'; st.textContent = CSS; document.head.append(st); }
   hideResult();
-  const { winner, names, games, stats, techNames } = data;
+  const { winner, names, games, stats, techNames, diff } = data;
   const youWin = winner === 'me';
   const won = { me: games.filter(g => g[0] > g[1]).length, ai: games.filter(g => g[1] > g[0]).length };
   const tot = games.reduce((a, g) => [a[0] + g[0], a[1] + g[1]], [0, 0]);   // 총 득점
@@ -119,15 +130,19 @@ export function showResult(data, onRestart) {
       ${techs.length ? `<div class="tech" style="margin-top:10px">${techs.map(([k, c]) => `<span>${esc(techNames[k] || k)} <b>${c}</b></span>`).join('')}</div>` : ''}
     </div>
     <div class="again">
-      <button type="button"><span class="ph">${PHONE}</span><span class="tx"><b>다시 하기</b><small>${esc(HINT)}</small></span><span class="kc">ENTER</span><span class="fill"></span></button>
+      <button type="button" class="go"><span class="ph">${PHONE}</span><span class="tx"><b>다시 하기</b><small>${esc(HINT)}</small></span><span class="kc">ENTER</span><span class="fill"></span></button>
+      ${diff ? `<div class="dif"><div class="dl"><span>난이도</span><em>다음 경기</em><kbd>←</kbd><kbd>→</kbd></div><div class="ds" role="radiogroup" aria-label="다음 경기 난이도">${diff.list.map(([k, nm]) => `<button type="button" role="radio" data-d="${k}" aria-checked="${k === diff.cur}" class="${k === diff.cur ? 'on' : ''}">${esc(nm)}</button>`).join('')}</div></div>` : ''}
       <div class="meta"><span>총 득점</span><span><span class="num">${tot[0]}</span> : <span class="num">${tot[1]}</span></span></div>
     </div>
   </div>`;
   document.body.append(root);
-  const btn = root.querySelector('button'); btn.addEventListener('click', () => onRestart());
+  const btn = root.querySelector('.go'); btn.addEventListener('click', () => onRestart());
+  root.querySelectorAll('.dif [data-d]').forEach(b => b.addEventListener('click', () => onDiff && onDiff(b.dataset.d)));
   requestAnimationFrame(() => requestAnimationFrame(() => root && root.classList.add('on')));
 }
 export function hideResult() { if (root) { root.remove(); root = null; } }
 // 다시 하기 버튼 아래 글 바꾸기 (null이면 기본 안내). 폰 스윙 확인·관전 모드 남은 시간 표시용
-export function setResultHint(t) { const el = root && root.querySelector('button small'); if (el) el.textContent = t || HINT; if (root) root.querySelector('button').classList.toggle('armed', !!t); }
+export function setResultHint(t) { const el = root && root.querySelector('.go small'); if (el) el.textContent = t || HINT; if (root) root.querySelector('.go').classList.toggle('armed', !!t); }
+// 결과 화면의 난이도 표시만 바꿈 (D·←→ 키, 버튼 클릭 뒤 setDiff가 부름)
+export function setResultDiff(k) { if (root) root.querySelectorAll('.dif [data-d]').forEach(b => { b.classList.toggle('on', b.dataset.d === k); b.setAttribute('aria-checked', b.dataset.d === k); }); }
 export const resultShown = () => !!root;

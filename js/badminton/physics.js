@@ -1,5 +1,5 @@
 // 셔틀콕 물리 + 칠 공 궤적 계산 + 선수 이동 계획 (게임 상태와 무관한 계산만)
-import { G, DRAG, COURT, HALF_W, NET_X, NET_H, clamp } from './config.js?v=20261211dv';
+import { G, DRAG, COURT, HALF_W, NET_X, NET_H, clamp } from './config.js?v=20261211zb';
 
 // 공 속도 배율(게임 슬라이더): game3d.js가 바꿈
 const phys = { spd: 1.3 };

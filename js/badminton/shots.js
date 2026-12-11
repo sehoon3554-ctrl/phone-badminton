@@ -1,5 +1,5 @@
 // 스윙 → 기술 판정, 기술 → 떨어질 목표 (기술·위치 인식 작업은 여기서)
-import { TECH, LAT } from './config.js?v=20261211dv';
+import { TECH, LAT } from './config.js?v=20261211zb';
 
 // 폰 판정(세기·위아래)과 타점 높이로 기술 고르기 (기술을 직접 판정하기 전까지의 임시 규칙)
 function techFromSwing(s, d, y, x, f = null) {

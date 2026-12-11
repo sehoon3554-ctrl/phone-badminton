@@ -7,19 +7,20 @@ import { loadPeople } from './assets/people.js?v=20261210m';
 import { loadVenue } from './assets/venue.js?v=20261210j';
 import { makeShuttle } from './models.js?v=20261210h';
 import { loadEquipment } from './assets/equipment.js?v=20261210k';
-import { G, DRAG, COURT, HALF_W, NET_X, NET_H, SPEED, ANGLE, SERVE_ANGLE, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261211dv';
-import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planMove } from './badminton/physics.js?v=20261211c';
-import { techFromSwing, techTarget, dirFromSwing } from './badminton/shots.js?v=20261211b';
-import { showResult, hideResult, resultShown, setResultHint } from './badminton/result.js?v=20261211za';
+import { G, DRAG, COURT, HALF_W, NET_X, NET_H, SPEED, ANGLE, SERVE_ANGLE, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261211zb';
+import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planMove } from './badminton/physics.js?v=20261211zb';
+import { techFromSwing, techTarget, dirFromSwing } from './badminton/shots.js?v=20261211zb';
+import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261211zc';
 
 // ---------- 규칙·물리 상수 ----------
 // 셔틀 속도 배율: 물리 시간을 이만큼 빠르게/느리게 (수집 모드는 1)
 // ×1.0 = 실제 프로 경기 영상과 같은 속도 (구질별 첫 속도·각도를 영상 셔틀 추적 값에 맞춤: 스매시→수비 ≈0.4초, 리프트·클리어 ≈1초)
 // 화면 왼쪽 아래 슬라이더 또는 [ ] 키로 0.5~1.5배. 예전 배율(pbSpd2)은 의미가 달라서 새 키로 처음부터
-function loadSpd(k) { const v = parseFloat(localStorage.getItem('pbSpd4_' + k)); return v >= SPD_MIN && v <= SPD_MAX ? v : SPD_DEF[k] ?? 1.3; }
-let SPD = 1.3;   // 난이도를 읽은 뒤 loadSpd로 정함
+// 공 속도는 모든 난이도가 같이 씀(새 키 pbSpd5 → 모두 ×1.0부터). 이전: 난이도마다 따로(pbSpd4_난이도, 쉬움 0.8·나머지 1.3)
+function loadSpd() { const v = parseFloat(localStorage.getItem('pbSpd5')); return v >= SPD_MIN && v <= SPD_MAX ? v : SPD_DEF; }
+let SPD = SPD_DEF;
 function setSpeed(v) {
-  SPD = Math.round(clamp(v, SPD_MIN, SPD_MAX) * 10) / 10; phys.spd = SPD; localStorage.setItem('pbSpd4_' + diffKey, SPD);
+  SPD = Math.round(clamp(v, SPD_MIN, SPD_MAX) * 10) / 10; phys.spd = SPD; localStorage.setItem('pbSpd5', SPD);
   const sl = document.getElementById('spd'), lb = document.getElementById('spdVal');
   if (sl) { sl.value = SPD; sl.style.setProperty('--p', ((SPD - +sl.min) / (+sl.max - +sl.min) * 100).toFixed(1) + '%'); } if (lb) lb.textContent = `×${SPD.toFixed(1)}`;
 }
@@ -84,7 +85,7 @@ function feedShot(from) {
 }
 
 let diffKey = DIFF[localStorage.getItem('pbDiff')] ? localStorage.getItem('pbDiff') : 'easy';
-SPD = loadSpd(diffKey); phys.spd = SPD;
+SPD = loadSpd(); phys.spd = SPD;
 const winK = () => DIFF[diffKey].win;
 const EW = () => EARLY_WIN0 * winK(), LW = () => LATE_WIN0 * winK();
 
@@ -696,7 +697,7 @@ function update(dt) {
   if (sh.state === 'over') { resultTick(); return; }   // 결과 화면
   if (sh.state === 'dead') { sh.timer -= dt; if (sh.timer <= 0) { if (sh.newGame === 'match') {   // 경기 끝 → 결과 화면, 다시 하기 전까지 멈춤
       sh.newGame = false; sh.state = 'over'; overAt = gameT;
-      updateScoreEl(); showResult({ winner: sh.matchWinner, names: { me: '나', ai: '상대' }, games: mstat.games, stats: mstat, techNames: Object.fromEntries(Object.entries(TECH).map(([k, v]) => [k, v.name])) }, restartMatch);
+      updateScoreEl(); showResult({ winner: sh.matchWinner, names: { me: '나', ai: '상대' }, games: mstat.games, stats: mstat, techNames: Object.fromEntries(Object.entries(TECH).map(([k, v]) => [k, v.name])), diff: { cur: diffKey, list: DIFF_ORDER.map(k => [k, DIFF[k].name]) } }, restartMatch, k => setDiff(k));   // 결과 화면에서 다음 경기 난이도를 고름
       return;
     }
     if (sh.newGame) { sh.newGame = false; score.me = score.ai = 0; updateScoreEl(); } resetRally(); } return; }
@@ -882,7 +883,8 @@ function applyCamMode() {
 applyCamMode();
 addEventListener('keydown', e => {
   if (e.target && e.target.closest && e.target.closest('input, textarea, select')) return;   // 메모 입력 중엔 단축키 안 씀
-  if ((e.key === 'Enter' || e.key === ' ') && sh.state === 'over') { e.preventDefault(); if (gameT - overAt > 1) restartMatch(); return; }
+  if ((e.key === 'Enter' || e.key === ' ') && sh.state === 'over') { if (document.activeElement && document.activeElement.closest('#result .dif')) return; e.preventDefault(); if (gameT - overAt > 1) restartMatch(); return; }   // 난이도 버튼에 포커스면 그 버튼만 누름
+  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && sh.state === 'over' && resultShown()) { const i = DIFF_ORDER.indexOf(diffKey) + (e.key === 'ArrowRight' ? 1 : -1); if (i >= 0 && i < DIFF_ORDER.length) setDiff(DIFF_ORDER[i]); return; }
   if (keyOf(e) === 'v' && !COLLECT) { setWatch(!WATCH); showToast(WATCH ? '관전 모드' : '직접 치기', null, WATCH ? '두 선수 모두 자동' : ''); return; }
   if ((keyOf(e) === 'c' || keyOf(e) === 'C') && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
     camMode = CAM_MODES[(CAM_MODES.indexOf(camMode) + 1) % CAM_MODES.length]; localStorage.setItem('pbCam2', camMode); applyCamMode(); showToast(CAM_NAME[camMode], null, '카메라');
@@ -1184,7 +1186,7 @@ addEventListener('keydown', e => {
     setSpeed(SPD + (e.key === ']' ? 0.1 : -0.1));
     showToast(`공 속도 ×${SPD.toFixed(1)}`, null, SPD === 1 ? '실제 프로 경기 속도' : SPD < 1 ? '실제보다 느리게' : '실제보다 빠르게');
   }
-  if (keyOf(e) === 'r' || keyOf(e) === 'R') { hideResult(); score.me = score.ai = 0; games.me = games.ai = 0; mstat = newStats(); sh.newGame = false; server = 'me'; sh.state = 'dead'; sh.timer = 0.3; updateScoreEl(); }
+  if ((keyOf(e) === 'r' || keyOf(e) === 'R') && !resultShown() && resetArm()) { hideResult(); score.me = score.ai = 0; games.me = games.ai = 0; mstat = newStats(); sh.newGame = false; server = 'me'; sh.state = 'dead'; sh.timer = 0.3; updateScoreEl(); showToast('점수 초기화', null, '0 : 0부터 다시 해요', 1.8, { k: 'R' }); }
   if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
   if (keyOf(e) === 'h' || keyOf(e) === 'H') toggleHud();
   if (!COLLECT && (keyOf(e) === 'l' || keyOf(e) === 'L')) saveGameLog();
@@ -1193,9 +1195,24 @@ addEventListener('keydown', e => {
   if (e.key === 'Escape' && !resultShown()) { if (!pairEl.classList.contains('hidden')) pairEl.classList.add('hidden'); else toggleHelp(); }   // Esc: QR 창이 떠 있으면 닫기, 아니면 메뉴(열면 멈춤, 닫으면 계속)
 });
 
+// 점수 초기화(R·메뉴 줄)는 한 번 더 눌러야: 첫 번째는 3초 동안 '한 번 더 누르면…' 안내, 다른 키·다른 곳을 누르면 취소 (실수로 경기가 날아가던 것)
+let rArmT = 0;
+const rRow = () => document.querySelector('#helpPanel [data-key="r"]');
+function resetCancel() {
+  if (!rArmT) return; clearTimeout(rArmT); rArmT = 0;
+  const b = rRow(); if (b) { b.classList.remove('arm'); const sp = b.querySelector('span.cf'); if (sp) sp.remove(); }
+}
+function resetArm() {   // true면 지금 초기화
+  if (rArmT) { resetCancel(); return true; }
+  rArmT = setTimeout(resetCancel, 3000);
+  const b = rRow(); if (b) { b.classList.add('arm'); if (!b.querySelector('span.cf')) b.insertAdjacentHTML('beforeend', '<span class="cf">한 번 더 누르면 점수를 초기화해요</span>'); }
+  showToast('한 번 더 누르면 점수를 초기화해요', null, '', 3, { k: 'R' });
+  return false;
+}
+addEventListener('keydown', e => { if (rArmT && keyOf(e) !== 'r' && keyOf(e) !== 'R') resetCancel(); }, true);
+addEventListener('pointerdown', e => { if (rArmT && !(e.target.closest && e.target.closest('#helpPanel [data-key="r"]'))) resetCancel(); }, true);
 function setDiff(k) {
-  diffKey = k; localStorage.setItem('pbDiff', diffKey); updateScoreEl();
-  setSpeed(loadSpd(diffKey));
+  diffKey = k; localStorage.setItem('pbDiff', diffKey); updateScoreEl(); setResultDiff(diffKey);
   showToast(`난이도 ${DIFF[diffKey].name}`, null, `공 속도 ×${SPD.toFixed(1)}`);
 }
 document.querySelectorAll('#diffSeg button').forEach(b => b.addEventListener('click', () => setDiff(b.dataset.d)));
