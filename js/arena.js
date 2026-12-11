@@ -65,15 +65,17 @@ export function buildArena(scene, renderer, C, V = null, P = null, camera = null
 
   // ---- LED 광고판 (이름은 가상의 대회)
   const boardTexts = ['PHONMINTON OPEN 2026', 'SMASH WORLD TOUR', 'SWING · SENSE · SCORE', 'SHUTTLE LEAGUE', 'NET PLAY ARENA'];
-  const boardColors = [['#1d3f9a', '#ffffff'], ['#d7263d', '#ffffff'], ['#1d3f9a', '#ffffff'], ['#c9a227', '#ffffff'], ['#d7263d', '#ffffff']];
+  // 채도를 낮춘 차분한 색(사용자 요청: 원색 광고판이 촌스러움). [바탕, 글자, 포인트 띠]
+  const boardColors = [['#1f2d4d', '#f4f4f2', '#e0702e'], ['#ecece8', '#1f2d4d', '#1f2d4d'], ['#5e2f38', '#f1e6e6', '#d9b9a0'], ['#2c3f3b', '#e6eee9', '#9cc3b0'], ['#34353c', '#efefec', '#e0702e']];
   const boards = [];
   function boardTex(len) {
     const bc = document.createElement('canvas'); bc.width = Math.round(len * 64); bc.height = 64;
     const g = bc.getContext('2d'); let x = 0, k = Math.floor(rnd(0, 5));
     while (x < bc.width) {
-      const [bg, fg] = boardColors[k % 5], txt = boardTexts[k % 5], w = 420;
-      g.fillStyle = bg; g.fillRect(x, 0, w, 64); g.fillStyle = fg; g.font = 'bold 22px system-ui, sans-serif';
-      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, x + w / 2, 34); x += w; k++;
+      const [bg, fg, ac] = boardColors[k % 5], txt = boardTexts[k % 5], w = 420;
+      g.fillStyle = bg; g.fillRect(x, 0, w, 64); g.fillStyle = ac; g.fillRect(x, 0, 6, 64);
+      g.fillStyle = fg; g.font = '600 20px system-ui, sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, x + w / 2 + 3, 34); x += w; k++;
     }
     const t = new THREE.CanvasTexture(bc); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; return t;
   }
@@ -81,11 +83,11 @@ export function buildArena(scene, renderer, C, V = null, P = null, camera = null
     const t = boardTex(len);
     if (V) {   // 블렌더 LED 광고판 하우징(쐐기형) + 화면 재질에 캔버스 텍스처
       const b = V.boardFrame(len, h);
-      Object.assign(b.userData.screen, { map: t, emissiveMap: t, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.55 }); b.userData.screen.needsUpdate = true;
+      Object.assign(b.userData.screen, { map: t, emissiveMap: t, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.38 }); b.userData.screen.needsUpdate = true;
       b.position.set(x, y, z); b.rotation.y = rotY; scene.add(b); boards.push(t); return;
     }
     const m = new THREE.Mesh(new THREE.BoxGeometry(len, h, 0.12), [0, 0, 0, 0, 0, 0].map((_, i) =>
-      i === 4 ? new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: '#ffffff', emissiveIntensity: 0.55 }) : new THREE.MeshStandardMaterial({ color: '#111' })));
+      i === 4 ? new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: '#ffffff', emissiveIntensity: 0.38 }) : new THREE.MeshStandardMaterial({ color: '#111' })));
     m.position.set(x, y, z); m.rotation.y = rotY; scene.add(m); boards.push(t);
   }
   const BX0 = -4.2, BX1 = COURT + 3.8, BZ = HALF_W + 3.2;
