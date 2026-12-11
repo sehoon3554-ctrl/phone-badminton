@@ -63,7 +63,7 @@ const GUIDE = {
 //  carry: 움직이면서 침 — 칠 때 아직 달리는 중이고 이 시간 뒤에 멈춤 (영상: 이동 평균 속도 2.5 ≈ 최고 2.6, 도착 후 기다림 0.05초)
 const MOVE = {
   // 쉬움(12-12 g2 "초급도 랠리가 어느 정도 이어져야"): 내 헤어핀·드롭·스매시를 너무 못 받아 랠리 평균 6.6타 → 조금 빠르게 (이전 vF 4.0 · vS 2.9 · reach [1.5, 1.3, 1.0] · diveSave 0.45)
-  easy:   { vF: 4.4, vB: 4.2, vS: 3.2, acc: 7.0, dec: 8.0, vMin: 2.3, vRec: 2.6, react: 0.12, split: 1.3, reach: [1.6, 1.35, 1.0], lunge: 1.25, diveSave: 0.65, antic: 0.12, carry: 0.15 },
+  easy:   { vF: 4.7, vB: 4.4, vS: 3.4, acc: 7.5, dec: 8.5, vMin: 2.3, vRec: 2.8, react: 0.08, split: 1.3, reach: [1.6, 1.35, 1.0], lunge: 1.25, diveSave: 0.65, antic: 0.12, carry: 0.15 },
   // 보통(12-12 사용자 "중급자가 너무 쉽다 — 내 헤어핀·드롭·드라이브를 못 받음"): 실전 기록 AI가 내 헤어핀 77%·푸시 76%만 받음 → 앞·옆 속도, 반응, 낮은 공 reach, 다이빙 받기를 올림
   //   (이전 vF 4.3 · vS 3.0 · react 0.09 · reach [1.55, 1.35, 1.05] · diveSave 0.45)
   normal: { vF: 4.7, vB: 4.6, vS: 3.3, acc: 8.0, dec: 9.0, vMin: 2.5, vRec: 2.8, react: 0.07, split: 1.3, reach: [1.7, 1.45, 1.1], lunge: 1.3, diveSave: 0.6, antic: 0.15, carry: 0.15 },
@@ -74,7 +74,7 @@ const MOVE = {
 const MOVE_ME = MOVE.me;   // 내 캐릭터(자동 이동): 프로처럼 움직이되, 더 일찍 끊어 쳐서 스윙할 시간이 줄지 않게 예전 어려움 값 그대로
 const DIFF = {
   // win: 타이밍 판정 창 배율(쉬울수록 넓게), miss: AI가 닿는 공도 놓칠 확률(영상엔 이런 헛스윙이 없어 낮춤 — 실점은 네트·아웃 범실로, game3d.js ERR), spread: AI 타구 좌우 폭(쉬울수록 가운데로)
-  easy:   { name: '초보자',   miss: 0.03, aimErr: 0,    mv: MOVE.easy,   win: 1.7,  spread: 0.55 },
+  easy:   { name: '초보자',   miss: 0.01, aimErr: 0,    mv: MOVE.easy,   win: 1.7,  spread: 0.55 },
   normal: { name: '중급자',   miss: 0.006, aimErr: 0.35, mv: MOVE.normal, win: 1.3,  spread: 0.8 },
   hard:   { name: '상급자', miss: 0.004, aimErr: 0.2,  mv: MOVE.hard,   win: 1.0,  spread: 1.0 },
 };
