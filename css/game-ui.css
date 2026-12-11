@@ -51,7 +51,7 @@ canvas { display: block; }
 #event { position: fixed; top: 20px; right: 22px; display: flex; flex-direction: column; align-items: flex-end; z-index: 4; }
 #conn { position: relative; display: inline-flex; align-items: center; gap: 9px; height: 32px; padding: 0 16px 0 22px; border: 0; background: var(--panel); color: #fff; font: 800 13px var(--bc-kr); clip-path: polygon(12px 0, 100% 0, 100% 100%, 0 100%); cursor: pointer; pointer-events: auto; overflow: hidden; }
 #conn i { width: 4px; height: 13px; background: var(--hot); transform: skewX(-14deg); }
-#conn.on i { background: var(--ui-ok); box-shadow: -6px 4px 0 -1px var(--ui-ok), -12px 7px 0 -2px var(--ui-ok); margin-left: 10px; }
+#conn.on i { width: 16px; height: 14px; transform: none; background: linear-gradient(var(--ui-ok), var(--ui-ok)) 0 100% / 4px 6px no-repeat, linear-gradient(var(--ui-ok), var(--ui-ok)) 6px 100% / 4px 10px no-repeat, linear-gradient(var(--ui-ok), var(--ui-ok)) 12px 100% / 4px 14px no-repeat; }   /* 연결됨: 아래를 맞춘 막대 3개가 점점 커짐 (12-11 사용자) */
 #conn:not(.on):not(.need) { color: var(--dim); }
 #conn.need { height: 40px; padding: 0 16px 0 24px; background: var(--me); color: #fff; font: 900 14px var(--bc-kr); }
 #conn.need::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(-60deg, transparent 0 6px, rgba(255,255,255,.14) 6px 8px); background-size: 18px 100%; animation: eaStripe 1.2s linear infinite; pointer-events: none; }
