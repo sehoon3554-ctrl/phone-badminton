@@ -385,7 +385,7 @@ export function makeAthlete(scene, o = {}) {
   const reachSh = V(), reachLn = V(), _rsT = V(), _rlT = V();   // 먼 타점으로 몸을 옮기고 기울이는 양 (부드럽게 따라감)
   // 걷기(점수 뒤 서브 자리로): 몸 방향(yaw), 걸음 시계, 발끝 방향·기울기
   let walkW = 0, walkArm = 0, walkYaw = 0, walkTurn = false, walkClock = 9, walkLast = 0, wasWalk = false;
-  const footPitch = [0, 0], footF = [V(1, 0, 0), V(1, 0, 0)], wTo = V(), wA = V();
+  const footPitch = [0, 0], footF = [V(1, 0, 0), V(1, 0, 0)], wTo = V(), wA = V(), wB = V();
   const P = V(), U = V(), Ft = V(), Rt = V(), chest = V(), headP = V();
   const Rh = V(), Rm = V();   // 골반 오른쪽 축(어깨보다 덜 비틀림), 허리(중간)
   const sh = [V(), V()], hipJ = [V(), V()], knee = [V(), V()], ankle = [V(), V()], elbow = [V(), V()], wrist = [V(), V()];
@@ -856,10 +856,14 @@ export function makeAthlete(scene, o = {}) {
     const faceYaw = inp.facing > 0 ? 0 : Math.PI;
     if (!wasWalk) { wasWalk = true; walkTurn = false; walkClock = 9; for (let i = 0; i < 2; i++) { feet[i].t = 1; feet[i].slideT = 0; feet[i].p.y = 0; footF[i].copy(toeDir[i]).setY(0).normalize(); footPitch[i] = 0; } }
     if (remD === Infinity) walkTurn = false; else if (remD > 1.0) walkTurn = true; else if (remD < 0.6) walkTurn = false;   // 1m 넘게 갈 때만 돌아서 걷고, 짧으면 네트를 본 채 옮겨 딛음
-    let dy = (walkTurn ? Math.atan2(inp.tz - inp.z, inp.tx - inp.x) : faceYaw) - walkYaw;
+    const wantYaw = walkTurn ? Math.atan2(inp.tz - inp.z, inp.tx - inp.x) : faceYaw;
+    let dy = wantYaw - walkYaw;
     dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-    const mt = (walkTurn ? 5 : 8) * dt;
+    const mt = (walkTurn ? 5 + 4 * clamp(1 - speed / 1.2, 0, 1) : 8) * dt;   // 걷기 시작(느릴 때)엔 제자리에서 빨리 돌아섬
     walkYaw += clamp(dy, -mt, mt);
+    // 몸은 디딘 발이 향한 쪽에서 45°까지만 먼저 돎(r9: 이전엔 0.3초 만에 90° 돌아 발은 예전 자리 그대로 → 다리가 꼬이거나 한쪽으로 쏠린 채 옆으로 미끄러지듯 걸음).
+    //   발을 디딜 때마다 발끝이 몸 쪽으로 돌아 있으니 두세 걸음에 걸쳐 돌아섬. 몸에서 크게 벗어난 발은 박자를 앞당겨 먼저 옮김
+    { const fy = Math.atan2(footF[0].z + footF[1].z, footF[0].x + footF[1].x); let e = walkYaw - fy; e = Math.atan2(Math.sin(e), Math.cos(e)); walkYaw = fy + clamp(e, -9, 9); }
     f.set(Math.cos(walkYaw), 0, Math.sin(walkYaw)); r.set(-f.z, 0, f.x);
     walkW += (1 - walkW) * (1 - Math.exp(-dt * 6));
     const endW = remD === Infinity ? 0 : 1 - sstep((remD - 0.08) / 0.45);   // 다 와서는 평소 서 있는 자세로
@@ -874,11 +878,21 @@ export function makeAthlete(scene, o = {}) {
     const facingGo = Math.cos(dy) > 0.5 && walkTurn;   // 가는 쪽을 보고 걷는 중(아니면 옮겨 딛기: 걸음을 짧고 잦게)
     const WT = facingGo ? WALK_T : 0.36, WS = facingGo ? WALK_SW : 0.27;
     const vd = wA.copy(vel).setY(0); if (speed > 1e-3) vd.multiplyScalar(1 / speed);
+    // 걷기 시작(아직 느릴 때)엔 갈 자리 쪽·곧 낼 걸음 빠르기로 디딜 자리를 잡음(r9: 첫걸음이 속도 0 기준이라 앞에 있던 발이 골반 쪽으로 뒷걸음질했음)
+    let spd = speed;
+    if (remD !== Infinity && remD > 0.3 && speed < 0.9) { wB.set(inp.tx - G.x, 0, inp.tz - G.z).normalize(); vd.lerp(wB, 1 - speed / 0.9); if (vd.lengthSq() < 0.04) vd.copy(wB); vd.normalize(); spd = Math.max(speed, Math.min(0.9, remD)); }
     const target = i => {   // 이 발이 다음에 디딜 자리
       const side = i ? 1 : -1, ft = feet[i];
-      const adv = (speed * WS * (ft.t < 1 ? 1 - ft.t : 1) + 0.5 * speed * WT) * (ft.t < 1 ? ft.k : 1);   // 첫걸음은 짧게
-      if (remD === Infinity || adv < remD - 0.05) return wTo.copy(G).addScaledVector(vd, adv).addScaledVector(r, side * WALK_HW * (walkTurn ? 1 : 2));
-      return wTo.set(inp.tx + inp.facing * side * 0.04, 0, inp.tz + inp.facing * side * 0.2);
+      const adv = (spd * WS * (ft.t < 1 ? 1 - ft.t : 1) + 0.5 * spd * WT) * (ft.t < 1 ? ft.k : 1);   // 첫걸음은 짧게
+      if (remD === Infinity || adv < remD - 0.05) wTo.copy(G).addScaledVector(vd, adv).addScaledVector(r, side * WALK_HW * (walkTurn ? 1 : 2));
+      else wTo.set(inp.tx + inp.facing * side * 0.04, 0, inp.tz + inp.facing * side * 0.2);
+      // 디딜 자리는 다른 발보다 늘 제 쪽(왼발은 왼쪽)에: 옆으로 옮겨 딛거나 돌아설 때 발이 다른 발 앞을 가로질러 꼬이지 않게 (r9)
+      const gap = (wTo.x - feet[1 - i].p.x) * r.x + (wTo.z - feet[1 - i].p.z) * r.z, minGap = walkTurn ? 0.1 : 0.16;
+      if (gap * side < minGap) wTo.addScaledVector(r, side * (minGap - gap * side));
+      // 단, 몸(골반)에서 바깥으로 0.25m 넘게는 안 디딤: 다른 발이 옆으로 처져 있으면 그 발이 다음 걸음에 풂(밀어내다 두 발이 다 한쪽으로 쏠렸음)
+      const out = ((wTo.x - G.x) * r.x + (wTo.z - G.z) * r.z) * side;
+      if (out > 0.25) wTo.addScaledVector(r, -side * (out - 0.25));
+      return wTo;
     };
     for (let i = 0; i < 2; i++) {
       const ft = feet[i];
@@ -886,7 +900,9 @@ export function makeAthlete(scene, o = {}) {
       if (ft.t < 0.75) ft.to.copy(target(i));
       ft.t = Math.min(1, ft.t + dt / WS);
       ft.p.lerpVectors(ft.from, ft.to, sstep(ft.t));
-      tmp.copy(f).addScaledVector(r, i ? 0.1 : -0.1).normalize(); footF[i].lerp(tmp, sstep(ft.t)).normalize();
+      // 떠 있는 발은 가려는 쪽(몸보다 최대 50° 앞서)으로 발끝을 돌려 디딤 → 몸이 그 뒤를 따라 돎 (r9)
+      { let e = wantYaw - walkYaw; e = Math.atan2(Math.sin(e), Math.cos(e)); const y = walkYaw + clamp(e, -0.87, 0.87); tmp.set(Math.cos(y), 0, Math.sin(y)); }
+      tmp.addScaledVector(r, i ? 0.1 : -0.1).normalize(); footF[i].lerp(tmp, sstep(ft.t)).normalize();
       footPitch[i] = lerp(-0.5, 0.32, sstep(ft.t * 1.15)) * ft.amp;   // 뒤꿈치가 먼저 떨어져 나가고, 발끝을 들어 뒤꿈치부터 닿음
     }
     // 뒤에 남은 발이 너무 멀어지면(걷기 시작할 때) 앞발이 닿기 조금 전에 먼저 뗌
@@ -896,10 +912,13 @@ export function makeAthlete(scene, o = {}) {
       const need = i => { const d = target(i).distanceTo(feet[i].p); return d > 0.1 || (endW > 0.9 && footF[i].dot(f) < 0.93) ? d + 0.05 : 0; };
       const n0 = need(0), n1 = need(1);
       // 번갈아 딛되, 첫걸음은 더 뒤처진 발부터
-      let i = early ? (feet[0].t >= 1 ? 0 : 1) : walkClock > 1 ? (feet[1].p.dot(vd) < feet[0].p.dot(vd) ? 1 : 0) : 1 - walkLast;
+      // 몸(골반)에서 옆으로 크게 벗어났거나 발끝이 몸과 크게 어긋난 발: 박자를 앞당겨 그 발부터 옮김(r9: 다리가 한쪽으로 쏠린 채 끌려오던 것)
+      const off = i => { const side = i ? 1 : -1, l = (feet[i].p.x - G.x) * r.x + (feet[i].p.z - G.z) * r.z - side * WALK_HW; return Math.max(Math.abs(l) - 0.14, 0) / 0.2 + Math.max(0.82 - footF[i].dot(f), 0) / 0.3; };
+      const o0 = off(0), o1 = off(1), urgent = !early && Math.max(o0, o1) > 0.5;
+      let i = early ? (feet[0].t >= 1 ? 0 : 1) : urgent ? (o1 > o0 ? 1 : 0) : walkClock > 1 ? (feet[1].p.dot(vd) < feet[0].p.dot(vd) ? 1 : 0) : 1 - walkLast;
       if (!(i ? n1 : n0) && !early) i = 1 - i;
       const n = i ? n1 : n0;
-      if (n && (early || walkClock >= (speed < 0.4 ? 0.3 : WT))) {
+      if (n && (early || walkClock >= (urgent ? 0.2 : speed < 0.4 ? 0.3 : WT))) {
         const ft = feet[i]; ft.from.copy(ft.p); ft.to.copy(target(i)); ft.k = walkClock > 1 ? 0.55 : 1; ft.t = 0; ft.amp = clamp(n / 0.55, 0.15, 1); walkLast = i; walkClock = 0;
       }
     }

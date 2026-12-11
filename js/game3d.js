@@ -1,7 +1,7 @@
 // 노트북 쪽 3D 게임 화면 + PeerJS 호스트
 // 좌표(미터): x = 내 코트 끝(0) → AI 코트 끝(13.4), y = 위, z = 옆 (+z가 화면 오른쪽, 내 캐릭터의 오른손 쪽)
 import * as THREE from 'three';
-import { makeAthlete } from './athlete.js?v=20261211r8b';
+import { makeAthlete } from './athlete.js?v=20261212r9';
 import { buildArena } from './arena.js?v=20261212cl';
 import { loadPeople } from './assets/people.js?v=20261210m';
 import { loadVenue } from './assets/venue.js?v=20261210j';
@@ -801,11 +801,11 @@ function moveModel(o, P, dt) {
       if (disc > 0) cap = Math.min(cap, Math.max(P.vMin * moveK(), 1.12 * (T - Math.sqrt(disc)) / (2 * k)));
     }
     if (o.splitFrom != null && gameT >= o.splitFrom && gameT < o.splitTo) cap = Math.min(cap, P.split);
-    const v = Math.min(cap, Math.sqrt(2 * P.dec * K2 * dist));
+    const v = Math.min(cap, Math.sqrt(2 * (o.walkBack ? 1.6 : P.dec * K2) * dist));   // 걸어 돌아올 땐 마지막 0.7m쯤에 걸쳐 천천히 섬(r9: 1.5m/s 그대로 와서 딱 서며 몸만 네트로 돌아 다리가 옆으로 쏠렸음)
     wx = ux * v; wz = uz * v;
   }
   let ex = wx - o.vx, ez = wz - o.vz; const e = Math.hypot(ex, ez);
-  const lim = (Math.hypot(wx, wz) > Math.hypot(o.vx, o.vz) ? P.acc : P.dec) * K2 * dt;
+  const lim = (Math.hypot(wx, wz) > Math.hypot(o.vx, o.vz) ? (o.walkBack ? 2.5 / K2 : P.acc) : P.dec) * K2 * dt;   // 걸어 돌아갈 땐 0.6초쯤에 걸쳐 걸음을 붙임(r9: 0.15초 만에 1.5m/s → 돌아서기도 전에 몸이 옆으로 끌려가 다리가 한쪽으로 쏠렸음)
   if (e > lim) { ex *= lim / e; ez *= lim / e; }
   o.vx += ex; o.vz += ez;
   o.x += o.vx * dt; o.z += o.vz * dt;
