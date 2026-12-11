@@ -21,9 +21,10 @@ window.PBSqueak = (() => {
     GAP: 0.3,         // 두 선수 소리 사이 최소 간격
     DECAY: 0.72,       // 한 랠리에서 이미 난 횟수만큼 확률을 이 비율로 줄임 (긴 랠리에도 몇 번만)
     GAIN: 0.2,
+    STOP_P: 0.5,      // 급정지·방향 전환 소리 확률 배율 (12-12 사용자: 많아서 절반으로)
     // 발 디딜 때마다(12-11 사용자: '사뿐사뿐 걷는 게 아니면 발 닿을 때마다 다 소리 나게'):
     STEP_V: 1.3,      // 최근 0.3초 최고 속도가 이 이상인 채로 발을 디디면 끽 (그보다 느리면 사뿐 → 소리 없음)
-    STEP_P: 0.45,     // 그때 날 확률 (12-12 사용자: 너무 많아 절반으로)
+    STEP_P: 0.22,     // 그때 날 확률 (12-12 사용자: 너무 많아 절반으로 ×2번 → 0.9 → 0.45 → 0.22)
     STEP_GAP: 0.14,   // 같은 선수 발소리 최소 간격(초)
     STEP_GAIN: 0.65,  // 보통 발 디딤은 급정지·방향 전환보다 조금 작게 (빠를수록 커짐)        // 가까운 선수 기본 볼륨 (타격음 0.6~1.0보다 확실히 작게)
   };
@@ -56,7 +57,7 @@ window.PBSqueak = (() => {
   function fire(o, isMe, kind, v, p, t) {
     const s = st.get(o);
     if (t - s.last < CFG.COOL || t - lastAny < CFG.GAP || t - (s.lastStep || -9) < 0.08) return;   // 방금 발 디딤 소리와 겹치지 않게
-    const ok = Math.random() < p * Math.pow(CFG.DECAY, nRally);
+    const ok = Math.random() < CFG.STOP_P * p * Math.pow(CFG.DECAY, nRally);
     if (!ok) { s.last = t - CFG.COOL * 0.5; return; }   // 안 난 것도 짧게 쉼 (같은 동작에서 다시 시도 안 함)
     s.last = t; lastAny = t; nRally++;
     const played = play(o, isMe, p);

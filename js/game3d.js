@@ -135,17 +135,27 @@ function restartMatch() {
 //   'GAME START'가 한 번 싹 지나가며 새로 시작하는 느낌. 그동안(약 1.7초) 경기는 멈춤. 메뉴·QR 창이 떠 있으면 닫힌 뒤에 보여 줌
 const GS_OFF = COLLECT || new URLSearchParams(location.search).has('record');   // 수집·기록(자동 측정) 모드엔 없음
 let gsT = 0, gsPend = !GS_OFF, gsWait = false;
+// 게임(세트) 끝 (12-12 사용자): GAME START 전에 'WIN/LOSE 11 : 7' 카드 → 라켓을 한 번 휘두르면 GAME START로 (이 스윙이 준비 신호라 GAME START는 바로 지나감)
+let gsKind = 'start', gsSet = null, gsSetShown = null, gsAuto = false;
 // GAME START: 띠가 들어온 뒤(1초, 이때 스윙은 무시) '준비되면 라켓을 한 번 휘두르세요'에서 기다림 → 스윙(또는 Space·Enter·클릭)하면 띠가 빠지며 경기 시작
 function gameStart() { if (!GS_OFF) gsPend = true; }
 const gsEl = document.createElement('div'); gsEl.id = 'gstart'; gsEl.setAttribute('aria-live', 'polite'); document.body.append(gsEl);
+function showSetEnd(r) {
+  const win = r.winner === 'me', n = r.n;
+  gsEl.innerHTML = `<div class="band"><small>GAME ${n} / 3 · 게임 ${r.gme} – ${r.gai}</small><b>${win ? 'WIN' : 'LOSE'}</b><div class="sc"><span class="me">${r.me}</span><i>:</i><span class="ai">${r.ai}</span></div><i class="sw"></i></div><div class="rdy"><i></i>라켓을 한 번 휘두르면 다음 게임<kbd class="keyonly">Space</kbd></div>`;
+  gsEl.classList.remove('on', 'wait', 'out', 'lose'); void gsEl.offsetWidth; gsEl.classList.add('on'); gsEl.classList.toggle('lose', !win);
+  if (toastT > 0) { toastT = 0; toastEl.style.opacity = 0; }   // POINT 자막이 카드 밑에 남지 않게
+  gsKind = 'set'; gsSetShown = r; gsT = 1.0; gsWait = false; clearTimeout(gsEl._t);
+}
 function showGameStart() {
   const n = Math.min(mstat.games.length + 1, 3);
   gsEl.innerHTML = `<div class="band"><small>GAME ${n} / 3</small><b>GAME START</b><i class="sw"></i></div><div class="rdy"><i></i>준비되면 라켓을 한 번 휘두르세요<kbd class="keyonly">Space</kbd></div>`;
-  gsEl.classList.remove('on', 'wait', 'out'); void gsEl.offsetWidth; gsEl.classList.add('on');
-  gsT = 1.0; gsWait = false; clearTimeout(gsEl._t);
+  gsEl.classList.remove('on', 'wait', 'out', 'lose'); void gsEl.offsetWidth; gsEl.classList.add('on');
+  gsKind = 'start'; gsT = gsAuto ? 1.4 : 1.0; gsWait = false; clearTimeout(gsEl._t);
 }
 function gsGo() {   // 준비 완료 → 띠가 오른쪽으로 빠지고 경기 계속
   if (!gsWait) return; gsWait = false; gsEl.classList.add('out');
+  gsAuto = gsKind === 'set';   // 세트 결과 카드에서 휘두름 → 다음 GAME START는 기다리지 않음
   clearTimeout(gsEl._t); gsEl._t = setTimeout(() => gsEl.classList.remove('on', 'wait', 'out'), 450);
 }
 gsEl.addEventListener('pointerdown', () => gsGo());
@@ -680,7 +690,8 @@ function resolvePoint() {
   if (!COLLECT && wonGame(score[winner], score[winner === 'me' ? 'ai' : 'me'])) {
     games[winner]++; mstat.games.push([score.me, score.ai]);
     if (games[winner] >= GAMES_WIN) { sh.timer = 2.6; sh.newGame = 'match'; sh.matchWinner = winner; showToast(`${PNAME[winner]} 승리`, null, `게임 ${games.me}–${games.ai}`, 2.6, { k: 'MATCH', who: winner }); }
-    else { sh.timer = 3.4; sh.newGame = 'game'; showToast(`${PNAME[winner]} ${score[winner]}–${score[winner === 'me' ? 'ai' : 'me']}`, null, `게임 ${games.me}–${games.ai}`, 3.2, { k: 'GAME', who: winner }); }
+    else if (GS_OFF) { sh.timer = 3.4; sh.newGame = 'game'; showToast(`${PNAME[winner]} ${score[winner]}–${score[winner === 'me' ? 'ai' : 'me']}`, null, `게임 ${games.me}–${games.ai}`, 3.2, { k: 'GAME', who: winner }); }
+    else { sh.timer = 1.2; sh.newGame = 'game'; gsSet = { winner, me: score.me, ai: score.ai, gme: games.me, gai: games.ai, n: mstat.games.length }; }   // 세트 결과 카드(WIN/LOSE)는 공이 떨어지고 1.2초 뒤
     arena && arena.cheer(1); updateScoreEl();
   }
   if (COLLECT) { rec.points.push({ at: Date.now(), winner, why, lastHitter: h, promptId: prompt ? prompt.id : null }); prompt = null; promptEl.style.opacity = 0; }
@@ -1414,7 +1425,7 @@ function syncOverlayPause() {
   timeEl.classList.toggle('ov', ovPause);
   // QR 창·라켓 보정·메뉴가 떠 있으면 GAME START를 띄우지 않음: 이미 떠 있으면 거두고, 창이 닫히면 처음부터 다시 띄움
   //   (메뉴: Esc·폰 타임 버튼으로 열면 GAME START 띠가 메뉴를 덮고 난이도 버튼 대신 띠가 눌렸음)
-  if (open && (gsT > 0 || gsWait)) { gsT = 0; gsWait = false; gsPend = true; clearTimeout(gsEl._t); gsEl.classList.remove('on', 'wait', 'out'); }
+  if (open && (gsT > 0 || gsWait)) { if (gsKind === 'set') gsSet = gsSetShown; gsT = 0; gsWait = false; gsPend = true; clearTimeout(gsEl._t); gsEl.classList.remove('on', 'wait', 'out'); }
 }
 // 폰 타임 버튼(·수집 모드 T 키): 일반 게임엔 따로 '타임'이 없고 Esc와 같음 — 메뉴를 열면 멈추고, 닫으면 계속 (12-11 사용자)
 //   수집 모드는 메뉴가 경기를 멈추지 않으니 예전처럼 타임 자막으로 멈춤. 결과 화면에선 무시
@@ -1595,11 +1606,12 @@ function frame(t) {
   if (fpsAcc > 1) { fps = Math.round(fpsN / fpsAcc); fpsAcc = fpsN = 0; quality.worstShown = Math.round(quality.worst * 1000); quality.worst = 0; if (t > 4000) adaptQuality(fps); }   // 첫 프레임엔 음수가 나올 수 있음. 로딩 직후 4초는 건너뜀
   if (paused) { tickToast(dt); updServeHint(); render(0); }
   else if (gsT > 0 || gsWait) {   // GAME START: 준비 스윙까지 경기를 멈춘 채 보여 줌
-    if (gsT > 0 && (gsT -= dt) <= 0) { gsWait = true; if (!WATCH) gsEl.classList.add('wait'); }
-    if (gsWait && WATCH) gsGo();   // 관전 모드: 휘두를 사람이 없으니 띠만 지나가고 바로 시작 (이전: '준비되면 휘두르세요'에서 영영 멈춤)
+    if (gsT > 0 && (gsT -= dt) <= 0) { gsWait = true; if (!WATCH && !(gsAuto && gsKind === 'start')) gsEl.classList.add('wait'); }
+    if (gsWait && (WATCH || (gsAuto && gsKind === 'start'))) { gsGo(); gsAuto = false; }   // 세트 카드에서 이미 휘둘렀으면 GAME START는 그대로 지나감   // 관전 모드: 휘두를 사람이 없으니 띠만 지나가고 바로 시작 (이전: '준비되면 휘두르세요'에서 영영 멈춤)
     tickToast(dt); updServeHint(); render(0);
   }
-  else if (gsPend && !resultShown() && sh.state !== 'over') { gsPend = false; showGameStart(); render(0); }
+  else if (gsSet && !resultShown() && sh.state !== 'over' && !gsEl.classList.contains('out')) { const r = gsSet; gsSet = null; showSetEnd(r); render(0); }
+  else if (gsPend && !resultShown() && sh.state !== 'over' && !gsEl.classList.contains('out')) { gsPend = false; showGameStart(); render(0); }
   else { update(dt); render(dt); }
   requestAnimationFrame(frame);
 }
