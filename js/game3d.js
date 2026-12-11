@@ -859,7 +859,7 @@ const CAM_MODES = ['tv', 'zoom', 'fp', 'behind'];
 const CAM_NAME = { tv: '중계 화면', zoom: '중계 확대', fp: '1인칭', behind: '선수 뒤' };
 // 12-11 사용자: 1인칭이 더 재밌어서 기본을 1인칭으로. 예전에 저장된 선택(pbCam)은 무시하고 새 키(pbCam2)로 다시 시작 (관전 모드는 중계 화면)
 let camMode = CAM_MODES.includes(localStorage.getItem('pbCam2')) ? localStorage.getItem('pbCam2') : (new URLSearchParams(location.search).has('watch') || localStorage.getItem('pbWatch') === '1' ? 'tv' : 'fp');
-const zoomLook = new THREE.Vector3(6.7, 0.9, 0), fpLook = new THREE.Vector3(11, 1.1, 0);
+const zoomLook = new THREE.Vector3(6.7, 0.9, 0);
 function applyCamMode() {
   meAth.setOpacity(camMode === 'tv' || camMode === 'zoom' ? 1 : 0.55);
   for (const m of meAth.parts) m.visible = camMode !== 'fp';   // 1인칭: 내 몸은 숨기고 라켓만
@@ -875,6 +875,87 @@ addEventListener('keydown', e => {
   }
 });
 const tmpV = new THREE.Vector3();
+
+// ---------- 1인칭 카메라 ----------
+// 12-11 사용자: 공이 갑자기 뒤로 가서 시야에서 사라지면 칠 수가 없음 → 칠 때까지 셔틀이 화면 안에 있게.
+//   1) 눈 위치: 칠 자리(hitPt)·셔틀이 눈보다 뒤로 가려 하면 눈을 뒤로(최대 1.6m) 물려서 공이 늘 앞에 오게 ("뒷걸음 카메라")
+//   2) 시선: 셔틀을 조금 앞서(예측) 바라보고 부드럽게 돌림. 대신 셔틀이 안전 틀(화면의 78%) 밖으로 나가려 하면 그만큼은 즉시 돌려 붙잡음
+//   3) 고개를 너무 젖히지 않게 위아래 각도 제한, 랠리 사이에는 천천히 돌림(휙 도는 화면 방지)
+const fpDir = new THREE.Vector3(1, 0, 0), fpPrev = new THREE.Vector3(1, 0, 0), fpEye = new THREE.Vector3(0, 1.62, 0), fpTmp = new THREE.Vector3(), fpS = new THREE.Vector3(), fpR = new THREE.Vector3(), fpU = new THREE.Vector3();
+let fpBack = 0, fpLastSt = null, fpHitAt = -9;
+const FP_UP = new THREE.Vector3(0, 1, 0);
+function fpInFrame(dir, s, tx, ty) {   // 셔틀 방향 s가 시선 dir 기준으로 tan 범위 tx·ty 안에 있는지
+  fpR.crossVectors(dir, FP_UP).normalize(); fpU.crossVectors(fpR, dir);
+  const z = s.dot(dir); if (z <= 0.05) return false;
+  return Math.abs(s.dot(fpR) / z) <= tx && Math.abs(s.dot(fpU) / z) <= ty;
+}
+function fpClampPitch(d) {   // 위로 80°, 아래로 75°까지만 (바로 위·아래를 보면 화면이 뒤집힘)
+  const h = Math.hypot(d.x, d.z) || 1e-6, el = clamp(Math.atan2(d.y, h), -75 * Math.PI / 180, 80 * Math.PI / 180);
+  const c = Math.cos(el) / h; d.set(d.x * c, Math.sin(el), d.z * c); return d;
+}
+function fpCam(dt) {
+  const setFov = v => { if (Math.abs(camera.fov - v) > 0.01) { camera.fov = v; camera.updateProjectionMatrix(); } };
+  const live = sh.state === 'toMe' || sh.state === 'landing' || sh.state === 'toAI';
+  const incoming = sh.state === 'toMe' || sh.state === 'landing';
+  // 1) 눈 위치: 기본은 내 선수 머리(약간 뒤). 공이 올 때 칠 자리·셔틀보다 최소 0.85m 뒤에 있게 물림
+  const baseX = me.x - 0.25;
+  let want = 0;
+  if (incoming && sh.x < NET_X + 0.5) {
+    let ref = sh.x - 0.7;   // 셔틀이 내 쪽으로 오면 셔틀보다 뒤
+    if (me.hitPt && sh.idealT !== null && sh.idealT - gameT < 1.2) ref = Math.min(ref, me.hitPt.x - 0.85);
+    want = clamp(baseX - ref, 0, 1.6);
+  } else if (incoming && me.hitPt && sh.idealT !== null && sh.idealT - gameT < 1.2) want = clamp(baseX - (me.hitPt.x - 0.85), 0, 1.6);
+  // 물러날 때는 빠르게(공을 놓치지 않게), 돌아올 때는 천천히(멀미 방지)
+  fpBack += (want - fpBack) * (1 - Math.exp(-dt * (want > fpBack ? 9 : 2.5)));
+  fpEye.set(baseX - fpBack, 1.62 + fpBack * 0.15, me.z);
+  // 다이빙: 몸 중심(me.x)은 던진 자리로 한 번에 옮겨지므로(최대 2m) 눈은 실제 머리 위치를 따라감 — 화면이 순간이동하지 않고 같이 넘어짐
+  if (me.dive && meAth.joints) {
+    const j = meAth.joints(), hx = j.chest[0] + j.U[0] * 0.3, hy = j.chest[1] + j.U[1] * 0.3, hz = j.chest[2] + j.U[2] * 0.3;
+    fpEye.set(hx - 0.1 - fpBack, Math.max(0.45, hy + 0.05) + fpBack * 0.15, hz);
+  }
+  camPos.lerp(fpEye, 1 - Math.exp(-dt * 12));
+  // 2) 시선 목표
+  const sY = Math.max(sh.y, 0.03);
+  let rate = 9, safe = live ? 0.78 : 0;
+  if (live) {
+    const la = incoming ? 0.08 : 0.18;   // 조금 앞서 봄: 따라가며 생기는 지연을 없앰. 내가 친 공은 더 앞서 봐서 눈앞에서 휙 도는 것을 줄임
+    fpTmp.set(sh.x + sh.vx * la, sY + sh.vy * la - 4.9 * la * la, sh.z + sh.vz * la);
+    // 칠 때가 가까우면 시선을 칠 자리(hitPt)에 미리 고정: 셔틀이 그 자리로 들어오는 게 보이고, 눈앞에서 화면이 휙 돌지 않음
+    if (incoming && me.hitPt && sh.idealT !== null) { const w = 0.75 * clamp(1 - (sh.idealT - gameT) / 0.45, 0, 1); if (w > 0) fpTmp.lerp(fpS.set(me.hitPt.x, me.hitPt.y, me.hitPt.z), w); }
+    if (sh.state === 'toAI') { rate = 6; safe = 0.92; }
+  } else if (sh.state === 'serveMe') {   // 내 서브: 대각선의 리시버 쪽을 보며, 손의 셔틀·라켓이 화면 아래에 보이게 시선을 낮춤
+    const dx = ai.x - camPos.x, dz = ai.z - camPos.z, d = Math.hypot(dx, dz) || 1;
+    fpTmp.set(camPos.x + dx / d * 4, 0.6, camPos.z + dz / d * 4); rate = 5;
+  } else if (sh.state === 'dead' && sh.timer < 0.5) { fpTmp.set(11, 1.1, ai.z * 0.4); rate = 3; }   // 다음 랠리 준비: 상대 쪽으로 천천히
+  else { fpTmp.set(sh.x, sY, sh.z); rate = sh.state === 'dead' ? 4 : 6; }
+  fpTmp.sub(camPos); if (fpTmp.lengthSq() < 1e-4) fpTmp.copy(fpDir);
+  fpTmp.normalize();
+  if (fpTmp.x < -0.2 && live) fpTmp.x = -0.2;   // 셔틀이 거의 옆·뒤면 목을 뒤로 꺾지 않음(눈을 물려서 이런 일은 드묾)
+  fpTmp.normalize();
+  if (live && fpTmp.y > 0) {   // 높은 공: 셔틀을 화면 위쪽(가운데보다 위)에 두고 시선은 덜 들어 코트·상대가 화면 아래에 남게
+    const h = Math.hypot(fpTmp.x, fpTmp.z) || 1e-6, el = Math.atan2(fpTmp.y, h), el2 = el - Math.min(el * 0.5, 0.33), c = Math.cos(el2) / h;
+    fpTmp.set(fpTmp.x * c, Math.sin(el2), fpTmp.z * c);
+  }
+  fpClampPitch(fpTmp);
+  fpDir.lerp(fpTmp, 1 - Math.exp(-dt * rate)).normalize();
+  // 3) 안전 틀: 셔틀(지금 위치)이 화면 가장자리 밖으로 나가려 하면 필요한 만큼만 바로 돌림
+  setFov(78);
+  if (safe > 0 && sh.x > camPos.x - 0.3) {
+    fpS.set(sh.x, sY, sh.z).sub(camPos).normalize();
+    const ty = Math.tan(camera.fov * Math.PI / 360) * safe, tx = ty * camera.aspect;
+    if (!fpInFrame(fpDir, fpS, tx, ty)) {
+      const d0 = fpDir.clone(); let lo = 0, hi = 1;
+      for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; fpTmp.copy(d0).lerp(fpS, m).normalize(); fpClampPitch(fpTmp); if (fpInFrame(fpTmp, fpS, tx, ty)) hi = m; else lo = m; }
+      fpDir.copy(d0).lerp(fpS, hi).normalize(); fpClampPitch(fpDir);
+    }
+  }
+  // 회전 속도 상한: 칠 공이 올 때·막 친 직후 720°/s, 그 밖엔 400°/s (셔틀이 순간 이동하거나 내 몸이 옮겨져도 화면이 한 프레임에 휙 돌지 않게)
+  if (sh.state === 'toAI' && fpLastSt !== 'toAI') fpHitAt = gameT; fpLastSt = sh.state;   // 방금 친 공은 0.35초 동안 빠르게 따라감
+  const maxA = (incoming || gameT - fpHitAt < 0.35 ? 720 : 400) * Math.PI / 180 * dt, ang = fpPrev.angleTo(fpDir);
+  if (ang > maxA) { fpS.copy(fpDir); fpDir.copy(fpPrev).lerp(fpS, maxA / ang).normalize(); }
+  fpPrev.copy(fpDir);
+  camLook.copy(camPos).add(fpDir);
+}
 
 function render(dt, draw = true) {
   meAth.update(dt, athleteInput(me, true));
@@ -934,26 +1015,16 @@ function render(dt, draw = true) {
     zoomLook.lerp(tmpV.set(clamp(fx, 2.6, 10.6), 0.9, clamp(fz * 0.7, -1.6, 1.6)), 1 - Math.exp(-dt * 2.2));
     camPos.set(-25.7, 7.4, zoomLook.z * 0.3); camLook.copy(zoomLook);
   } else if (camMode === 'fp') {
-    // 1인칭: 내 선수 눈높이에서 상대 코트를 보고, 셔틀이 날아오면 시선이 따라감
-    // 고개를 돌려 셔틀을 계속 바라봄: 날아오는 공, 머리 위 공, 떨어진 자리(인/아웃 확인)까지
-    setFov(78);
-    camPos.lerp(tmpV.set(me.x - 0.25, 1.62, me.z), 1 - Math.exp(-dt * 10));
-    // 셔틀이 머리 위·뒤로 넘어가도 목이 꺾이지 않게 최소 0.6m 앞을 봄(그만큼 위를 올려다봄)
-    tmpV.set(Math.max(sh.x, camPos.x + 0.6), sh.y, sh.z);
-    if (sh.state === 'dead' && sh.timer < 0.5) tmpV.set(11, 1.1, ai.z * 0.4);   // 다음 랠리 준비: 상대 쪽으로
-    if (sh.state === 'serveMe') {   // 내 서브: 대각선의 리시버 쪽을 보며, 손의 셔틀·라켓이 화면 아래에 보이게 시선을 낮춤
-      const dx = ai.x - camPos.x, dz = ai.z - camPos.z, d = Math.hypot(dx, dz) || 1;
-      tmpV.set(camPos.x + dx / d * 4, 0.6, camPos.z + dz / d * 4);
-    }
-    fpLook.lerp(tmpV, 1 - Math.exp(-dt * 14));
-    camLook.copy(fpLook);
+    // 1인칭: 내 선수 눈높이에서 상대 코트를 보고, 셔틀이 날아오면 시선이 따라감 (fpCam 참고)
+    fpCam(dt);
   } else {
     setFov(60);
     // 캐릭터를 화면 왼쪽 아래로 비켜서, 라켓 쪽(오른쪽) 타점과 상대 코트가 잘 보이게
     camPos.lerp(tmpV.set(me.x - 4.6, 3.3, me.z * 0.7 + 0.55), k);
     camLook.lerp(tmpV.set(me.x + 7.5, 0.6, me.z * 0.3 + 0.3), k);
   }
-  camera.position.copy(camPos); camera.lookAt(camLook);
+  if (camMode === 'fp') { camera.position.copy(camPos); camera.lookAt(tmpV.copy(camPos).add(fpDir)); }
+  else { camera.position.copy(camPos); camera.lookAt(camLook); }
   if (draw) renderer.render(scene, camera);
 }
 
