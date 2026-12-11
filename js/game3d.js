@@ -148,7 +148,7 @@ function showSetEnd(r) {
   gsKind = 'set'; gsSetShown = r; gsT = 1.0; gsWait = false; clearTimeout(gsEl._t);
 }
 function showFlash(f) {
-  gsEl.innerHTML = `<div class="band"><small>${f.me} : ${f.ai}</small><b>${f.gold ? 'GOLDEN POINT' : 'DEUCE'}</b><i class="sw"></i></div><div class="rdy"><i></i>${f.gold ? '듀스 없음 · 다음 1점을 내면 이겨요' : '2점 앞서야 이겨요'}</div>`;
+  gsEl.innerHTML = `<div class="band"><small>${f.me} : ${f.ai}</small><b>${f.gold ? 'GOLDEN POINT' : 'DEUCE'}</b><i class="sw"></i></div>`;   // 설명 줄은 뺌 (12-12 사용자)
   gsEl.classList.remove('on', 'wait', 'out', 'lose'); void gsEl.offsetWidth; gsEl.classList.add('on', 'fl', 'wait');
   gsKind = 'flash'; gsT = 1.7; gsWait = false; clearTimeout(gsEl._t);
 }
