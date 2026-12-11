@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 방향·목표·기술 규칙 확인 (사용: node tools/test-shots.mjs) — 실패하면 종료 코드 1
 import { createRequire } from 'module';
-import { dirFromSwing, techTarget } from '../js/badminton/shots.js?v=20261212g1';
+import { dirFromSwing, techTarget } from '../js/badminton/shots.js?v=20261212g2';
 const SwingV2 = createRequire(import.meta.url)('../js/swing-v2.js');
 let fail = 0;
 const ok = (c, msg) => { if (!c) { fail++; console.log('✗', msg); } };

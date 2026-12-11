@@ -7,9 +7,9 @@ import { loadPeople } from './assets/people.js?v=20261210m';
 import { loadVenue } from './assets/venue.js?v=20261210j';
 import { makeShuttle } from './models.js?v=20261210h';
 import { loadEquipment } from './assets/equipment.js?v=20261210k';
-import { G, DRAG, COURT, HALF_W, NET_X, NET_H, SPEED, ANGLE, SERVE_ANGLE, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261212g1';
-import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planMove } from './badminton/physics.js?v=20261212g1';
-import { techFromSwing, techTarget, dirFromSwing } from './badminton/shots.js?v=20261212g1';
+import { G, DRAG, COURT, HALF_W, NET_X, NET_H, SPEED, ANGLE, SERVE_ANGLE, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261212g2';
+import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planMove } from './badminton/physics.js?v=20261212g2';
+import { techFromSwing, techTarget, dirFromSwing } from './badminton/shots.js?v=20261212g2';
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261212mn';
 
 // ---------- 규칙·물리 상수 ----------
@@ -88,7 +88,7 @@ let diffKey = DIFF[localStorage.getItem('pbDiff')] ? localStorage.getItem('pbDif
 SPD = loadSpd(); phys.spd = SPD;
 const winK = () => DIFF[diffKey].win;
 // 늦은 쪽 창은 어려움도 보통과 같게(0.16 → 0.21초): 12-12 실전 — 사람 스윙은 평균 50~70ms 늦고, 어려움 늦음 판정 33번 중 11번이 −0.16~−0.21초(보통이면 맞음)
-const EW = () => EARLY_WIN0 * winK(), LW = () => LATE_WIN0 * Math.max(winK(), 1.3);
+const EW = () => EARLY_WIN0 * winK(), LW = () => LATE_WIN0 * Math.max(winK(), 1.45);   // g2: 0.21 → 0.23초 (실전 어려움 늦음 판정 대부분 −0.16~−0.35초, 늦은 스윙이 어려움 랠리를 끊는 주원인)
 
 
 
@@ -265,15 +265,24 @@ function launch(s, hitter, isServe = false) {   // isServe: 서브 표시를 먼
     if (!p && !COLLECT && FLAT.has(ai.shotKind)) p = planIntercept(sh, 'me', me, mvMe, 0, FLAT_BAND);   // 상대의 납작한 공: 가슴 높이에서 끊어 받기
     if (!p) p = planIntercept(sh, 'me', me, mvMe, 0, null, !!want && want.side === 'back');
     if (p && WATCH && !COLLECT) { const L = predictLand(sh); if (L.net || L.x < -0.15 || Math.abs(L.z) > HALF_W + 0.15) p = null; }   // 관전: 네트에 걸리거나 나가는 공은 그냥 둠 (AI와 같음)
-    if (p) { sh.idealT = gameT + p.t; goTo(me, p.sx, p.sz, gameT + mvMe.react, sh.idealT + arriveCarry(p, MOVE_ME)); } else sh.idealT = null;
+    // AI 헤어핀·드롭·블록: 남색 형편(남는 시간·자세)에 따라 못 받거나(beat: 달려가도 라켓이 안 닿음), 겨우 받아 공격 못 함(me.forced)
+    let beat = false; me.forced = false;
+    if (p && !COLLECT && !isServe && (ai.shotKind === 'net' || ai.shotKind === 'drop' || ai.shotKind === 'block')) {
+      const sl = recvSlack(me, mvMe, 1, predictLand(sh), lastTech, me.contactAt);
+      if (Math.random() < touchBeat(sl, TOUCH_BEAT_ME[diffKey])) beat = true; else if (sl < 0.2) me.forced = true;
+    } else if (p && !COLLECT && !isServe && (ai.shotKind === 'smash' || ai.shotKind === 'kill')) {   // AI 스매시도 남색이 떨어지는 곳에서 멀거나 자세가 무너졌을 때만 뚫음
+      const sl = recvSlack(me, mvMe, 1, predictLand(sh), lastTech, me.contactAt);
+      if (Math.random() < touchBeat(sl + 0.1, SMASH_BEAT_ME[diffKey])) beat = true;
+    }
+    if (p) { sh.idealT = beat ? null : gameT + p.t; goTo(me, p.sx, p.sz, gameT + mvMe.react, gameT + p.t + arriveCarry(p, MOVE_ME)); } else sh.idealT = null;
     if (!p && want) {   // 수집 모드: 칠 지점을 못 찾으면 바닥에 닿기 직전을 칠 시점으로
       const L = predictLand(sh);
       if (!L.net && L.x < NET_X) { sh.idealT = gameT + Math.max(0.2, L.t - 0.12); me.tx = clamp(L.x - 0.6, -1.3, 5.9); me.tz = L.z + (want.side === 'back' ? 0.4 : -0.45); me.hitPt = { x: L.x, y: 0.4, z: L.z }; }
     }
-    me.hitPt = p ? { x: p.x, y: p.y, z: p.z } : null; me.contactAt = null; me.diveDone = false; me.saveDive = false; me.diveAt = null;
+    me.hitPt = p && !beat ? { x: p.x, y: p.y, z: p.z } : null; me.contactAt = null; me.diveDone = false; me.saveDive = false; me.diveAt = null;
     // 뛰어서는 안 닿는 공: 남색 선수도 몸을 던져 받으러 감 (AI와 같은 방식). 칠 시각은 다이빙 타점, 스윙 타이밍이 맞으면 받아 넘김
     //   관전 모드는 자동 스윙이라 AI와 같은 확률(diveSave)로만 몸을 던짐
-    if (!COLLECT && p && !p.reachable && p.dive && !me.dive && (!watchModel() || Math.random() < MOVE_ME.diveSave)) {
+    if (!COLLECT && p && !beat && !p.reachable && p.dive && !me.dive && (!watchModel() || Math.random() < MOVE_ME.diveSave)) {
       const q = p.dive;
       sh.idealT = gameT + q.t; me.hitPt = { x: q.x, y: q.y, z: q.z }; me.saveDive = true; me.diveDone = true;
       me.diveAt = Math.max(gameT + mvMe.react, sh.idealT - 0.34); me.diveTo = { x: q.x, z: q.z };
@@ -316,26 +325,50 @@ function homeFor(who) {
     //   28% 못 닿았고(닿는 비율: x 3.0 → 49%, 3.5 → 81%, 4.0 이상 → 100%), 스매시 뒤 블록에도 못 닿았음("내가 칠 수밖에 없게 되면 안 돼")
     if (hv > 22 && Math.abs(sh.vy) < 0.3 * hv) dd += 0.5;
     else if (hv > 22 && sh.vy < -0.15 * hv) dd += who === 'me' ? 1.2 : 0.5;   // 방금 스매시: 블록이 짧게 올 것 → 앞으로 따라 들어가 네트 킬 준비 (영상 스매시 → 블록 → 네트 킬)
-    else if (hv < 22) { const L = predictLand(sh); if (!L.net && Math.abs(L.x - NET_X) < 2.3) dd += who === 'me' ? 1.7 : 0.3; }
+    else if (hv < 22) { const L = predictLand(sh); if (!L.net && Math.abs(L.x - NET_X) < 2.3) dd += who === 'me' ? 1.7 : 0.9; }   // AI도 자기 드롭·헤어핀 뒤 0.9m 앞으로(12-12 g2: 0.3m면 뒤에 남아 내 대각 헤어핀에 못 닿음)
   }
+  if (who === 'ai' && diffKey === 'easy') dd += 0.5;   // 쉬움 AI는 미드 코트 쪽에 서서 짧은 공(드롭·헤어핀)을 덜 놓침 (12-12 g2: 쉬움 랠리 6.6타, 내 헤어핀·드롭 44%가 득점)
   return { x: H.x + sgn * dd, z: clamp(opp.z * 0.25, -0.6, 0.6) };
 }
 
 const aiDiff = () => DIFF[diffKey];
-const NET_EXTRA = { easy: 0, normal: 0.25, hard: 0.35 };   // 내 헤어핀을 받을 때 AI가 더 뻗는 거리(m, 낮은 공 reach·런지)
+const NET_EXTRA = { easy: 0.25, normal: 0.25, hard: 0.35 };   // 내 헤어핀을 받을 때 AI가 더 뻗는 거리(m, 낮은 공 reach·런지)
 // 내 스매시를 AI가 못 받는 확률: 난이도 기본값 × 타이밍(어긋날수록 낮음) × 방향(옆줄 쪽·몸 쪽) × 가파름(네트 가까이서 칠수록)
 //   목표(12-12 사용자): 잘 친 스매시가 어려움에서 25~35% 점수(바로 위너 + 받아도 범실), 쉬울수록 더
 let smashQ = null;
-const SMASH_BEAT = { easy: 0.45, normal: 0.33, hard: 0.22 };
+const SMASH_BEAT = { easy: 0.12, normal: 0.33, hard: 0.22 };
 function smashBeat(q) {
   const tq = clamp(1 - (Math.abs(q.dt) - 0.05) / 0.12, 0.25, 1);
   const place = Math.abs(q.z) >= 1.8 ? 1.2 : Math.abs(q.z - q.aiZ) < 0.5 ? 1.1 : 0.8;
   const steep = q.x >= 3.5 ? 1.15 : q.x < 1.8 ? 0.75 : 1;
   return SMASH_BEAT[diffKey] * tq * place * steep;
 }
+// ---- 받는 쪽 형편(12-12 사용자 "헤어핀·드롭 성공률은 상대 위치와 자세에 따라 달라야"): 남는 시간 = 떨어지기 직전까지 − (반응 + 런지 자리까지 이동 + 자세 회복)
+//   자세: 다이빙 뒤 일어나는 중이면 그 시간, 방금 스매시·킬을 쳤으면 0.15초(점프 스매시 0.25초) 더 걸림. 뒤로 달리던 중이면 travelTime이 멈추는 시간을 더함
+//   남는 시간이 있으면(≥ −0.05초) 늘 받고(0.2초 안이면 겨우 받아 공격 못 함), 모자랄수록 못 받거나(BEAT) 겨우 받아 공격 못 함(올리거나 네트로 버팀)
+function recvSlack(o, P, f, land, ownKind, ownAt, jumped = false) {
+  const dx = land.x - o.x, dz = land.z - o.z, L = Math.hypot(dx, dz) || 1, r = Math.min(L, P.lunge || P.reach[0]);
+  let need = P.react + travelTime(P, f, o, dx - dx / L * r, dz - dz / L * r) + downLeft(o);
+  if ((ownKind === 'smash' || ownKind === 'kill') && ownAt != null && gameT - ownAt < 0.9) need += jumped ? 0.25 : 0.15;
+  return land.t - 0.08 - need;
+}
+const TOUCH_BEAT = { easy: 0.15, normal: 0.4, hard: 0.65 };   // 남는 시간 −0.55초에서 못 받을 확률 (받는 쪽 난이도: AI가 받을 땐 AI 난이도, 남색은 MOVE_ME)
+const SMASH_BEAT_ME = { easy: 0.3, normal: 0.4, hard: 0.55 };
+const TOUCH_BEAT_ME = { easy: 0.5, normal: 0.6, hard: 0.8 };   // AI 헤어핀·드롭을 남색이 못 받을 확률(같은 기준) — 어려울수록 AI가 빈틈을 날카롭게 찌름
+const touchBeat = (sl, k) => clamp((-0.05 - sl) / 0.5, 0, 1) * k;
+// 헤어핀 궤적(12-12 사용자 "헤어핀이 네트 위에서 수직으로 떨어지는 게 많아 — 그냥 못 받음"): 이전엔 네트 0.3~1.1m 너머(남색 0.62m)를 노려
+//   테이프 위 0.3~0.8m까지 떠서 네트 바로 너머로 거의 수직 낙하. 이제 보통은 0.8~1.3m 너머로 꼭대기를 낮게(각도 몇 개 중 꼭대기가 가장 낮은 것) → 앞으로 흘러가며 떨어짐.
+//   tight(네트에 바짝, 0.4~0.55m): 친 쪽이 자세가 좋고 받는 쪽이 자리를 비웠을 때만
+function netShot(from, tz, tight, clr = 0.04) {
+  const sx = from.x < NET_X ? 1 : -1, D = tight ? rand(0.4, 0.55) : rand(0.8, 1.3), tgt = { x: NET_X + sx * D, z: tz };
+  let best = null, bt = Infinity;
+  for (const a of [0, 8, 16, 24, 32]) { const s = solveShot(from, tgt, a, clr), p = predictLand(s); if (p.net) continue; if (p.top < bt) { bt = p.top; best = s; } }
+  return best || solveShot(from, tgt, 20, clr);
+}
 function planAI(elapsed = 0) {
   const d = aiDiff();
   const land = predictLand(sh);
+  const ownAt = ai.contactAt, ownJump = ai.jumpy;   // 방금 AI가 친 공(스매시 뒤 자세 회복)
   ai.hitAt = null; ai.contactAt = null; ai.diveAt = null; ai.jumpy = false; ai.saveDive = false; ai.stretch = 0; ai.late = false;
   if (land.net || land.x < NET_X) return;
   if (!COLLECT && (land.x > COURT + 0.15 || Math.abs(land.z) > HALF_W + 0.15 || (sh.isServe && !inServiceCourt(land.x, land.z, 'me')))) { ai.tx = AI_HOME.x; ai.tz = 0; return; } // 아웃은 그냥 둠 (수집 모드는 계속 받아 줌)
@@ -371,6 +404,12 @@ function planAI(elapsed = 0) {
   ai.willHit = COLLECT || (p.reachable && (srvRecv || Math.random() >= d.miss));   // 수집 모드: AI는 놓치지 않음(지시 공을 계속 보내야 함)
   // 내 스매시: 잘 맞은(타이밍) 가파른·옆줄 쪽·몸 쪽 스매시는 AI가 못 받기도 함 (12-12 실전 어려움: AI가 내 스매시를 100% 받아 "스매시가 너무 안 먹힌다")
   if (!COLLECT && !srvRecv && ai.willHit && lastTech === 'smash' && smashQ && Math.random() < smashBeat(smashQ)) ai.willHit = false;
+  // 내 헤어핀·드롭: AI 형편(남는 시간·자세)에 따라 못 받거나, 겨우 받아 공격 못 함(ai.late → 리프트·네트로 버팀)
+  if (!COLLECT && !srvRecv && ai.willHit && (lastTech === 'hairpin' || lastTech === 'drop')) {
+    const sl = recvSlack(ai, d.mv, -1, land, ai.shotKind, ownAt, ownJump);
+    if (Math.random() < touchBeat(sl, TOUCH_BEAT[diffKey])) ai.willHit = false;
+    else if (sl < 0.2) ai.late = true;
+  }
   if (ai.willHit) { me.splitFrom = ai.hitAt - 0.25; me.splitTo = ai.hitAt; }
   ai.hitPt = { x: p.x, y: p.y, z: p.z };
   ai.jumpy = (p.y > 2.55 || (diffKey !== 'easy' && p.y > 2.1 && Math.random() < (diffKey === 'hard' ? 0.6 : 0.3)));   // 점프 스매시 — 영상: 오버헤드 57개 중 36개가 뒤코트 포함 점프 (이전: 미드 코트에서만)
@@ -455,6 +494,7 @@ function netErr(s0) {
   for (let a = 0.05; a < 0.6; a += 0.05) { const s = { ...s0, vy: s0.vy - a * Math.hypot(s0.vx, s0.vz) }; if (predictLand(s).net) return s; }
   return s0;
 }
+let flatRun = 0;   // 남색 납작한 공 → AI 납작한 공이 이어진 횟수
 let nextLoose = false;   // 다음 launch가 네트 위로 뜬 느슨한 공인지 (받는 쪽이 높게 끊어 네트 킬)
 function aiShot() {
   const kind0 = ai.hitPt ? lockedKind(ai, ai.hitPt, -1) : null;   // 기다리던 스윙 종류를 타격 순간에도 그대로 (이전: 실제 셔틀 위치로 다시 골라 오버↔백 등이 한 프레임에 바뀜)
@@ -505,6 +545,17 @@ function aiShot() {
   // 공격할 기회(12-12 사용자 "때릴 기회를 안 줬어", "푸시할 공을 안 준다"): 리프트·클리어·네트 위로 뜬 공을 조금 더 (실전: 보통 27%·어려움 15% → 30~35%·20% 이상)
   else if (sh.x < 8.9) kind = mix([[[45, 42, 42][lv], 'net'], [[45, 34, 38][lv], 'lift'], [[10, 24, 24][lv], 'push'], [[0, 5, 6][lv], 'looseBlock']]);
   else kind = mix([[[30, 50, 46][lv], 'drive'], [[30, 25, 28][lv], 'drop'], [[40, 27, 30][lv], 'clear']]);
+  // 납작한 주고받기(푸시·드라이브)가 길어지면 끊음(12-12 g2 "상급자는 랠리는 길게, 결정구는 날카롭게": 어려움 타구의 절반이 푸시·드라이브라 랠리 17타):
+  //   3번째 이후 AI 차례에 [쉬움 10, 보통 20, 어려움 55]% — 높으면 내리꽂고(네트 앞) 아니면 짧게 떨어뜨림(블록·헤어핀)
+  flatRun = !forced && FLAT.has(lastTech) && FLAT.has(kind) ? flatRun + 1 : 0;
+  let openAim = false;   // 결정구: 남색 반대쪽 빈 곳으로
+  if (!COLLECT && flatRun >= 3 && Math.random() < [0.1, 0.2, 0.55][lv]) { kind = sh.y >= NET_H + 0.1 && sh.x < 9.5 ? 'kill' : sh.x < 8.9 ? 'net' : 'block'; flatRun = 0; openAim = lv === 2; }
+  // 남색이 자리를 비운 틈(뒤쪽·다이빙·뒤로 달리는 중·방금 스매시)을 찌름 — 어려울수록 자주: 네트 앞 낮은 공은 헤어핀, 높은 공은 클리어 대신 드롭
+  const meOut = !!me.dive || NET_X - me.x > 3.3 || (me.vx || 0) < -1.0 || lastTech === 'smash' || lastTech === 'kill';
+  if (!COLLECT && !forced && !inLoose && meOut && Math.random() < [0.1, 0.25, 0.4][lv]) {
+    if (sh.x < 8.9 && sh.y < NET_H + 0.25 && (kind === 'lift' || kind === 'push')) { kind = 'net'; openAim = lv === 2; }
+    else if (sh.y > 1.8 && kind === 'clear') { kind = 'drop'; openAim = lv === 2; }
+  }
   if (!COLLECT && pressed && (kind === 'block' || kind === 'net') && Math.random() < LOOSE_P) kind = 'looseBlock';
   const err = COLLECT ? null : errPick(kind, pressed, ERR_K[diffKey]);
   ai.shotKind = kind;
@@ -512,9 +563,13 @@ function aiShot() {
   aiHitSound(kind);   // 상대 타구음은 노트북(화면)에서, 내 타구음은 폰(라켓)에서
   SHOT[kind]();
   tx += rand(-d.aimErr, d.aimErr); tz = tz * d.spread + rand(-d.aimErr, d.aimErr);
+  if (openAim) tz = -(Math.sign(me.z) || (Math.random() < 0.5 ? 1 : -1)) * rand(1.4, 2.2) + rand(-d.aimErr, d.aimErr) * 0.5;   // 어려움 결정구는 남색 반대쪽
   if (err === 'out') ({ x: tx, z: tz } = errTarget({ x: tx, z: tz }, kind, true));
   ai.contactAt = gameT; ai.hitPt = { x: sh.x, y: sh.y, z: sh.z }; ai.hitKind = kind0;
-  let shot = solveShot({ x: sh.x, y: sh.y, z: sh.z }, { x: tx, z: tz }, ang, clr, vel);
+  // 헤어핀: 보통은 네트 0.8~1.3m 너머로 낮게, 남색이 자리를 비웠을 때(뒤쪽·다이빙·방금 스매시·뒤로 달리는 중)만 네트에 바짝(어려울수록 자주)
+  const meWide = !!me.dive || NET_X - me.x > 3.8 || (me.vx || 0) < -1.5;   // 바짝 붙인 헤어핀은 남색이 정말 멀리 있거나 넘어졌거나 뒤로 달릴 때만
+  const tight = kind === 'net' && !forced && Math.random() < (meWide ? [0.2, 0.35, 0.4][lv] : 0.03);
+  let shot = kind === 'net' && err !== 'out' ? netShot({ x: sh.x, y: sh.y, z: sh.z }, tz, tight) : solveShot({ x: sh.x, y: sh.y, z: sh.z }, { x: tx, z: tz }, ang, clr, vel);
   if (err === 'net') shot = netErr(shot);
   nextLoose = kind === 'looseBlock' && !err;
   launch(shot, 'ai');
@@ -647,7 +702,7 @@ function swingCore(s, d, h, ago, meta = null) {
   //   (멈춤 모드는 셔틀이 타점에 멈춰 있어 이런 일이 없었음 → 실전에서만 클리어가 안 되던 원인)
   const techY = me.hitPt ? me.hitPt.y : past.y;
   let tech = COLLECT && prompt && labelOn ? prompt.tech : techFromSwing(s, d, techY, past.x, f);
-  if (me.saveDive && !COLLECT && tech !== 'lift' && tech !== 'hairpin') tech = s === 'weak' || (f && f.soft) ? 'hairpin' : 'lift';   // 몸을 던져 받은 공은 공격 못 하고 올리거나 네트로 버팀
+  if ((me.saveDive || me.forced) && !COLLECT && tech !== 'lift' && tech !== 'hairpin') tech = s === 'weak' || (f && f.soft) ? 'hairpin' : 'lift';   // 몰려서(남는 시간 < 0.2초) 겨우 받은 공도   // 몸을 던져 받은 공은 공격 못 하고 올리거나 네트로 버팀
   const dirH = COLLECT ? null : dirFromSwing(f, techY);   // 폰 방향 인식(코트 기준 좌우). 키보드·예전 폰은 null → 예전 방식
   const tgt = COLLECT && prompt ? { ...prompt.target } : dirH ? techTarget(tech, s, dirH, past.z) : techTarget(tech, s, h);
   // 타이밍이 어긋날수록 떨어지는 곳이 흩어짐 (수집 모드는 덜)
@@ -656,6 +711,7 @@ function swingCore(s, d, h, ago, meta = null) {
   tgt.x += rand(-1, 1) * miss; tgt.z += rand(-1, 1) * miss;
   tgt.x = clamp(tgt.x, NET_X + 0.5, COURT - 0.45); tgt.z = clamp(tgt.z, -HALF_W + 0.35, HALF_W - 0.35);
   const from = { x: past.x, y: past.y, z: past.z };
+  const forcedIn = me.saveDive || me.forced;
   me.hitKind = planHit ? lockedKind(me, planHit, 1) : null; me.saveDive = false;
   me.hitPt = from;
   // 관전 모드만: 남색도 AI와 같은 범실 모델·뜬 리턴 (사람이 칠 땐 자기 스윙이 결과를 만듦)
@@ -664,9 +720,13 @@ function swingCore(s, d, h, ago, meta = null) {
   //   사람(관전 모드 아님): 뜬 헤어핀은 타이밍이 0.1초 넘게 어긋난 헤어핀만(스매시·킬을 받을 때 55%, 아니면 35%) — 이전엔 사람에겐 뜬 리턴이 없었지만
   //   AI가 1.5m 넘는 헤어핀을 거의 다 킬해서 같은 결과였음(12-12 실전 "헤어핀을 스매시 때리는 빈도가 너무 높다"). 잘 친 헤어핀은 뜨지 않음
   const pressIn = ai.shotKind === 'smash' || ai.shotKind === 'kill';
-  const wLoose = !COLLECT && !wErr && tech === 'hairpin' && (watchModel() ? pressIn && Math.random() < LOOSE_P : Math.abs(dtErr) > 0.1 && Math.random() < (pressIn ? 0.55 : 0.35));
+  const wLoose = !COLLECT && !wErr && tech === 'hairpin' && (watchModel() ? (pressIn || me.forced) && Math.random() < LOOSE_P : (me.forced || Math.abs(dtErr) > 0.1) && Math.random() < (pressIn || me.forced ? 0.55 : 0.35));
   const tgt2 = wErr === 'out' ? errTarget(tgt, tech, false) : tgt;
-  let mShot = wLoose ? solveShot(from, { x: rand(NET_X + 0.8, NET_X + 1.4), z: tgt.z }, rand(22, 28), rand(0.3, 0.45)) : solveShot(from, tgt2, TECH[tech].ang, TECH[tech].clear, TECH[tech].v);
+  // 헤어핀: 보통은 네트 0.8~1.3m 너머로 낮게(netShot), 타이밍이 좋고(0.06초 안) 몰리지 않았는데 AI가 자리를 비웠으면 70% 네트에 바짝
+  const aiOut = !!ai.dive || ai.x - NET_X > 3.3 || (ai.vx || 0) > 1.0 || ai.shotKind === 'smash' || ai.shotKind === 'kill';
+  const tightMe = tech === 'hairpin' && !forcedIn && Math.abs(dtErr) < 0.06 && aiOut && Math.random() < 0.7;
+  let mShot = wLoose ? solveShot(from, { x: rand(NET_X + 0.8, NET_X + 1.4), z: tgt.z }, rand(22, 28), rand(0.3, 0.45))
+    : tech === 'hairpin' && wErr !== 'out' && !COLLECT ? netShot(from, tgt2.z, tightMe) : solveShot(from, tgt2, TECH[tech].ang, TECH[tech].clear, TECH[tech].v);
   if (wErr === 'net') mShot = netErr(mShot);
   nextLoose = wLoose;
   smashQ = tech === 'smash' ? { dt: dtErr, z: tgt.z, x: from.x, aiZ: ai.z } : null;
@@ -749,7 +809,7 @@ function moveModel(o, P, dt) {
 let WATCH = !COLLECT && (new URLSearchParams(location.search).has('watch') || localStorage.getItem('pbWatch') === '1');
 // 측정용(?watch&simhuman[&late=초]): 관전 모드 남색을 '사람처럼' 침 — 관전 전용 범실·뜬 리턴을 안 쓰고(사람 규칙 그대로), 안 닿는 공은 늘 몸을 던지고,
 //   스윙은 평균 late초 늦게(기본 0.05: 실전 기록 타이밍 중앙 보통 -66ms·어려움 -46ms) ± 표준편차 약 0.07초. 일반 관전·게임에는 영향 없음
-const SIMH = WATCH && new URLSearchParams(location.search).has('simhuman'), SIMH_LATE = +(new URLSearchParams(location.search).get('late') ?? 0.05);
+const SIMH = WATCH && new URLSearchParams(location.search).has('simhuman'), SIMH_LATE = +(new URLSearchParams(location.search).get('late') ?? 0.05), SIMH_SD = +(new URLSearchParams(location.search).get('sd') ?? 0.07);   // sd: 스윙 타이밍 흔들림(초, 대략 표준편차)
 const watchModel = () => WATCH && !SIMH;   // 남색이 관전 전용 모델(범실·뜬 리턴·다이빙 확률)로 치나
 let autoPlan = null;
 const watchEl = document.createElement('div'); watchEl.id = 'watchChip'; watchEl.textContent = '관전 모드, 화면을 누르면 소리가 나요';
@@ -788,7 +848,7 @@ function autoPlay() {
   }
   if ((sh.state === 'toMe' || sh.state === 'landing') && sh.idealT !== null) {
     // 일부러 늦게 휘두르지 않음(이전 7%) — 영상엔 닿는 공을 놓친 점수가 없음. 랠리는 대신 네트·아웃 범실로 끝남(ERR)
-    if (!autoPlan || autoPlan.idealT !== sh.idealT) autoPlan = { idealT: sh.idealT, at: sh.idealT + (SIMH ? SIMH_LATE + (rand(-1, 1) + rand(-1, 1) + rand(-1, 1)) * 0.07 : rand(-0.04, 0.03)) };
+    if (!autoPlan || autoPlan.idealT !== sh.idealT) autoPlan = { idealT: sh.idealT, at: sh.idealT + (SIMH ? SIMH_LATE + (rand(-1, 1) + rand(-1, 1) + rand(-1, 1)) * SIMH_SD : rand(-0.04, 0.03)) };
     if (gameT >= autoPlan.at) {
       autoPlan.at = Infinity;
       const y = me.hitPt ? me.hitPt.y : sh.y, r = Math.random(), h = pick(['left', 'center', 'right']);
