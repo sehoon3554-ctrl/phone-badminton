@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,600;1,700;1,800;1,900&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="css/game-ui.css?v=20261211zb">
+<link rel="stylesheet" href="css/game-ui.css?v=20261211mn">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
@@ -39,20 +39,15 @@
   <label id="spdBox"><input id="spd" type="range" min="0.5" max="1.5" step="0.1" value="1.0"> <b id="spdVal">×1.0</b><em>×1.0 = 실제 프로</em></label>
   <details class="more" open><summary>설정</summary>
   <div class="rows">
-  <button class="k" type="button" data-key="c"><kbd>C</kbd> 카메라 <span id="camMode"></span></button>
+  <button class="k wide" type="button" data-key="c"><kbd>C</kbd> 카메라 <span id="camMode"></span></button>
+  <button class="k" type="button" data-key="t"><kbd>T</kbd> 타임 <span>멈추기 · 다시 누르면 계속</span></button>
   <button class="k" type="button" data-key="v"><kbd>V</kbd> 관전 모드 <span>두 선수 모두 자동</span></button>
-  <button class="k" type="button" data-key="t"><kbd>T</kbd> 타임 <span>멈추기, 다시 누르면 계속</span></button>
-  <button class="k" type="button" data-key="r"><kbd>R</kbd> 점수 초기화 </button>
-  <button class="k" type="button" data-key="q"><kbd>Q</kbd> QR 코드 </button>
-  <button class="k" type="button" data-key="g"><kbd>G</kbd> 화질 <span>자동, 높음, 중간, 낮음, 최저</span></button>
-  <button class="k" type="button" data-key="h"><kbd>H</kbd> 상태 정보 </button>
+  <button class="k" type="button" data-key="g"><kbd>G</kbd> 화질 <span>자동 · 높음 ~ 최저</span></button>
+  <button class="k" type="button" data-key="q"><kbd>Q</kbd> QR 코드 <span>폰 연결하기</span></button>
+  <button class="k" type="button" data-key="h"><kbd>H</kbd> 상태 정보 <span>연결 · 화면 속도</span></button>
   <button class="k" type="button" data-key="l"><kbd>L</kbd> 경기 기록 저장 <span>아직 기록 없음</span></button>
+  <button class="k wide danger" type="button" data-key="r"><kbd>R</kbd> 점수 초기화 <span>두 번 누르면 0 : 0부터 다시</span></button>
   </div>
-  <div class="keyonly"><div class="sep"></div>
-  <h4>폰 없이 치기</h4>
-  <div class="k"><kbd>↑</kbd> 올려치기 <kbd>↓</kbd> 내려치기</div>
-  <div class="k"><kbd>←</kbd><kbd>→</kbd> 누른 채 치면 좌우</div>
-  <div class="k"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 세기 <span>약, 중, 강</span></div></div>
   <div class="sep devonly" style="display:none"></div>
   <div class="links devonly" style="display:none"><a href="2d.html">2D 버전</a><a href="pingpong.html">탁구</a><a href="collect.html">실전 데이터 수집</a></div>
   <script>if (new URLSearchParams(location.search).has('dev')) document.querySelectorAll('.devonly').forEach(e => e.style.display = '');</script>
