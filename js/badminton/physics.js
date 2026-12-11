@@ -1,5 +1,5 @@
 // 셔틀콕 물리 + 칠 공 궤적 계산 + 선수 이동 계획 (게임 상태와 무관한 계산만)
-import { G, DRAG, COURT, HALF_W, NET_X, NET_H, clamp } from './config.js?v=20261211pt';
+import { G, DRAG, COURT, HALF_W, NET_X, NET_H, clamp } from './config.js?v=20261212dr';
 
 // 공 속도 배율(게임 슬라이더): game3d.js가 바꿈
 const phys = { spd: 1.3 };
@@ -29,6 +29,7 @@ function predictLand(b0) {
 // from에서 target(x,z)에 떨어지도록, 각도 ang(도)로 칠 때의 속도
 // v(m/s)를 주면 그 첫 속도로 고정하고 각도를 찾음(스매시·드라이브·푸시처럼 빠른 공: 영상에서 잰 첫 속도). 이때 ang은 각도 위쪽 한계
 function solveShot(from, target, ang, clear = 0.15, v = 0) {
+  if (from.y < NET_H && ang < 0) ang = 0;   // 네트보다 낮은 데서 아래로 치면 절대 못 넘음 (0.3m에서 드롭(−6°) → 내 코트에 떨어지는 공을 답으로 냈음)
   const dx = target.x - from.x, dz = target.z - from.z;
   let d = Math.hypot(dx, dz) || 1;
   const hx = dx / d, hz = dz / d;

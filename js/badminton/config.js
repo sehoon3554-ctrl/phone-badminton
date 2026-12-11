@@ -27,7 +27,9 @@ const TECH = {
   smash:      { name: '스매시', en: 'SMASH',   ang: -2, v: 80, zone: [11.4, 13.0],  cat: 'high' },
   drive:      { name: '드라이브', en: 'DRIVE', ang: 10, v: 45, clear: 0.08, zone: [11.9, 13.2],  cat: 'mid' },
   push:       { name: '푸시', en: 'PUSH',     ang: 10, v: 30, clear: 0.04, zone: [10.8, 12.2],  cat: 'push' },
-  hairpin:    { name: '헤어핀', en: 'NET SHOT',   ang: 40, clear: 0.04,  zone: [7.0, 7.8],   cat: 'net' },
+  // 헤어핀 ang 40 → 20 (12-12, 네트 여유 clear 그대로). 실전 기록 네트 앞 헤어핀 48개 재계산: 꼭대기 평균 2.09 → 2.05m, 상위10% 2.39 → 2.31m로 효과는 작음
+  //   (solveShot이 네트를 못 넘으면 각도를 6°씩 올려서 시작 각도의 영향이 적음). 크게 뜨던 '뒤쪽 헤어핀'은 swing-v2.js에서 드롭으로 바꿈
+  hairpin:    { name: '헤어핀', en: 'NET SHOT',   ang: 20, clear: 0.04,  zone: [7.0, 7.8],   cat: 'net' },
   lift:       { name: '리프트', en: 'LIFT',   ang: 36,  zone: [12.2, 13.2], cat: 'net' },
   shortServe: { name: '숏 서브', en: 'SHORT SERVE',  ang: 4, clear: 0.06,  zone: [8.8, 9.4],   cat: 'serve' },
   longServe:  { name: '롱 서브', en: 'LONG SERVE',  ang: 40,  zone: [12.2, 13.1], cat: 'serve' },

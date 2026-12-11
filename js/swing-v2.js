@@ -160,19 +160,30 @@
   //   gpost가 없으면(빠른 모드) 예전 규칙: 세기≥232 또는 준비동작≥115 스매시
   // mid(1.1~1.9m): 휘두른 속도≥6.4 드라이브, 아니면 푸시 (드라이브/푸시·클리어/스매시는 정답 라벨이 불확실 → 추가 수집 중) / low(<1.1m): 세기<63 헤어핀, 아니면 리프트
   // 서브: 세기<55 숏(실전 숏 27~32, 롱 76), 아니면 롱 / low 경계 63 → 115 (12-11 실전 기록)
+  // 아래로 휘둘렀나: 감지기 결과는 vUp, 폰이 게임에 보내는 값은 vz(= vUp)
+  const downV = f => { const v = f.vUp != null ? f.vUp : f.vz; return v != null ? v < 0 : f.d === 'down'; };
   SwingV2.isSmash = function (f) {
     // 12-11 실전 게임(사용자): 세게 내리친 스윙도 대부분 클리어로 나옴 → 경계를 낮춤 (0.92→0.6, 4.03→3.5, 232→205). 경기 기록(L)으로 다시 맞출 것
     if (f.gpost != null && f.pkG != null) return (f.gpost - 0.262) / 0.457 + (f.pkG - 732) / 777 >= 0.6;
-    // 빠른 모드(gpost 없음): 준비동작(pre) + 라켓면 기울기(gz) 점수. 세 기록 45번: 예전 규칙 35 → 39, 기록 하나씩 빼고 검증 35 → 37
+    // 빠른 모드(gpost 없음, 실전 게임): 세게(≥183) 아래로 내리친 스윙은 스매시. 12-11 실전 기록: 백스윙이 작고 gz가 음수인 진짜 스매시가
+    //   아래 점수로 0.2~3.35라 11번이 클리어로 나옴 → 11번 모두 스매시, 기존 스매시 23번 그대로, 중간 세기 클리어는 클리어
+    //   (정확 모드는 gpost 점수 유지: 수집 기록에서 클리어 지시 40번 중 26번이 '세게 아래로'라 이 규칙을 쓰면 클리어가 스매시가 됨)
+    if (f.peak != null && f.peak >= 183 && downV(f)) return true;
+    // 준비동작(pre) + 라켓면 기울기(gz) 점수. 세 기록 45번: 예전 규칙 35 → 39, 기록 하나씩 빼고 검증 35 → 37
     if (f.pre != null && f.gz != null) return f.pre / 36 + f.gz / 0.71 >= 3.5;
     return f.peak >= 205 || f.pre >= 115;
   };
-  SwingV2.badmintonTech = function (f, hitY, isServe) {
+  // hitX: 내 베이스라인에서 타점까지(m, 네트 6.7). 없으면(수집 화면 등) 네트 앞으로 봄
+  //   12-12 실전 기록 분석: 어깨 높이(1.5m↑) 공을 세게 내리친 18번이 모두 푸시·드라이브(납작한 공) → 네트 앞(x>4.5)은 네트 킬, 뒤는 스매시
+  //   뒤쪽(x<4.5) 낮은 약한 스윙은 헤어핀으로 나와 2.6~3.1m까지 떴음 → 드롭(블록)으로 상대 앞쪽에
+  SwingV2.badmintonTech = function (f, hitY, isServe, hitX) {
     if (isServe) return f.soft || f.peak < 55 ? 'shortServe' : 'longServe';
-    if (f.soft) return hitY >= 1.9 ? 'drop' : hitY >= 1.1 ? 'push' : 'hairpin';   // 반동 없이 스윽 민 스윙
+    const back = hitX != null && hitX < 4.5;
+    if (f.soft) return hitY >= 1.9 ? 'drop' : hitY >= 1.1 ? 'push' : back ? 'drop' : 'hairpin';   // 반동 없이 스윽 민 스윙
     if (hitY >= 1.9) return f.peak < 117 ? 'drop' : SwingV2.isSmash(f) ? 'smash' : 'clear';
+    if (hitY >= 1.5 && f.peak >= 183 && downV(f)) return back ? 'smash' : 'kill';
     if (hitY >= 1.1) return f.vMag >= 6.4 ? 'drive' : 'push';
-    return f.peak < 115 ? 'hairpin' : 'lift';   // 12-11 실전 기록: 헤어핀 세기 27~100, 리프트 129~205 (예전 63은 실전 헤어핀 7개 중 3개만) → 세 기록 73번 중 71번
+    return f.peak < 115 ? (back ? 'drop' : 'hairpin') : 'lift';   // 12-11 실전 기록: 헤어핀 세기 27~100, 리프트 129~205 (예전 63은 실전 헤어핀 7개 중 3개만) → 세 기록 73번 중 71번
   };
 
   SwingV2.prototype.classify = function (peak, f) {

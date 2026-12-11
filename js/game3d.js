@@ -7,9 +7,9 @@ import { loadPeople } from './assets/people.js?v=20261210m';
 import { loadVenue } from './assets/venue.js?v=20261210j';
 import { makeShuttle } from './models.js?v=20261210h';
 import { loadEquipment } from './assets/equipment.js?v=20261210k';
-import { G, DRAG, COURT, HALF_W, NET_X, NET_H, SPEED, ANGLE, SERVE_ANGLE, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261211pt';
-import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planMove } from './badminton/physics.js?v=20261211pt';
-import { techFromSwing, techTarget, dirFromSwing } from './badminton/shots.js?v=20261211pt';
+import { G, DRAG, COURT, HALF_W, NET_X, NET_H, SPEED, ANGLE, SERVE_ANGLE, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261212dr';
+import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planMove } from './badminton/physics.js?v=20261212dr';
+import { techFromSwing, techTarget, dirFromSwing } from './badminton/shots.js?v=20261212dr';
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261211zc';
 
 // ---------- 규칙·물리 상수 ----------
@@ -502,7 +502,9 @@ function onSwing(s, d, h = 'center', ago = 0, meta = null) {
   if (meta && meta.soft) {
     const e = sh.idealT === null ? null : sh.idealT - (gameT - ago);   // +: 이름, -: 늦음
     const inWin = (sh.state === 'toMe' || sh.state === 'landing') && e !== null && e <= EW() && e >= -LW();
-    if (!(inWin || (sh.state === 'serveMe' && sh.ready))) return 'ignored';
+    // 서브: 아주 작은 흔들림(세기<13 또는 회전<400°/s)은 서브로 안 받음 (12-11 실전: 서브 준비 중 손이 움직여 숏 서브가 나간 2번)
+    const srvOk = sh.state === 'serveMe' && sh.ready && !(meta.peak != null && meta.peak < 13) && !(meta.gyroPk != null && meta.gyroPk < 400);
+    if (!(inWin || srvOk)) return 'ignored';
   }
   if (sh.state === 'over') { if (!(meta && (meta.soft || meta.kb))) resultSwing(); return 'ignored'; }   // 결과 화면: 스윙 한 번으론 안 닫힘(두 번 휘둘러야 다시 시작)
   if (sh.state === 'serveMe' && !sh.ready) { showToast('GET READY', '#aaa'); return 'wait'; }
@@ -545,7 +547,8 @@ function swingCore(s, d, h, ago, meta = null) {
     const tech = COLLECT && prompt && labelOn ? prompt.tech : f && window.SwingV2 ? SwingV2.badmintonTech(f, 1.1, true) : d === 'up' ? 'longServe' : 'shortServe';
     let target = COLLECT && prompt ? prompt.target : techTarget(tech, s, h);
     if (!COLLECT) {   // 규칙: 대각선 서비스 코트 안 (숏 = 숏 서비스 라인 바로 너머, 롱 = 뒤 경계선 앞)
-      const zs = -serveSign, lat = { left: -0.7, center: 0, right: 0.7 }[h] || 0;
+      const hs = (f && dirFromSwing(f, 1.1)) || h;   // 서브 방향도 랠리와 같은 폰 회전량 규칙(보정값과 무관 — 보정이 +90~110° 밀려 늘 가운데였음)
+      const zs = -serveSign, lat = { left: -0.7, center: 0, right: 0.7 }[hs] || 0;
       target = { x: tech === 'shortServe' ? NET_X + 1.98 + 0.45 : COURT - 0.5, z: zs * clamp(1.3 + lat * zs, 0.4, 2.3) };
     }
     const from = servePt(me, true);
@@ -574,7 +577,7 @@ function swingCore(s, d, h, ago, meta = null) {
   const techY = me.hitPt ? me.hitPt.y : past.y;
   let tech = COLLECT && prompt && labelOn ? prompt.tech : techFromSwing(s, d, techY, past.x, f);
   if (me.saveDive && !COLLECT && tech !== 'lift' && tech !== 'hairpin') tech = s === 'weak' || (f && f.soft) ? 'hairpin' : 'lift';   // 몸을 던져 받은 공은 공격 못 하고 올리거나 네트로 버팀
-  const dirH = COLLECT ? null : dirFromSwing(f, techY);   // 폰 방향 인식(내 위치 기준). 키보드·예전 폰은 null → 예전 방식
+  const dirH = COLLECT ? null : dirFromSwing(f, techY);   // 폰 방향 인식(코트 기준 좌우). 키보드·예전 폰은 null → 예전 방식
   const tgt = COLLECT && prompt ? { ...prompt.target } : dirH ? techTarget(tech, s, dirH, past.z) : techTarget(tech, s, h);
   // 타이밍이 어긋날수록 떨어지는 곳이 흩어짐 (수집 모드는 덜)
   // 게임 보정: 판정 창 안의 조금 이르고 늦은 스윙은 잘 맞은 것처럼. 많이 어긋날 때만 조금 흩어지고, 떨어지는 곳은 늘 코트 안쪽으로
