@@ -5,21 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>폰 배드민턴 — 실전 데이터 수집</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="css/game-ui.css?v=20261211tv7">
+<link rel="stylesheet" href="css/game-ui.css?v=20261211tv9">
 <style>
   #prompt { position: fixed; top: 96px; left: 0; right: 0; text-align: center; font-size: 40px; font-weight: 800; text-shadow: 0 2px 8px #000; pointer-events: none; opacity: 0; transition: opacity .15s; }
   #toast { left: 38%; }   /* 오른쪽 아래 수집 패널과 겹치지 않게 */
-  #collect { position: fixed; right: 16px; bottom: 16px; padding: 12px 14px; border-radius: 14px; font-size: 13px; z-index: 3; }
-  #collect pre { margin: 8px 0; font: 12px/1.45 ui-monospace, monospace; color: #c3cad5; }
-  #collect button { font-size: 13px; padding: 7px 14px; border-radius: 8px; border: 0; background: var(--ui-accent); color: #fff; font-weight: 700; cursor: pointer; }
-  #collect input, #collect select { font-size: 12px; background: #222b3c; color: #eee; border: 1px solid #3a4458; border-radius: 6px; padding: 4px 6px; }
-  #collect .head { display: flex; align-items: center; gap: 10px; }
+  /* 수집 패널: 게임 화면과 같은 밝은 중계 패널. 메뉴는 왼쪽 아래로 옮겨 겹치지 않게 */
+  #dock { right: auto; left: 24px; } #helpPanel { right: auto; left: 24px; }
+  #collect { position: fixed; right: 24px; bottom: 24px; width: min(460px, calc(100vw - 200px)); padding: 0 16px 14px; border-radius: 6px; font: 500 13px var(--bc-kr); color: var(--bc-ink); background: var(--bc-pan); box-shadow: 0 10px 30px rgba(0,0,0,.45); z-index: 3; overflow: hidden; }
+  #collect .head { display: flex; align-items: center; gap: 10px; margin: 0 -16px 10px; padding: 7px 10px 7px 16px; background: var(--bc-or); color: #fff; }
   #collect .head > span:first-child { flex: 1; }
-  #collect button.fold { background: #2b3547; padding: 4px 10px; font-size: 12px; }
-  #collect #collectMini { display: none; color: #c3cad5; font-size: 12px; }
+  #collect .hint { color: rgba(255,255,255,.85); font-weight: 500; }
+  #collect pre { margin: 0 0 8px; font: 12px/1.45 ui-monospace, monospace; color: #3a3a40; white-space: pre-wrap; }
+  #collect button { font: 700 13px var(--bc-kr); padding: 8px 14px; border-radius: 5px; border: 0; background: var(--bc-or); color: #fff; cursor: pointer; }
+  #collect input, #collect select { font: 13px var(--bc-kr); background: #fff; color: var(--bc-ink); border: 1px solid var(--bc-ln); border-radius: 4px; padding: 5px 6px; }
+  #collect button.fold { background: rgba(255,255,255,.2); padding: 4px 10px; font-size: 12px; }
+  #collect #collectMini { display: none; color: #fff; font-size: 12px; }
+  #collect.mini { padding-bottom: 0; } #collect.mini .head { margin-bottom: 0; }
   #collect.mini .body, #collect.mini .hint { display: none; }
   #collect.mini #collectMini { display: inline; }
-  #collect .row { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+  #collect .row { display: flex; align-items: center; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
 </style>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
@@ -28,10 +32,10 @@
 <body>
 <div id="score"></div>
 <div id="event"><button id="conn" type="button"><i></i><span>폰 연결하기</span></button></div>
-<div id="hud" class="glass hidden"></div>
+<div id="hud" class="hidden"></div>
 <div id="toast"></div>
 <div id="prompt"></div>
-<div id="collect" class="glass">
+<div id="collect">
   <div class="head"><span><b>실전 데이터 수집</b><span class="hint"> — 위에 뜬 기술·손으로, 주황 원을 노려서 치세요</span></span>
     <span id="collectMini"></span><button id="collectFold" class="fold" title="패널 접기/펴기">접기 ▾</button></div>
   <div class="body">
@@ -47,13 +51,14 @@
   </div>
 </div>
 <div id="pair">
-  <div class="card" style="width:380px">
-    <div class="ttl">[데이터 수집] 폰으로 QR 코드를 찍으세요</div>
+  <div class="card">
+    <div class="ttl">폰으로 QR을 찍으세요</div>
     <div class="sub">연결되면 폰 센서 원본이 실시간으로 이 노트북에 쌓여요. 다 치면 오른쪽 아래 「기록 저장」으로 파일을 받아 올려 주세요.</div>
     <div id="qr"></div>
     <div id="pairStatus">연결 서버 접속 중…</div>
     <div id="pairUrl"></div>
-    <div class="foot"><kbd>Q</kbd> 닫기</div>
+    <button id="pairClose" type="button">닫기</button>
+    <div class="foot">닫은 뒤에는 오른쪽 위 연결 버튼이나 <kbd>Q</kbd>로 다시 열어요.</div>
   </div>
 </div>
 <div id="helpPanel" class="hidden">
@@ -74,6 +79,7 @@
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="js/swing-v2.js?v=20261211c"></script>
 <script>window.PB_COLLECT = true;</script>
-<script type="module" src="js/game3d.js?v=20261211tv7"></script>
+<script>document.getElementById('pairClose').addEventListener('click', () => document.getElementById('pair').classList.add('hidden')); document.getElementById('conn').addEventListener('click', () => document.getElementById('pair').classList.toggle('hidden'));</script>
+<script type="module" src="js/game3d.js?v=20261211tv9"></script>
 </body>
 </html>

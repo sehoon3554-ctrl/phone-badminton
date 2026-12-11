@@ -10,7 +10,7 @@ import { loadEquipment } from './assets/equipment.js?v=20261210k';
 import { G, DRAG, COURT, HALF_W, NET_X, NET_H, SPEED, ANGLE, SERVE_ANGLE, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261211a';
 import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planMove } from './badminton/physics.js?v=20261211c';
 import { techFromSwing, techTarget, dirFromSwing } from './badminton/shots.js?v=20261211b';
-import { showResult, hideResult } from './badminton/result.js?v=20261211tv1';
+import { showResult, hideResult } from './badminton/result.js?v=20261211tv3';
 
 // ---------- 규칙·물리 상수 ----------
 // 셔틀 속도 배율: 물리 시간을 이만큼 빠르게/느리게 (수집 모드는 1)
@@ -155,7 +155,7 @@ function updateScoreEl() {
   let tag = '';
   if (!COLLECT && sh.state !== 'over' && !sh.newGame) for (const w of ['me', 'ai']) if (score[w] === GAME_PTS - 1) tag = games[w] === GAMES_WIN - 1 ? 'MATCH POINT' : 'GAME POINT';
   // 중계 점수판: 위 탭(대회명) + 두 줄(색 칩·이름·서브 셔틀·지난 판·현재 점수) + 아래 탭(종목·게임)
-  const top = COLLECT ? '폰민턴' : '2026 폰민턴 오픈', bot = COLLECT ? '실전 데이터 수집' : `단식 ${Math.min(gIdx + 1, 3)}게임`;
+  const top = COLLECT ? '폰민턴' : '2026 폰민턴 오픈', bot = COLLECT ? '실전 데이터 수집' : sh.state === 'over' || sh.newGame === 'match' ? '경기 종료' : `단식 ${Math.min(gIdx + 1, 3)}게임`;
   document.getElementById('score').innerHTML = `<div class="tt">${top}</div><div class="tbl">${row('me')}${row('ai')}</div><div class="ft"><div class="bt">${bot}</div>${tag ? `<div class="tag">${tag}</div>` : ''}</div>`;
   lastPts = { ...score };
   document.querySelectorAll('#diffSeg button').forEach(b => b.classList.toggle('on', b.dataset.d === diffKey));
@@ -399,9 +399,10 @@ function aiServe() {
 const GRACE = 0.45;   // 내 코트에 떨어진 뒤에도 늦게 도착한 스윙을 받아 주는 시간(초)
 // 타임(일시정지): T 키. 멈춘 동안은 경기 시계가 서고 스윙도 받지 않음
 let paused = false;
-const timeEl = document.createElement('div');
-timeEl.style.cssText = 'position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;background:rgba(8,12,20,.45);color:#fff;font:800 64px/1 system-ui,sans-serif;letter-spacing:6px;z-index:50;pointer-events:none';
-timeEl.innerHTML = 'TIME<div style="font:500 18px system-ui,sans-serif;letter-spacing:0;color:#c3cad5"><kbd style="border:1px solid #c3cad5;border-radius:6px;padding:2px 8px">T</kbd> 를 누르면 계속해요</div>';
+const timeEl = document.createElement('div'); timeEl.id = 'timeout';
+// 일시정지: 중계의 타임아웃 자막처럼. 터치 기기는 화면을 누르면 계속
+timeEl.innerHTML = '<div class="cap"><div class="k">타임아웃</div><div class="v"><span class="key"><kbd>T</kbd> 를 누르면 계속해요</span><span class="touch">화면을 누르면 계속해요</span></div></div>';
+timeEl.addEventListener('click', () => { if (paused) togglePause(false); });
 document.body.append(timeEl);
 function togglePause(on = !paused) { paused = on; timeEl.style.display = paused ? 'flex' : 'none'; if (!paused) last = performance.now(); }
 // 한글 입력 상태에서도 단축키가 되게: e.key는 'ㄹ'이 되므로 물리 키(e.code: KeyF)로 글자를 구함
@@ -627,7 +628,7 @@ function update(dt) {
   if (sh.state === 'over') return;   // 결과 화면
   if (sh.state === 'dead') { sh.timer -= dt; if (sh.timer <= 0) { if (sh.newGame === 'match') {   // 경기 끝 → 결과 화면, 다시 하기 전까지 멈춤
       sh.newGame = false; sh.state = 'over'; overAt = gameT;
-      showResult({ winner: sh.matchWinner, names: { me: '나', ai: '상대' }, games: mstat.games, stats: mstat, techNames: Object.fromEntries(Object.entries(TECH).map(([k, v]) => [k, v.name])) }, restartMatch);
+      updateScoreEl(); showResult({ winner: sh.matchWinner, names: { me: '나', ai: '상대' }, games: mstat.games, stats: mstat, techNames: Object.fromEntries(Object.entries(TECH).map(([k, v]) => [k, v.name])) }, restartMatch);
       return;
     }
     if (sh.newGame) { sh.newGame = false; score.me = score.ai = 0; updateScoreEl(); } resetRally(); } return; }
