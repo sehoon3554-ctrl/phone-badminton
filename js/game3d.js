@@ -28,6 +28,7 @@ function setSpeed(v) {
 
 // ---------- 데이터 수집 모드 (collect.html) ----------
 const COLLECT = !!window.PB_COLLECT;
+const RECORD = new URLSearchParams(location.search).has('record');   // ?record: 영상 녹화용 (맨 위에 둠: 모델을 불러오는 await 도중 키·탭 핸들러가 먼저 읽어도 오류 없게)
 const rec = COLLECT ? { version: 1, game: 'badminton', startedAt: new Date().toISOString(), page: location.pathname, phone: null, hand: 'right', note: '',
   sync: [], motion: [], orient: [], orientAbs: [], focusLog: [], prompts: [], swings: [], points: [] } : null;
 let prompt = null;          // 이번에 칠 기술 지시
@@ -1637,7 +1638,6 @@ window.__pb = { get lastTech() { return lastTech; }, startDive, resetRally, net,
 
 let last = performance.now(), fps = 0, fpsAcc = 0, fpsN = 0;
 // ?record: 영상 녹화용 — 실시간 대신 __pb.tick(dt)로 정해진 간격만큼씩 진행
-const RECORD = new URLSearchParams(location.search).has('record');
 {
   const sl = document.getElementById('spd');
   if (sl) { sl.min = SPD_MIN; sl.max = SPD_MAX; sl.step = 0.1; sl.addEventListener('input', () => setSpeed(+sl.value)); sl.addEventListener('keydown', e => e.stopPropagation()); }

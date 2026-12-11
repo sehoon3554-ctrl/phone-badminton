@@ -54,7 +54,7 @@ window.PBHitSound = (() => {
       const get = files => Promise.all(files.map(f => fetch(new URL(f, base)).then(r => r.arrayBuffer())
           .then(b => new Promise((ok, no) => { const pr = ctx.decodeAudioData(b, ok, no); if (pr && pr.catch) pr.catch(() => {}); })).then(buf => { buf.__f = f; return buf; }).catch(() => { api.failed.push(f); return null; }))).then(a => a.filter(Boolean));
       const out = { tech: {} };
-      for (const [cat, files] of Object.entries(man)) if (Array.isArray(files)) out[cat] = await get(files);
+      for (const [cat, files] of Object.entries(man)) if (Array.isArray(files) && files.every(f => typeof f === 'string')) out[cat] = await get(files);   // candidates(객체 목록, 사운드 고르기 페이지용)는 소리 파일이 아님 (이전: 'assets/sounds/[object Object]' 21번 404)
       // 기술별 소리(사운드 고르기 페이지에서 정한 것): { "tech": { "smash": ["a.mp3", ...], ... } }
       for (const [tech, files] of Object.entries(man.tech || {})) out.tech[tech] = await get(files);
       bank = out;

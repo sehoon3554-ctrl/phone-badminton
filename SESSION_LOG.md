@@ -699,3 +699,5 @@
 - ?v 맞춤: arena.js가 models.js를 20261210e로 불러 game3d(20261210h)와 모듈이 두 번 받아지던 것 → 20261210h로 통일. sound-mapper의 hitsound(20261211rv → 20261212lv), record의 swing-v2(20261211c → 20261212dr), player-preview의 athlete(preview21 → 20261211r8b)도 다른 페이지와 같게
 - ?v: game3d·game-ui.css 20261212cl(index·collect), arena 20261212cl(game3d). 페이지 오류 0(index 일반·관전, collect, phone, 2d, pingpong, 미리보기 페이지들, record, sound-mapper), test-shots 통과, 메뉴 연 화면 전후 같음
 - 남겨 둔 것: hitsound.js가 manifest의 candidates(객체 21개)까지 파일로 받으려다 404 21번(소리는 정상) — 동작이 바뀌는 수정이라 이번엔 손대지 않음
+- hitsound: manifest의 candidates(객체 목록)를 소리 파일로 받지 않음 → 경기 화면의 404 21번 없앰
+- game3d: RECORD 선언을 맨 위로 옮김 (모델을 불러오는 동안 키·탭 전환을 하면 가끔 나던 'Cannot access RECORD before initialization' 오류)
