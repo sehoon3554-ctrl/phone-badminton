@@ -1,7 +1,7 @@
 // 노트북 쪽 3D 게임 화면 + PeerJS 호스트
 // 좌표(미터): x = 내 코트 끝(0) → AI 코트 끝(13.4), y = 위, z = 옆 (+z가 화면 오른쪽, 내 캐릭터의 오른손 쪽)
 import * as THREE from 'three';
-import { makeAthlete } from './athlete.js?v=20261211r8';
+import { makeAthlete } from './athlete.js?v=20261211r9';
 import { buildArena } from './arena.js?v=20261211tv2';
 import { loadPeople } from './assets/people.js?v=20261210m';
 import { loadVenue } from './assets/venue.js?v=20261210j';
@@ -325,6 +325,15 @@ function missReach(o, tx, tz, isMe) {
 //   넘어진 채로 다음 공을 바로 치던 것 금지. 상대가 그 틈을 노려도 됨)
 const DIVE_T = 1.3;
 const DIVE_REACH = 3.1;
+// 다이빙 받기 타격 창(몸을 던진 뒤 초): 12-11 사용자 "바닥에 누운 선수가 갑자기 받아 냄" — 던지기 시작(0.2초 전)엔 몸이 아직
+//   출발 자리라 라켓이 셔틀에서 0.7~1.0m 떨어져 있었고, 0.45초 뒤엔 이미 바닥에 엎드림. 이 창 밖에서는 못 침(그냥 놓친 공으로 점수)
+const DIVE_HIT_MIN = 0.2, DIVE_HIT_MAX = 0.42;
+//   몸을 아직 안 던졌으면(던지는 시각이 타격보다 늦음) 보통 타구처럼 팔·런지가 닿는 거리(reach + 0.5m) 안일 때만 침.
+//   이전: 이런 '다이빙 받기'가 2~3m 떨어져 선 채로, 또는 몸을 던지기 시작한 순간(라켓이 셔틀에서 0.7~1.0m)에 쳐졌음 (9경기 3분: 다이빙 받기 25개 중 18개)
+const diveHitOk = (o, P) => {
+  if (!o.dive) { const h = o.hitPt; return !!h && Math.hypot(o.x - h.x, o.z - h.z) <= P.reach[h.y < 1.1 ? 0 : h.y < 1.9 ? 1 : 2] + 0.5; }
+  const t = gameT - o.dive.t0; return t >= DIVE_HIT_MIN - 1e-6 && t <= DIVE_HIT_MAX;
+};
 const DIVE_MIN = 2.4;   // 몸 중심 → 타점이 이보다 가까우면 몸을 던지지 않고 런지로 뻗어 침 (12-11 사용자: 두 선수 다 다이빙이 너무 잦음 — 10분 77랠리에 69번)   // 다이빙으로 받아 낼 수 있는 몸 중심 → 타점 최대 거리 (던진 거리 2m + 팔·라켓)
 const downLeft = o => o.dive ? Math.max(0, o.dive.t0 + DIVE_T - gameT) : 0;
 // 일어나는 동안: 반응(첫발)을 일어난 뒤로 미루고, 그 전 타점은 고르지 않음
@@ -525,7 +534,9 @@ function onSwing(s, d, h = 'center', ago = 0, meta = null) {
 function swingCore(s, d, h, ago, meta = null) {
   const f = meta && meta.vMag != null ? meta : null;
   const planHit = me.hitPt;   // 기다리던 타점: 타격 순간 스윙 종류를 이걸로 (한 프레임 자세 바뀜 방지)
-  if (downLeft(me) > 0 && sh.state !== 'serveMe' && !me.saveDive) { showToast('MISS', '#ff9a5a', '넘어져 있어요'); return { result: 'late' }; }   // 넘어져 있는 동안은 못 침 (이전: 치면 바로 일어남)
+  if (sh.state !== 'serveMe' && ((downLeft(me) > 0 && !me.saveDive) || (me.saveDive && !COLLECT && !diveHitOk(me, MOVE_ME)))) {   // 다이빙 받기는 몸이 날아가는 창(DIVE_HIT_MIN~MAX)에서만
+    const far = me.saveDive && !me.dive; if (me.saveDive && !COLLECT) { me.saveDive = false; me.diveAt = null; }
+    showToast('MISS', '#ff9a5a', far ? '안 닿아요' : '넘어져 있어요'); return { result: 'late' }; }   // 넘어져 있는 동안은 못 침 (이전: 치면 바로 일어남)
   me.swingT = 0; me.swingDir = d; me.swingH = h; me.contactAt = gameT; me.hitKind = sh.state === 'serveMe' ? 'serve' : null;
   if (sh.state === 'serveMe') {
     const tech = COLLECT && prompt && labelOn ? prompt.tech : f && window.SwingV2 ? SwingV2.badmintonTech(f, 1.1, true) : d === 'up' ? 'longServe' : 'shortServe';
@@ -753,8 +764,8 @@ function update(dt) {
 
   if (sh.state === 'toAI' && ai.hitAt !== null && gameT >= ai.hitAt) {
     ai.hitAt = null;
-    if (ai.willHit && (COLLECT || ai.srvRecv || aiCanReach()) && !sh.netted && !(ai.dive && !ai.saveDive)) aiShot();   // 넘어져 있으면 못 침
-    else { ai.swingT = 0; ai.swingDir = 'up'; ai.willHit = false; }
+    if (ai.willHit && (COLLECT || ai.srvRecv || aiCanReach()) && !sh.netted && !(ai.dive && !ai.saveDive) && (COLLECT || !ai.saveDive || diveHitOk(ai, aiDiff().mv))) aiShot();   // 넘어져 있으면 못 침
+    else { ai.swingT = 0; ai.swingDir = 'up'; ai.willHit = false; ai.saveDive = false; }   // 못 받은 다이빙 받기: 나중에 몸을 던져도 치는 것처럼 보이지 않게
   }
 
   if (freezeOn && sh.state === 'toMe' && sh.idealT !== null && gameT >= sh.idealT) {
@@ -832,6 +843,8 @@ function athleteInput(o, isMe) {
   let u = null, hit = o.hitPt, kind = 'drive';
   if (o.contactAt !== null && gameT - o.contactAt < 0.6) u = gameT - o.contactAt;
   // 스윙을 기다리는 동안: 앞으로 휘두르기 시작한 자리(-0.05)까지 그대로 나아가 기다림 (이전 -0.12에서 멈췄다가 타격 순간 0으로 한 프레임에 건너뜀)
+  // 관전 모드: 자동 스윙 시각(autoPlan.at)을 미리 알므로 그 시각 기준으로 휘두름 → -0.05에서 멈춰 기다리다 타격 프레임에 라켓이 0.2~0.4m 건너뛰지 않음
+  else if (isMe && WATCH && sh.state === 'toMe' && autoPlan && autoPlan.idealT === sh.idealT && isFinite(autoPlan.at) && o.hitPt) u = Math.min(gameT - autoPlan.at, -1 / 240);
   else if (isMe && sh.state === 'toMe' && sh.idealT !== null && o.hitPt) u = Math.min(gameT - sh.idealT, -0.05);
   else if (isMe && sh.state === 'serveMe' && sh.ready) { u = -0.01; hit = { x: sh.x, y: sh.y, z: sh.z - srvShDz(), serveR: serveSign > 0 }; }   // 서브 준비: 라켓 면을 셔틀 바로 뒤에 대고 기다림(백핸드 숏 서브)
   else if (!isMe && sh.state === 'toAI' && ai.hitAt !== null && ai.willHit && o.hitPt) u = Math.min(gameT - ai.hitAt, 0);   // AI는 정확히 hitAt에 침 → 멈춤 없이 이어서
