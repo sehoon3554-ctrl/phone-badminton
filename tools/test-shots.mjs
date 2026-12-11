@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 방향·목표·기술 규칙 확인 (사용: node tools/test-shots.mjs) — 실패하면 종료 코드 1
 import { createRequire } from 'module';
-import { dirFromSwing, techTarget } from '../js/badminton/shots.js?v=20261212dr';
+import { dirFromSwing, techTarget } from '../js/badminton/shots.js?v=20261212g1';
 const SwingV2 = createRequire(import.meta.url)('../js/swing-v2.js');
 let fail = 0;
 const ok = (c, msg) => { if (!c) { fail++; console.log('✗', msg); } };
@@ -22,7 +22,7 @@ for (const tech of ['clear', 'smash', 'drop', 'drive', 'push', 'lift', 'hairpin'
   ok(R.z > 1.02 && R.z <= 2.6, `${tech} z${z.toFixed(1)} 오른쪽 ${R.z}`);
   ok(Math.abs(C.z) <= 1.4, `${tech} z${z.toFixed(1)} 가운데 ${C.z}`);
 }
-ok(techTarget('smash', 'strong', 'left', 2.5).z <= -1.5, '오른쪽 끝에서 왼쪽 크로스');
+ok(techTarget('smash', 'strong', 'left', 2.5).z <= -2.0 && techTarget('drive', 'mid', 'right', -2.5).z >= 2.0, '반대쪽 끝에서 옆줄 가까이 크로스');
 
 // 3) 기술: 빠른 모드 세게 내리친 머리 위 공 = 스매시, 어깨 높이 = 네트 앞 킬 / 뒤 스매시, 뒤쪽 낮은 약한 스윙 = 드롭
 const f = o => Object.assign({ peak: 200, vz: -1, vMag: 7, pre: 20, gz: -0.3, gpost: null, pkG: 500, soft: false }, o);

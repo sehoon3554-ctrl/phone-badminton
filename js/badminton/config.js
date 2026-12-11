@@ -63,7 +63,9 @@ const GUIDE = {
 //  carry: 움직이면서 침 — 칠 때 아직 달리는 중이고 이 시간 뒤에 멈춤 (영상: 이동 평균 속도 2.5 ≈ 최고 2.6, 도착 후 기다림 0.05초)
 const MOVE = {
   easy:   { vF: 4.0, vB: 4.2, vS: 2.9, acc: 7.0, dec: 8.0, vMin: 2.3, vRec: 2.6, react: 0.12, split: 1.3, reach: [1.5, 1.3, 1.0], lunge: 1.2, diveSave: 0.45, antic: 0.12, carry: 0.15 },
-  normal: { vF: 4.3, vB: 4.5, vS: 3.0, acc: 7.5, dec: 8.5, vMin: 2.5, vRec: 2.8, react: 0.09, split: 1.3, reach: [1.55, 1.35, 1.05], lunge: 1.25, diveSave: 0.45, antic: 0.15, carry: 0.15 },
+  // 보통(12-12 사용자 "중급자가 너무 쉽다 — 내 헤어핀·드롭·드라이브를 못 받음"): 실전 기록 AI가 내 헤어핀 77%·푸시 76%만 받음 → 앞·옆 속도, 반응, 낮은 공 reach, 다이빙 받기를 올림
+  //   (이전 vF 4.3 · vS 3.0 · react 0.09 · reach [1.55, 1.35, 1.05] · diveSave 0.45)
+  normal: { vF: 4.7, vB: 4.6, vS: 3.3, acc: 8.0, dec: 9.0, vMin: 2.5, vRec: 2.8, react: 0.07, split: 1.3, reach: [1.7, 1.45, 1.1], lunge: 1.3, diveSave: 0.6, antic: 0.15, carry: 0.15 },
   // 어려움: 영상 이동 최고 속도 중앙 2.6·상위10% 4.1m/s, 가속 상위5% 6.9m/s²(10fps 평활값) — 이전 값(앞 4.6·가속 8.5)은 같은 방법으로 재면 2.2·3.2m/s, 5.8m/s²
   hard:   { vF: 5.8, vB: 5.6, vS: 4.0, acc: 12, dec: 13, vMin: 3.0, vRec: 3.0, react: 0.05, split: 1.3, reach: [1.6, 1.4, 1.1], lunge: 1.3, diveSave: 0.45, antic: 0.2, carry: 0.15, yHi: 2.85 },
   me:     { vF: 4.6, vB: 4.8, vS: 3.2, acc: 8.5, dec: 9.5, vMin: 2.7, vRec: 3.0, react: 0.05, split: 1.3, reach: [1.6, 1.4, 1.1], lunge: 1.3, diveSave: 0.7, carry: 0.15 },
