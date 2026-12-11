@@ -65,11 +65,13 @@
   /* ---------- 시작 전 화면 ---------- */
   #hero { flex: 1; display: flex; flex-direction: column; }
   #heroMid { flex: 1; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 10px; padding: 0 4px; }
-  #ring { position: relative; width: 168px; height: 120px; display: grid; place-items: center; margin-bottom: 14px; background: var(--panel); border-left: 7px solid var(--st);
+  /* 시작 화면 그림: 줄무늬 사선 판 위에 라켓·셔틀콕 그림(assets/img/hero_racket.webp)이 판 밖으로 조금 튀어나오게 */
+  #heroArt { position: relative; width: 168px; height: 120px; margin-bottom: 14px; }
+  #heroArt img { position: absolute; left: 30px; top: -34px; height: 154px; width: auto; filter: drop-shadow(0 10px 16px rgba(0,0,0,.45)); pointer-events: none; }
+  #ring { position: relative; width: 168px; height: 120px; background: var(--panel); border-left: 7px solid var(--st);
     clip-path: polygon(0 0, 100% 0, calc(100% - 26px) 100%, 0 100%); overflow: hidden; }
   #ring::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(-60deg, transparent 0 8px, rgba(255,255,255,.05) 8px 11px); }
   .busy #ring::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 40px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.16), transparent); animation: sweep 1.8s ease-out infinite; }
-  #ring svg { position: relative; width: 116px; height: 97px; margin-right: 20px; }
   #heroTag { display: inline-flex; align-items: center; gap: 8px; height: 26px; padding: 0 18px 0 12px; background: var(--st); color: #fff; font: italic 800 14px var(--num); letter-spacing: .1em;
     clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
   body.ok #heroTag { color: #062414; }
@@ -108,13 +110,14 @@
   /* 보정 동작 그림: 뒤에서 본 5장짜리 그림(assets/img/calib_*.webp)을 한 장씩 넘겨 보여 줌. 0.35초씩, 마지막 장은 0.6초 */
   #calAnim .stage { position: relative; align-self: stretch; display: flex; justify-content: center; height: 250px; background: var(--sbg); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%); }
   #calAnim .spr { position: relative; height: 100%; aspect-ratio: var(--ar); background: var(--img) 0 0 / 500% 100% no-repeat; animation: calSpr 2s steps(1, end) infinite; }
-  #calAnim.up { --img: url(assets/img/calib_underhand.webp?v=1); --ar: 474 / 457; --sbg: #0b1a34; --sx: 85%; --sy: 13%; }
-  #calAnim.down { --img: url(assets/img/calib_overhead.webp?v=1); --ar: 455 / 608; --sbg: #0a1c3b; --sx: 81%; --sy: 8%; }
-  #calAnim.down .stage { height: 272px; }
+  #calAnim.up { --img: url(assets/img/calib_underhand.webp?v=2); --ar: 423 / 523; --sbg: #091c3d; --sx: 84%; --sy: 10%; }
+  #calAnim.down { --img: url(assets/img/calib_overhead.webp?v=2); --ar: 437 / 608; --sbg: #0a1c3b; --sx: 84%; --sy: 8%; }
+  /* 두 그림의 선수 크기를 맞춤: 원본 그림 높이 523 : 608 → 234px : 272px */
+  #calAnim.up .stage { height: 234px; } #calAnim.down .stage { height: 272px; }
   #calAnim .scr { position: absolute; left: var(--sx); top: var(--sy); transform: translateX(-50%); font: 800 10px var(--kr); color: rgba(220,228,245,.8); white-space: nowrap; }
   @keyframes calSpr { 0% { background-position: 0 0; } 17.5% { background-position: 25% 0; } 35% { background-position: 50% 0; } 52.5% { background-position: 75% 0; } 70%, 100% { background-position: 100% 0; } }
-  /* 동작 줄이기: 맞히는 순간(가운데 장) 한 장만 */
-  @media (prefers-reduced-motion: reduce) { #calAnim .spr { animation: none; background-position: 50% 0; } }
+  /* 동작 줄이기: 맞히는 순간 한 장만 (오버헤드 3번째, 언더핸드 4번째 장) */
+  @media (prefers-reduced-motion: reduce) { #calAnim .spr { animation: none; background-position: 50% 0; } #calAnim.up .spr { background-position: 75% 0; } }
   #cal.ok { animation: calOk .35s; } @keyframes calOk { 0% { background: #23407e; } 100% { background: #141c33; } }
   #calProg { display: flex; gap: 5px; margin: 18px 0 8px; }
   #calProg i { flex: 1; height: 14px; background: var(--panel2); transform: skewX(-20deg); transition: background .2s; }
@@ -196,8 +199,8 @@
   button:focus-visible { outline: 3px solid var(--me-hi); outline-offset: -3px; clip-path: none; }
 
   @media (max-height: 720px) {
-    #calAnim .stage, #calAnim.down .stage { height: 200px; }
-    #ring { width: 140px; height: 100px; } #ring svg { width: 96px; height: 80px; }
+    #calAnim.up .stage { height: 172px; } #calAnim.down .stage { height: 200px; }
+    #heroArt, #ring { width: 140px; height: 100px; } #heroArt img { left: 24px; top: -28px; height: 128px; }
     #headline { font-size: 32px; } #big { font-size: 46px; } #big.idle { font-size: 30px; } #cal { margin-top: 10px; } #calText { font-size: 28px; }
     #swing { gap: 12px; } #pauseCap .k { font-size: 44px; }
   }
@@ -220,31 +223,7 @@
   <!-- 시작 전 -->
   <section id="hero">
     <div id="heroMid">
-      <div id="ring"><svg viewBox="0 0 120 100" aria-hidden="true">
-        <defs><clipPath id="rkStr"><ellipse cx="0" cy="-34" rx="17" ry="22"/></clipPath></defs>
-        <!-- 셔틀콕: 라켓에서 멀리, 오른쪽 위로 날아감 -->
-        <g transform="translate(103 15) rotate(-38)">
-          <path d="M-17 -3 h-5 M-18 3 h-8 M-17 9 h-4" stroke="#c9e03a" stroke-width="2.6" stroke-linecap="round"/>
-          <path d="M0 -5.5 L-13 -9 L-13 9 L0 5.5 Z" fill="rgba(255,255,255,.16)" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/>
-          <path d="M-4.5 -6.6 V6.6 M-9 -7.8 V7.8" stroke="#fff" stroke-width=".9" opacity=".6"/>
-          <path d="M0 -5.5 A5.5 5.5 0 0 1 0 5.5 Z" fill="#fff"/>
-          <path d="M0 -5.5 V5.5" stroke="#ff4d2e" stroke-width="2"/>
-        </g>
-        <!-- 라켓 -->
-        <g transform="translate(50 62) rotate(36)">
-          <ellipse cx="0" cy="-34" rx="17" ry="22" fill="rgba(255,255,255,.1)"/>
-          <g clip-path="url(#rkStr)" stroke="#fff" stroke-width="1" opacity=".5">
-            <path d="M-13.5 -60 V0 M-9 -60 V0 M-4.5 -60 V0 M0 -60 V0 M4.5 -60 V0 M9 -60 V0 M13.5 -60 V0"/>
-            <path d="M-20 -51 H20 M-20 -46.5 H20 M-20 -42 H20 M-20 -37.5 H20 M-20 -33 H20 M-20 -28.5 H20 M-20 -24 H20 M-20 -19.5 H20 M-20 -15 H20"/>
-          </g>
-          <ellipse cx="0" cy="-34" rx="17" ry="22" fill="none" stroke="#fff" stroke-width="4"/>
-          <path d="M-7 -13 Q-1.5 -7 0 -2 Q1.5 -7 7 -13" fill="none" stroke="#fff" stroke-width="2.8" stroke-linejoin="round"/>
-          <path d="M0 -2 V20" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
-          <rect x="-4.6" y="20" width="9.2" height="22" rx="2.6" fill="#3d6fd6"/>
-          <path d="M-4.6 24.5 l9.2 -2.6 M-4.6 29.5 l9.2 -2.6 M-4.6 34.5 l9.2 -2.6 M-4.6 39.5 l9.2 -2.6" stroke="#fff" stroke-width="1.3" opacity=".55"/>
-          <rect x="-5.4" y="41" width="10.8" height="4" rx="1.5" fill="#fff"/>
-        </g>
-      </svg></div>
+      <div id="heroArt"><div id="ring"></div><img src="assets/img/hero_racket.webp?v=1" alt="" width="442" height="456"></div>
       <div id="heroTag">PHONE RACKET</div>
       <div id="headline">경기장 화면에 연결 중</div>
       <div id="sub">잠시만 기다려 주세요</div>
@@ -303,7 +282,7 @@
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="js/swing-v2.js?v=20261211d"></script>
 <script src="js/hitsound.js?v=20261210x5"></script>
-<script src="js/phone.js?v=20261211gp1"></script>
+<script src="js/phone.js?v=20261211gp2"></script>
 <script src="js/voice.js?v=20261211v1"></script>
 </body>
 </html>
