@@ -656,3 +656,11 @@
 - ?v: config·physics·shots 20261212g1(game3d·physics·shots·test-shots), game3d 20261212g1(index·collect). 페이지 오류 0(index 일반·관전·simhuman, collect, player-preview), test-shots 통과
 - main(5ffaad1, GAME START 준비 스윙 포함) 위에서 다시 잼: 결과 같음(시드별 동일)
 - GAME START는 QR 창·라켓 보정이 닫힌 뒤에 뜸. 떠 있는 중에 QR/보정 창이 열리면 거두고, 닫히면 처음부터 다시.
+- 화면 겹침 전체 점검(GAME START·메뉴·QR·라켓 보정·결과·자막·서브 안내·관전 모드, 375×667·667×375·1280×720·1920×1080 캡처로 확인) 후 고침:
+  - GAME START 대기 중 Esc·폰 타임 버튼으로 메뉴를 열면 띠가 메뉴를 덮고 난이도 버튼 대신 띠가 눌렸음 → 메뉴도 QR·보정처럼 GAME START를 거두고 닫히면 다시
+  - 결과 화면 동안 폰이 끊겨 뜬 QR 창(·Q·라켓 보정 카드)이 결과 글자 위로 비쳐 보였고, 다시 하기를 누르면 QR 창 위에 GAME START가 뜨고 경기도 안 멈췄음 → 결과 화면 동안은 QR·보정 카드를 숨기고, 다시 하기 때 syncOverlayPause()로 멈춤·GAME START 미룸
+  - 관전 모드(?watch·V): GAME START가 '준비되면 휘두르세요'에서 영영 멈춰 자동 경기가 시작되지 않았음 → 관전 모드는 띠만 지나가고 바로 시작
+  - 멈춤·GAME START 동안 자막 시간이 안 흘러 '점수 초기화'·'PHONE LOST'·그래픽 가속 자막이 GAME START·QR 창 밑에 계속 남았음 → 그동안도 자막 시간을 셈(tickToast)
+  - R 점수 초기화 직후 GAME START 밑에 '내 서브 라켓을 휘두르면 서브해요' 안내가 남았음 → GAME START 동안 서브 안내 숨김
+  - 폰 세로(375): 서브 안내가 연결 표시와 겹침 → 아래로(176px). 긴 자막이 메뉴 버튼 밑으로 → 자막을 메뉴 버튼 위로, '가로로 돌리면' 안내는 58%로 올리고 GAME START 동안 숨김
+  - ?v: game3d·game-ui.css 20261212ov(index·collect). 페이지 오류 0(index 일반·관전·record, collect)

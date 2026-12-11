@@ -129,6 +129,7 @@ const newStats = () => ({ games: [], hits: 0, misses: 0, rally: 0, longest: 0, m
 let mstat = newStats(), overAt = 0, resArm = -1;
 function restartMatch() {
   resArm = -1; hideResult(); games.me = games.ai = 0; score.me = score.ai = 0; mstat = newStats(); updateScoreEl(); resetRally(); gameStart();
+  syncOverlayPause();   // 결과 화면 동안 열린 QR 창·라켓 보정·메뉴(결과 화면 땐 안 멈춤)가 있으면 이제 멈추고 GAME START는 닫힌 뒤에
 }
 // GAME START (12-11 사용자): 0:0에서 시작할 때마다(첫 경기, 다시 하기, 다음 게임, 점수 초기화) 화면을 살짝 어둡게 하고
 //   'GAME START'가 한 번 싹 지나가며 새로 시작하는 느낌. 그동안(약 1.7초) 경기는 멈춤. 메뉴·QR 창이 떠 있으면 닫힌 뒤에 보여 줌
@@ -172,6 +173,8 @@ function showToast(text, color, sub, dur = 1.6, opt = {}) {
   }
   void toastEl.offsetWidth; toastEl.classList.add('in'); toastEl.style.opacity = 1; toastT = dur;
 }
+// 자막 시간: 경기 중엔 update()에서, 멈춤·GAME START 동안엔 frame()에서 셈 (이전: 멈춘 동안 시간이 안 가서 '점수 초기화'·'PHONE LOST' 자막이 GAME START·QR 창 밑에 계속 남음)
+function tickToast(dt) { if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.style.opacity = 0; } }
 // 서브권 표시: 비스듬히 놓인 작은 셔틀콕 (깃털 치마 + 코르크)
 const SHUT_SVG = '<svg viewBox="0 0 16 16"><g transform="rotate(35 8 8)"><path d="M4.2 2.2h7.6L10 9.6H6z" fill="#f3f5fa"/><path d="M5.6 3.2v5.6M8 2.6v6.6M10.4 3.2v5.6" stroke="#0a0e18" stroke-width=".7" opacity=".45"/><rect x="5.6" y="9.4" width="4.8" height="4.2" rx="2.1" fill="#ff4d2e"/></g></svg>';
 let lastPts = { me: 0, ai: 0 };
@@ -776,7 +779,7 @@ function update(dt) {
   gameT += dt;
   if (me.swingT < 1) me.swingT = Math.min(1, me.swingT + dt / 0.18);
   if (ai.swingT < 1) ai.swingT = Math.min(1, ai.swingT + dt / 0.18);
-  if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.style.opacity = 0; }
+  tickToast(dt);
 
   for (const o of [me, ai]) if (o.dive && gameT - o.dive.t0 > DIVE_T) o.dive = null;
   for (const o of [me, ai]) if (o.pend && gameT >= o.pend.at) goTo(o, o.pend.x, o.pend.z, gameT, o.pend.arriveAt);   // 반응 시간이 지나면 출발
@@ -1409,9 +1412,9 @@ function syncOverlayPause() {
   if (open && sh.state !== 'over') { if (!paused) togglePause(true); ovPause = true; }
   else if (!open && ovPause) { ovPause = false; if (paused) togglePause(false); }
   timeEl.classList.toggle('ov', ovPause);
-  // QR 창·라켓 보정 중엔 GAME START를 띄우지 않음: 이미 떠 있으면 거두고, 창이 닫히면 처음부터 다시 띄움
-  const gate = !pairEl.classList.contains('hidden') || (calibEl && !calibEl.classList.contains('hidden'));
-  if (gate && (gsT > 0 || gsWait)) { gsT = 0; gsWait = false; gsPend = true; clearTimeout(gsEl._t); gsEl.classList.remove('on', 'wait', 'out'); }
+  // QR 창·라켓 보정·메뉴가 떠 있으면 GAME START를 띄우지 않음: 이미 떠 있으면 거두고, 창이 닫히면 처음부터 다시 띄움
+  //   (메뉴: Esc·폰 타임 버튼으로 열면 GAME START 띠가 메뉴를 덮고 난이도 버튼 대신 띠가 눌렸음)
+  if (open && (gsT > 0 || gsWait)) { gsT = 0; gsWait = false; gsPend = true; clearTimeout(gsEl._t); gsEl.classList.remove('on', 'wait', 'out'); }
 }
 // 폰 타임 버튼(·수집 모드 T 키): 일반 게임엔 따로 '타임'이 없고 Esc와 같음 — 메뉴를 열면 멈추고, 닫으면 계속 (12-11 사용자)
 //   수집 모드는 메뉴가 경기를 멈추지 않으니 예전처럼 타임 자막으로 멈춤. 결과 화면에선 무시
@@ -1432,7 +1435,7 @@ let serveHintTxt = '', gotRecv = false;   // gotRecv: 서브 말고 날아온 �
 function updServeHint() {
   let t = '';
   // 메뉴가 열린 동안 '일시정지' 자막은 없앰(12-11 사용자): 경기장 화면이 어두워지는 것으로 멈춤을 보여 줌
-  if (ovPause) t = '';
+  if (ovPause || gsT > 0 || gsWait) t = '';   // GAME START 동안도 없앰 ('준비되면 휘두르세요'와 겹침)
   else if (!COLLECT && !WATCH && !paused && sh.state === 'serveMe' && sh.ready) t = conn ? '<b>내 서브</b> 라켓을 휘두르면 서브해요' : '<b>내 서브</b> <kbd>↑</kbd> 또는 <kbd>↓</kbd> 키를 누르면 서브해요';
   else if (!COLLECT && !WATCH && !conn && !gotRecv && sh.state === 'toMe') t = '셔틀이 가까이 오면 <kbd>↑</kbd> 언더핸드 · <kbd>↓</kbd> 오버헤드 스윙';
   if (t !== serveHintTxt) { serveHintTxt = t; if (t) serveHintEl.innerHTML = t; serveHintEl.classList.toggle('on', !!t); serveHintEl.classList.toggle('pz', t.includes('일시정지')); }
@@ -1590,8 +1593,12 @@ function frame(t) {
   if (RECORD) return;
   const dt = clamp((t - last) / 1000, 0, 0.1); last = t; fpsAcc += dt; fpsN++; quality.worst = Math.max(quality.worst, dt);
   if (fpsAcc > 1) { fps = Math.round(fpsN / fpsAcc); fpsAcc = fpsN = 0; quality.worstShown = Math.round(quality.worst * 1000); quality.worst = 0; if (t > 4000) adaptQuality(fps); }   // 첫 프레임엔 음수가 나올 수 있음. 로딩 직후 4초는 건너뜀
-  if (paused) { updServeHint(); render(0); }
-  else if (gsT > 0 || gsWait) { if (gsT > 0 && (gsT -= dt) <= 0) { gsWait = true; gsEl.classList.add('wait'); } render(0); }   // GAME START: 준비 스윙까지 경기를 멈춘 채 보여 줌
+  if (paused) { tickToast(dt); updServeHint(); render(0); }
+  else if (gsT > 0 || gsWait) {   // GAME START: 준비 스윙까지 경기를 멈춘 채 보여 줌
+    if (gsT > 0 && (gsT -= dt) <= 0) { gsWait = true; if (!WATCH) gsEl.classList.add('wait'); }
+    if (gsWait && WATCH) gsGo();   // 관전 모드: 휘두를 사람이 없으니 띠만 지나가고 바로 시작 (이전: '준비되면 휘두르세요'에서 영영 멈춤)
+    tickToast(dt); updServeHint(); render(0);
+  }
   else if (gsPend && !resultShown() && sh.state !== 'over') { gsPend = false; showGameStart(); render(0); }
   else { update(dt); render(dt); }
   requestAnimationFrame(frame);

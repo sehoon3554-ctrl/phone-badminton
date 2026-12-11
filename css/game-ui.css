@@ -250,7 +250,12 @@ kbd { display: inline-grid; place-items: center; min-width: 24px; height: 22px; 
 }
 /* 결과 화면이 떠 있으면 뒤의 점수판·연결 버튼·메뉴 버튼을 숨김 (반투명 배경 너머로 겹쳐 보였음) */
 body:has(#result) #score, body:has(#result) #event, body:has(#result) #dock, body:has(#result) #serveHint, body:has(#result) #toast { visibility: hidden; }
+/*   결과 화면 동안 열린 QR 창(폰 끊김·Q)·라켓 보정 카드도 결과 글자와 겹쳐 비쳐 보였음 → 결과 화면을 닫으면 그때 보여 줌(경기도 그때 멈춤) */
+body:has(#result) #pair, body:has(#result) #calib { visibility: hidden; }
 @media (max-width: 1000px), (max-height: 500px) { #serveHint { top: 146px; font-size: 13.5px; padding: 8px 20px 8px 18px; } }   /* 좁은 화면: 점수판과 겹치지 않게 아래로 */
+/* 폰 세로: 점수판 아래로 내려간 연결 표시와 서브 안내가 겹쳤음 → 안내를 그 아래로. 긴 자막이 오른쪽 아래 메뉴 버튼 밑으로 들어갔음 → 자막을 메뉴 버튼 위로 */
+/*   올린 자막(타구 속도 자막은 키가 큼)과 '가로로 돌리면' 안내가 겹치지 않게 안내는 조금 위로, GAME START가 떠 있는 동안은 숨김(띠 아래 줄과 붙어 보였음) */
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 700px) { #serveHint { top: 176px; } #toast { bottom: 110px; } #rotate { top: 58%; } body:has(#gstart.on) #rotate { visibility: hidden; } }
 #helpPanel button.k.arm { background: rgba(255,77,46,.22); border-left-color: var(--hot); }   /* 점수 초기화: 한 번 더 누르면 실행 */
 #helpPanel button.k span.cf { color: #ffb4a3; font-weight: 800; }
 
