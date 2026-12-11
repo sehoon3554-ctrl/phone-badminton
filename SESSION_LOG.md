@@ -712,3 +712,4 @@
 - 타격음: 네트 킬(kill)은 사운드 고르기에 없는 기술이라 고른 적 없는 기본 'mid' 소리가 났음 → 가장 가까운 기술 소리로(kill→smash, block·looseBlock→drop, net→hairpin, shortLift→lift). 폰의 세기·진동도 같은 기술로. ?v hitsound·phone 20261212ks
 - 네트 킬 타격음: 스매시 → 푸시와 같은 소리·세기·진동 (사용자 요청). 상대 네트 킬도 같게. ?v hitsound·phone·game3d 20261212kp
 - 폰 스윙 기록·큰 글씨: 네트 킬을 '맞힘' 대신 '네트 킬'로 표시. ?v phone 20261212kn
+- 결과 화면 '승리/패배' 큰 글자: 그라데이션 글자(background-clip)라 기울어 박스 밖으로 나간 '배' 오른쪽 위가 잘림 → 오른쪽 여백 .3em(자리는 -.2em으로 유지). ?v result·game3d 20261212tc

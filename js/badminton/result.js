@@ -17,7 +17,7 @@ const CSS = `
 #result .kick { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 800; color: rgba(220,228,245,.62); letter-spacing: .06em; }
 #result .kick i { width: 40px; height: 5px; background: #ff4d2e; transform: skewX(-30deg); flex: none; }
 #result .win { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 6px 22px; margin-top: 10px; }
-#result h1 { margin: 0; font: italic 900 clamp(64px, 10vw, 128px)/.95 var(--bc-kr); letter-spacing: -.07em; transform: skewX(-7deg); padding: 0 18px 4px 4px; background: linear-gradient(180deg, #fff 45%, #9fb7f0); -webkit-background-clip: text; background-clip: text; color: transparent; }
+#result h1 { margin: 0; font: italic 900 clamp(64px, 10vw, 128px)/.95 var(--bc-kr); letter-spacing: -.07em; transform: skewX(-7deg); padding: .06em .3em 4px 4px; margin-right: -.2em;   /* 글자색이 그라데이션(background-clip)이라 박스 밖으로 기운 획은 안 그려짐 → 오른쪽 여백을 넉넉히 (이전: '배'의 오른쪽 위가 잘림) */ background: linear-gradient(180deg, #fff 45%, #9fb7f0); -webkit-background-clip: text; background-clip: text; color: transparent; }
 #result.lose h1 { background-image: linear-gradient(180deg, #e9edf5 40%, #7d869a); }
 #result .who { display: flex; flex-direction: column; gap: 6px; padding-bottom: 12px; }
 #result .who .tg { align-self: flex-start; padding: 3px 16px 3px 10px; font-weight: 900; font-size: 14px; clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
