@@ -163,6 +163,7 @@
   const TECH_NAME = { clear: '클리어', drop: '드롭', smash: '스매시', drive: '드라이브', push: '푸시', hairpin: '헤어핀', lift: '리프트', shortServe: '숏 서브', longServe: '롱 서브' };
   let lastResult = null;   // { r, tech }
   const hist = [];   // 최근 스윙(판정 받은 것)들, [0]이 방금 것
+  let prevShown = null;
   const flashEl = $('flash');
   function onData(m) {
     if (m.t === 'config') {
@@ -173,6 +174,12 @@
     }
     else if (m.t === 'paused') setPaused(m.on);
     else if (m.t === 'ping') send({ t: 'pong', a: m.a, b: Date.now(), hz });
+    else if (m.t === 'result' && m.r === 'ignored') {
+      // 경기장 화면이 무시한 스윙(손 흔들림·치고 난 뒤 따라 나온 약한 동작): 화면을 그 전 스윙으로 되돌림
+      //   (이전: 서브 직후 이런 동작이 오면 큰 글씨가 그 동작으로 바뀌고 판정이 비어서, 방금 친 서브가 안 보였음)
+      if (prevShown) { last = prevShown.last; lastResult = prevShown.lastResult; }
+      draw();
+    }
     else if (m.t === 'result') {
       hitFeedback(m.r, m.tech);
       lastResult = { r: m.r, tech: m.tech };
@@ -305,6 +312,7 @@
     }
     const ts = Date.now() - (performance.now() - d.peakT);   // 꼭짓점 순간의 시각(노트북 시계 비교용)
     send({ t: 'swing', s: d.s, d: d.d, h: d.h, side: d.side, gz: d.gz, pre: d.pre, dur: d.dur, vMag: d.vMag, gyroPk: d.gyroPk, pkG: d.pkG, gpost: d.gpost, soft: d.soft, dh600: d.dh600, dh100: d.dh100, orientSrc, scrH: d.scrH, lat: d.lat, peakT: epoch(d.peakT), fireT: epoch(d.fireT), mode: det.o.mode, peak: d.peak, vz: d.vUp, yaw: d.lat == null ? 0 : d.lat, ts, detect: d.lagMs, lagMs: d.lagMs });
+    prevShown = { last, lastResult };   // 이 스윙이 무시되면 되돌릴 화면
     last = d; lastResult = null; draw();
   };
 
@@ -377,7 +385,7 @@
     }
     $('chips').innerHTML = chips.join('');
     // 이전 스윙 목록: 방금 것([0])은 위 큰 글씨에 있으니 그 앞의 것들만 (최대 5개)
-    const prev = game === 'pingpong' || cal ? [] : hist.slice(1, 6);
+    const prev = game === 'pingpong' || cal ? [] : hist.filter(e => e.sw !== last).slice(0, 5);   // 위 큰 글씨에 나온 스윙만 뺌
     $('hist').classList.toggle('hidden', !prev.length);
     $('histList').innerHTML = prev.map(e => {
       const name = e.r === 'hit' ? (TECH_NAME[e.tech] || '맞힘') : (LR[e.r] || e.r);

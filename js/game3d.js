@@ -1215,7 +1215,7 @@ function onData(m) {
     // 되돌릴 시간: 시계 보정이 있으면 실제 측정값, 없으면 폰 대기 + 왕복/2
     const agoMs = delay !== null && delay > 0 && delay < 1500 ? delay : (m.lagMs || 0) + (net.rtts.length ? med(net.rtts) / 2 : 0);
     const result = onSwing(m.s, m.d, h, agoMs / 1000, m);
-    if (result === 'ignored') { if (sh.state === 'over' && !m.soft) send({ t: 'result', r: 'none' }); return; }   // 결과 화면에서 다시 시작하려고 휘두름 → 폰이 '휙' 소리로 인식됐음을 알려 줌
+    if (result === 'ignored') { send({ t: 'result', r: sh.state === 'over' && !m.soft ? 'none' : 'ignored' }); return; }   // 결과 화면 스윙 → 폰 '휙', 그 밖에 무시한 스윙 → 폰 화면을 그 전 스윙으로 되돌림   // 결과 화면에서 다시 시작하려고 휘두름 → 폰이 '휙' 소리로 인식됐음을 알려 줌
     lastSwing = { s: m.s, d: m.d, h, peak: m.peak, vz: m.vz, yaw: m.yaw, detect: m.detect, delay, ago: Math.round(agoMs), result };
     send({ t: 'result', r: result, tech: result === 'hit' ? lastTech : null });   // 폰이 기술별로 진동·소리 세기를 다르게
   }
