@@ -27,6 +27,7 @@ const P_MIN = 0.64;   // 골반 중심 최저 높이 (고관절 0.59 = 다리 �
 const HIP_TWIST = 0.8, CROSS_TURN = 0.6, HIP_UNCROSS = [1.2, 1.7, 0.35];   // HIP_UNCROSS: [골반 오른쪽 축과 두 발 방향이 이 각(rad, 69°)을 넘으면 골반을 돌림, 최대 회전, 상체가 따라 도는 비율]   // 골반 회전 / 어깨 회전 (영상 오버헤드: 백스윙 0.8~0.9, 타격 0.6)
 // m4 튐 막기: 걸음 중 발 최대 속도(m/s, 타격 직전 걸음을 앞당겨 끝낼 때도), 빈손 목표 최대 속도(골반 기준 m/s), 상체 비틀기(tw) 최대 빠르기(/s)
 const FOOT_VMAX = 7, LH_VMAX = 6, TW_VMAX = 30;
+const FOOT_MIN = 0.17;   // rv: 걸음 끝 두 발 중심 최소 간격(m)
 const TORSO_E = [0.125, 0.175];   // 라켓 팔이 피할 몸통 타원(앞뒤·좌우 반지름, m) — 측정 기준(0.115·0.165)보다 1cm 넉넉히
 const ARM_MAX = 0.545;   // 어깨→손목 최대 거리 = 팔꿈치 약 153° (영상 타격 순간 팔꿈치 139~154°, 이전 게임 170°로 곧게 폄)
 const ARM_MIN = 0.15;    // 어깨→손목 최소 거리 = 팔꿈치 최대 굽힘 약 150° (사람 한계 145~150°)
@@ -407,7 +408,7 @@ export function makeAthlete(scene, o = {}) {
   let inited = false, shufW = 0, lungeAmt = 0, airY = 0, splitW = 0, stance = null;
   const reachSh = V(), reachLn = V(), _rsT = V(), _rlT = V();   // 먼 타점으로 몸을 옮기고 기울이는 양 (부드럽게 따라감)
   // 걷기(점수 뒤 서브 자리로): 몸 방향(yaw), 걸음 시계, 발끝 방향·기울기
-  let walkW = 0, walkArm = 0, walkYaw = 0, walkTurn = false, walkClock = 9, walkLast = 0, wasWalk = false;
+  let walkW = 0, walkLin = 0, walkYawV = 0, walkArm = 0, walkYaw = 0, walkTurn = false, walkClock = 9, walkLast = 0, wasWalk = false;
   const footPitch = [0, 0], footF = [V(1, 0, 0), V(1, 0, 0)], wTo = V(), wA = V(), wB = V();
   const P = V(), U = V(), Ft = V(), Rt = V(), chest = V(), headP = V();
   const Rh = V(), Rm = V();   // 골반 오른쪽 축(어깨보다 덜 비틀림), 허리(중간)
@@ -764,7 +765,8 @@ export function makeAthlete(scene, o = {}) {
     // 오버헤드 스윙 중엔 옆으로 선 자세: 오른발 뒤 (영상 오버헤드 스탠스 폭 ÷ 다리 길이 0.95, 이전 게임 0.65)
     const fa = stance ? 0 : overSw && !airborne ? -0.4 : faLead * 0.42 * (1 - lungeAmt);
     const lead = latV > 0 ? 1 : 0, sg = latV > 0 ? 1 : -1;
-    if (lungeTarget || airborne || stance || swingSoon || speed < 1.2 || fwdV > -0.3 || latV > -0.25) crossW = 0;
+    // rv: 멈출 자리까지 0.9m 안이면 새 크로스오버 걸음을 떼지 않음 — 이전: 멈추기 직전 건넌 발로 서서 두 다리가 X자로 꼬인 채 0.3초 섰다가 풂
+    if (lungeTarget || airborne || stance || swingSoon || speed < 1.2 || fwdV > -0.3 || latV > -0.25 || remD < 0.9) crossW = 0;
     else if (speed > 1.6 && fwdV < -0.5 && latV < -0.5) crossW = 1;
     if (crossW) crossRd.set(-vel.z, 0, vel.x).normalize();   // 진행 방향의 오른쪽
     crossSm += (crossW - crossSm) * (1 - Math.exp(-dt * 8)); crossSg = latV < 0 ? 1 : -1;
@@ -804,7 +806,10 @@ export function makeAthlete(scene, o = {}) {
           const sc = sstep((jumpT / SCISSOR.T - 0.5) / 0.45), S = i ? SCISSOR.R : SCISSOR.L;
           home.copy(G).addScaledVector(r, i ? 0.17 : -0.17).addScaledVector(f, lerp(S[0], S[1], sc)).addScaledVector(vel, 0.1);
         }
-        ft.p.lerp(home, 1 - Math.exp(-dt * 20)); ft.t = 1; ft.slideT = 0; continue;
+        // rv: 공중 발 속도도 제한(초당 몸 속도+4m, 최소 FOOT_VMAX): 스플릿 스텝(0.1초 0.07m 뜀) 첫 프레임에 발이 0.35m(초속 20m) 건너뛰었음
+        tmp2.copy(home).sub(ft.p).setY(0).multiplyScalar(1 - Math.exp(-dt * 20));
+        { const l = tmp2.length(), mx = Math.max(FOOT_VMAX, speed + 4) * dt; if (l > mx) tmp2.multiplyScalar(mx / l); }
+        ft.p.add(tmp2); ft.t = 1; ft.slideT = 0; continue;
       }
       if (ft.t < 1) {   // 발을 옮기는 중
         let adv = dt / ft.dur;
@@ -884,6 +889,16 @@ export function makeAthlete(scene, o = {}) {
           //   서로 엇갈린 자리(오른발이 왼발보다 0.1m 왼쪽)에 내려앉아, 멈춘 채 다리를 꼰 자세로 0.3초 넘게 서 있었음
           if (run) { const og = (ft.to.dot(r) - (other.t < 1 ? other.to : other.p).dot(r)) * side; if (og < 0.06) ft.to.addScaledVector(r, side * Math.min(0.06 - og, 0.2)); }
         }
+        if (!isLunge) {   // rv: 두 발이 같은 자리에 내려앉지 않게(발 중심 간격 FOOT_MIN 이상). 서브 뒤 대각선 뒤로 물러나는 크로스오버에서 건넌 오른발이
+          //   왼발이 디딜 자리와 같은 곳(간격 0.01m)에 내려 0.2초 동안 두 신발이 겹쳐 한 발처럼 보였음 → 이 발의 쪽(크로스오버면 건너는 쪽)으로 비켜 딛음
+          const oT = other.t < 1 ? other.to : other.p, ddx = ft.to.x - oT.x, ddz = ft.to.z - oT.z, dd = Math.hypot(ddx, ddz);
+          const fm = shuf ? 0.13 : FOOT_MIN;
+          if (dd < fm) {
+            const sd = (i ? 1 : -1) * (ft.cross ? -1 : 1);
+            if (dd > 0.03) tmp2.set(ddx / dd, 0, ddz / dd); else tmp2.copy(r).multiplyScalar(sd);
+            ft.to.addScaledVector(tmp2, fm - dd);
+          }
+        }
         ft.t = 0; ft.slideT = 0; ft.shuf = shuf ? (i === lead ? 1 : 2) : 0; lastFoot = i;
       }
     }
@@ -891,21 +906,24 @@ export function makeAthlete(scene, o = {}) {
 
   // ---- 걷기: 점수가 난 뒤 서브 자리로 돌아갈 때 (inp.walk). 랠리 중 움직임(stepFeet)과는 완전히 따로.
   //   몸을 가는 쪽으로 돌리고(먼 거리만), 발을 번갈아 뒤꿈치부터 딛고, 팔은 다리와 반대로 흔들고, 끝 0.6m에서 다시 네트를 봄
-  const WALK_T = 0.5, WALK_SW = 0.38, WALK_HW = 0.09;   // 한 걸음 주기(1초에 2걸음), 발이 떠 있는 시간, 걸을 때 발 반폭
+  const WALK_T = 0.5, WALK_SW = 0.38, WALK_HW = 0.09, WALK_YAW_A = 40;   // 한 걸음 주기(1초에 2걸음), 발이 떠 있는 시간, 걸을 때 발 반폭
   function walkPose(dt, inp, speed) {
     const faceYaw = inp.facing > 0 ? 0 : Math.PI;
-    if (!wasWalk) { wasWalk = true; walkTurn = false; walkClock = 9; for (let i = 0; i < 2; i++) { feet[i].t = 1; feet[i].slideT = 0; feet[i].p.y = 0; footF[i].copy(toeDir[i]).setY(0).normalize(); footPitch[i] = 0; } }
+    if (!wasWalk) { wasWalk = true; walkTurn = false; walkClock = 9; walkYawV = 0; for (let i = 0; i < 2; i++) { feet[i].t = 1; feet[i].slideT = 0; feet[i].p.y = 0; footF[i].copy(toeDir[i]).setY(0).normalize(); footPitch[i] = 0; } }
     if (remD === Infinity) walkTurn = false; else if (remD > 1.0) walkTurn = true; else if (remD < 0.6) walkTurn = false;   // 1m 넘게 갈 때만 돌아서 걷고, 짧으면 네트를 본 채 옮겨 딛음
     const wantYaw = walkTurn ? Math.atan2(inp.tz - inp.z, inp.tx - inp.x) : faceYaw;
     let dy = wantYaw - walkYaw;
     dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-    const mt = (walkTurn ? 5 + 4 * clamp(1 - speed / 1.2, 0, 1) : 8) * dt;   // 걷기 시작(느릴 때)엔 제자리에서 빨리 돌아섬
-    walkYaw += clamp(dy, -mt, mt);
+    const mt = (walkTurn ? 5 + 4 * clamp(1 - speed / 1.2, 0, 1) : 8);   // 걷기 시작(느릴 때)엔 제자리에서 빨리 돌아섬 (rad/s)
+    // rv: 도는 빠르기를 가속 제한(초당 WALK_YAW_A)으로 올리고 내림: 이전엔 점수 뒤 첫 프레임부터 초당 8~9rad로 홱 돌아 라켓 헤드가 정지에서 바로 7m/s로 몸 앞을 쓸고 지나감
+    { const want = clamp(dy * 12, -mt, mt), a = WALK_YAW_A * dt; walkYawV += clamp(want - walkYawV, -a, a); }
+    walkYaw += clamp(walkYawV * dt, -Math.abs(dy), Math.abs(dy));
     // 몸은 디딘 발이 향한 쪽에서 45°까지만 먼저 돎(r9: 이전엔 0.3초 만에 90° 돌아 발은 예전 자리 그대로 → 다리가 꼬이거나 한쪽으로 쏠린 채 옆으로 미끄러지듯 걸음).
     //   발을 디딜 때마다 발끝이 몸 쪽으로 돌아 있으니 두세 걸음에 걸쳐 돌아섬. 몸에서 크게 벗어난 발은 박자를 앞당겨 먼저 옮김
     { const fy = Math.atan2(footF[0].z + footF[1].z, footF[0].x + footF[1].x); let e = walkYaw - fy; e = Math.atan2(Math.sin(e), Math.cos(e)); walkYaw = fy + clamp(e, -9, 9); }
     f.set(Math.cos(walkYaw), 0, Math.sin(walkYaw)); r.set(-f.z, 0, f.x);
-    walkW += (1 - walkW) * (1 - Math.exp(-dt * 6));
+    // rv: 걷기 자세로 들어가는 비율은 부드러운 S자(0.4초): 이전 지수(초당 6)는 첫 프레임부터 최고 빠르기라 점수 뒤 라켓이 몸 앞을 홱 가로질렀음(헤드 7m/s)
+    walkLin = Math.min(1, walkLin + dt / 0.4); walkW = sstep(walkLin);
     const endW = remD === Infinity ? 0 : 1 - sstep((remD - 0.08) / 0.45);   // 다 와서는 평소 서 있는 자세로
     const w = walkW * (1 - endW);
     // 팔은 다 와서 서 있어도 걷는 자세(라켓을 앞-아래로 편하게 듦)를 유지: 상대가 아직 걸어오는 동안(최대 약 2초) 준비 자세로
@@ -927,11 +945,14 @@ export function makeAthlete(scene, o = {}) {
       if (remD === Infinity || adv < remD - 0.05) wTo.copy(G).addScaledVector(vd, adv).addScaledVector(r, side * WALK_HW * (walkTurn ? 1 : 2));
       else wTo.set(inp.tx + inp.facing * side * 0.04, 0, inp.tz + inp.facing * side * 0.2);
       // 디딜 자리는 다른 발보다 늘 제 쪽(왼발은 왼쪽)에: 옆으로 옮겨 딛거나 돌아설 때 발이 다른 발 앞을 가로질러 꼬이지 않게 (r9)
-      const gap = (wTo.x - feet[1 - i].p.x) * r.x + (wTo.z - feet[1 - i].p.z) * r.z, minGap = walkTurn ? 0.1 : 0.16;
-      if (gap * side < minGap) wTo.addScaledVector(r, side * (minGap - gap * side));
       // 단, 몸(골반)에서 바깥으로 0.25m 넘게는 안 디딤: 다른 발이 옆으로 처져 있으면 그 발이 다음 걸음에 풂(밀어내다 두 발이 다 한쪽으로 쏠렸음)
       const out = ((wTo.x - G.x) * r.x + (wTo.z - G.z) * r.z) * side;
       if (out > 0.25) wTo.addScaledVector(r, -side * (out - 0.25));
+      // rv: 다른 발과의 간격은 바깥 0.25m 제한보다 먼저 지킴(다른 발 쪽 간격 규칙을 뒤에 적용). 이전: 돌아서 걷기 시작할 때 다른 발이 몸 반대쪽에
+      //   처져 있으면 두 규칙이 부딪혀 바깥 제한이 이겨, 왼발이 오른발 바로 위(간격 0.02m)에 내려앉아 신발이 겹쳤음
+      const oF = feet[1 - i], oP = oF.t < 1 ? oF.to : oF.p;
+      const gap = (wTo.x - oP.x) * r.x + (wTo.z - oP.z) * r.z, minGap = walkTurn ? 0.13 : 0.16;   // rv: 돌아서 걸을 때 0.1 → 0.13 (신발 폭 0.1m라 0.1이면 두 신발이 맞닿음)
+      if (gap * side < minGap) wTo.addScaledVector(r, side * Math.min(minGap - gap * side, 0.3));
       return wTo;
     };
     for (let i = 0; i < 2; i++) {
@@ -1004,21 +1025,31 @@ export function makeAthlete(scene, o = {}) {
   const sm = {
     on: false, rH: V(), rL: V(), rD: V(), rB: new THREE.Quaternion(), rHip: 0,   // 직전 프레임 원래 입력
     oH: V(), oL: V(), oD: new THREE.Quaternion(), oB: new THREE.Quaternion(), oHip: 0,   // 오프셋
+    vH: V(), vL: V(), vD: V(), vB: V(), vHip: 0, rvD: V(), rvB: V(),   // rv: 오프셋 줄어드는 속도(임계 감쇠), 회전 오프셋의 회전 벡터
   };
-  const SM_K = 20;   // 오프셋이 줄어드는 빠르기(1/s): 0.05초에 63%
+  // rv: 오프셋을 지수(1차)로 줄이면 건너뛴 첫 프레임에 손이 0에서 바로 최고 속도(걷기 끝 손목 9m/s, 라켓 헤드 9m/s)로 튀어 나감 →
+  //   임계 감쇠(2차)로 줄임: 시작 속도 0에서 부드럽게 가속, 0.1초에 87% 줄어 이전(0.1초 86%)과 같은 빠르기
+  //   걷기가 끝나 서브·리시브 자세로 바뀌는 순간(팔이 0.4m 옮겨감)은 0.45초 동안 더 느리게(ω 13): 손 가속 튐 없이 약 0.35초에 걸쳐 자리 잡음
+  const SM_W0 = 35, SM_WSLOW = 13; let SM_W = SM_W0, smSlowT = 0;
+  const cdV = (o, v, dt) => { const e = Math.exp(-SM_W * dt); tmp2.copy(v).addScaledVector(o, SM_W); o.addScaledVector(tmp2, dt).multiplyScalar(e); v.addScaledVector(tmp2, -SM_W * dt).multiplyScalar(e); };
+  const q2rv = (q, out) => { if (q.w < 0) { q.x = -q.x; q.y = -q.y; q.z = -q.z; q.w = -q.w; } const sn = Math.hypot(q.x, q.y, q.z), a = 2 * Math.atan2(sn, q.w); return sn < 1e-9 ? out.set(0, 0, 0) : out.set(q.x, q.y, q.z).multiplyScalar(a / sn); };
+  const rv2q = (rv, q) => { const a = rv.length(); if (a < 1e-9) return q.identity(); return q.setFromAxisAngle(tmp2.copy(rv).divideScalar(a), a); };
+  const cdQ = (q, rv, v, dt) => { q2rv(q, rv); cdV(rv, v, dt); rv2q(rv, q); };
   const hipAng = () => { tmp.copy(Rt).cross(Rh); return Math.atan2(tmp.dot(U), Rt.dot(Rh)); };   // Rt → Rh, U축 둘레
   function smoothPose(dt, hT, lT, Dv, exact) {
     _bm2.makeBasis(Ft, U, Rt); _bq.setFromRotationMatrix(_bm2);
     const hip = hipAng();
     if (!sm.on || dt > 0.25) {   // 처음 또는 오래 멈췄다 다시 시작: 그대로
       sm.on = true; sm.oH.set(0, 0, 0); sm.oL.set(0, 0, 0); sm.oD.identity(); sm.oB.identity(); sm.oHip = 0;
+      sm.vH.set(0, 0, 0); sm.vL.set(0, 0, 0); sm.vD.set(0, 0, 0); sm.vB.set(0, 0, 0); sm.vHip = 0;
     } else {
-      const k = 1 - Math.exp(-dt * SM_K);
-      sm.oH.multiplyScalar(1 - k); sm.oL.multiplyScalar(1 - k); sm.oHip *= 1 - k;
-      sm.oD.slerp(_QI, k); sm.oB.slerp(_QI, k);
+      SM_W = smSlowT > 0 ? SM_WSLOW : SM_W0; smSlowT -= dt;
+      cdV(sm.oH, sm.vH, dt); cdV(sm.oL, sm.vL, dt);
+      { const e = Math.exp(-SM_W * dt), j = sm.vHip + SM_W * sm.oHip; sm.oHip = (sm.oHip + j * dt) * e; sm.vHip = (sm.vHip - j * SM_W * dt) * e; }
+      cdQ(sm.oD, sm.rvD, sm.vD, dt); cdQ(sm.oB, sm.rvB, sm.vB, dt);
       // 문턱은 실제 스윙의 가장 빠른 구간(타격 직전 손 약 20m/s, 라켓 약 45rad/s, 몸통 약 14rad/s)보다 높게
       const thrP = 0.05 + 30 * dt;   // 손: 30m/s 넘게 건너뛰면 끊김
-      if (exact) { sm.oH.set(0, 0, 0); sm.oD.identity(); }   // 타격 순간: 라켓은 정확히 셔틀에 (내 선수가 백스윙에서 기다리다 바로 치는 경우)
+      if (exact) { sm.oH.set(0, 0, 0); sm.oD.identity(); sm.vH.set(0, 0, 0); sm.vD.set(0, 0, 0); }   // 타격 순간: 라켓은 정확히 셔틀에 (내 선수가 백스윙에서 기다리다 바로 치는 경우)
       else {
         // 새 스윙이 시작되는 프레임(앞 스윙의 팔로스루 도중 다음 스윙 등): 손·라켓 목표가 건너뛰면 문턱 없이 흡수해 이어지게.
         //   이전: 팔로스루(u 0.25)에서 다음 스윙 준비 자세로 손이 한 프레임에 0.4m(24m/s) 건너뜀
@@ -1421,7 +1452,7 @@ export function makeAthlete(scene, o = {}) {
 
       // ---- 걷기 (점수 뒤 서브 자리로)
       if (inp.walk && !inp.swing) { walkPose(dt, inp, speed); return; }
-      if (wasWalk) { wasWalk = false; walkW = 0; walkArm = 0; footPitch[0] = footPitch[1] = 0; }
+      if (wasWalk) { wasWalk = false; walkW = 0; walkLin = 0; walkArm = 0; smSlowT = 0.45; footPitch[0] = footPitch[1] = 0; }
       walkYaw = inp.facing > 0 ? 0 : Math.PI;
 
       // ---- 스윙 자세
