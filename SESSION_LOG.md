@@ -692,3 +692,10 @@
 - 남색:AI 득점 비: 변형1 0.96/0.85/0.69 → 0.89/0.78/0.45, 변형2 0.94/0.53/0.40 → 0.86/0.66/0.39
 - 그 밖: 어려움 결정구(납작한 주고받기 3번째 이후 [10,20,55]% 킬·블록·헤어핀, 남색이 자리를 비우면 [10,25,40]% 헤어핀·드롭, 어려움은 남색 반대쪽으로), AI도 자기 드롭·헤어핀 뒤 0.3 → 0.9m 앞으로, 늦은 스윙 창 0.21 → 0.23초(보통·어려움), 쉬움 AI는 홈 0.5m 앞·빠르게(vF 4.0→4.4, vS 2.9→3.2, reach [1.6,1.35,1.0], diveSave 0.65, miss 0.05→0.03), 쉬움 SMASH_BEAT 0.45→0.12, NET_EXTRA 쉬움 0→0.25
 - ?v: config·physics·shots 20261212g2(game3d·physics·shots·test-shots), game3d 20261212ng(index·collect). 페이지 오류 0(index 일반·관전·simhuman, collect, player-preview), test-shots 통과
+## 세션 (22) — 가벼운 코드 정리 (동작 그대로)
+- game3d.js: 안 쓰는 import 뺌(config의 DRAG·SPEED·ANGLE·SERVE_ANGLE, physics의 planMove). 서브 안내의 'pz' 클래스 토글 뺌(그 글자가 나오는 자막이 없어져 늘 꺼짐, CSS 규칙도 없음)
+- game3d.js 주석: onSwing 결과 화면 줄의 같은 주석 두 번 → 한 번, onData `result === 'ignored' …` 줄의 겹친 예전 주석 정리, 몸을 던져·몰려서 받은 공 주석 순서 바로잡음, GAME START '약 1.7초 멈춤' → 띠 1초 + 준비 스윙 기다림(지금 코드대로)
+- game-ui.css: 안 쓰는 `.glass` 규칙과 안 쓰는 변수(--ui-bg·--ui-line·--ui-text·--ui-dim·--ui-accent·--ui-bad·--ui-orange, --bc-navy 등 --bc-* 14개, --op-hi, --panel2) 뺌. 메뉴 '.more' 주석을 접기 없앤 지금 구조대로
+- ?v 맞춤: arena.js가 models.js를 20261210e로 불러 game3d(20261210h)와 모듈이 두 번 받아지던 것 → 20261210h로 통일. sound-mapper의 hitsound(20261211rv → 20261212lv), record의 swing-v2(20261211c → 20261212dr), player-preview의 athlete(preview21 → 20261211r8b)도 다른 페이지와 같게
+- ?v: game3d·game-ui.css 20261212cl(index·collect), arena 20261212cl(game3d). 페이지 오류 0(index 일반·관전, collect, phone, 2d, pingpong, 미리보기 페이지들, record, sound-mapper), test-shots 통과, 메뉴 연 화면 전후 같음
+- 남겨 둔 것: hitsound.js가 manifest의 candidates(객체 21개)까지 파일로 받으려다 404 21번(소리는 정상) — 동작이 바뀌는 수정이라 이번엔 손대지 않음

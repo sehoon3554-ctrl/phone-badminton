@@ -2,13 +2,13 @@
 // 좌표(미터): x = 내 코트 끝(0) → AI 코트 끝(13.4), y = 위, z = 옆 (+z가 화면 오른쪽, 내 캐릭터의 오른손 쪽)
 import * as THREE from 'three';
 import { makeAthlete } from './athlete.js?v=20261211r8b';
-import { buildArena } from './arena.js?v=20261211tv2';
+import { buildArena } from './arena.js?v=20261212cl';
 import { loadPeople } from './assets/people.js?v=20261210m';
 import { loadVenue } from './assets/venue.js?v=20261210j';
 import { makeShuttle } from './models.js?v=20261210h';
 import { loadEquipment } from './assets/equipment.js?v=20261210k';
-import { G, DRAG, COURT, HALF_W, NET_X, NET_H, SPEED, ANGLE, SERVE_ANGLE, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261212g2';
-import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planMove } from './badminton/physics.js?v=20261212g2';
+import { G, COURT, HALF_W, NET_X, NET_H, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261212g2';
+import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime } from './badminton/physics.js?v=20261212g2';
 import { techFromSwing, techTarget, dirFromSwing } from './badminton/shots.js?v=20261212g2';
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261212mn';
 
@@ -132,7 +132,7 @@ function restartMatch() {
   syncOverlayPause();   // 결과 화면 동안 열린 QR 창·라켓 보정·메뉴(결과 화면 땐 안 멈춤)가 있으면 이제 멈추고 GAME START는 닫힌 뒤에
 }
 // GAME START (12-11 사용자): 0:0에서 시작할 때마다(첫 경기, 다시 하기, 다음 게임, 점수 초기화) 화면을 살짝 어둡게 하고
-//   'GAME START'가 한 번 싹 지나가며 새로 시작하는 느낌. 그동안(약 1.7초) 경기는 멈춤. 메뉴·QR 창이 떠 있으면 닫힌 뒤에 보여 줌
+//   'GAME START'가 한 번 싹 지나가며 새로 시작하는 느낌. 그동안(띠가 들어오는 1초 + 준비 스윙을 기다리는 동안) 경기는 멈춤. 메뉴·QR 창이 떠 있으면 닫힌 뒤에 보여 줌
 const GS_OFF = COLLECT || new URLSearchParams(location.search).has('record');   // 수집·기록(자동 측정) 모드엔 없음
 let gsT = 0, gsPend = !GS_OFF, gsWait = false;
 // 게임(세트) 끝 (12-12 사용자): GAME START 전에 'WIN/LOSE 11 : 7' 카드 → 라켓을 한 번 휘두르면 GAME START로 (이 스윙이 준비 신호라 GAME START는 바로 지나감)
@@ -632,7 +632,7 @@ function onSwing(s, d, h = 'center', ago = 0, meta = null) {
     const srvOk = sh.state === 'serveMe' && sh.ready && !(meta.peak != null && meta.peak < 13) && !(meta.gyroPk != null && meta.gyroPk < 400);
     if (!(inWin || srvOk)) return 'ignored';
   }
-  if (sh.state === 'over') return meta && (meta.soft || meta.kb) ? 'ignored' : resultSwing();   // 결과 화면: 스윙 한 번으론 안 닫힘(두 번 휘둘러야 다시 시작)   // 결과 화면: 스윙 한 번으론 안 닫힘(두 번 휘둘러야 다시 시작)
+  if (sh.state === 'over') return meta && (meta.soft || meta.kb) ? 'ignored' : resultSwing();   // 결과 화면: 스윙 한 번으론 안 닫힘(두 번 휘둘러야 다시 시작)
   if (sh.state === 'serveMe' && !sh.ready) { showToast('GET READY', '#aaa'); return 'wait'; }
   const planY = me.hitPt ? +me.hitPt.y.toFixed(2) : null, inTech = sh.state === 'serveMe' ? null : ai.shotKind || null, inKmh = Math.round(sh.kmh || 0), st0 = sh.state;
   const r = swingCore(s, d, h, ago, meta);
@@ -702,7 +702,7 @@ function swingCore(s, d, h, ago, meta = null) {
   //   (멈춤 모드는 셔틀이 타점에 멈춰 있어 이런 일이 없었음 → 실전에서만 클리어가 안 되던 원인)
   const techY = me.hitPt ? me.hitPt.y : past.y;
   let tech = COLLECT && prompt && labelOn ? prompt.tech : techFromSwing(s, d, techY, past.x, f);
-  if ((me.saveDive || me.forced) && !COLLECT && tech !== 'lift' && tech !== 'hairpin') tech = s === 'weak' || (f && f.soft) ? 'hairpin' : 'lift';   // 몰려서(남는 시간 < 0.2초) 겨우 받은 공도   // 몸을 던져 받은 공은 공격 못 하고 올리거나 네트로 버팀
+  if ((me.saveDive || me.forced) && !COLLECT && tech !== 'lift' && tech !== 'hairpin') tech = s === 'weak' || (f && f.soft) ? 'hairpin' : 'lift';   // 몸을 던져 받은 공·몰려서(남는 시간 < 0.2초) 겨우 받은 공은 공격 못 하고 올리거나 네트로 버팀
   const dirH = COLLECT ? null : dirFromSwing(f, techY);   // 폰 방향 인식(코트 기준 좌우). 키보드·예전 폰은 null → 예전 방식
   const tgt = COLLECT && prompt ? { ...prompt.target } : dirH ? techTarget(tech, s, dirH, past.z) : techTarget(tech, s, h);
   // 타이밍이 어긋날수록 떨어지는 곳이 흩어짐 (수집 모드는 덜)
@@ -1361,7 +1361,7 @@ function onData(m) {
     // 되돌릴 시간: 시계 보정이 있으면 실제 측정값, 없으면 폰 대기 + 왕복/2
     const agoMs = delay !== null && delay > 0 && delay < 1500 ? delay : (m.lagMs || 0) + (net.rtts.length ? med(net.rtts) / 2 : 0);
     const result = onSwing(m.s, m.d, h, agoMs / 1000, m);
-    if (result === 'ignored' || result === 'arm' || result === 'restart' || result === 'ready') { send({ t: 'result', r: result }); return; }   // 결과 화면 스윙(arm·restart) → 폰 '휙'+진동, 무시한 스윙 → 폰 화면을 그 전 스윙으로 되돌림   // 결과 화면에서 다시 시작하려고 휘두름 → 폰이 '휙' 소리로 인식됐음을 알려 줌
+    if (result === 'ignored' || result === 'arm' || result === 'restart' || result === 'ready') { send({ t: 'result', r: result }); return; }   // 결과 화면 스윙(arm·restart) → 폰 '휙'+진동, 무시한 스윙 → 폰 화면을 그 전 스윙으로 되돌림
     lastSwing = { s: m.s, d: m.d, h, peak: m.peak, vz: m.vz, yaw: m.yaw, detect: m.detect, delay, ago: Math.round(agoMs), result };
     send({ t: 'result', r: result, tech: result === 'hit' ? lastTech : null });   // 폰이 기술별로 진동·소리 세기를 다르게
   }
@@ -1537,7 +1537,7 @@ function updServeHint() {
   if (ovPause || gsT > 0 || gsWait) t = '';   // GAME START 동안도 없앰 ('준비되면 휘두르세요'와 겹침)
   else if (!COLLECT && !WATCH && !paused && sh.state === 'serveMe' && sh.ready) t = conn ? '<b>내 서브</b> 라켓을 휘두르면 서브해요' : '<b>내 서브</b> <kbd>↑</kbd> 또는 <kbd>↓</kbd> 키를 누르면 서브해요';
   else if (!COLLECT && !WATCH && !conn && !gotRecv && sh.state === 'toMe') t = '셔틀이 가까이 오면 <kbd>↑</kbd> 언더핸드 · <kbd>↓</kbd> 오버헤드 스윙';
-  if (t !== serveHintTxt) { serveHintTxt = t; if (t) serveHintEl.innerHTML = t; serveHintEl.classList.toggle('on', !!t); serveHintEl.classList.toggle('pz', t.includes('일시정지')); }
+  if (t !== serveHintTxt) { serveHintTxt = t; if (t) serveHintEl.innerHTML = t; serveHintEl.classList.toggle('on', !!t); }
 }
 const connEl = document.getElementById('conn');
 

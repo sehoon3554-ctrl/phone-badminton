@@ -1,6 +1,6 @@
 // 국제 대회 경기장: 초록 코트 매트, 광고판(LED), 관중석과 관중, 심판석·선심, 전광판, 조명(그림자)
 import * as THREE from 'three';
-import { makeNet } from './models.js?v=20261210e';
+import { makeNet } from './models.js?v=20261210h';
 
 // V: venue.js의 블렌더 모델(loadVenue 결과). 없으면(불러오기 실패) 예전 코드 모델로 그림
 export function buildArena(scene, renderer, C, V = null, P = null, camera = null) {

@@ -1,14 +1,12 @@
 /* 노트북 게임 화면 공용 UI (index.html, collect.html)
    스포츠 게임 중계 스타일: 짙은 반투명 남색 판, 비스듬히 잘린 모서리, 굵은 기울임 숫자(Barlow Condensed), 굵은 한글(Pretendard), 사선 줄무늬 강조 */
-:root { --ui-bg: rgba(8,11,20,.78); --ui-line: rgba(255,255,255,.1); --ui-text: #f3f5fa; --ui-dim: rgba(220,228,245,.62); --ui-accent: #6f97ff; --ui-ok: #2ad07c; --ui-bad: #ff4d2e; --ui-orange: #ff4d2e;
-  --bc-navy: #0a0e18; --bc-navy2: #10152a; --bc-gold: #6f97ff; --bc-or: #ff4d2e; --bc-or2: #ff4d2e; --bc-ink: #0a0e18; --bc-lt: #fff; --bc-pan: rgba(10,14,26,.94); --bc-ln: rgba(255,255,255,.1); --bc-mut: rgba(220,228,245,.62); --bc-sh: 0 8px 18px rgba(0,0,0,.4); --bc-dim: rgba(220,228,245,.62); --bc-me: #3d6fd6; --bc-ai: #c9e03a;
-  --me: #3d6fd6; --me-hi: #6f97ff; --op: #c9e03a; --op-hi: #e3f56a; --hot: #ff4d2e; --ink: #f3f5fa; --dim: rgba(220,228,245,.62);
-  --panel: rgba(8,11,20,.80); --panel2: rgba(16,21,36,.86);
+:root { --ui-ok: #2ad07c;
+  --me: #3d6fd6; --me-hi: #6f97ff; --op: #c9e03a; --hot: #ff4d2e; --ink: #f3f5fa; --dim: rgba(220,228,245,.62);
+  --panel: rgba(8,11,20,.80);
   --bc-num: "Barlow Condensed", "Pretendard Variable", system-ui, sans-serif; --bc-kr: "Pretendard Variable", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif; }
 html, body { margin: 0; height: 100%; background: #0b1020; color: var(--ink); font-family: var(--bc-kr); overflow: hidden; -webkit-font-smoothing: antialiased; }
 canvas { display: block; }
 .hidden { display: none !important; }
-.glass { background: var(--panel); border: 1px solid var(--ui-line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 @keyframes eaStripe { to { background-position: 18px 0; } }
 @keyframes eaSweep { 0% { transform: translateX(-120%) skewX(-20deg); } 60%, 100% { transform: translateX(900%) skewX(-20deg); } }
 @keyframes eaIn { from { transform: translateX(-36px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -160,7 +158,7 @@ canvas { display: block; }
 #spdBox b { min-width: 62px; text-align: right; font: italic 900 32px/1 var(--bc-num); color: #fff; font-variant-numeric: tabular-nums; }
 #spdBox em { display: none; }
 kbd { display: inline-grid; place-items: center; min-width: 24px; height: 22px; padding: 0 7px; box-sizing: border-box; background: rgba(255,255,255,.9); color: #0a0e18; font: 700 13px var(--bc-num); letter-spacing: .02em; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
-/* 메뉴 '설정' 접기: 낮은 화면(폰 가로)에서는 접힌 채로 시작 */
+/* 메뉴 설정 묶음(화면 · 소리·진동 · 연결·기록) 사이 간격 */
 #helpPanel .more { margin: 16px 0 0; }
 
 /* ---------- QR 연결 카드 ---------- */
