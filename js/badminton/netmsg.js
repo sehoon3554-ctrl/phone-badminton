@@ -1,0 +1,110 @@
+// 온라인 대전(노트북 두 대) 메시지: 방 코드, 받은 메시지 검사·범위 제한.
+//   상대 노트북이 보낸 값은 믿지 않음 — 종류·범위·길이를 모두 확인하고, 글은 textContent로만 씀(HTML 금지)
+
+// 방 코드: 헷갈리는 글자(0·O·1·I·L) 뺀 대문자·숫자 5자리
+export const ROOM_ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const ROOM_LEN = 5;
+export const ROOM_PREFIX = 'phonminton-v1-room-';   // PeerJS 서버에서 다른 앱 ID와 겹치지 않게
+export function makeCode(rnd = Math.random) { let s = ''; for (let i = 0; i < ROOM_LEN; i++) s += ROOM_ALPHA[Math.floor(rnd() * ROOM_ALPHA.length) % ROOM_ALPHA.length]; return s; }
+// 사용자가 친 코드: 소문자·공백·하이픈 허용, 헷갈리는 글자는 비슷한 글자로 (O→0은 없으니 0→O 대신 그대로 거절)
+export function normCode(t) {
+  const s = String(t ?? '').toUpperCase().replace(/[\s-]/g, '');
+  return s.length === ROOM_LEN && [...s].every(c => ROOM_ALPHA.includes(c)) ? s : null;
+}
+export const roomPeerId = code => ROOM_PREFIX + code;
+
+// ---- 값 검사 ----
+export const num = (v, lo, hi, d = 0) => (typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
+export const numOrNull = (v, lo, hi) => (typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null);
+export const int = (v, lo, hi, d = 0) => Math.round(num(v, lo, hi, d));
+export const str = (v, max, d = '') => (typeof v === 'string' ? v.slice(0, max) : d);
+export const oneOf = (v, list, d = null) => (list.includes(v) ? v : d);
+export const bool = v => v === true || v === 1;
+const SIDES = ['me', 'ai'];
+export const side = (v, d = null) => oneOf(v, SIDES, d);
+
+// 폰 스윙 정보(meta): 짧은 이름의 숫자·참거짓·짧은 글만 40개까지
+export function cleanMeta(m) {
+  const o = {};
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return o;
+  let n = 0;
+  for (const k of Object.keys(m)) {
+    if (n >= 40) break;
+    if (!/^[A-Za-z][A-Za-z0-9_]{0,15}$/.test(k) || k === 't' || k === '__proto__') continue;
+    const v = m[k];
+    if (typeof v === 'number' && isFinite(v)) o[k] = Math.min(1e7, Math.max(-1e7, v));
+    else if (typeof v === 'boolean' || v === null) o[k] = v;
+    else if (typeof v === 'string') o[k] = v.slice(0, 24);
+    else continue;
+    n++;
+  }
+  return o;
+}
+
+// 손님 → 방장: 스윙 (vg = 손님 화면이 그때 보여 주던 경기 시각)
+export function cleanSwing(m) {
+  return {
+    s: oneOf(m.s, ['weak', 'mid', 'strong'], 'mid'), d: oneOf(m.d, ['up', 'down'], 'down'), h: oneOf(m.h, ['left', 'center', 'right'], 'center'),
+    vg: numOrNull(m.vg, -1, 1e7), kb: bool(m.kb), m: cleanMeta(m.m),
+  };
+}
+
+// 방장 → 손님: 경기 장면 한 장 (셔틀·두 선수)
+export const ST = ['serveMe', 'serveAI', 'toMe', 'toAI', 'landing', 'dead', 'over'];
+export const HIT_KINDS = ['over', 'back', 'drive', 'under', 'serve'];
+const P = (v, lo = -40, hi = 55) => num(v, lo, hi, 0);
+const pt3 = a => (Array.isArray(a) && a.length === 3 ? { x: P(a[0]), y: num(a[1], -1, 30, 0), z: P(a[2], -20, 20) } : null);
+function cleanPose(o, g) {
+  o = o && typeof o === 'object' ? o : {};
+  const T = v => numOrNull(v, g - 60, g + 60);
+  const d = Array.isArray(o.d) && o.d.length === 6 ? { t0: T(o.d[0]) ?? g, sx: P(o.d[1]), sz: P(o.d[2]), dx: num(o.d[3], -5, 5), dz: num(o.d[4], -5, 5), dist: num(o.d[5], 0, 6) } : null;
+  return { x: P(o.x), z: P(o.z, -20, 20), tx: P(o.tx), tz: P(o.tz, -20, 20), w: bool(o.w), c: T(o.c), k: oneOf(o.k, HIT_KINDS, null), h: pt3(o.h), d, l: T(o.l) };
+}
+export function cleanSnap(m) {
+  const g = num(m.g, 0, 1e7, 0);
+  const s = Array.isArray(m.sh) && m.sh.length === 6 ? m.sh : [];
+  return {
+    g, n: int(m.n, 0, 1e9), st: oneOf(m.st, ST, 'dead'), run: bool(m.run), pz: bool(m.pz),
+    sh: { x: P(s[0]), y: num(s[1], -1, 40, 0), z: P(s[2], -20, 20), vx: num(s[3], -150, 150), vy: num(s[4], -150, 150), vz: num(s[5], -150, 150) },
+    id: numOrNull(m.id, g - 60, g + 60), rd: bool(m.rd), ls: side(m.ls, 'me'), ss: m.ss === -1 ? -1 : 1,
+    me: cleanPose(m.me, g), ai: cleanPose(m.ai, g),
+  };
+}
+
+// 점수판
+export function cleanScore(m, diffKeys) {
+  const mg = Array.isArray(m.mg) ? m.mg.slice(0, 3).map(a => [int(a && a[0], 0, 99), int(a && a[1], 0, 99)]) : [];
+  return {
+    s: [int(m.s && m.s[0], 0, 99), int(m.s && m.s[1], 0, 99)], gm: [int(m.gm && m.gm[0], 0, 3), int(m.gm && m.gm[1], 0, 3)],
+    sv: side(m.sv, 'me'), mg, r: int(m.r, 0, 9999), ng: oneOf(m.ng, ['game', 'match'], false), ov: bool(m.ov), df: oneOf(m.df, diffKeys, null),
+  };
+}
+
+// 자막(showToast) 인자
+export function cleanToast(a) {
+  if (!Array.isArray(a)) return null;
+  const o = a[4] && typeof a[4] === 'object' ? a[4] : {};
+  const opt = {};
+  if (o.k === null || typeof o.k === 'string') opt.k = o.k === null ? null : o.k.slice(0, 20);
+  if (typeof o.en === 'string') opt.en = o.en.slice(0, 20);
+  if (typeof o.unit === 'string') opt.unit = o.unit.slice(0, 8);
+  if (side(o.who)) opt.who = o.who;
+  if (o.hot) opt.hot = true;
+  if (typeof o.prev === 'number') opt.prev = int(o.prev, 0, 999);
+  return [str(a[0], 40), null, typeof a[2] === 'string' ? a[2].slice(0, 60) : undefined, num(a[3], 0.2, 5, 1.6), opt];
+}
+export const cleanSet = r => (r && typeof r === 'object' ? { winner: side(r.winner, 'me'), me: int(r.me, 0, 99), ai: int(r.ai, 0, 99), gme: int(r.gme, 0, 3), gai: int(r.gai, 0, 3), n: int(r.n, 1, 3, 1) } : null);
+export const cleanFlash = f => (f && typeof f === 'object' ? { me: int(f.me, 0, 99), ai: int(f.ai, 0, 99), gold: bool(f.gold) } : null);
+
+// 결과 화면: 이름·기술 이름·난이도 목록은 손님 쪽 것을 씀. 숫자만 받음
+export function cleanResult(d, techKeys) {
+  if (!d || typeof d !== 'object') return null;
+  const st = d.stats && typeof d.stats === 'object' ? d.stats : {};
+  const techs = {}; if (st.techs && typeof st.techs === 'object') for (const k of techKeys) if (typeof st.techs[k] === 'number') techs[k] = int(st.techs[k], 0, 9999);
+  const pp = s => { const q = st.p && st.p[s] && typeof st.p[s] === 'object' ? st.p[s] : {}; return { hits: int(q.hits, 0, 9999), misses: int(q.misses, 0, 9999), maxSpeed: num(q.maxSpeed, 0, 999) }; };
+  const games = Array.isArray(d.games) ? d.games.slice(0, 3).map(a => [int(a && a[0], 0, 99), int(a && a[1], 0, 99)]) : [];
+  return {
+    winner: side(d.winner, 'me'), games,
+    stats: { games, hits: int(st.hits, 0, 99999), misses: int(st.misses, 0, 99999), rally: 0, longest: int(st.longest, 0, 9999), maxSpeed: num(st.maxSpeed, 0, 999), techs, p: { me: pp('me'), ai: pp('ai') } },
+  };
+}
