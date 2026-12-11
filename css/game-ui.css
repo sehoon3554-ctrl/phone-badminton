@@ -7,7 +7,7 @@ canvas { display: block; }
 
 /* ---------- TV 중계 그래픽 ---------- */
 :root { --bc-navy: #0f1b33; --bc-navy2: #1b2a4a; --bc-gold: #e0702e; --bc-or: #e0702e; --bc-or2: #c25a22; --bc-ink: #1c1c22; --bc-lt: #fff; --bc-pan: #fff; --bc-ln: #e4e4e0; --bc-mut: #6d6d73; --bc-sh: 0 1px 3px rgba(0,0,0,.3); --bc-dim: #8ea0c2; --bc-me: #3d6fd6; --bc-ai: #c9e03a;
-  --bc-num: "Saira Semi Condensed", "IBM Plex Sans KR", system-ui, sans-serif; --bc-kr: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif; }
+  --bc-num: "Barlow Condensed", "Pretendard Variable", system-ui, sans-serif; --bc-kr: "Pretendard Variable", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif; }
 /* 점수판 (왼쪽 위): 실제 중계처럼 밝은 줄 + 주황 점수 칸, 위·아래 작은 탭 */
 #score { position: fixed; top: 16px; left: 24px; pointer-events: none; display: flex; flex-direction: column; align-items: flex-start; font: 700 16px/1 var(--bc-kr); color: var(--bc-ink); z-index: 3; filter: drop-shadow(0 3px 8px rgba(0,0,0,.35)); }
 #score .tt { background: linear-gradient(180deg, #fff, #e6e6e3); color: #2a2a30; font: 600 12px/1 var(--bc-kr); padding: 6px 14px 5px; border-radius: 6px 6px 0 0; margin-left: 10px; }
