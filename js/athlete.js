@@ -20,7 +20,7 @@ const HEAD_OFF = 0.52;                                    // 손 → 라켓 헤�
 //   [앞(네트) 방향, 옆 방향]: 골반-앞발 0.45/0.60m, 보폭 0.85/1.2m; 골반 0.72m = 골반비 0.70
 const LUNGE_FOOT_TO_HIT = 0.55, LUNGE_HIP_BACK = [0.45, 0.6], LUNGE_HIP_Y = 0.72, LUNGE_STANCE = [0.85, 1.2];
 const P_MIN = 0.64;   // 골반 중심 최저 높이 (고관절 0.59 = 다리 편 높이의 0.62배, 영상 런지 최저값)
-const HIP_TWIST = 0.8, CROSS_TURN = 0.6;   // 골반 회전 / 어깨 회전 (영상 오버헤드: 백스윙 0.8~0.9, 타격 0.6)
+const HIP_TWIST = 0.8, CROSS_TURN = 0.6, HIP_UNCROSS = [1.2, 1.7, 0.35];   // HIP_UNCROSS: [골반 오른쪽 축과 두 발 방향이 이 각(rad, 69°)을 넘으면 골반을 돌림, 최대 회전, 상체가 따라 도는 비율]   // 골반 회전 / 어깨 회전 (영상 오버헤드: 백스윙 0.8~0.9, 타격 0.6)
 const ARM_MAX = 0.545;   // 어깨→손목 최대 거리 = 팔꿈치 약 153° (영상 타격 순간 팔꿈치 139~154°, 이전 게임 170°로 곧게 폄)
 const ARM_MIN = 0.15;    // 어깨→손목 최소 거리 = 팔꿈치 최대 굽힘 약 150° (사람 한계 145~150°)
 const OVER_RISE = 0.08, OVER_SIDE_LEAN = 0.32;
@@ -690,7 +690,7 @@ export function makeAthlete(scene, o = {}) {
   let diveTc = null;   // 다이빙 받아 내기: 다이빙 시간표에서 치는 순간(초)
   const lungeSm = V(), lungeDirSm = V(1, 0, 0); let lungeSmOn = false, lungeLatSm = 0;   // 골반이 따라가는(연속인) 런지 목표
   // lungeFix: 한 번 디딘 런지 앞발 자리(몸이 더 움직여도 발은 끌려가지 않게)
-  let crossSm = 0, crossSg = 1;   // 크로스오버 때 골반·상체를 가는 쪽으로 여는 정도(부드럽게)와 방향
+  let crossSm = 0, crossSg = 1, swingSoon = false;   // 크로스오버 때 골반·상체를 가는 쪽으로 여는 정도(부드럽게)와 방향
   let crossW = 0, lastFoot = -1, overSw = false, remD = Infinity;   // remD: 멈출 자리까지 남은 거리(m)   // lastFoot: 마지막으로 내디딘 발 (크로스오버는 엄격히 번갈아)
   const crossRd = V(), homes = [V(), V()], homeD = [0, 0];
   //   발 바꾸기는 공중 후반(점프 시간 50%→95%)에 빠르게: 영상은 착지 0.1초 전까지 오른발 1.0m 뒤 → 착지 때 1.2m 앞.
@@ -700,7 +700,7 @@ export function makeAthlete(scene, o = {}) {
   //   (2.2m/s에서 0.36초) 두 발이 엄격히 번갈아 한 바퀴 0.72초 → 몸이 1.6m 가는 동안 발은 0.8m씩만 따라와 두 발이 모두 몸 뒤로
   //   처지고 뒷다리가 옆으로 수평으로 들렸음. dur: [기본, 옆 속도당 줄임, 최소, 최대], vel: 목표를 속도×만큼 앞,
   //   lead: 걸음 시간×만큼 더 앞(걸음 동안 몸이 가는 거리), ov: 앞 발이 이만큼 내려오면 뒷발 출발(chassé 의 짧은 공중), far: 처진 발 거리(m)
-  let legLean = 0, inited2 = false; const LEG_LEAN = [0.35, 0.15];   // [골반 옆 벗어남(m)당 상체 옆 기울임, 최대(≈8.5°)]
+  let legLean = 0, inited2 = false, hipFix = 0; const LEG_LEAN = [0.35, 0.15];   // [골반 옆 벗어남(m)당 상체 옆 기울임, 최대(≈8.5°)]
   // r7 (사용자: "옆으로 갈 때 다리 한쪽이 끌려감, 배드민턴 스텝을 찾아봐"): 사이드 스텝(chassé)은 앞발이 옆으로 나가고 뒷발이 밀어
   //   앞발 옆으로 모으며(두 발이 교차하지 않음) 짧게 두 발이 다 뜨는 '스킵' 리듬. 이전: 뒷발이 앞발이 75% 내려올 때까지 바닥에 남아
   //   몸이 지나가는 동안 몸 뒤로 처졌고, 발을 겨우 0.045m 들어 바닥을 끄는 것처럼 보였음 → ov 0.75 → 0.6(뒷발이 더 일찍 밀고 모음),
@@ -717,7 +717,7 @@ export function makeAthlete(scene, o = {}) {
     // 오버헤드 스윙 중엔 옆으로 선 자세: 오른발 뒤 (영상 오버헤드 스탠스 폭 ÷ 다리 길이 0.95, 이전 게임 0.65)
     const fa = stance ? 0 : overSw && !airborne ? -0.4 : faLead * 0.42 * (1 - lungeAmt);
     const lead = latV > 0 ? 1 : 0, sg = latV > 0 ? 1 : -1;
-    if (lungeTarget || airborne || stance || speed < 1.2 || fwdV > -0.3 || latV > -0.25) crossW = 0;
+    if (lungeTarget || airborne || stance || swingSoon || speed < 1.2 || fwdV > -0.3 || latV > -0.25) crossW = 0;
     else if (speed > 1.6 && fwdV < -0.5 && latV < -0.5) crossW = 1;
     if (crossW) crossRd.set(-vel.z, 0, vel.x).normalize();   // 진행 방향의 오른쪽
     crossSm += (crossW - crossSm) * (1 - Math.exp(-dt * 8)); crossSg = latV < 0 ? 1 : -1;
@@ -1364,6 +1364,8 @@ export function makeAthlete(scene, o = {}) {
 
       // ---- 점프(점프 스매시)
       stance = inp.stance || null;
+      // 곧 칠 때(타격 0.35초 전부터 타격 0.1초 뒤까지)는 크로스오버를 시작하지 않고 교차된 발은 다음 걸음에 풂 → 타격 때 두 발이 교차하지 않음
+      swingSoon = !!(inp.swing && inp.swing.kind !== 'serve' && inp.swing.u > -0.35 && inp.swing.u < 0.1);
       // 서브를 친 뒤(팔로스루 중) 0.1초 뒤부터는 서브 자세(발 고정·앞뒤 벌림)를 풂. 이전: 서브 뒤 0.6초 동안 2m/s로 물러나는데도
       //   서브 자세라 발이 몸보다 앞서 딛지 않아 두 발이 몸 앞 0.5~0.7m에 남고, 둘 다 공중에 뜬 채 다리가 앞으로 뻗어 끌려옴
       if (stance === 'serve' && inp.swing && inp.swing.u > 0.1) stance = null;
@@ -1406,8 +1408,22 @@ export function makeAthlete(scene, o = {}) {
       // 크로스오버(뒤 백핸드 코너로 갈 때): 골반을 가는 쪽으로 약 35°, 상체는 그 절반 엶. 이전: 몸이 네트를 똑바로 본 채 발만
       //   교차해 두 무릎이 붙고 다리가 꼬인 것처럼 보였음 (실제 선수는 디딤발을 축으로 몸을 돌리고 건너 딛음)
       const crY = crossSm * CROSS_TURN * crossSg;
-      tmp.copy(Ft).applyAxisAngle(U, tw * 0.6 * HIP_TWIST + crY); Rh.copy(tmp).cross(U).normalize();
-      Ft.applyAxisAngle(U, tw * 0.6 + crY * 0.5); Rt.copy(Ft).cross(U).normalize();
+      // 골반 기준으로 두 다리가 X자로 교차하지 않게: 오른발이 골반 오른쪽 축(Rh)에서 69°를 넘어 왼쪽으로 돌아가 있으면 그만큼 골반을
+      //   발 쪽으로 돌림(상체는 일부). 이전: 골반이 네트를 똑바로 본 채 백핸드 쪽 런지로 오른발이 왼발 너머로 나가, 두 다리가 X자로
+      //   교차한 채 침(사용자: "다리가 크로스된 상태에서 말이 안 되게 침"). 실제 선수는 라켓 발 쪽으로 몸을 돌려 디딤.
+      //   한 프레임 전 발목으로 구하고 부드럽게(약 0.04초). 공중·다이빙은 그대로
+      {
+        tmp.copy(Ft).applyAxisAngle(U, tw * 0.6 * HIP_TWIST + crY); tmp2.copy(tmp).cross(U).setY(0).normalize();   // 고치기 전 골반 오른쪽 축
+        const dx = ankle[1].x - ankle[0].x, dz = ankle[1].z - ankle[0].z, dl = Math.hypot(dx, dz);
+        let want = 0;
+        if (inited2 && airY <= 0.03 && dl > 0.12) {
+          const a = Math.atan2(tmp2.z * dx - tmp2.x * dz, tmp2.x * dx + tmp2.z * dz);   // 오른쪽 축 → 두 발 방향, 위(U)축 둘레 각
+          if (Math.abs(a) > HIP_UNCROSS[0]) want = clamp(a - Math.sign(a) * HIP_UNCROSS[0], -HIP_UNCROSS[1], HIP_UNCROSS[1]) * sstep((dl - 0.12) / 0.2);
+        }
+        hipFix += (want - hipFix) * (1 - Math.exp(-dt * 25));
+      }
+      tmp.copy(Ft).applyAxisAngle(U, tw * 0.6 * HIP_TWIST + crY + hipFix); Rh.copy(tmp).cross(U).normalize();
+      Ft.applyAxisAngle(U, tw * 0.6 + crY * 0.5 + hipFix * HIP_UNCROSS[2]); Rt.copy(Ft).cross(U).normalize();
       // 상체는 비틀고, 골반(Rh)은 HIP_TWIST 만큼만
       P.copy(G).addScaledVector(f, -0.02);
       if (LT) {   // 런지: 골반은 앞발 뒤 0.5m (G 뒤로 갈 수도 있음 — 몸이 셔틀에서 영상만큼 떨어짐)
