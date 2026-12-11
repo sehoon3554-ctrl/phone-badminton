@@ -135,13 +135,14 @@ const PNAME = { me: '나', ai: '상대' };
 function showToast(text, color, sub, dur = 1.6, opt = {}) {
   let k = opt.k, v = text;
   if (k === undefined) { const m = /^(\S+)\s{2,}(.+)$/.exec(text); if (m) { k = m[1]; v = m[2]; } else k = null; }
-  const [bg, fg] = opt.who ? PCOL[opt.who] : ['#e8c547', '#0f1b33'];
+  const [bg, fg] = opt.who ? PCOL[opt.who] : ['#e0702e', '#fff'];
   toastEl.style.setProperty('--acc', bg); toastEl.style.color = '';
   const kr = /[가-힣]/.test(v) && !opt.unit;
   toastEl.innerHTML = `${k ? `<div class="k" style="color:${fg}">${escH(k)}</div>` : `<div class="k" style="padding:0;width:5px"></div>`}<div class="v${kr ? ' kr' : ''}">${escH(v)}${opt.unit ? `<small>${escH(opt.unit)}</small>` : ''}</div>${sub ? `<div class="s">${escH(sub)}</div>` : ''}`;
   toastEl.classList.remove('in'); void toastEl.offsetWidth; toastEl.classList.add('in'); toastEl.style.opacity = 1; toastT = dur;
 }
-const SHUT_SVG = '<svg viewBox="0 0 12 12"><path d="M6 11.5a2 2 0 0 1-2-2l-2.5-8h9L8 9.5a2 2 0 0 1-2 2z" fill="#e8c547"/></svg>';
+// 서브권 표시: 비스듬히 놓인 작은 셔틀콕 (깃털 치마 + 코르크)
+const SHUT_SVG = '<svg viewBox="0 0 16 16"><g transform="rotate(35 8 8)"><path d="M4.2 2.2h7.6L10 9.6H6z" fill="#e0702e"/><path d="M5.6 3.2v5.6M8 2.6v6.6M10.4 3.2v5.6" stroke="#fff" stroke-width=".7" opacity=".7"/><rect x="5.6" y="9.4" width="4.8" height="4.2" rx="2.1" fill="#b9531f"/></g></svg>';
 let lastPts = { me: 0, ai: 0 };
 function updateScoreEl() {
   const done = mstat.games, gIdx = done.length;
@@ -153,10 +154,10 @@ function updateScoreEl() {
   // 게임 포인트 / 매치 포인트: 한 점만 더 따면 판(경기)이 끝나는 쪽이 있을 때
   let tag = '';
   if (!COLLECT && sh.state !== 'over' && !sh.newGame) for (const w of ['me', 'ai']) if (score[w] === GAME_PTS - 1) tag = games[w] === GAMES_WIN - 1 ? 'MATCH POINT' : 'GAME POINT';
-  document.getElementById('score').innerHTML = `<div class="tbl">${row('me')}${row('ai')}</div>${tag ? `<div class="tag">${tag}</div>` : ''}`;
+  // 중계 점수판: 위 탭(대회명) + 두 줄(색 칩·이름·서브 셔틀·지난 판·현재 점수) + 아래 탭(종목·게임)
+  const top = COLLECT ? '폰민턴' : '2026 폰민턴 오픈', bot = COLLECT ? '실전 데이터 수집' : `단식 ${Math.min(gIdx + 1, 3)}게임`;
+  document.getElementById('score').innerHTML = `<div class="tt">${top}</div><div class="tbl">${row('me')}${row('ai')}</div><div class="ft"><div class="bt">${bot}</div>${tag ? `<div class="tag">${tag}</div>` : ''}</div>`;
   lastPts = { ...score };
-  const ev = document.getElementById('evSub');
-  if (ev && !COLLECT) ev.textContent = `단식 ${Math.min(gIdx + 1, 3)}게임`;
   document.querySelectorAll('#diffSeg button').forEach(b => b.classList.toggle('on', b.dataset.d === diffKey));
   if (arena) arena.setScore(score.me, score.ai);
 }
