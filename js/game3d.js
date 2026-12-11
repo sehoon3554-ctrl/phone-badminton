@@ -562,7 +562,7 @@ function moveModel(o, P, dt) {
 let WATCH = !COLLECT && (new URLSearchParams(location.search).has('watch') || localStorage.getItem('pbWatch') === '1');
 let autoPlan = null;
 const watchEl = document.createElement('div'); watchEl.id = 'watchChip'; watchEl.textContent = '관전 모드, 화면을 누르면 소리가 나요';
-addEventListener('pointerdown', () => { watchEl.textContent = '관전 모드, V로 끄기'; }, { once: true }); (document.getElementById('event') || document.body).append(watchEl);
+addEventListener('pointerdown', () => { watchEl.textContent = '관전 모드, V로 끄기'; }, { once: true }); document.body.append(watchEl);
 function setWatch(on) { WATCH = on && !COLLECT; localStorage.setItem('pbWatch', WATCH ? '1' : '0'); watchEl.style.display = WATCH ? 'block' : 'none'; autoPlan = null; }
 setWatch(WATCH);
 const pick = a => a[Math.random() * a.length | 0];

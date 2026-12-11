@@ -33,13 +33,13 @@ canvas { display: block; }
 #event { position: fixed; top: 20px; right: 26px; display: flex; flex-direction: column; align-items: flex-end; z-index: 4; }
 #event .logo { position: relative; font: 700 30px/1 var(--bc-kr); letter-spacing: -.04em; color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.55); padding-right: 14px; }
 #event .logo i { position: absolute; right: 0; top: 3px; width: 8px; height: 8px; background: var(--bc-or); }
-#conn { display: inline-flex; align-items: center; gap: 7px; margin-top: 8px; height: 26px; padding: 0 10px; border: 0; border-radius: 5px; background: linear-gradient(180deg, #fff, #e6e6e3); font: 600 12px var(--bc-kr); color: #2a2a30; box-shadow: 0 2px 6px rgba(0,0,0,.3); cursor: pointer; pointer-events: auto; }
+#conn { display: inline-flex; align-items: center; gap: 7px; margin-top: 0; height: 26px; padding: 0 10px; border: 0; border-radius: 5px; background: linear-gradient(180deg, #fff, #e6e6e3); font: 600 12px var(--bc-kr); color: #2a2a30; box-shadow: 0 2px 6px rgba(0,0,0,.3); cursor: pointer; pointer-events: auto; }
 #conn i { width: 7px; height: 7px; background: var(--ui-bad); }
 #conn.on i { background: var(--ui-ok); }
 #conn.need { height: 36px; padding: 0 14px 0 12px; background: var(--bc-or); color: #fff; font: 700 14px var(--bc-kr); }
 #conn.need i { background: #fff; animation: uiPulse 1.2s infinite; }
 #conn.need::after { content: 'QR'; font: 700 11px var(--bc-num); letter-spacing: .08em; padding: 2px 5px; border: 1.5px solid #fff; margin-left: 2px; }
-#watchChip { display: none; text-align: right; margin-top: 6px; border-radius: 5px; background: linear-gradient(180deg, #fff, #e6e6e3); padding: 5px 10px; font: 600 12px var(--bc-kr); color: #2a2a30; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+#watchChip { display: none !important; }   /* 관전 모드 표시는 화면에 안 띄움 (사용자 요청: 오른쪽 위엔 연결 상태만) */
 #watchChip::before { content: ''; display: inline-block; width: 6px; height: 6px; background: #ff4d4d; margin-right: 6px; vertical-align: 1px; animation: uiPulse 1.4s infinite; }
 /* 상태 정보 (H 키, 기본 숨김) */
 #hud { position: fixed; right: 24px; top: 96px; font: 11px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; color: #c9d1de; padding: 8px 12px; white-space: pre; pointer-events: none; z-index: 4; }

@@ -6,14 +6,14 @@
 <title>폰민턴 — 게임 화면</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="css/game-ui.css?v=20261211tv6">
+<link rel="stylesheet" href="css/game-ui.css?v=20261211tv7">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
 </head>
 <body>
 <div id="score"></div>
-<div id="event"><b class="logo">폰민턴<i></i></b><button id="conn" type="button"><i></i><span>폰 연결하기</span></button></div>
+<div id="event"><button id="conn" type="button"><i></i><span>폰 연결하기</span></button></div>
 <div id="hud" class="glass hidden"></div>
 <div id="toast"></div>
 
@@ -69,6 +69,6 @@
   if (new URLSearchParams(location.search).has('watch') || localStorage.getItem('pbWatch') === '1') close();
 })();
 </script>
-<script type="module" src="js/game3d.js?v=20261211tv6"></script>
+<script type="module" src="js/game3d.js?v=20261211tv7"></script>
 </body>
 </html>
