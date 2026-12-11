@@ -187,6 +187,7 @@ function resetRally() {
   else { sh.state = 'serveAI'; sh.timer = 0.9; }   // 둘 다 제자리에 선 뒤 0.9초 (아래 준비 확인에서 다시 맞춤)
 }
 
+const FLAT = new Set(['push', 'drive', 'kill']), FLAT_BAND = [1.15, 1.85];
 function launch(s, hitter) {
   mstat.rally++;
   sh.kmh = Math.hypot(s.vx, s.vy, s.vz) * 3.6;
@@ -199,6 +200,7 @@ function launch(s, hitter) {
     // 이동 모델(게임과 같음): 반응 시간 뒤 출발, 칠 시각에 맞춰 도착. 수집 지시가 있으면 그 기술 높이·손 쪽에서 치도록
     const mvMe = mvAfterDive(me, MOVE_ME);
     let p = want ? planIntercept(sh, 'me', me, mvMe, 0, BAND[TECH[want.tech].cat], want.side === 'back') : null;
+    if (!p && !COLLECT && FLAT.has(ai.shotKind)) p = planIntercept(sh, 'me', me, mvMe, 0, FLAT_BAND);   // 상대의 납작한 공: 가슴 높이에서 끊어 받기
     if (!p) p = planIntercept(sh, 'me', me, mvMe, 0, null, !!want && want.side === 'back');
     if (p) { sh.idealT = gameT + p.t; goTo(me, p.sx, p.sz, gameT + mvMe.react, sh.idealT + MOVE_ME.carry); } else sh.idealT = null;
     if (!p && want) {   // 수집 모드: 칠 지점을 못 찾으면 바닥에 닿기 직전을 칠 시점으로
@@ -262,7 +264,9 @@ function planAI(elapsed = 0) {
   if (!COLLECT && (land.x > COURT + 0.15 || Math.abs(land.z) > HALF_W + 0.15 || (sh.isServe && !inServiceCourt(land.x, land.z, 'me')))) { ai.tx = AI_HOME.x; ai.tz = 0; return; } // 아웃은 그냥 둠 (수집 모드는 계속 받아 줌)
   // elapsed: 폰 스윙이 늦게 도착해 셔틀을 앞으로 돌린 시간 — AI는 실제 타구 순간부터 반응한 것으로 침
   const mv = mvAfterDive(ai, d.mv && elapsed > 0 ? { ...d.mv, react: Math.max(0, d.mv.react - elapsed) } : d.mv);
-  const p = planIntercept(sh, 'ai', ai, mv);
+  // 납작한 공(푸시·드라이브)은 떨어지기 전에 가슴 높이에서 끊어 받음 → 다시 납작하게 되받는 빠른 주고받기 (자체 대전: 납작→납작 5.6%)
+  const flatIn = !COLLECT && FLAT.has(lastTech);
+  const p = (flatIn && planIntercept(sh, 'ai', ai, mv, 0, FLAT_BAND)) || planIntercept(sh, 'ai', ai, mv);
   if (!p && COLLECT) {   // 수집 모드: 칠 지점을 못 찾아도 떨어지기 직전에 받아 줌
     ai.hitAt = gameT + Math.max(0.2, land.t - 0.1); ai.tx = clamp(land.x + 0.6, 7.5, 14.7); ai.tz = land.z + 0.45;
     ai.reactAt = gameT; ai.willHit = true; ai.hitPt = { x: land.x, y: 0.4, z: land.z }; return;
@@ -364,7 +368,8 @@ function aiShot() {
   };
   let kind;
   const forced = ai.saveDive || ai.late;   // 늦음: 팔·런지를 끝까지 뻗어야 닿음 / 다이빙
-  if (forced) kind = sh.y < 1.5 ? mix([[55, 'lift'], [45, 'net']]) : mix([[50, 'clear'], [50, 'drop']]);
+  if (forced && lastTech === 'drop' && sh.x < 8.9) kind = mix([[70, 'shortLift'], [30, 'net']]);   // 내 드롭에 몰려서 겨우 받음: 대개 미드 코트로 짧게 뜸 → 스매시 마무리 기회
+  else if (forced) kind = sh.y < 1.5 ? mix([[55, 'lift'], [45, 'net']]) : mix([[50, 'clear'], [50, 'drop']]);
   else if (sh.x > 10.2 && sh.y > 1.8) kind = mix([[[0, 55, 80][lv] + (ai.jumpy ? 40 : 0), 'smash'], [[30, 25, 12][lv], 'drop'], [[70, 20, 8][lv], 'clear']]);
   else if (!forced && (lastTech === 'push' || lastTech === 'drive' || lastTech === 'kill') && sh.y >= 0.9 && sh.y < 2.1) kind = mix([[[35, 45, 45][lv], 'push'], [[25, 35, 40][lv], 'drive'], [[25, 12, 8][lv], 'lift'], [[15, 8, 7][lv], 'net']]);   // 납작한 공을 받음: 납작하게 되받아 빠른 주고받기 (12-11 사용자: 푸시로 빠르게 오가는 재미가 없음)
   else if (lastTech === 'drop' && sh.x < 8.9) kind = mix([[[60, 60, 50][lv], 'shortLift'], [[30, 30, 38][lv], 'net'], [[10, 10, 12][lv], 'push']]);   // 내 드롭에 끌려 나옴: 대개 짧게 띄워 줌 → 빈 뒤·옆 공간에 스매시로 마무리할 기회
@@ -385,6 +390,7 @@ function aiShot() {
 
 function aiServe() {
   const sp = servePt(ai, false);
+  ai.shotKind = 'serve';
   ai.contactAt = gameT; ai.hitPt = sp; ai.hitKind = 'serve';
   if (COLLECT && prompt) { launch(feedShot(sp), 'ai'); ai.swingT = 0; ai.swingDir = 'up'; return; }
   // 규칙: 대각선 서비스 코트 안. 숏 서브(숏 서비스 라인 바로 앞) 또는 롱 서브(뒤 경계선 근처)
