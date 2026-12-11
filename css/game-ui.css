@@ -278,6 +278,9 @@ body.paused > canvas { filter: brightness(.55) saturate(.7) blur(2px); }
 #gstart small { padding: 3px 14px; background: #fff; color: #0a0e18; font: 800 13px var(--bc-kr); letter-spacing: .02em; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
 #gstart b { font: italic 900 clamp(54px, 9vw, 112px)/.95 var(--bc-num); letter-spacing: -.02em; color: #fff; text-shadow: 0 6px 24px rgba(0,0,0,.5); animation: gsText .7s cubic-bezier(.2,.8,.2,1) both; }
 #gstart .sw { position: absolute; top: 0; bottom: 0; left: 0; width: 120px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); transform: skewX(-20deg); animation: gsSweep 1s ease-out both; }
+#gstart.fl { pointer-events: none !important; cursor: default; }
+#gstart.fl b { font-size: clamp(40px, 7.5vw, 100px); }
+#gstart.fl .rdy i { display: none; }
 #gstart .sc { display: flex; align-items: baseline; gap: 14px; margin-top: 2px; font: italic 900 clamp(34px, 5vw, 60px)/1 var(--bc-num); color: #fff; }
 #gstart .sc i { font-style: normal; opacity: .5; font-size: .7em; }
 #gstart .sc .ai { color: #c9e03a; }
