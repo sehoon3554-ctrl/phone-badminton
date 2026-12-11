@@ -265,10 +265,10 @@ function showToast(text, color, sub, dur = 1.6, opt = {}) {
   toastEl.style.setProperty('--pc', pc); toastEl.style.color = '';
   const farSide = !!opt.who && opt.who !== MYSIDE();   // 먼 쪽 선수(라임) 자막은 오른쪽 아래, 가까운 쪽(남색)은 왼쪽 아래
   if (opt.unit) {   // 타구 속도: 큰 비스듬한 숫자 자막 (위 태그 = 오늘 최고 속도·랠리 타 수, 아래 띠 = 이전 최고)
-    toastEl.className = 'shot' + (farSide ? ' r' : '');
+    toastEl.className = 'shot' + (farSide ? ' r' : '') + (opt.who === 'ai' ? ' op' : '');
     toastEl.innerHTML = `${sub ? `<div class="tg${hot ? ' hot' : ''}"><span>${escH(sub)}</span></div>` : ''}<div class="main"><div class="kind"><b>${escH(k)}</b><small>${escH(PNAME[opt.who] || '')}${opt.en ? ' · ' + escH(opt.en) : ''}</small></div><div class="spd"><span class="n">${escH(v)}</span><em>${escH(opt.unit)}</em></div><i class="sheen"></i></div>${opt.prev ? `<div class="low"><b>NEW</b>이전 최고 <span class="n">${opt.prev}</span><em>KM/H</em></div>` : ''}`;
   } else {          // 일반 자막: [키] 큰 글자 [보조]
-    toastEl.className = farSide ? 'r' : '';
+    toastEl.className = (farSide ? 'r' : '') + (opt.who === 'ai' ? ' op' : '');
     const kr = /[가-힣]/.test(v);
     toastEl.innerHTML = `${k ? `<div class="k${hot ? ' hot' : ''}${/[가-힣]/.test(k) ? ' kr' : ''}"><span>${escH(k)}</span></div>` : '<div class="k bare"></div>'}<div class="v${kr ? ' kr' : ''}"><span>${escH(v)}</span></div>${sub ? `<div class="s"><span>${escH(sub)}</span></div>` : ''}`;
   }
