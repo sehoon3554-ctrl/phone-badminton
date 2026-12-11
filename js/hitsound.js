@@ -62,7 +62,11 @@ window.PBHitSound = (() => {
     return loading;
   }
   // p: 0(아주 약하게) ~ 1(스매시). 샘플이 아직 없으면 false를 돌려줘서 합성음으로 대신함
+  // 사운드 고르기 페이지에 없는 기술 → 가장 가까운 기술의 소리 (이전: 네트 킬은 고른 소리가 없어 기본 'mid' 묶음이 났음, 12-11 사용자 "선택하지 않은 소리가 네트 앞에서 세게 때릴 때")
+  const ALIAS = { kill: 'smash', block: 'drop', looseBlock: 'drop', net: 'hairpin', shortLift: 'lift' };
+  const alias = tech => ALIAS[tech] || tech;
   function play(p, tech) {
+    tech = alias(tech);
     if (!api.vol) return true;   // 설정에서 '끔': 합성음으로 대신하지도 않음
     if (!ctx || !bank) return false;
     const cat = p >= 0.7 ? 'strong' : p >= 0.4 ? 'mid' : 'soft';
@@ -76,7 +80,7 @@ window.PBHitSound = (() => {
     src.connect(g).connect(ctx.destination); roomSend(ctx, g); src.start();   // 마른 소리는 바로, 울림은 나란히
     return true;
   }
-  const api = { load, play, roomSend, room, last: '', failed: [], rooms: 0, wet: PHONE ? 0.3 : 0.6, vol: 1,
+  const api = { load, play, alias, roomSend, room, last: '', failed: [], rooms: 0, wet: PHONE ? 0.3 : 0.6, vol: 1,
     get roomOn() { return roomOn; }, set roomOn(v) { roomOn = !!v; localStorage.setItem('pbRoom', roomOn ? '1' : '0'); },
     get ready() { return !!bank; } };
   return api;

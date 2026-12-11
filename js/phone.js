@@ -139,6 +139,7 @@
   }
   function hitFeedback(r, tech) {
     if (r === 'hit') {
+      if (window.PBHitSound && PBHitSound.alias) tech = PBHitSound.alias(tech);   // 네트 킬 → 스매시 소리·세기·진동
       const p = POWER[tech] ?? 0.5;
       vib(p, tech);
       if (!(window.PBHitSound && PBHitSound.play(p, tech))) { hitSound(p); if (window.PBHitSound) PBHitSound.last = PBHitSound.ready ? '합성음' : '합성음(소리 파일 아직 못 불러옴)'; }   // 실제 타구음 샘플(기술별), 없으면 합성음
