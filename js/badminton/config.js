@@ -66,7 +66,8 @@ const MOVE = {
   easy:   { vF: 4.7, vB: 4.4, vS: 3.4, acc: 7.5, dec: 8.5, vMin: 2.3, vRec: 2.8, react: 0.08, split: 1.3, reach: [1.6, 1.35, 1.0], lunge: 1.25, diveSave: 0.65, antic: 0.12, carry: 0.15 },
   // 보통(12-12 사용자 "중급자가 너무 쉽다 — 내 헤어핀·드롭·드라이브를 못 받음"): 실전 기록 AI가 내 헤어핀 77%·푸시 76%만 받음 → 앞·옆 속도, 반응, 낮은 공 reach, 다이빙 받기를 올림
   //   (이전 vF 4.3 · vS 3.0 · react 0.09 · reach [1.55, 1.35, 1.05] · diveSave 0.45)
-  normal: { vF: 4.7, vB: 4.6, vS: 3.3, acc: 8.0, dec: 9.0, vMin: 2.5, vRec: 2.8, react: 0.07, split: 1.3, reach: [1.7, 1.45, 1.1], lunge: 1.3, diveSave: 0.6, antic: 0.15, carry: 0.15 },
+  //   g5d(12-12 "중급도 쉽다 — 헤어핀·드롭으로 점수 다 먹어"): 반응 0.07 → 0.06, 조금 빠르게(이전 vF 4.7 · vS 3.3 · acc 8.0), DIFF.normal 헛스윙 0.006 → 0.004 · 좌우 폭 0.8 → 0.92
+  normal: { vF: 4.8, vB: 4.7, vS: 3.4, acc: 8.5, dec: 9.5, vMin: 2.5, vRec: 2.8, react: 0.06, split: 1.3, reach: [1.7, 1.45, 1.1], lunge: 1.3, diveSave: 0.6, antic: 0.15, carry: 0.15 },
   // 어려움: 영상 이동 최고 속도 중앙 2.6·상위10% 4.1m/s, 가속 상위5% 6.9m/s²(10fps 평활값) — 이전 값(앞 4.6·가속 8.5)은 같은 방법으로 재면 2.2·3.2m/s, 5.8m/s²
   hard:   { vF: 5.8, vB: 5.6, vS: 4.0, acc: 12, dec: 13, vMin: 3.0, vRec: 3.0, react: 0.05, split: 1.3, reach: [1.6, 1.4, 1.1], lunge: 1.3, diveSave: 0.45, antic: 0.2, carry: 0.15, yHi: 2.85 },
   me:     { vF: 4.6, vB: 4.8, vS: 3.2, acc: 8.5, dec: 9.5, vMin: 2.7, vRec: 3.0, react: 0.05, split: 1.3, reach: [1.6, 1.4, 1.1], lunge: 1.3, diveSave: 0.7, carry: 0.15 },
@@ -75,7 +76,7 @@ const MOVE_ME = MOVE.me;   // 내 캐릭터(자동 이동): 프로처럼 움직�
 const DIFF = {
   // win: 타이밍 판정 창 배율(쉬울수록 넓게), miss: AI가 닿는 공도 놓칠 확률(영상엔 이런 헛스윙이 없어 낮춤 — 실점은 네트·아웃 범실로, game3d.js ERR), spread: AI 타구 좌우 폭(쉬울수록 가운데로)
   easy:   { name: '초보자',   miss: 0.01, aimErr: 0,    mv: MOVE.easy,   win: 1.7,  spread: 0.55 },
-  normal: { name: '중급자',   miss: 0.006, aimErr: 0.35, mv: MOVE.normal, win: 1.3,  spread: 0.8 },
+  normal: { name: '중급자',   miss: 0.004, aimErr: 0.28, mv: MOVE.normal, win: 1.3,  spread: 0.92 },
   hard:   { name: '상급자', miss: 0.004, aimErr: 0.2,  mv: MOVE.hard,   win: 1.0,  spread: 1.0 },
 };
 const DIFF_ORDER = ['easy', 'normal', 'hard'];

@@ -7,9 +7,9 @@ import { loadPeople } from './assets/people.js?v=20261210m';
 import { loadVenue } from './assets/venue.js?v=20261210j';
 import { makeShuttle } from './models.js?v=20261210h';
 import { loadEquipment } from './assets/equipment.js?v=20261210k';
-import { G, COURT, HALF_W, NET_X, NET_H, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261212g5';
-import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime } from './badminton/physics.js?v=20261212g5';
-import { techFromSwing, techTarget, dirFromSwing } from './badminton/shots.js?v=20261212g5';
+import { G, COURT, HALF_W, NET_X, NET_H, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261212g5d';
+import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime } from './badminton/physics.js?v=20261212g5d';
+import { techFromSwing, techTarget, dirFromSwing } from './badminton/shots.js?v=20261212g5d';
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261212mp1';
 import * as NM from './badminton/netmsg.js?v=20261212on1';
 
@@ -487,7 +487,7 @@ function netShot(from, tz, tight, clr = 0.04) {
 //   체력이 낮을수록 최고 속도·가속·반응·홈 복귀가 느리고(갓 시작한 랠리는 조금 더 빠름), 짧은 공(헤어핀·드롭)을 놓치기 쉽고, 몰린 리턴이 뜨거나 범실이 늘어남.
 //   사람이 조종하는 선수(1인 남색, 2인·온라인 두 사람)는 지치지 않음(사용자 결정) — 쪽마다 켜고 끄는 스위치만 둠
 const FATIGUE_SIDES = { me: false, ai: true };
-const FAT = { easy: { drain: 0.3, rest: 1 }, normal: { drain: 0.5, rest: 0.85 }, hard: { drain: 0.4, rest: 0.9 } };   // 쉬움은 덜 지치고 빨리 회복, 어려움은 보통보다 지구력이 좋음
+const FAT = { easy: { drain: 0.3, rest: 1 }, normal: { drain: 0.42, rest: 0.9 }, hard: { drain: 0.4, rest: 0.9 } };   // 쉬움은 덜 지치고 빨리 회복, 어려움은 보통보다 지구력이 좋음
 const stam = { me: 1, ai: 1 }, fatRev = { me: 0, ai: 0 };
 const fatOn = side => !!FATIGUE_SIDES[side] && !isHuman(side) && !COLLECT;
 function fatMv(side, mv) {   // 체력만큼 이동 능력: 1 → ×1.06(갓 시작), 0.6 → ×0.99, 0.3 → ×0.93
@@ -516,7 +516,7 @@ const fatTouch = side => fatOn(side) ? clamp(0.3 + 1.4 * (1 - stam[side]), 0.3, 
 //   내 서브 직후 첫 타구는 따로)에서 남색이 고른 구질(앞으로 떨어뜨림·높고 깊게·세게 내리침·납작하게)을 최근일수록 무겁게 기억하고(같은 상황 한 번마다 ×0.8,
 //   시간이 지나면 90초에 1/e로 잊음), 같은 구질이 되풀이되면 AI가 미리 그쪽으로 움직이고(planHuman) 그 공을 더 잘 받음(planAI).
 //   어려움은 많이, 쉬움은 조금. 섞어 치면 읽히지 않고, 읽힌 쪽 반대로 치면 오히려 빈 곳이 생김. AI 쪽만 (2인·온라인의 사람 노랑에는 안 씀)
-const READ_K = { easy: 0.35, normal: 0.85, hard: 1.0 };
+const READ_K = { easy: 0.35, normal: 1.0, hard: 1.0 };
 const readMem = new Map(); let readAt = 0;
 // 상황 = [서브 직후] + 칠 자리(뒤·미드·앞) + 높이 + AI 형편(o: AI가 뒤쪽·뒤로 가는 중·일어나는 중·방금 높고 깊게 침 — 빈 앞을 노리기 좋은 때)
 const aiOpen = () => ai.x > NET_X + 4.2 || (ai.vx || 0) > 0.5 || (ai.tx ?? ai.x) - ai.x > 0.8 || downLeft(ai) > 0 || /clear|lift/.test(ai.shotKind || '');   // 뒤로 갈 자리(tx)가 0.8m 넘게 뒤여도
@@ -674,7 +674,7 @@ function aiHitSound(kind) {
 //  press: 스매시·킬을 받거나 늦게(다이빙·끝까지 뻗어) 받은 리턴, attack: 스매시·킬·드라이브·푸시, high: 리프트·클리어, touch: 네트샷·드롭·블록
 //  AI 타구는 늘, 남색 타구는 관전 모드에서만 (사람이 칠 땐 자기 스윙이 범실을 만듦). 서브는 범실 없음(영상 서비스 폴트 0)
 const ERR = { press: { net: 0.065, out: 0.015 }, attack: { net: 0.01, out: 0.018 }, high: { net: 0.003, out: 0.016 }, touch: { net: 0.02, out: 0 } };
-const ERR_K = { easy: 1.25, normal: 1.35, hard: 0.75 };   // g4: 범실로 끝나는 점수를 늘림(실제 경기 분석: 위너 63%·범실 31%)   // 어려움은 랠리가 길어 타구당 범실을 낮춤
+const ERR_K = { easy: 1.25, normal: 1.0, hard: 0.75 };   // g4: 범실로 끝나는 점수를 늘림(실제 경기 분석: 위너 63%·범실 31%)   // 어려움은 랠리가 길어 타구당 범실을 낮춤
 const LOOSE_P = 0.5;   // 압박받은 블록·네트 리턴이 네트 위로 뜨는 비율 → 상대가 앞으로 들어와 네트 킬 (영상: 스매시 → 블록 → 네트 킬 6/26점)
 function errPick(kind, pressed, k = 1) {
   const g = pressed ? 'press' : /smash|kill|drive|push/.test(kind) ? 'attack' : /lift|clear|shortLift/.test(kind) ? 'high' : 'touch';
@@ -722,8 +722,8 @@ function aiShot() {
     smash: () => { vel = 80; ang = -2; tx = rand(0.4, 2.0); tz = rand(-2.5, 2.5); },
     drop:  () => { ang = -6; clr = 0.1; tx = rand(4.2, 5.4); },
     clear: () => { ang = rand(16, 20); tx = rand(0.2, 1.4); },
-    net:   () => { ang = lv === 2 && sh.y > 1.2 ? 22 : lv === 2 && sh.y > 0.8 ? 28 : 40; clr = 0.04; tx = rand(5.6, 6.4); tz = rand(-2.2, 2.2); },   // 어려움: 타점이 높으면 낮고 빠르게 (영상 네트샷 → 받아치기 0.3~0.6초)
-    lift:  () => { ang = lv === 2 ? rand(27, 31) : rand(34, 38); tx = rand(0.2, 1.2); },   // 어려움: 영상 리프트는 0.8~1.1초 만에 뒤코트 도착(꼭대기 ≈3m)
+    net:   () => { ang = lv === 2 && sh.y > 1.2 ? 22 : lv === 2 && sh.y > 0.8 ? 28 : lv === 1 && sh.y > 1.2 ? 30 : 40; clr = 0.04; tx = rand(5.6, 6.4); tz = rand(-2.2, 2.2); },   // 어려움: 타점이 높으면 낮고 빠르게 (영상 네트샷 → 받아치기 0.3~0.6초)
+    lift:  () => { ang = lv === 2 ? rand(27, 31) : lv === 1 ? rand(31, 35) : rand(34, 38); tx = rand(0.2, 1.2); },   // 어려움: 영상 리프트는 0.8~1.1초 만에 뒤코트 도착(꼭대기 ≈3m)
     shortLift: () => { ang = rand(36, 42); tx = rand(2.2, 3.6); },   // 몰려서 짧게 올린 공: 미드 코트에 높게 떠 스매시하기 좋음
     push:  () => { vel = 30; ang = 10; clr = 0.04; tx = rand(1.2, 2.6); },
     // 킬·드라이브는 사람이 받을 수 있게 조금 느리게(12-12 실전 어려움: 드라이브 중앙 134km/h·0.33초에 42%만 받음, 킬 0.2초에 1/7) — 목표 0.35초·0.45초 이상
@@ -742,7 +742,7 @@ function aiShot() {
   // g5: 롱 서브를 뒤 끝에서 받음 — 실제 단식처럼 대개 클리어·드롭으로 받고 스매시는 가끔(이전: 뒤쪽 높은 공과 같아 보통·어려움 절반이 스매시 →
   //   뒤 끝에 남은 채 다음 공을 기다려 롱 서브 + 드롭이 거의 늘 이김)
   else if (sh.isServe && sh.x > 11.8 && sh.y > 1.8) kind = mix([[[0, 20, 25][lv], 'smash'], [[35, 35, 35][lv], 'drop'], [[65, 45, 40][lv], 'clear']]);
-  else if (sh.x > 10.2 && sh.y > 1.8) kind = mix([[[0, 55, 80][lv] + (ai.jumpy ? 40 : 0), 'smash'], [[30, 25, 12][lv], 'drop'], [[70, 26, 20][lv], 'clear']]);
+  else if (sh.x > 10.2 && sh.y > 1.8) kind = mix([[[0, 62, 80][lv] + (ai.jumpy ? 40 : 0), 'smash'], [[30, 23, 12][lv], 'drop'], [[70, 21, 20][lv], 'clear']]);
   else if (!forced && (lastTech === 'push' || lastTech === 'drive' || lastTech === 'kill') && sh.y >= 0.9 && sh.y < 2.1) kind = mix([[[20, 45, 45][lv], 'push'], [[8, 35, 40][lv], 'drive'], [[45, 14, 13][lv], 'lift'], [[27, 8, 7][lv], 'net']]);   // 납작한 공을 받음: 납작하게 되받아 빠른 주고받기 (12-11 사용자: 푸시로 빠르게 오가는 재미가 없음)
   else if (lastTech === 'drop') kind = mix([[[60, 60, 50][lv], 'shortLift'], [[30, 30, 38][lv], 'net'], [[10, 10, 12][lv], 'push']]);   // 내 드롭에 끌려 나옴: 대개 짧게 띄워 줌 → 빈 뒤·옆 공간에 스매시로 마무리할 기회
   else if (lastTech === 'smash' || (spd > 14 && sh.vy < 0)) kind = mix([[[40, 60, 66][lv], 'block'], [[50, 25, 22][lv], 'lift'], [[10, 15, 20][lv], 'drive']]);   // 내 스매시를 받음
@@ -757,12 +757,13 @@ function aiShot() {
   //   3번째 이후 AI 차례에 [쉬움 10, 보통 20, 어려움 55]% — 높으면 내리꽂고(네트 앞) 아니면 짧게 떨어뜨림(블록·헤어핀)
   flatRun = !forced && FLAT.has(lastTech) && FLAT.has(kind) ? flatRun + 1 : 0;
   let openAim = false;   // 결정구: 남색 반대쪽 빈 곳으로
-  if (!COLLECT && flatRun >= 3 && Math.random() < [0.1, 0.2, 0.55][lv]) { kind = sh.y >= NET_H + 0.1 && sh.x < 9.5 ? 'kill' : sh.x < 8.9 ? 'net' : 'block'; flatRun = 0; openAim = lv === 2; }
+  if (!COLLECT && flatRun >= 3 && Math.random() < [0.1, 0.35, 0.55][lv]) { kind = sh.y >= NET_H + 0.1 && sh.x < 9.5 ? 'kill' : sh.x < 8.9 ? 'net' : 'block'; flatRun = 0; openAim = lv === 2 || (lv === 1 && Math.random() < 0.5); }
   // 남색이 자리를 비운 틈(뒤쪽·다이빙·뒤로 달리는 중·방금 스매시)을 찌름 — 어려울수록 자주: 네트 앞 낮은 공은 헤어핀, 높은 공은 클리어 대신 드롭
   const meOut = !!me.dive || NET_X - me.x > 3.3 || (me.vx || 0) < -1.0 || lastTech === 'smash' || lastTech === 'kill';
-  if (!COLLECT && !forced && !inLoose && meOut && Math.random() < [0.1, 0.25, 0.4][lv]) {
-    if (sh.x < 8.9 && sh.y < NET_H + 0.25 && (kind === 'lift' || kind === 'push')) { kind = 'net'; openAim = lv === 2; }
-    else if (sh.y > 1.8 && kind === 'clear') { kind = 'drop'; openAim = lv === 2; }
+  if (!COLLECT && !forced && !inLoose && meOut && Math.random() < [0.1, 0.4, 0.4][lv]) {
+    const oa = lv === 2 || (lv === 1 && Math.random() < 0.5);   // g5d: 보통도 절반은 빈 쪽으로
+    if (sh.x < 8.9 && sh.y < NET_H + 0.25 && (kind === 'lift' || kind === 'push')) { kind = 'net'; openAim = oa; }
+    else if (sh.y > 1.8 && kind === 'clear') { kind = 'drop'; openAim = oa; }
   }
   const tired = fatOn('ai') ? 1 - stam.ai : 0;   // g5 체력: 지치면 몰린 리턴이 더 뜨고 범실이 늘어남
   if (!COLLECT && pressed && (kind === 'block' || kind === 'net') && Math.random() < LOOSE_P * (1 + tired)) kind = 'looseBlock';
