@@ -834,7 +834,7 @@ function update(dt) {
     const near = o => Math.hypot(o.x - o.tx, o.z - o.tz) < 0.1 && Math.hypot(o.vx || 0, o.vz || 0) < 0.25;
     if (near(me) && near(ai)) {   // 둘 다 제자리에 섰음 → 서브 준비
       sh.ready = true; me.walkBack = ai.walkBack = false;
-      if (sh.state === 'serveMe') showToast(WATCH ? '남색 선수 서브' : '내 서브', null, '', 1.4, { k: 'SERVE', who: 'me' }); else sh.timer = 0.9;
+      if (sh.state === 'serveMe') showToast('내 서브', null, '', 1.4, { k: 'SERVE', who: 'me' }); else sh.timer = 0.9;
     }
   }
   autoPlay();
@@ -1033,7 +1033,7 @@ addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && gsWait && !paused) { e.preventDefault(); gsGo(); return; }
   if ((e.key === 'Enter' || e.key === ' ') && sh.state === 'over') { if (document.activeElement && document.activeElement.closest('#result .dif')) return; e.preventDefault(); if (gameT - overAt > 1) restartMatch(); return; }   // 난이도 버튼에 포커스면 그 버튼만 누름
   if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && sh.state === 'over' && resultShown()) { const i = DIFF_ORDER.indexOf(diffKey) + (e.key === 'ArrowRight' ? 1 : -1); if (i >= 0 && i < DIFF_ORDER.length) setDiff(DIFF_ORDER[i]); return; }
-  if (keyOf(e) === 'v' && !COLLECT) { setWatch(!WATCH); notice(WATCH ? '관전 모드' : '직접 치기', WATCH ? '두 선수 모두 자동' : '내가 남색 선수'); return; }
+  if (keyOf(e) === 'v' && !COLLECT) { setWatch(!WATCH); notice(WATCH ? '관전 모드' : '직접 치기', WATCH ? '두 선수 모두 자동' : '내가 직접 쳐요'); return; }
   if ((keyOf(e) === 'c' || keyOf(e) === 'C') && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
     camMode = CAM_MODES[(CAM_MODES.indexOf(camMode) + 1) % CAM_MODES.length]; localStorage.setItem('pbCam2', camMode); applyCamMode(); notice(CAM_NAME[camMode], '카메라');
   }
