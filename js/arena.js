@@ -64,7 +64,7 @@ export function buildArena(scene, renderer, C, V = null, P = null, camera = null
   scene.add((C.makeNet || makeNet)({ x: NET_X, halfWidth: HALF_W, topY: NET_H }));   // 블렌더 네트(없으면 코드 모델)
 
   // ---- LED 광고판 (이름은 가상의 대회)
-  const boardTexts = ['PHONE BADMINTON OPEN 2026', 'SMASH WORLD TOUR', 'SWING · SENSE · SCORE', 'SHUTTLE LEAGUE', 'NET PLAY ARENA'];
+  const boardTexts = ['PHONMINTON OPEN 2026', 'SMASH WORLD TOUR', 'SWING · SENSE · SCORE', 'SHUTTLE LEAGUE', 'NET PLAY ARENA'];
   const boardColors = [['#1d3f9a', '#ffffff'], ['#d7263d', '#ffffff'], ['#1d3f9a', '#ffffff'], ['#c9a227', '#ffffff'], ['#d7263d', '#ffffff']];
   const boards = [];
   function boardTex(len) {
@@ -188,7 +188,7 @@ export function buildArena(scene, renderer, C, V = null, P = null, camera = null
   screen.position.set(BX1 + 9, 11.5, 0); screen.rotation.y = -Math.PI / 2;   // 화면 위 점수판과 겹쳐서 장면에는 넣지 않음
   function setScore(a, b, labelA = '나', labelB = 'AI') {
     sctx.fillStyle = '#05070c'; sctx.fillRect(0, 0, 512, 192);
-    sctx.fillStyle = '#ffd60a'; sctx.font = 'bold 24px system-ui'; sctx.textAlign = 'center'; sctx.fillText('PHONE BADMINTON OPEN', 256, 34);
+    sctx.fillStyle = '#ffd60a'; sctx.font = 'bold 24px system-ui'; sctx.textAlign = 'center'; sctx.fillText('PHONMINTON OPEN', 256, 34);
     sctx.font = 'bold 30px system-ui'; sctx.fillStyle = '#fff';
     sctx.textAlign = 'left'; sctx.fillText(labelA, 30, 100); sctx.fillText(labelB, 30, 160);
     sctx.textAlign = 'right'; sctx.font = 'bold 54px ui-monospace, monospace'; sctx.fillStyle = '#7dff9a';

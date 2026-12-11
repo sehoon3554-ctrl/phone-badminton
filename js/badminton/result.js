@@ -47,7 +47,7 @@ export function showResult(data, onRestart) {
   const maxN = techs.length ? techs[0][1] : 1;
   root = document.createElement('div'); root.id = 'result';
   root.innerHTML = `<div class="card" style="--acc:${youWin ? '#7dd3ff' : '#ff6b6b'}">
-    <div class="hd">PHONE BADMINTON OPEN · 단식 · FINAL</div>
+    <div class="hd">PHONMINTON OPEN 단식 결승</div>
     <div class="win">${youWin ? 'YOU WIN' : `${esc(names.ai)} WINS`}<small>${won.me} – ${won.ai}</small></div>
     <table><tr><th></th>${cols}</tr>${row('me', 0)}${row('ai', 1)}</table>
     <div class="stats">

@@ -2,7 +2,7 @@
 // 좌표(미터): x = 내 코트 끝(0) → AI 코트 끝(13.4), y = 위, z = 옆 (+z가 화면 오른쪽, 내 캐릭터의 오른손 쪽)
 import * as THREE from 'three';
 import { makeAthlete } from './athlete.js?v=20261211r5c';
-import { buildArena } from './arena.js?v=20261210r';
+import { buildArena } from './arena.js?v=20261211tv1';
 import { loadPeople } from './assets/people.js?v=20261210m';
 import { loadVenue } from './assets/venue.js?v=20261210j';
 import { makeShuttle } from './models.js?v=20261210h';
@@ -10,7 +10,7 @@ import { loadEquipment } from './assets/equipment.js?v=20261210k';
 import { G, DRAG, COURT, HALF_W, NET_X, NET_H, SPEED, ANGLE, SERVE_ANGLE, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261211a';
 import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planMove } from './badminton/physics.js?v=20261211c';
 import { techFromSwing, techTarget, dirFromSwing } from './badminton/shots.js?v=20261211b';
-import { showResult, hideResult } from './badminton/result.js?v=20261211a';
+import { showResult, hideResult } from './badminton/result.js?v=20261211tv1';
 
 // ---------- 규칙·물리 상수 ----------
 // 셔틀 속도 배율: 물리 시간을 이만큼 빠르게/느리게 (수집 모드는 1)
@@ -107,6 +107,12 @@ function inServiceCourt(x, z, by) {
   const xOk = by === 'me' ? x >= NET_X + 1.98 && x <= COURT : x <= NET_X - 1.98 && x >= 0;
   return xOk && z * zs >= 0 && Math.abs(z) <= 2.59;
 }
+// 내가 친 공 자막: 기술 이름(영어) + 첫 속도(km/h). 긴 랠리면 타 수, 경기 최고 속도면 표시
+function hitCaption(tech) {
+  const sub = sh.best && sh.kmh > 150 ? '오늘 최고 속도' : mstat.rally >= 8 ? `랠리 ${mstat.rally}타` : '';
+  showToast(String(Math.round(sh.kmh)), null, sub, 1.4, { k: TECH[tech].en.toUpperCase(), unit: 'KM/H' });
+}
+const GAME_PTS = 11, GAMES_WIN = 2;   // 한 판 점수, 이기는 판 수(3판 2선승)
 const score = { me: 0, ai: 0 }, games = { me: 0, ai: 0 };   // games: 이긴 판 수
 // 경기 기록(결과 화면용): 판별 점수, 맞힌 샷·헛스윙, 최장 랠리(타 수), 내 최고 타구 속도, 기술별 횟수
 const newStats = () => ({ games: [], hits: 0, misses: 0, rally: 0, longest: 0, maxSpeed: 0, techs: {} });
@@ -120,15 +126,35 @@ const toastEl = document.getElementById('toast');
 let toastT = 0;
 // 중계 자막처럼: 왼쪽 색 띠 + 짧은 키워드(굵게) + 작은 보조 글
 const escH = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-function showToast(text, color, sub, dur = 1.4) {
-  toastEl.className = 'cap'; toastEl.style.color = ''; toastEl.style.setProperty('--acc', color || '#e9ecef');
-  toastEl.innerHTML = `<b>${escH(text)}</b>${sub ? `<span>${escH(sub)}</span>` : ''}`;
-  void toastEl.offsetWidth; toastEl.classList.add('in'); toastEl.style.opacity = 1; toastT = dur;
+// 중계 하단 자막: [키] 큰 글자 [보조]. text가 'KEY  값'이면 키·값으로 나눔. opt.who: 선수 색 키
+const PCOL = { me: ['#3d6fd6', '#fff'], ai: ['#c9e03a', '#0f1b33'] };
+const PNAME = { me: '나', ai: '상대' };
+function showToast(text, color, sub, dur = 1.6, opt = {}) {
+  let k = opt.k, v = text;
+  if (k === undefined) { const m = /^(\S+)\s{2,}(.+)$/.exec(text); if (m) { k = m[1]; v = m[2]; } else k = null; }
+  const [bg, fg] = opt.who ? PCOL[opt.who] : ['#e8c547', '#0f1b33'];
+  toastEl.style.setProperty('--acc', bg); toastEl.style.color = '';
+  const kr = /[가-힣]/.test(v) && !opt.unit;
+  toastEl.innerHTML = `${k ? `<div class="k" style="color:${fg}">${escH(k)}</div>` : `<div class="k" style="padding:0;width:5px"></div>`}<div class="v${kr ? ' kr' : ''}">${escH(v)}${opt.unit ? `<small>${escH(opt.unit)}</small>` : ''}</div>${sub ? `<div class="s">${escH(sub)}</div>` : ''}`;
+  toastEl.classList.remove('in'); void toastEl.offsetWidth; toastEl.classList.add('in'); toastEl.style.opacity = 1; toastT = dur;
 }
+const SHUT_SVG = '<svg viewBox="0 0 12 12"><path d="M6 11.5a2 2 0 0 1-2-2l-2.5-8h9L8 9.5a2 2 0 0 1-2 2z" fill="#e8c547"/></svg>';
+let lastPts = { me: 0, ai: 0 };
 function updateScoreEl() {
-  const row = (name, pts, who) => `<div class="r"><div class="n"><span class="sv${server === who ? ' on' : ''}"></span>${name}</div>${COLLECT ? '' : `<div class="g">${games[who]}</div>`}<div class="p">${pts}</div></div>`;
-  document.getElementById('score').innerHTML = `<div class="t">PHONE BADMINTON OPEN · 단식${COLLECT ? '' : ` · GAME ${Math.min(games.me + games.ai + 1, 3)}`}</div>${row('나', score.me, 'me')}${row('AI', score.ai, 'ai')}`;
-  document.getElementById('diff').textContent = `난이도 · ${DIFF[diffKey].name}`;
+  const done = mstat.games, gIdx = done.length;
+  const row = who => {
+    const past = COLLECT ? '' : done.map(g => { const mine = who === 'me' ? g[0] : g[1], oth = who === 'me' ? g[1] : g[0]; return `<div class="gm${mine > oth ? ' w' : ''}">${mine}</div>`; }).join('');
+    const up = score[who] !== lastPts[who] && score[who] > 0 ? ' up' : '';
+    return `<div class="row"><div class="cc" style="background:${PCOL[who][0]}"></div><div class="nm">${PNAME[who]}</div><div class="sv">${server === who ? SHUT_SVG : ''}</div>${past}<div class="pt${up}">${score[who]}</div></div>`;
+  };
+  // 게임 포인트 / 매치 포인트: 한 점만 더 따면 판(경기)이 끝나는 쪽이 있을 때
+  let tag = '';
+  if (!COLLECT && sh.state !== 'over' && !sh.newGame) for (const w of ['me', 'ai']) if (score[w] === GAME_PTS - 1) tag = games[w] === GAMES_WIN - 1 ? 'MATCH POINT' : 'GAME POINT';
+  document.getElementById('score').innerHTML = `<div class="tbl">${row('me')}${row('ai')}</div>${tag ? `<div class="tag">${tag}</div>` : ''}`;
+  lastPts = { ...score };
+  const ev = document.getElementById('evSub');
+  if (ev && !COLLECT) ev.textContent = `단식 ${Math.min(gIdx + 1, 3)}게임`;
+  document.querySelectorAll('#diffSeg button').forEach(b => b.classList.toggle('on', b.dataset.d === diffKey));
   if (arena) arena.setScore(score.me, score.ai);
 }
 updateScoreEl();
@@ -159,7 +185,8 @@ function resetRally() {
 
 function launch(s, hitter) {
   mstat.rally++;
-  if (hitter === 'me') mstat.maxSpeed = Math.max(mstat.maxSpeed, Math.hypot(s.vx, s.vy, s.vz) * 3.6);
+  sh.kmh = Math.hypot(s.vx, s.vy, s.vz) * 3.6;
+  if (hitter === 'me') { sh.best = sh.kmh > mstat.maxSpeed && mstat.hits > 3; mstat.maxSpeed = Math.max(mstat.maxSpeed, sh.kmh); }
   Object.assign(sh, { x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, lastHitter: hitter, netted: false, trail: [], hist: [], frozen: false, isServe: false });
   if (hitter === 'ai') {
     sh.state = 'toMe';
@@ -425,7 +452,7 @@ function swingCore(s, d, h, ago, meta = null) {
     const from = servePt(me, true);
     me.hitPt = from;
     launch(solveShot(from, target, TECH[tech].ang, TECH[tech].clear, TECH[tech].v), 'me'); sh.isServe = true;
-    showToast(TECH[tech].en, '#7dff9a');
+    hitCaption(tech);
     lastTech = tech; if (WATCH) aiHitSound(tech);   // 관전 모드: 폰이 없으니 내 선수 타구음도 노트북에서
     return { result: 'hit', tech, from };
   }
@@ -461,12 +488,11 @@ function swingCore(s, d, h, ago, meta = null) {
   const ff = Math.max(0, gameT - past.t);
   for (let t = 0; t < ff; t += 1 / 240) { const px = sh.x; step(sh, 1 / 240); if (!sh.netted && hitsNet(px, sh)) { sh.netted = true; sh.vx = sh.vz = 0; sh.vy = Math.min(sh.vy, 0); } if (sh.y <= 0) { sh.y = 0.01; break; } }
   planAI(ff);   // AI는 실제 타구 시각부터 반응
-  showToast(TECH[tech].en, '#7dff9a');   // 게임: 기술 이름만 영어로
+  hitCaption(tech);   // 중계 자막: 기술 이름 + 타구 속도
   lastTech = tech; if (WATCH) aiHitSound(tech);
   return { result: 'hit', dtErr, tech, techY, frozenWait, from: { x: +from.x.toFixed(2), y: +from.y.toFixed(2), z: +from.z.toFixed(2) } };
 }
 
-const GAME_PTS = 11, GAMES_WIN = 2;   // 한 판 점수, 이기는 판 수(3판 2선승)
 function resolvePoint() {
   const h = sh.lastHitter, other = h === 'me' ? 'ai' : 'me';
   const [lo, hi] = h === 'me' ? [NET_X, COURT] : [0, NET_X];
@@ -476,18 +502,19 @@ function resolvePoint() {
   else if (sh.x >= lo && sh.x <= hi && Math.abs(sh.z) <= HALF_W) { winner = h; why = h === 'me' ? 'WINNER' : 'MISS'; }
   else { winner = other; why = 'OUT'; }
   score[winner]++; server = winner; updateScoreEl();
-  mstat.longest = Math.max(mstat.longest, mstat.rally); mstat.rally = 0;
+  const rallyN = mstat.rally; mstat.longest = Math.max(mstat.longest, mstat.rally); mstat.rally = 0;
   if (arena) arena.cheer(winner === 'me' ? 1 : 0.5);
-  showToast(`POINT  ${winner === 'me' ? 'YOU' : 'AI'}`, winner === 'me' ? '#7dd3ff' : '#ff6b6b', (why === 'MISS' || why === 'WINNER') ? '' : why);   // 아웃·네트·폴트만 이유를 보여 줌
+  const WHY = { NET: '네트에 걸림', OUT: '아웃', 'SERVICE FAULT': '서비스 폴트' };
+  const rl = mstat.longest === rallyN && rallyN >= 12 ? `랠리 ${rallyN}타, 오늘 최장` : rallyN >= 10 ? `랠리 ${rallyN}타` : '';
+  showToast(PNAME[winner], null, WHY[why] || rl, 1.6, { k: 'POINT', who: winner });   // 아웃·네트·폴트면 이유, 아니면 긴 랠리 타 수
   const scEl = document.getElementById('score'); scEl.classList.remove('pulse'); void scEl.offsetWidth; scEl.classList.add('pulse');
   sh.state = 'dead'; sh.timer = 1.4;
   // 한 판 11점(사용자 요청, 듀스 없음): 먼저 11점 → 판 끝. 잠깐 보여 주고 0:0으로 새 판, 이긴 쪽이 먼저 서브
   // 3판 2선승(사용자 요청): 2판 먼저 이기면 경기 끝 → MATCH 자막 뒤 판 수·점수 모두 0으로 새 경기
   if (!COLLECT && score[winner] >= GAME_PTS) {
     games[winner]++; mstat.games.push([score.me, score.ai]);
-    const who = winner === 'me' ? 'YOU' : 'AI', col = winner === 'me' ? '#7dd3ff' : '#ff6b6b';
-    if (games[winner] >= GAMES_WIN) { showToast(`MATCH  ${who}`, col, `${games.me} – ${games.ai}`, 2.6); sh.timer = 2.6; sh.newGame = 'match'; sh.matchWinner = winner; }
-    else { showToast(`GAME  ${who}`, col, `${score.me} – ${score.ai}`, 3.2); sh.timer = 3.4; sh.newGame = 'game'; }
+    if (games[winner] >= GAMES_WIN) { sh.timer = 2.6; sh.newGame = 'match'; sh.matchWinner = winner; showToast(`${PNAME[winner]} 승리`, null, `게임 ${games.me}–${games.ai}`, 2.6, { k: 'MATCH', who: winner }); }
+    else { sh.timer = 3.4; sh.newGame = 'game'; showToast(`${PNAME[winner]} ${score[winner]}–${score[winner === 'me' ? 'ai' : 'me']}`, null, `게임 ${games.me}–${games.ai}`, 3.2, { k: 'GAME', who: winner }); }
     arena && arena.cheer(1); updateScoreEl();
   }
   if (COLLECT) { rec.points.push({ at: Date.now(), winner, why, lastHitter: h, promptId: prompt ? prompt.id : null }); prompt = null; promptEl.style.opacity = 0; }
@@ -530,8 +557,8 @@ function moveModel(o, P, dt) {
 // ---------- 관전 모드 (?watch 또는 V 키): 남색 선수도 컴퓨터가 쳐서 두 선수 움직임을 구경 ----------
 let WATCH = !COLLECT && (new URLSearchParams(location.search).has('watch') || localStorage.getItem('pbWatch') === '1');
 let autoPlan = null;
-const watchEl = document.createElement('div'); watchEl.id = 'watchChip'; watchEl.textContent = '관전 모드 · V 끄기 · 화면을 한 번 누르면 소리';
-addEventListener('pointerdown', () => { watchEl.textContent = '관전 모드 · V 끄기'; }, { once: true }); document.body.append(watchEl);
+const watchEl = document.createElement('div'); watchEl.id = 'watchChip'; watchEl.textContent = '관전 모드, 화면을 누르면 소리가 나요';
+addEventListener('pointerdown', () => { watchEl.textContent = '관전 모드, V로 끄기'; }, { once: true }); (document.getElementById('event') || document.body).append(watchEl);
 function setWatch(on) { WATCH = on && !COLLECT; localStorage.setItem('pbWatch', WATCH ? '1' : '0'); watchEl.style.display = WATCH ? 'block' : 'none'; autoPlan = null; }
 setWatch(WATCH);
 const pick = a => a[Math.random() * a.length | 0];
@@ -589,14 +616,14 @@ function update(dt) {
     const near = o => Math.hypot(o.x - o.tx, o.z - o.tz) < 0.1 && Math.hypot(o.vx || 0, o.vz || 0) < 0.25;
     if (near(me) && near(ai)) {   // 둘 다 제자리에 섰음 → 서브 준비
       sh.ready = true; me.walkBack = ai.walkBack = false;
-      if (sh.state === 'serveMe') showToast(WATCH ? 'SERVE' : 'YOUR SERVE', '#e9ecef'); else sh.timer = 0.9;
+      if (sh.state === 'serveMe') showToast(WATCH ? '남색 선수 서브' : '내 서브', null, '', 1.4, { k: 'SERVE', who: 'me' }); else sh.timer = 0.9;
     }
   }
   autoPlay();
   if (sh.state === 'over') return;   // 결과 화면
   if (sh.state === 'dead') { sh.timer -= dt; if (sh.timer <= 0) { if (sh.newGame === 'match') {   // 경기 끝 → 결과 화면, 다시 하기 전까지 멈춤
       sh.newGame = false; sh.state = 'over'; overAt = gameT;
-      showResult({ winner: sh.matchWinner, names: { me: '나', ai: 'AI' }, games: mstat.games, stats: mstat, techNames: Object.fromEntries(Object.entries(TECH).map(([k, v]) => [k, v.name])) }, restartMatch);
+      showResult({ winner: sh.matchWinner, names: { me: '나', ai: '상대' }, games: mstat.games, stats: mstat, techNames: Object.fromEntries(Object.entries(TECH).map(([k, v]) => [k, v.name])) }, restartMatch);
       return;
     }
     if (sh.newGame) { sh.newGame = false; score.me = score.ai = 0; updateScoreEl(); } resetRally(); } return; }
@@ -713,7 +740,10 @@ function athleteInput(o, isMe) {
 
 // 셔틀콕: models.js의 실제 모양 깃털 셔틀(로컬 +z = 코르크) — 중계 화면에서 잘 보이게 1.5배
 const shMesh = equip ? equip.makeShuttle() : makeShuttle(); shMesh.scale.setScalar(1.5); scene.add(shMesh);   // 블렌더 셔틀콕(실제 크기) ×1.5
-const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.12, 20), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.5 }));
+// 셔틀 그림자: 가장자리가 부드럽게 퍼지는 점 (공이 어디 떨어질지 읽는 단서)
+const shadowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(0,0,0,.75)'); gr.addColorStop(0.45, 'rgba(0,0,0,.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const shadow = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
 shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
 const TRAIL_N = 40;
 const trailGeo = new THREE.BufferGeometry();
@@ -745,8 +775,23 @@ function renderPrompt() {
     promptEl.innerHTML = !labelOn ? `<b>원을 노리세요</b><div style="font-size:15px;font-weight:400;color:#e9ecef">기술은 자유 — 폰이 판정한 기술로 날아가요</div>` : `<b>${TECH[prompt.tech].name}</b> · <span style="color:${prompt.side === 'fore' ? '#7dd3ff' : '#ffd166'}">${LABEL_SIDE[prompt.side]}</span><div style="font-size:16px;font-weight:400;color:#e9ecef">${GUIDE[prompt.tech]}</div><div style="font-size:13px;font-weight:400;color:#c3cad5">주황 원을 노려서 치세요</div>`;
   }
 }
-const ringMat = new THREE.MeshBasicMaterial({ color: '#7dff9a', transparent: true, opacity: 0.85, side: THREE.DoubleSide });
-const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 40), ringMat); scene.add(ring);
+// 타이밍 표시: 셔틀콕 깃털 16개를 닮은 고리. 깃털 고리가 조여 들어와 가운데 코르크 고리와 겹칠 때가 칠 때
+function reticleTex(draw) { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.translate(128, 128); draw(g); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+const featherTex = reticleTex(g => {
+  for (let i = 0; i < 16; i++) {   // 깃털: 바깥이 넓고 안쪽이 가는 쐐기, 끝은 살짝 둥글게
+    g.save(); g.rotate(i * Math.PI / 8);
+    g.beginPath(); g.moveTo(-3, -86); g.lineTo(-9, -118); g.quadraticCurveTo(0, -125, 9, -118); g.lineTo(3, -86); g.closePath();
+    g.lineWidth = 4; g.strokeStyle = 'rgba(10,20,40,.35)'; g.stroke(); g.fillStyle = '#fff'; g.fill(); g.restore();
+  }
+  g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.arc(0, 0, 112, 0, Math.PI * 2); g.stroke();   // 깃털을 묶는 실
+});
+const corkTex = reticleTex(g => {
+  g.lineWidth = 7; g.strokeStyle = '#fff'; g.beginPath(); g.arc(0, 0, 100, 0, Math.PI * 2); g.stroke();
+  for (let i = 0; i < 4; i++) { g.save(); g.rotate(i * Math.PI / 2 + Math.PI / 4); g.fillStyle = '#fff'; g.fillRect(-3, -122, 6, 16); g.restore(); }   // 바깥 눈금 4개
+});
+const mkRet = tex => { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, color: '#7dff9a' })); m.renderOrder = 10; m.visible = false; scene.add(m); return m; };
+const ring = mkRet(featherTex), cork = mkRet(corkTex), ringMat = ring.material;
+const RET_IN = 0.13;   // 코르크 고리(칠 때 깃털 고리가 맞춰질 크기)
 
 const camPos = new THREE.Vector3(-2.6, 3.3, 0.55), camLook = new THREE.Vector3(9.5, 0.6, 0.3);
 // 중계 카메라: 실제 경기 중계 화면에서 코트 선 위치로 맞춘 값 (베이스라인 뒤 약 26m, 높이 7.4m, 망원)
@@ -764,9 +809,9 @@ applyCamMode();
 addEventListener('keydown', e => {
   if (e.target && e.target.closest && e.target.closest('input, textarea, select')) return;   // 메모 입력 중엔 단축키 안 씀
   if (e.key === 'Enter' && sh.state === 'over') { restartMatch(); return; }
-  if (keyOf(e) === 'v' && !COLLECT) { setWatch(!WATCH); showToast(WATCH ? 'WATCH MODE' : 'PLAY MODE', '#e9ecef', WATCH ? '두 선수 모두 자동' : ''); return; }
+  if (keyOf(e) === 'v' && !COLLECT) { setWatch(!WATCH); showToast(WATCH ? '관전 모드' : '직접 치기', null, WATCH ? '두 선수 모두 자동' : ''); return; }
   if ((keyOf(e) === 'c' || keyOf(e) === 'C') && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
-    camMode = CAM_MODES[(CAM_MODES.indexOf(camMode) + 1) % CAM_MODES.length]; localStorage.setItem('pbCam', camMode); applyCamMode(); showToast(`카메라 · ${CAM_NAME[camMode]}`, '#e9ecef');
+    camMode = CAM_MODES[(CAM_MODES.indexOf(camMode) + 1) % CAM_MODES.length]; localStorage.setItem('pbCam', camMode); applyCamMode(); showToast(CAM_NAME[camMode], null, '카메라');
   }
 });
 const tmpV = new THREE.Vector3();
@@ -798,19 +843,18 @@ function render(dt, draw = true) {
   trail.visible = sh.trail.length > 1;
 
   renderPrompt();
-  ring.visible = false;
+  ring.visible = cork.visible = false;
   if (sh.state === 'toMe' && sh.idealT !== null) {
-    const left = sh.idealT - gameT;
-    if (sh.frozen) {
-      ring.visible = true;
-      ring.position.copy(shMesh.position); ring.quaternion.copy(camera.quaternion);
-      const r = 0.2 + 0.04 * Math.sin(gameT * 8); ring.scale.set(r, r, r);
-      ringMat.color.set('#7dff9a'); ringMat.opacity = 0.9;
-    } else if (left < 0.6 && left > -LW()) {
-      ring.visible = true;
-      ring.position.copy(shMesh.position); ring.quaternion.copy(camera.quaternion);
-      const r = 0.15 + Math.max(0, left) * 1.0; ring.scale.set(r, r, r);
-      ringMat.color.set(left <= EW() ? '#7dff9a' : '#ffffff'); ringMat.opacity = left <= EW() ? 0.9 : 0.4;
+    const left = sh.idealT - gameT, now = sh.frozen || left <= EW();
+    let r = null;
+    if (sh.frozen) r = RET_IN * (1.45 + 0.08 * Math.sin(gameT * 8));
+    else if (left < 0.6 && left > -LW()) r = RET_IN * 1.45 + Math.max(0, left) * 0.75;
+    if (r !== null) {
+      for (const m of [ring, cork]) { m.visible = true; m.position.copy(shMesh.position); m.quaternion.copy(camera.quaternion); }
+      ring.rotateZ(Math.max(0, left) * 2.2);   // 조여 들며 살짝 돌다가 칠 때 멈춤
+      ring.scale.setScalar(r); cork.scale.setScalar(RET_IN);
+      ringMat.color.set(now ? '#7dff9a' : '#ffffff'); ringMat.opacity = now ? 0.95 : 0.55 + 0.4 * (1 - Math.min(1, left / 0.6));
+      cork.material.color.set(now ? '#7dff9a' : '#ffffff'); cork.material.opacity = now ? 0.95 : 0.5;
     }
   }
 
@@ -980,25 +1024,26 @@ addEventListener('keydown', e => {
     showToast({ live: '실전 지시 — 기술 지시 + 실제 게임 속도(멈춤 없음)', freeze: '멈춤 지시 — 기술·손 지시 + 칠 때 멈춤', free: '원만 노리기 — 기술은 자유' }[collectMode], '#e9ecef');
     updateCollectPanel();
   }
-  if (keyOf(e) === 'd' || keyOf(e) === 'D') {
-    diffKey = DIFF_ORDER[(DIFF_ORDER.indexOf(diffKey) + 1) % DIFF_ORDER.length];
-    localStorage.setItem('pbDiff', diffKey); updateScoreEl();
-    setSpeed(loadSpd(diffKey));
-    showToast(`난이도 · ${DIFF[diffKey].name} · 공 속도 ×${SPD.toFixed(1)}`, '#e9ecef');
-  }
+  if (keyOf(e) === 'd' || keyOf(e) === 'D') setDiff(DIFF_ORDER[(DIFF_ORDER.indexOf(diffKey) + 1) % DIFF_ORDER.length]);
   if (e.key === '[' || e.key === ']') {
     setSpeed(SPD + (e.key === ']' ? 0.1 : -0.1));
-    showToast(`공 속도 ×${SPD.toFixed(1)}${SPD === 1 ? ' (실제 프로 경기 속도)' : SPD < 1 ? ' (실제보다 느리게)' : ' (실제보다 빠르게)'}`, '#e9ecef');
+    showToast(`공 속도 ×${SPD.toFixed(1)}`, null, SPD === 1 ? '실제 프로 경기 속도' : SPD < 1 ? '실제보다 느리게' : '실제보다 빠르게');
   }
   if (keyOf(e) === 'r' || keyOf(e) === 'R') { hideResult(); score.me = score.ai = 0; games.me = games.ai = 0; mstat = newStats(); sh.newGame = false; server = 'me'; sh.state = 'dead'; sh.timer = 0.3; updateScoreEl(); }
   if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
   if (keyOf(e) === 'h' || keyOf(e) === 'H') toggleHud();
   if (keyOf(e) === 't' || keyOf(e) === 'T') togglePause();
   if (e.key === '?' || e.key === '/') toggleHelp();
-  if (e.key === 'Escape') toggleHelp(false);
+  if (e.key === 'Escape') toggleHelp();
 });
 
-// ---------- 화면 UI: 상태 정보(H), 도움말(?) ----------
+function setDiff(k) {
+  diffKey = k; localStorage.setItem('pbDiff', diffKey); updateScoreEl();
+  setSpeed(loadSpd(diffKey));
+  showToast(`난이도 ${DIFF[diffKey].name}`, null, `공 속도 ×${SPD.toFixed(1)}`);
+}
+document.querySelectorAll('#diffSeg button').forEach(b => b.addEventListener('click', () => { setDiff(b.dataset.d); b.blur(); }));
+// ---------- 화면 UI: 상태 정보(H), 메뉴(Esc) ----------
 // 상태 정보(연결 기록·fps·버전 등)는 기본 숨김. 켜고 끈 상태는 기억함
 function toggleHud(on = hud.classList.contains('hidden')) { hud.classList.toggle('hidden', !on); localStorage.setItem('pbHud', on ? 'on' : 'off'); }   // 내용은 0.1초마다 updateHud()가 채움
 toggleHud(localStorage.getItem('pbHud') === 'on');
