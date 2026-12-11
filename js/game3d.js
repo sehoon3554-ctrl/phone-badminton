@@ -109,8 +109,11 @@ function inServiceCourt(x, z, by) {
 }
 // 내가 친 공 자막: 기술 이름(영어) + 첫 속도(km/h). 긴 랠리면 타 수, 경기 최고 속도면 표시
 function hitCaption(tech) {
-  const sub = sh.best && sh.kmh > 150 ? '오늘 최고 속도' : mstat.rally >= 8 ? `랠리 ${mstat.rally}타` : '';
-  showToast(String(Math.round(sh.kmh)), null, sub, 1.4, { k: TECH[tech].en.toUpperCase(), unit: 'KM/H' });
+  // 실제 중계처럼 속도는 빠른 공(스매시·드라이브)에만. 나머지는 기술 이름만 짧게
+  const fast = tech === 'smash' || tech === 'drive';
+  const sub = fast && sh.best && sh.kmh > 150 ? '오늘 최고 속도' : mstat.rally >= 8 ? `랠리 ${mstat.rally}타` : '';
+  if (fast) showToast(String(Math.round(sh.kmh)), null, sub, 1.4, { k: TECH[tech].en.toUpperCase(), unit: 'KM/H' });
+  else showToast(TECH[tech].en.toUpperCase(), null, sub, 1.0, { k: null });
 }
 const GAME_PTS = 11, GAMES_WIN = 2;   // 한 판 점수, 이기는 판 수(3판 2선승)
 const score = { me: 0, ai: 0 }, games = { me: 0, ai: 0 };   // games: 이긴 판 수
@@ -1042,7 +1045,11 @@ function setDiff(k) {
   setSpeed(loadSpd(diffKey));
   showToast(`난이도 ${DIFF[diffKey].name}`, null, `공 속도 ×${SPD.toFixed(1)}`);
 }
-document.querySelectorAll('#diffSeg button').forEach(b => b.addEventListener('click', () => { setDiff(b.dataset.d); b.blur(); }));
+document.querySelectorAll('#diffSeg button').forEach(b => b.addEventListener('click', () => setDiff(b.dataset.d)));
+// 메뉴의 설정 줄: 누르면 그 단축키를 누른 것과 같음 (터치 기기에서도 카메라·관전 모드 등을 바꿀 수 있게)
+document.querySelectorAll('#helpPanel button[data-key]').forEach(b => b.addEventListener('click', () => {
+  const k = b.dataset.key; dispatchEvent(new KeyboardEvent('keydown', { key: k, code: 'Key' + k.toUpperCase() }));
+}));
 // ---------- 화면 UI: 상태 정보(H), 메뉴(Esc) ----------
 // 상태 정보(연결 기록·fps·버전 등)는 기본 숨김. 켜고 끈 상태는 기억함
 function toggleHud(on = hud.classList.contains('hidden')) { hud.classList.toggle('hidden', !on); localStorage.setItem('pbHud', on ? 'on' : 'off'); }   // 내용은 0.1초마다 updateHud()가 채움
@@ -1052,7 +1059,7 @@ function toggleHelp(on = helpPanel && helpPanel.classList.contains('hidden')) {
   if (!helpPanel) return;
   helpPanel.classList.toggle('hidden', !on); if (helpBtn) helpBtn.classList.toggle('on', !!on);
 }
-if (helpBtn) helpBtn.addEventListener('click', e => { toggleHelp(); helpBtn.blur(); });
+if (helpBtn) helpBtn.addEventListener('click', () => toggleHelp());
 addEventListener('pointerdown', e => { if (helpPanel && !e.target.closest('#helpPanel, #helpBtn')) toggleHelp(false); });
 const connEl = document.getElementById('conn');
 
@@ -1082,8 +1089,10 @@ function updateHud() {
   lines.push(`키보드 세기: ${LABEL_S[kbStrength]}`);
   // 항상 보이는 작은 연결 표시
   if (connEl) {
-    const on = !!(conn && conn.open), txt = on ? (silent > 2 ? `폰 응답 없음 ${silent.toFixed(0)}초` : '폰 연결됨') : '폰 연결 안 됨';
+    // 연결 전(또는 응답 없음)에는 눈에 띄는 '폰 연결하기' 버튼, 연결되면 작은 초록 점. 관전 모드는 폰이 필요 없어 작게
+    const on = !!(conn && conn.open), txt = on ? (silent > 2 ? `폰 응답 없음 ${silent.toFixed(0)}초` : '폰 연결됨') : WATCH ? '폰 연결 안 됨' : '폰 연결하기';
     connEl.classList.toggle('on', on && silent <= 2);
+    connEl.classList.toggle('need', !(on && silent <= 2) && !WATCH);
     if (connEl.lastChild.textContent !== txt) connEl.lastChild.textContent = txt;
   }
   if (!hud.classList.contains('hidden')) hud.textContent = lines.join('\n');

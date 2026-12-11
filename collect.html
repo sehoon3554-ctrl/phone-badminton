@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>폰 배드민턴 — 실전 데이터 수집</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="css/game-ui.css?v=20261211tv2">
+<link rel="stylesheet" href="css/game-ui.css?v=20261211tv4">
 <style>
   #prompt { position: fixed; top: 96px; left: 0; right: 0; text-align: center; font-size: 40px; font-weight: 800; text-shadow: 0 2px 8px #000; pointer-events: none; opacity: 0; transition: opacity .15s; }
   #toast { left: 38%; }   /* 오른쪽 아래 수집 패널과 겹치지 않게 */
@@ -27,7 +27,7 @@
 </head>
 <body>
 <div id="score"></div>
-<div id="event"><b>PHONMINTON</b><span id="evSub">실전 데이터 수집</span><div id="conn"><i></i><span>폰 연결 안 됨</span></div></div>
+<div id="event"><b>PHONMINTON</b><span id="evSub">실전 데이터 수집</span><button id="conn" type="button"><i></i><span>폰 연결하기</span></button></div>
 <div id="hud" class="glass hidden"></div>
 <div id="toast"></div>
 <div id="prompt"></div>
@@ -68,12 +68,12 @@
   <div class="links"><a href="index.html">일반 게임</a></div>
 </div>
 <div id="dock">
-  <button id="helpBtn" type="button"><i></i><i></i><i></i><span>MENU</span><kbd>Esc</kbd></button>
+  <button id="helpBtn" type="button"><i></i><i></i><i></i><span>MENU</span><kbd class="keyonly">Esc</kbd></button>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="js/swing-v2.js?v=20261211c"></script>
 <script>window.PB_COLLECT = true;</script>
-<script type="module" src="js/game3d.js?v=20261211tv2"></script>
+<script type="module" src="js/game3d.js?v=20261211tv3"></script>
 </body>
 </html>

@@ -6,14 +6,14 @@
 <title>폰민턴 — 게임 화면</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="css/game-ui.css?v=20261211tv2">
+<link rel="stylesheet" href="css/game-ui.css?v=20261211tv4">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
 </head>
 <body>
 <div id="score"></div>
-<div id="event"><b>PHONMINTON OPEN</b><span id="evSub">단식</span><div id="conn"><i></i><span>폰 연결 안 됨</span></div></div>
+<div id="event"><b>PHONMINTON OPEN</b><span id="evSub">단식</span><button id="conn" type="button"><i></i><span>폰 연결하기</span></button></div>
 <div id="hud" class="glass hidden"></div>
 <div id="toast"></div>
 
@@ -24,36 +24,36 @@
     <div id="qr"></div>
     <div id="pairStatus">연결 서버 접속 중…</div>
     <div id="pairUrl"></div>
-    <div class="rec"><div id="qrRec"></div><div><b>스윙 기록 모드</b><br>폰만 사용 · 노트북 연결 없음</div></div>
+    <div class="rec"><div id="qrRec"></div><div><b>스윙 기록 모드</b><br>노트북 없이 폰만으로 스윙을 기록해요</div></div>
     <button id="pairClose" type="button">닫기</button>
-    <div class="foot"><kbd>Q</kbd> 또는 닫기 · 폰 없이 키보드로도 칠 수 있어요 · 오른쪽 위 연결 표시를 누르면 다시 열림</div>
+    <div class="foot">폰 없이 키보드 방향키로도 칠 수 있어요. 이 창은 오른쪽 위 연결 버튼이나 <kbd>Q</kbd>로 다시 열어요.</div>
   </div>
 </div>
 
 <div id="helpPanel" class="hidden">
-  <h4>난이도 <span>D</span></h4>
+  <h4>난이도 <span class="keyonly">D</span></h4>
   <div class="seg" id="diffSeg"><button data-d="easy">쉬움</button><button data-d="normal">보통</button><button data-d="hard">어려움</button></div>
-  <h4>공 속도 <span>[ ]</span></h4>
+  <h4>공 속도 <span class="keyonly">[ ]</span></h4>
   <label id="spdBox"><input id="spd" type="range" min="0.6" max="1.8" step="0.1" value="1.1"> <b id="spdVal">×1.1</b><em>×1.0 = 실제 프로</em></label>
   <div class="sep"></div>
-  <h4>단축키</h4>
-  <div class="k"><kbd>C</kbd> 카메라 <span id="camMode"></span></div>
-  <div class="k"><kbd>V</kbd> 관전 모드 <span>두 선수 모두 자동</span></div>
-  <div class="k"><kbd>T</kbd> 타임 <span>멈추기 · 다시 누르면 계속</span></div>
-  <div class="k"><kbd>R</kbd> 점수 초기화</div>
-  <div class="k"><kbd>Q</kbd> QR 코드</div>
-  <div class="k"><kbd>G</kbd> 화질 <span>자동 · 높음 · 중간 · 낮음 · 최저</span></div>
-  <div class="k"><kbd>H</kbd> 상태 정보</div>
-  <div class="sep"></div>
+  <h4>설정 <span class="keyonly">단축키</span></h4>
+  <button class="k" type="button" data-key="c"><kbd>C</kbd> 카메라 <span id="camMode"></span></button>
+  <button class="k" type="button" data-key="v"><kbd>V</kbd> 관전 모드 <span>두 선수 모두 자동</span></button>
+  <button class="k" type="button" data-key="t"><kbd>T</kbd> 타임 <span>멈추기, 다시 누르면 계속</span></button>
+  <button class="k" type="button" data-key="r"><kbd>R</kbd> 점수 초기화 </button>
+  <button class="k" type="button" data-key="q"><kbd>Q</kbd> QR 코드 </button>
+  <button class="k" type="button" data-key="g"><kbd>G</kbd> 화질 <span>자동, 높음, 중간, 낮음, 최저</span></button>
+  <button class="k" type="button" data-key="h"><kbd>H</kbd> 상태 정보 </button>
+  <div class="keyonly"><div class="sep"></div>
   <h4>폰 없이 치기</h4>
   <div class="k"><kbd>↑</kbd> 올려치기 <kbd>↓</kbd> 내려치기</div>
   <div class="k"><kbd>←</kbd><kbd>→</kbd> 누른 채 치면 좌우</div>
-  <div class="k"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 세기 <span>약 · 중 · 강</span></div>
+  <div class="k"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 세기 <span>약, 중, 강</span></div></div>
   <div class="sep"></div>
   <div class="links"><a href="2d.html">2D 버전</a><a href="pingpong.html">탁구</a><a href="collect.html">실전 데이터 수집</a></div>
 </div>
 <div id="dock">
-  <button id="helpBtn" type="button"><i></i><i></i><i></i><span>MENU</span><kbd>Esc</kbd></button>
+  <button id="helpBtn" type="button"><i></i><i></i><i></i><span>MENU</span><kbd class="keyonly">Esc</kbd></button>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
@@ -69,6 +69,6 @@
   if (new URLSearchParams(location.search).has('watch') || localStorage.getItem('pbWatch') === '1') close();
 })();
 </script>
-<script type="module" src="js/game3d.js?v=20261211tv2"></script>
+<script type="module" src="js/game3d.js?v=20261211tv3"></script>
 </body>
 </html>
