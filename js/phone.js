@@ -20,9 +20,9 @@
   // 연결 상태 표시: 위쪽 알약 + 시작 전 큰 제목
   function setConn(state) {
     const S = {
-      wait: { cls: 'busy', tag: 'CONNECTING', pill: '연결 중', head: '경기장 화면에 연결 중', sub: '잠시만 기다려 주세요' },
+      wait: { cls: 'busy', tag: 'PHONE RACKET', pill: '연결 중', head: '연결 중…', sub: '' },
       ok:   { cls: 'ok', tag: 'READY', pill: '연결됨', head: '연결됨', sub: '폰을 라켓처럼 쥐고 시작하세요' },
-      lost: { cls: 'lost busy', tag: 'RECONNECTING', pill: '끊김 · 재연결 중', head: '연결이 끊겼어요', sub: '다시 연결하는 중이에요' },
+      lost: { cls: 'lost busy', tag: 'PHONE RACKET', pill: '다시 연결 중', head: '다시 연결 중…', sub: '' },
       noid: { cls: 'lost', tag: 'NO LINK', pill: '연결 안 됨', head: 'QR 코드로 접속하세요', sub: '경기장 화면의 QR 코드를 폰 카메라로 찍어 주세요' },
     }[state];
     // 연결 상태 클래스만 바꿈 (live·paused 같은 다른 상태는 그대로)

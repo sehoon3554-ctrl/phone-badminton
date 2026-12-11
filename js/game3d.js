@@ -10,7 +10,7 @@ import { loadEquipment } from './assets/equipment.js?v=20261210k';
 import { G, COURT, HALF_W, NET_X, NET_H, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261212g5d';
 import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime } from './badminton/physics.js?v=20261212g5d';
 import { techFromSwing, techTarget, dirFromSwing } from './badminton/shots.js?v=20261212g5d';
-import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261212mp1';
+import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261213mo';
 import * as NM from './badminton/netmsg.js?v=20261212on1';
 
 // ---------- 규칙·물리 상수 ----------
@@ -279,16 +279,16 @@ function showToast(text, color, sub, dur = 1.6, opt = {}) {
   void toastEl.offsetWidth; toastEl.classList.add('in'); toastEl.style.opacity = 1; toastT = dur;
 }
 // 자막 시간: 경기 중엔 update()에서, 멈춤·GAME START 동안엔 frame()에서 셈 (이전: 멈춘 동안 시간이 안 가서 '점수 초기화'·'PHONE LOST' 자막이 GAME START·QR 창 밑에 계속 남음)
-function tickToast(dt) { if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.style.opacity = 0; } }
+function tickToast(dt) { if (toastT > 0) { toastT -= dt; if (toastT <= 0) { toastEl.style.opacity = 0; toastEl.classList.add('out'); } } }
 // 서브권 표시: 비스듬히 놓인 작은 셔틀콕 (깃털 치마 + 코르크)
 const SHUT_SVG = '<svg viewBox="0 0 16 16"><g transform="rotate(35 8 8)"><path d="M4.2 2.2h7.6L10 9.6H6z" fill="#f3f5fa"/><path d="M5.6 3.2v5.6M8 2.6v6.6M10.4 3.2v5.6" stroke="#0a0e18" stroke-width=".7" opacity=".45"/><rect x="5.6" y="9.4" width="4.8" height="4.2" rx="2.1" fill="#ff4d2e"/></g></svg>';
-let lastPts = { me: 0, ai: 0 };
+let lastPts = { me: 0, ai: 0 }, lastTag = { me: '', ai: '' };
 function updateScoreEl() {
   const done = mstat.games, gIdx = done.length;
   const row = who => {
     const past = COLLECT ? '' : done.map(g => { const mine = who === 'me' ? g[0] : g[1], oth = who === 'me' ? g[1] : g[0]; return `<div class="gm${mine > oth ? ' w' : ''}">${mine}</div>`; }).join('');
     const up = score[who] !== lastPts[who] && score[who] > 0 ? ' up' : '';
-    return `<div class="row ${who}"><div class="cc"></div><div class="sv">${server === who ? SHUT_SVG : ''}</div><div class="nm">${PNAME[who]}${server === who ? '<small>서브</small>' : ''}</div>${past}<div class="pt${up}"><span>${score[who]}</span></div>${tag[who] ? `<div class="tag"><i></i>${tag[who]}</div>` : ''}</div>`;
+    return `<div class="row ${who}"><div class="cc"></div><div class="sv">${server === who ? SHUT_SVG : ''}</div><div class="nm">${PNAME[who]}${server === who ? '<small>서브</small>' : ''}</div>${past}<div class="pt${up}"><span>${score[who]}</span></div>${tag[who] ? `<div class="tag${tag[who] !== lastTag[who] ? ' nw' : ''}"><i></i>${tag[who]}</div>` : ''}</div>`;
   };
   // 게임 포인트 / 매치 포인트: 한 점만 더 따면 판(경기)이 끝나는 쪽이 있을 때 (빨간 태그 + 누구인지)
   // 그 선수 점수 칸 바로 오른쪽에 붙는 빨간 태그 (글자는 GAME POINT / MATCH POINT만)
@@ -301,7 +301,7 @@ function updateScoreEl() {
     : `<div class="tt"><span class="t">2026 폰민턴 오픈</span><span class="g">${over ? '경기 종료' : `GAME <b>${Math.min(gIdx + 1, 3)}</b> / 3`}</span></div>`;
   const foot = COLLECT ? '' : `<div class="ft"><div class="bt">랠리 <b class="rl">${mstat.rally}</b><i></i>${MP2 ? `${ONL ? '온라인' : '2인 대전'} · 판정 ${DIFF[diffKey].name}` : `난이도 ${DIFF[diffKey].name}`}${deuce ? `<i></i><b class="du${score.me === GAME_CAP - 1 ? ' gd' : ''}">${score.me === GAME_CAP - 1 ? 'GOLDEN POINT' : 'DEUCE'}</b>` : ''}</div></div>`;
   document.getElementById('score').innerHTML = `${head}<div class="tbl">${ONL === 'guest' ? row('ai') + row('me') : row('me') + row('ai')}</div>${foot}`;   // 손님: 내 줄(노랑)이 위
-  lastPts = { ...score };
+  lastPts = { ...score }; lastTag = tag;
   document.querySelectorAll('#diffSeg button').forEach(b => b.classList.toggle('on', b.dataset.d === diffKey));
   if (arena) arena.setScore(score.me, score.ai);
   emitScore();
@@ -826,7 +826,7 @@ const GRACE = 0.45;   // 내 코트에 떨어진 뒤에도 늦게 도착한 스�
 let paused = false;
 const timeEl = document.createElement('div'); timeEl.id = 'timeout';
 // 일시정지: 중계의 타임아웃 자막처럼. 터치 기기는 화면을 누르면 계속
-timeEl.innerHTML = '<div class="cap"><div class="k"><small>PAUSED</small>타임아웃</div><div class="v"><span class="key"><kbd>T</kbd> 를 누르면 계속해요</span><span class="touch">화면을 누르면 계속해요</span></div></div>';
+timeEl.innerHTML = '<div class="cap"><div class="k">타임아웃</div><div class="v"><span class="key"><kbd>T</kbd> 계속</span><span class="touch">누르면 계속</span></div></div>';
 timeEl.addEventListener('click', () => { if (paused) togglePause(false); });
 document.body.append(timeEl);
 // 폰(라켓)에도 알려 줌: 폰의 타임 버튼이 '계속'으로 바뀜. send는 연결이 없으면 아무것도 안 함
@@ -1216,8 +1216,8 @@ function update(dt) {
     const near = o => Math.hypot(o.x - o.tx, o.z - o.tz) < 0.1 && Math.hypot(o.vx || 0, o.vz || 0) < 0.25;
     if (near(me) && near(ai)) {   // 둘 다 제자리에 섰음 → 서브 준비
       sh.ready = true; me.walkBack = ai.walkBack = false;
-      if (MP2) showToast(`${PNAME[server]} 서브`, null, '', 1.4, { k: 'SERVE', who: server });   // 2인: P1 서브 / P2 서브
-      else showToast(sh.state === 'serveMe' ? (WATCH ? '남색 선수 서브' : '내 서브') : (WATCH ? '라임 선수 서브' : '상대 서브'), null, '', 1.4, { k: 'SERVE', who: sh.state === 'serveMe' ? 'me' : 'ai' });   // 서브하는 선수 쪽 아래 모서리 (12-11 사용자: 상대 서브도 표시)
+      // 위쪽 서브 안내가 뜨는 서브(2인·온라인 전부, 1인 내 서브)는 같은 말이 겹치니 SERVE 자막을 띄우지 않음
+      if (!MP2 && (sh.state === 'serveAI' || WATCH || COLLECT)) showToast(sh.state === 'serveMe' ? (WATCH ? '남색 선수 서브' : '내 서브') : (WATCH ? '라임 선수 서브' : '상대 서브'), null, '', 1.4, { k: 'SERVE', who: sh.state === 'serveMe' ? 'me' : 'ai' });   // 서브하는 선수 쪽 아래 모서리 (12-11 사용자: 상대 서브도 표시)
       if (sh.state === 'serveAI') sh.timer = 0.9;
     }
   }
@@ -1925,7 +1925,7 @@ function enterFull() {
 function toggleFull() {
   const on = !isFull();
   localStorage.setItem('pbFull', on ? 'on' : 'off'); fullRow();
-  notice(`전체화면 ${on ? '켜짐' : '꺼짐'}`, '전체화면');
+  notice(`전체화면 ${on ? '켜짐' : '꺼짐'}`);
   if (on) enterFull(); else (document.exitFullscreen || document.webkitExitFullscreen || (() => {})).call(document);
 }
 let fullAuto = !COLLECT && localStorage.getItem('pbFull') !== 'off';   // 페이지마다 한 번만 자동(직접 빠져나오면 다시 끌어들이지 않음)
@@ -1954,12 +1954,11 @@ function showCalib(m, side = 'me') {
   if (!calibBy[side]) m = calibBy[other(side)], side = other(side);   // 다른 폰이 아직 보정 중이면 그걸 보여 줌
   const on = !!(m && m.on) && !COLLECT;
   { const t = calibEl.querySelector('.ttl'), both = calibBy.me && calibBy.ai;
-    if (t) t.textContent = ONL ? `${SLOT_NAME[MYSIDE()]} 라켓 보정 중이에요` : MP2 ? (both ? 'P1 · P2 라켓 보정 중이에요' : `${SLOT_NAME[side]} 라켓 보정 중이에요`) : '폰에서 라켓 보정 중이에요';
+    if (t) t.textContent = (ONL ? `${SLOT_NAME[MYSIDE()]} · ` : MP2 ? (both ? 'P1 · P2 · ' : `${SLOT_NAME[side]} · `) : '') + '폰을 보고 따라 해요';
     calibEl.classList.toggle('p2', ONL ? ONL === 'guest' : MP2 && side === 'ai' && !both); }
   if (on) {
     const name = m.steps[m.i] || '', n = m.n[m.i] || 0;
-    document.getElementById('calibStep').textContent = `${m.i + 1} / ${m.steps.length}단계 · ${name} ${Math.min(n, m.N)} / ${m.N}번`;
-    document.getElementById('calibSub').textContent = m.steps.map(s => `${s} ${m.N}번`).join(' → ') + ' 휘두르면 끝나요';
+    document.getElementById('calibStep').textContent = `${name} ${Math.min(n, m.N)} / ${m.N}`;
     document.getElementById('calibProg').innerHTML = m.n.map((c, si) => (si ? '<i class="gap"></i>' : '') + Array.from({ length: m.N }, (_, j) => `<i class="${j < c ? 'on' : ''}"></i>`).join('')).join('');
   }
   calibEl.classList.toggle('hidden', !on);
@@ -2000,13 +1999,13 @@ function updServeHint() {
   if (ovPause || gsT > 0 || gsWait) t = '';   // GAME START 동안도 없앰 ('준비되면 휘두르세요'와 겹침)
   else if (ONL && !paused && sh.ready && (sh.state === 'serveMe' || sh.state === 'serveAI')) {   // 온라인: 내 서브면 안내, 친구 서브면 기다림 (손님 화면도 장면이 돌려져 있어 'serveMe' = 내 서브)
     const sd = sh.state === 'serveMe' ? MYSIDE() : other(MYSIDE());
-    t = sd === MYSIDE() ? `<b class="${sd}">${PNAME[sd]} 서브</b> ${slotOpen('me') ? '라켓을 휘두르면 서브해요' : '<kbd>↑</kbd> 또는 <kbd>↓</kbd> 키로도 서브해요'}` : `<b class="${sd}">${PNAME[sd]} 서브</b> 친구가 서브해요`;
+    t = sd === MYSIDE() ? `<b class="${sd}">${PNAME[sd]} 서브</b> ${slotOpen('me') ? '라켓을 휘둘러요' : '<kbd>↑</kbd> <kbd>↓</kbd> 키'}` : `<b class="${sd}">${PNAME[sd]} 서브</b> 친구 차례예요`;
   }
   else if (MP2 && !paused && sh.ready && (sh.state === 'serveMe' || sh.state === 'serveAI')) {   // 2인: 누구 서브인지
     const sd = sh.state === 'serveMe' ? 'me' : 'ai';
-    t = `<b class="${sd}">${PNAME[sd]} 서브</b> ${slotOpen(sd) ? `${PNAME[sd]} 라켓을 휘두르면 서브해요` : sd === 'me' ? '<kbd>↑</kbd> 또는 <kbd>↓</kbd> 키로도 서브해요' : '<kbd>W</kbd> 또는 <kbd>S</kbd> 키로도 서브해요'}`;
+    t = `<b class="${sd}">${PNAME[sd]} 서브</b> ${slotOpen(sd) ? '라켓을 휘둘러요' : sd === 'me' ? '<kbd>↑</kbd> <kbd>↓</kbd> 키' : '<kbd>W</kbd> <kbd>S</kbd> 키'}`;
   }
-  else if (!COLLECT && !WATCH && !paused && sh.state === 'serveMe' && sh.ready) t = conn ? '<b>내 서브</b> 라켓을 휘두르면 서브해요' : '<b>내 서브</b> <kbd>↑</kbd> 또는 <kbd>↓</kbd> 키를 누르면 서브해요';
+  else if (!COLLECT && !WATCH && !paused && sh.state === 'serveMe' && sh.ready) t = conn ? '<b>내 서브</b> 라켓을 휘둘러요' : '<b>내 서브</b> <kbd>↑</kbd> <kbd>↓</kbd> 키';
   else if (!COLLECT && !WATCH && !MP2 && !conn && !gotRecv && sh.state === 'toMe') t = '셔틀이 가까이 오면 <kbd>↑</kbd> 언더핸드 · <kbd>↓</kbd> 오버헤드 스윙';
   if (t !== serveHintTxt) { serveHintTxt = t; if (t) serveHintEl.innerHTML = t; serveHintEl.classList.toggle('on', !!t); }
 }

@@ -99,7 +99,7 @@ const CSS = `
 `;
 let root = null;
 // 버튼 아래 작은 글: 결과 화면은 직접 고르기 전까지 그대로 있음 (스윙 한 번·시간이 지나도 안 닫힘)
-const HINT = '클릭·Enter, 또는 라켓을 두 번 휘두르기';
+const HINT = '라켓을 두 번 휘둘러도 돼요';
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const PHONE = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="7" y="2.5" width="10" height="16" rx="2" transform="rotate(-14 12 10.5)"/><path d="M5 21.5h1.5M9 21.5h1.5M13 21.5h1.5"/></svg>';
 
@@ -116,7 +116,7 @@ export function showResult(data, onRestart, onDiff) {
   const row = (who, k, cls) => `<div class="p${cls}"><i style="background:${COL[who]}"></i>${esc(names[who])}</div>${games.map(g => `<div class="s${cls}${g[k] > g[1 - k] ? ' w ' + who : ''}">${g[k]}</div>`).join('')}`;
   const techs = Object.entries(stats.techs || {}).sort((a, b) => b[1] - a[1]).slice(0, 6);
   const wName = esc(names[winner]);
-  const sub = `${n}게임 ${n >= 3 ? '접전 끝 ' : ''}${youWin ? '승리' : '패배'}`;
+  const sub = n >= 3 ? `${n}게임 접전` : `${n}게임 ${youWin ? '완승' : '완패'}`;   // 승리·패배는 큰 제목에 있으니 여기선 경기 내용만
   const ps = mp2 && stats.p ? stats.p : null, kmh = v => Math.round(v || 0);
   const winSide = winner === 'me' ? 'me' : 'ai';
   root = document.createElement('div'); root.id = 'result'; if (!youWin) root.classList.add('lose');
@@ -124,7 +124,7 @@ export function showResult(data, onRestart, onDiff) {
   <div class="res">
     <div class="top">
       <div><div class="kick"><i></i>2026 폰민턴 오픈 · 단식${mp2 ? ' · 2인 대전' : ''} · 경기 종료</div>
-        <div class="win"><h1${mp2 ? ` style="color:${COL[winSide]}"` : ''}>${mp2 ? `${wName} 승리` : youWin ? '승리' : '패배'}</h1><div class="who"><span class="tg" style="background:${COL[winner]};color:${winner === 'ai' ? '#0b0f05' : '#fff'}">${wName} 승</span><span>${sub}</span></div></div></div>
+        <div class="win"><h1${mp2 ? ` style="color:${COL[winSide]}"` : ''}>${mp2 ? `${wName} 승리` : youWin ? '승리' : '패배'}</h1><div class="who"><span>${sub}</span></div></div></div>
       <div class="big"><div class="side"><span class="num" style="color:${(mp2 ? winner === 'me' : youWin) ? '#fff' : 'rgba(255,255,255,.4)'}">${won.me}</span><span class="nm"><i style="background:${COL.me}"></i>${esc(names.me)}</span></div><div class="dash"></div>
         <div class="side"><span class="num" style="color:${(mp2 ? winner === 'me' : youWin) ? 'rgba(255,255,255,.4)' : '#fff'}">${won.ai}</span><span class="nm"><i style="background:${COL.ai}"></i>${esc(names.ai)}</span></div></div>
     </div>
@@ -139,8 +139,7 @@ export function showResult(data, onRestart, onDiff) {
         <div class="st hot"><div class="l">내 최고 속도</div><div class="v"><span class="num">${Math.round(stats.maxSpeed)}</span><em>KM/H</em></div></div>
         <div class="st"><div class="l">최장 랠리</div><div class="v"><span class="num">${stats.longest}</span><em class="ko">타</em></div></div>
         <div class="st"><div class="l">맞힌 샷</div><div class="v"><span class="num">${stats.hits}</span><em class="ko">번</em></div><div class="ln"><span>헛스윙 <span class="num">${stats.misses}</span></span></div></div>
-        <div class="st"><div class="l">스윙 성공률</div><div class="v"><span class="num">${rate}</span><em>%</em></div>
-          <div class="ln"><span>성공 <span class="num">${stats.hits}</span></span><span>시도 <span class="num">${tries}</span></span></div><div class="tr"><i style="flex:${rate};background:#3d6fd6"></i><i style="flex:${100 - rate};background:rgba(255,255,255,.14)"></i></div></div>
+        <div class="st"><div class="l">스윙 성공률</div><div class="v"><span class="num">${rate}</span><em>%</em></div><div class="tr"><i style="flex:${rate};background:#3d6fd6"></i><i style="flex:${100 - rate};background:rgba(255,255,255,.14)"></i></div></div>
       </div>`}
       ${techs.length ? `<div class="tech" style="margin-top:10px">${techs.map(([k, c]) => `<span>${esc(techNames[k] || k)} <b>${c}</b></span>`).join('')}</div>` : ''}
     </div>

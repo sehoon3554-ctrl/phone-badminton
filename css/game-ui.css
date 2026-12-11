@@ -38,7 +38,8 @@ canvas { display: block; }
 #score .pt.up span { display: inline-block; animation: bcPt .5s cubic-bezier(.2,.8,.2,1); }
 @keyframes bcPt { 0% { transform: translateY(70%); opacity: 0; } 100% { transform: none; opacity: 1; } }
 /* GAME/MATCH POINT: 그 선수 점수 칸 오른쪽에 바로 붙는 빨간 태그 (줄 높이 그대로) */
-#score .tag { position: absolute; left: calc(100% - 9px); top: 0; bottom: 0; display: flex; align-items: center; gap: 8px; padding: 0 24px 0 19px; background: var(--hot); color: #fff; font: italic 800 17px/1 var(--bc-num); letter-spacing: .04em; white-space: nowrap; clip-path: polygon(9px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); animation: bcWipe .35s cubic-bezier(.2,.8,.2,1); overflow: hidden; }
+#score .tag { position: absolute; left: calc(100% - 9px); top: 0; bottom: 0; display: flex; align-items: center; gap: 8px; padding: 0 24px 0 19px; background: var(--hot); color: #fff; font: italic 800 17px/1 var(--bc-num); letter-spacing: .04em; white-space: nowrap; clip-path: polygon(9px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); overflow: hidden; }
+#score .tag.nw { animation: bcWipe .35s cubic-bezier(.2,.8,.2,1); }   /* 새로 생길 때만 펼침 (점수가 바뀔 때마다 다시 펼쳐지던 것)*/
 #score .tag::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(-60deg, transparent 0 6px, rgba(255,255,255,.2) 6px 8px); background-size: 18px 100%; opacity: .55; animation: eaStripe 1.2s linear infinite; }
 #score .tag i { position: relative; width: 7px; height: 7px; background: #fff; transform: skewX(-18deg); animation: eaPulse 1s infinite; }
 @keyframes bcWipe { from { clip-path: polygon(9px 0, 9px 0, 0 100%, 0 100%); } to { clip-path: polygon(9px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); } }
@@ -67,7 +68,7 @@ canvas { display: block; }
 #hud { position: fixed; right: 22px; top: 70px; font: 11px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 10px 14px; white-space: pre; pointer-events: none; z-index: 4; background: var(--panel); color: #dfe6f5; border-left: 3px solid var(--me); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 
 /* ---------- 하단 자막 (왼쪽 아래) ---------- */
-#toast { position: fixed; left: 0; bottom: 34px; display: flex; align-items: stretch; pointer-events: none; opacity: 0; transition: opacity .25s; z-index: 3; filter: drop-shadow(0 12px 24px rgba(0,0,0,.5)); }
+#toast { position: fixed; left: 0; bottom: 34px; display: flex; align-items: stretch; pointer-events: none; opacity: 0; transition: opacity .25s, transform .3s ease-in; z-index: 3; filter: drop-shadow(0 12px 24px rgba(0,0,0,.5)); }
 #toast.in { animation: eaIn .38s cubic-bezier(.2,.8,.2,1); }
 /* 일반 자막: [키] 큰 글자 [보조] */
 #toast .k { position: relative; display: grid; place-items: center; height: 50px; padding: 0 30px 0 30px; background: #0a0e18; color: #fff; font: italic 900 22px/1 var(--bc-num); letter-spacing: .05em; white-space: pre; clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); z-index: 1; }
@@ -457,3 +458,15 @@ body:has(#helpPanel:not(.hidden)) #dock > #event { display: none; }
 #toast.op .kind small, #toast.op .spd em { color: rgba(255,255,255,.75); }
 #toast.op .tg:not(.hot) { background: var(--op); color: #0f1b33; }
 #toast .kind b { font: italic 900 32px/1 var(--bc-num); letter-spacing: .01em; }   /* 기술 이름 영어 (12-11 사용자) */
+
+/* 등장·퇴장 움직임: 자막은 선수 색 띠가 한 번 쓸고 지나가며 글자가 드러남, 사라질 땐 자기 쪽 모서리로 살짝 빠짐 */
+#toast .v, #toast .main { position: relative; }
+#toast.in .v::after, #toast.in .main::after { content: ''; position: absolute; inset: 0; z-index: 4; background: var(--pc, var(--me)); pointer-events: none; animation: tsWipe .5s cubic-bezier(.6,0,.2,1) both; }
+#toast.op.in .v::after, #toast.op.in .main::after { background: var(--op, #c6f432); }
+@keyframes tsWipe { 0% { clip-path: inset(0 100% 0 0); } 45% { clip-path: inset(0 0 0 0); } 100% { clip-path: inset(0 0 0 100%); } }
+#toast.out { transform: translateX(-28px); }
+/* 점수가 오르면 숫자 칸에 빛이 한 번 지나감 */
+#score .pt { position: relative; }
+#score .pt.up::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 25%, rgba(255,255,255,.5) 50%, transparent 75%); transform: translateX(-110%); animation: ptSheen .7s ease-out .12s; pointer-events: none; }
+@keyframes ptSheen { to { transform: translateX(110%); } }
+@media (prefers-reduced-motion: reduce) { #toast.in .v::after, #toast.in .main::after, #score .pt.up::after { display: none; } #toast.out { transform: none; } }
