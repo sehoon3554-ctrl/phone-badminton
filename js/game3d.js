@@ -263,13 +263,14 @@ function showToast(text, color, sub, dur = 1.6, opt = {}) {
   if (k === undefined) { const m = /^(\S+)\s{2,}(.+)$/.exec(text); if (m) { k = m[1]; v = m[2]; } else k = null; }
   const pc = opt.who ? PCOL[opt.who][0] : '#3d6fd6', hot = opt.hot || /^(GAME|MATCH)$/.test(k || '');
   toastEl.style.setProperty('--pc', pc); toastEl.style.color = '';
+  const farSide = !!opt.who && opt.who !== MYSIDE();   // 먼 쪽 선수(라임) 자막은 오른쪽 아래, 가까운 쪽(남색)은 왼쪽 아래
   if (opt.unit) {   // 타구 속도: 큰 비스듬한 숫자 자막 (위 태그 = 오늘 최고 속도·랠리 타 수, 아래 띠 = 이전 최고)
-    toastEl.className = 'shot';
+    toastEl.className = 'shot' + (farSide ? ' r' : '');
     toastEl.innerHTML = `${sub ? `<div class="tg${hot ? ' hot' : ''}"><span>${escH(sub)}</span></div>` : ''}<div class="main"><div class="kind"><b>${escH(k)}</b><small>${escH(PNAME[opt.who] || '')}${opt.en ? ' · ' + escH(opt.en) : ''}</small></div><div class="spd"><span class="n">${escH(v)}</span><em>${escH(opt.unit)}</em></div><i class="sheen"></i></div>${opt.prev ? `<div class="low"><b>NEW</b>이전 최고 <span class="n">${opt.prev}</span><em>KM/H</em></div>` : ''}`;
   } else {          // 일반 자막: [키] 큰 글자 [보조]
-    toastEl.className = '';
+    toastEl.className = farSide ? 'r' : '';
     const kr = /[가-힣]/.test(v);
-    toastEl.innerHTML = `${k ? `<div class="k${hot ? ' hot' : ''}${/[가-힣]/.test(k) ? ' kr' : ''}">${escH(k)}</div>` : '<div class="k bare"></div>'}<div class="v${kr ? ' kr' : ''}">${escH(v)}</div>${sub ? `<div class="s">${escH(sub)}</div>` : ''}`;
+    toastEl.innerHTML = `${k ? `<div class="k${hot ? ' hot' : ''}${/[가-힣]/.test(k) ? ' kr' : ''}"><span>${escH(k)}</span></div>` : '<div class="k bare"></div>'}<div class="v${kr ? ' kr' : ''}"><span>${escH(v)}</span></div>${sub ? `<div class="s"><span>${escH(sub)}</span></div>` : ''}`;
   }
   void toastEl.offsetWidth; toastEl.classList.add('in'); toastEl.style.opacity = 1; toastT = dur;
 }
@@ -1211,7 +1212,7 @@ function update(dt) {
     if (near(me) && near(ai)) {   // 둘 다 제자리에 섰음 → 서브 준비
       sh.ready = true; me.walkBack = ai.walkBack = false;
       if (MP2) showToast(`${PNAME[server]} 서브`, null, '', 1.4, { k: 'SERVE', who: server });   // 2인: P1 서브 / P2 서브
-      else if (sh.state === 'serveMe') showToast(WATCH ? '남색 선수 서브' : '내 서브', null, '', 1.4, { k: 'SERVE', who: 'me' });
+      else showToast(sh.state === 'serveMe' ? (WATCH ? '남색 선수 서브' : '내 서브') : (WATCH ? '라임 선수 서브' : '상대 서브'), null, '', 1.4, { k: 'SERVE', who: sh.state === 'serveMe' ? 'me' : 'ai' });   // 서브하는 선수 쪽 아래 모서리 (12-11 사용자: 상대 서브도 표시)
       if (sh.state === 'serveAI') sh.timer = 0.9;
     }
   }

@@ -80,7 +80,7 @@ canvas { display: block; }
 #toast .v { display: flex; align-items: center; height: 50px; margin-left: -14px; padding: 0 32px 0 28px; background: linear-gradient(100deg, rgba(8,11,20,.92), rgba(14,22,46,.9)); color: #fff; font: italic 900 28px/1 var(--bc-num); letter-spacing: .02em; white-space: pre; clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
 #toast .k.bare + .v { margin-left: 0; padding-left: 18px; clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
 #toast .v.kr { font: 900 22px/1 var(--bc-kr); letter-spacing: -.03em; }
-#toast .s { display: flex; align-items: center; align-self: flex-end; height: 26px; margin-left: -10px; padding: 0 22px 0 20px; background: #fff; color: #0a0e18; font: 800 12.5px var(--bc-kr); white-space: pre; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+#toast .s { display: flex; align-items: center; align-self: flex-end; height: 26px; margin-left: -15px; padding: 0 22px 0 20px; background: #fff; color: #0a0e18; font: 800 12.5px var(--bc-kr); white-space: pre; clip-path: polygon(7.28px 0, 100% 0, calc(100% - 7.28px) 100%, 0 100%); }   /* 왼쪽 빗변을 큰 띠 빗변(14px/50px)과 같은 기울기로 맞춰 틈 없이 붙임 */
 /* 타구 속도 자막: 비스듬한 큰 숫자 */
 #toast.shot { flex-direction: column; align-items: flex-start; }
 #toast.shot .tg { position: relative; z-index: 2; display: flex; align-items: center; gap: 7px; height: 24px; margin: 0 0 -6px 22px; padding: 0 20px 0 14px; background: var(--me); color: #fff; font: 900 12.5px var(--bc-kr); white-space: nowrap; clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); overflow: hidden; }
@@ -250,7 +250,7 @@ kbd { display: inline-grid; place-items: center; min-width: 24px; height: 22px; 
 body:has(#result) #score, body:has(#result) #event, body:has(#result) #dock, body:has(#result) #serveHint, body:has(#result) #toast { visibility: hidden; }
 /*   결과 화면 동안 열린 QR 창(폰 끊김·Q)·라켓 보정 카드도 결과 글자와 겹쳐 비쳐 보였음 → 결과 화면을 닫으면 그때 보여 줌(경기도 그때 멈춤) */
 body:has(#result) #pair, body:has(#result) #calib { visibility: hidden; }
-@media (max-width: 1000px), (max-height: 500px) { #serveHint { top: 146px; font-size: 13.5px; padding: 8px 20px 8px 18px; } }   /* 좁은 화면: 점수판과 겹치지 않게 아래로 */
+@media (max-width: 1200px), (max-height: 500px) { #serveHint { top: 146px; font-size: 13.5px; padding: 8px 20px 8px 18px; } }   /* 좁은 화면: 점수판과 겹치지 않게 아래로 */
 /* 폰 세로: 점수판 아래로 내려간 연결 표시와 서브 안내가 겹쳤음 → 안내를 그 아래로. 긴 자막이 오른쪽 아래 메뉴 버튼 밑으로 들어갔음 → 자막을 메뉴 버튼 위로 */
 /*   올린 자막(타구 속도 자막은 키가 큼)과 '가로로 돌리면' 안내가 겹치지 않게 안내는 조금 위로, GAME START가 떠 있는 동안은 숨김(띠 아래 줄과 붙어 보였음) */
 @media (orientation: portrait) and (pointer: coarse) and (max-width: 700px) { #serveHint { top: 176px; } #toast { bottom: 110px; } #rotate { top: 58%; } body:has(#gstart.on) #rotate { visibility: hidden; } }
@@ -433,3 +433,18 @@ body:has(#helpPanel:not(.hidden)) #notice { right: var(--mw); }
 #netChip { position: fixed; top: 64px; right: 22px; z-index: 4; display: none; padding: 4px 12px 4px 14px; background: var(--panel); color: #7dff9a; font: 800 12.5px var(--bc-kr); clip-path: polygon(8px 0, 100% 0, 100% 100%, 0 100%); pointer-events: none; }
 #netChip.on { display: block; }
 #netChip.warn { color: #0a0e18; background: #ffb35a; }
+
+/* 선수별 자막 자리 (12-11 사용자). 가까운 쪽(남색) 왼쪽 아래, 먼 쪽(라임) 오른쪽 아래 = 좌우 거울 모양 */
+#toast.r { left: auto; right: 0; scale: -1 1; }
+#toast.r .k > span, #toast.r .v > span, #toast.r .s > span, #toast.r .tg span, #toast.r .kind > *, #toast.r .spd, #toast.r .low > * { display: inline-block; scale: -1 1; }
+/* 메뉴 버튼은 오른쪽 위 모서리, 폰 연결 버튼은 그 왼쪽 한 줄 (12-11 사용자). 메뉴 오른쪽 끝은 화면 모서리에 맞춰 직사각형 */
+#dock { top: 20px; bottom: auto; right: 22px; display: flex; align-items: flex-start; gap: 10px; }
+#dock > #event { position: static; zoom: 1; }
+body:has(#helpPanel:not(.hidden)) #dock > #event { display: none; }
+#helpBtn { clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%); }
+#helpBtn kbd { padding-right: 16px; clip-path: none; }
+#helpPanel { padding-top: 84px; padding-bottom: 28px; }
+#hud { top: 76px; }
+@media (max-height: 500px) { #dock { top: 12px; bottom: auto; } }
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 700px) { #dock { top: 150px; } body:has(#helpPanel:not(.hidden)) #dock { top: 20px; } }   /* 폰 세로: 점수판 아래 줄, 메뉴를 열면 패널 맨 위로 */
+#dock > #event #conn { height: 42px; padding: 0 30px 0 28px; clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }   /* 폰 연결하기: 메뉴와 같은 높이·같은 기울기의 평행사변형 (12-11 사용자) */
