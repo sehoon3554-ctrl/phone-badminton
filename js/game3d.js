@@ -168,13 +168,17 @@ function inServiceCourt(x, z, by) {
   return xOk && z * zs >= 0 && Math.abs(z) <= 2.59;
 }
 // 내가 친 공 자막: 기술 이름(영어) + 첫 속도(km/h). 긴 랠리면 타 수, 경기 최고 속도면 표시
+// 상대(AI)만 쓰는 타구 이름 → 자막 기술 (블록은 따로 이름)
+const AI_CAP = { net: 'hairpin', shortLift: 'lift', looseBlock: 'block' };
+const CAP_EXTRA = { block: { name: '블록', en: 'BLOCK' } };
 function hitCaption(tech, who = 'me') {
   // 실제 중계처럼 속도는 빠른 공(스매시·드라이브)에만. 나머지는 기술 이름만 짧게
   const fast = tech === 'smash' || tech === 'drive';
   const best = fast && sh.best && sh.kmh > 150, sub = best ? '오늘 최고 속도' : mstat.rally >= 8 ? `랠리 ${mstat.rally}타` : '';
   // 큰 비스듬한 속도 자막: 기술 이름(한글) + km/h. 오늘 최고면 빨간 태그 + 이전 최고(이번 공 전까지의 내 최고 속도)
-  if (fast) showToast(String(Math.round(sh.kmh)), null, sub, 1.6, { k: TECH[tech].name, en: TECH[tech].en, unit: 'KM/H', who, hot: best, prev: best && sh.prevBest > 0 && Math.round(sh.prevBest) < Math.round(sh.kmh) ? Math.round(sh.prevBest) : 0 });
-  else showToast(TECH[tech].name, null, MP2 ? (sub ? `${PNAME[who]} · ${sub}` : PNAME[who]) : sub, 1.0, { k: null, who });   // 2인: 누가 쳤는지
+  const T = TECH[tech] || CAP_EXTRA[tech]; if (!T) return;
+  if (fast) showToast(String(Math.round(sh.kmh)), null, sub, 1.6, { k: T.name, en: T.en, unit: 'KM/H', who, hot: best, prev: best && sh.prevBest > 0 && Math.round(sh.prevBest) < Math.round(sh.kmh) ? Math.round(sh.prevBest) : 0 });
+  else showToast(T.name, null, sub, 1.0, { k: null, who });   // 누가 쳤는지는 자막 자리(왼쪽/오른쪽)와 색으로 보여 줌 — 이름 줄은 뺌 (12-11 사용자)
 }
 const GAME_PTS = 11, GAME_CAP = 15, GAMES_WIN = 2;   // 한 판 점수, 듀스 상한, 이기는 판 수(3판 2선승)
 // 듀스(12-11 사용자): 10:10부터는 2점 차로 이겨야 함. 14:14면 다음 1점(15점)을 낸 쪽이 이김 (실제 21점·30점 상한을 11점에 맞춤)
@@ -266,7 +270,7 @@ function showToast(text, color, sub, dur = 1.6, opt = {}) {
   const farSide = !!opt.who && opt.who !== MYSIDE();   // 먼 쪽 선수(라임) 자막은 오른쪽 아래, 가까운 쪽(남색)은 왼쪽 아래
   if (opt.unit) {   // 타구 속도: 큰 비스듬한 숫자 자막 (위 태그 = 오늘 최고 속도·랠리 타 수, 아래 띠 = 이전 최고)
     toastEl.className = 'shot' + (farSide ? ' r' : '') + (opt.who === 'ai' ? ' op' : '');
-    toastEl.innerHTML = `${sub ? `<div class="tg${hot ? ' hot' : ''}"><span>${escH(sub)}</span></div>` : ''}<div class="main"><div class="kind"><b>${escH(k)}</b><small>${escH(PNAME[opt.who] || '')}${opt.en ? ' · ' + escH(opt.en) : ''}</small></div><div class="spd"><span class="n">${escH(v)}</span><em>${escH(opt.unit)}</em></div><i class="sheen"></i></div>${opt.prev ? `<div class="low"><b>NEW</b>이전 최고 <span class="n">${opt.prev}</span><em>KM/H</em></div>` : ''}`;
+    toastEl.innerHTML = `${sub ? `<div class="tg${hot ? ' hot' : ''}"><span>${escH(sub)}</span></div>` : ''}<div class="main"><div class="kind"><b>${escH(k)}</b></div><div class="spd"><span class="n">${escH(v)}</span><em>${escH(opt.unit)}</em></div><i class="sheen"></i></div>${opt.prev ? `<div class="low"><b>NEW</b>이전 최고 <span class="n">${opt.prev}</span><em>KM/H</em></div>` : ''}`;
   } else {          // 일반 자막: [키] 큰 글자 [보조]
     toastEl.className = (farSide ? 'r' : '') + (opt.who === 'ai' ? ' op' : '');
     const kr = /[가-힣]/.test(v);
@@ -795,6 +799,7 @@ function aiShot() {
   if (err === 'net') shot = netErr(shot);
   nextLoose = kind === 'looseBlock' && !err;
   launch(shot, 'ai');
+  if (!COLLECT && !SIMH) { sh.best = false; hitCaption(AI_CAP[kind] || kind, 'ai'); }   // 상대 기술 자막도 (12-11 사용자): 라임 쪽 오른쪽 아래
   ai.swingT = 0; ai.swingDir = ang < 0 ? 'down' : 'up'; ai.swingH = 'center';
 }
 
