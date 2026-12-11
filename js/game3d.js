@@ -263,7 +263,9 @@ function planAI(elapsed = 0) {
   if (land.net || land.x < NET_X) return;
   if (!COLLECT && (land.x > COURT + 0.15 || Math.abs(land.z) > HALF_W + 0.15 || (sh.isServe && !inServiceCourt(land.x, land.z, 'me')))) { ai.tx = AI_HOME.x; ai.tz = 0; return; } // 아웃은 그냥 둠 (수집 모드는 계속 받아 줌)
   // elapsed: 폰 스윙이 늦게 도착해 셔틀을 앞으로 돌린 시간 — AI는 실제 타구 순간부터 반응한 것으로 침
-  const mv = mvAfterDive(ai, d.mv && elapsed > 0 ? { ...d.mv, react: Math.max(0, d.mv.react - elapsed) } : d.mv);
+  // 내 드롭: 예전엔 대부분(63/78) 아예 못 받아 드롭이 그냥 득점이었음 → 몸을 뻗어 겨우 받게(대개 짧게 뜸) 해서 '드롭 → 짧은 공 → 빈 곳에 스매시' 흐름을 만듦
+  const mvB = !COLLECT && lastTech === 'drop' && d.mv ? { ...d.mv, reach: d.mv.reach.map(r => r + 0.45), lunge: d.mv.lunge + 0.35, diveSave: 1 } : d.mv;
+  const mv = mvAfterDive(ai, mvB && elapsed > 0 ? { ...mvB, react: Math.max(0, mvB.react - elapsed) } : mvB);
   // 납작한 공(푸시·드라이브)은 떨어지기 전에 가슴 높이에서 끊어 받음 → 다시 납작하게 되받는 빠른 주고받기 (자체 대전: 납작→납작 5.6%)
   const flatIn = !COLLECT && FLAT.has(lastTech);
   const p = (flatIn && planIntercept(sh, 'ai', ai, mv, 0, FLAT_BAND)) || planIntercept(sh, 'ai', ai, mv);
@@ -368,11 +370,11 @@ function aiShot() {
   };
   let kind;
   const forced = ai.saveDive || ai.late;   // 늦음: 팔·런지를 끝까지 뻗어야 닿음 / 다이빙
-  if (forced && lastTech === 'drop' && sh.x < 8.9) kind = mix([[70, 'shortLift'], [30, 'net']]);   // 내 드롭에 몰려서 겨우 받음: 대개 미드 코트로 짧게 뜸 → 스매시 마무리 기회
+  if (forced && lastTech === 'drop') kind = mix([[70, 'shortLift'], [30, 'net']]);   // 내 드롭에 몰려서 겨우 받음: 대개 미드 코트로 짧게 뜸 → 스매시 마무리 기회
   else if (forced) kind = sh.y < 1.5 ? mix([[55, 'lift'], [45, 'net']]) : mix([[50, 'clear'], [50, 'drop']]);
   else if (sh.x > 10.2 && sh.y > 1.8) kind = mix([[[0, 55, 80][lv] + (ai.jumpy ? 40 : 0), 'smash'], [[30, 25, 12][lv], 'drop'], [[70, 20, 8][lv], 'clear']]);
   else if (!forced && (lastTech === 'push' || lastTech === 'drive' || lastTech === 'kill') && sh.y >= 0.9 && sh.y < 2.1) kind = mix([[[35, 45, 45][lv], 'push'], [[25, 35, 40][lv], 'drive'], [[25, 12, 8][lv], 'lift'], [[15, 8, 7][lv], 'net']]);   // 납작한 공을 받음: 납작하게 되받아 빠른 주고받기 (12-11 사용자: 푸시로 빠르게 오가는 재미가 없음)
-  else if (lastTech === 'drop' && sh.x < 8.9) kind = mix([[[60, 60, 50][lv], 'shortLift'], [[30, 30, 38][lv], 'net'], [[10, 10, 12][lv], 'push']]);   // 내 드롭에 끌려 나옴: 대개 짧게 띄워 줌 → 빈 뒤·옆 공간에 스매시로 마무리할 기회
+  else if (lastTech === 'drop') kind = mix([[[60, 60, 50][lv], 'shortLift'], [[30, 30, 38][lv], 'net'], [[10, 10, 12][lv], 'push']]);   // 내 드롭에 끌려 나옴: 대개 짧게 띄워 줌 → 빈 뒤·옆 공간에 스매시로 마무리할 기회
   else if (lastTech === 'smash' || (spd > 14 && sh.vy < 0)) kind = mix([[[40, 60, 70][lv], 'block'], [[50, 25, 10][lv], 'lift'], [[10, 15, 20][lv], 'drive']]);   // 내 스매시를 받음
   else if (sh.x >= 8.9 && sh.y > 1.9) kind = mix([[[0, 35, 60][lv], 'smash'], [[30, 30, 25][lv], 'drop'], [[70, 35, 15][lv], 'clear']]);   // 미드 높은 공 끊어 치기
   else if (sh.x < 8.9 && sh.y >= NET_H - 0.05) kind = mix([[[20, 60, 80][lv], lv ? 'kill' : 'push'], [[80, 40, 20][lv], 'net']]);
@@ -504,6 +506,7 @@ function swingCore(s, d, h, ago, meta = null) {
   launch(solveShot(from, tgt, TECH[tech].ang, TECH[tech].clear, TECH[tech].v), 'me');
   const ff = Math.max(0, gameT - past.t);
   for (let t = 0; t < ff; t += 1 / 240) { const px = sh.x; step(sh, 1 / 240); if (!sh.netted && hitsNet(px, sh)) { sh.netted = true; sh.vx = sh.vz = 0; sh.vy = Math.min(sh.vy, 0); } if (sh.y <= 0) { sh.y = 0.01; break; } }
+  lastTech = tech;   // planAI가 이번 타구 종류를 보게 먼저 (이전: 지난 타구로 판단 → 드롭·납작한 공 대응이 한 박자 늦음)
   planAI(ff);   // AI는 실제 타구 시각부터 반응
   hitCaption(tech);   // 중계 자막: 기술 이름 + 타구 속도
   lastTech = tech; if (WATCH) aiHitSound(tech);
@@ -1026,6 +1029,13 @@ function onData(m) {
     if (COLLECT) { for (const r of m.m || []) rec.motion.push(r); for (const r of m.o || []) rec.orient.push(r); for (const r of m.oa || []) rec.orientAbs.push(r); }
   } else if (m.t === 'info') {
     if (COLLECT) { rec.phone = m; updateCollectPanel(); }
+  } else if (m.t === 'voice') {
+    // 음성 피드백: 폰 시계 시각(at)을 노트북 시각으로도 적어 둠(스윙 기록과 맞추기용). 글은 확인용으로 화면에 잠깐
+    const e = { ev: 'voice', kind: m.kind, text: m.text || null, conf: m.conf ?? null, err: m.err || null, phoneAt: m.at, lapAt: net.offset !== null ? Math.round(m.at - net.offset) : now, offset: net.offset !== null ? Math.round(net.offset) : null };
+    if (COLLECT) { (rec.voice = rec.voice || []).push({ ...e, at: now }); updateCollectPanel(); } else glogPush(e);
+    if (m.kind === 'text' && m.text) showToast(m.text, null, '', 2.4, { k: '들은 말' });
+    else if (m.kind === 'recStart') showToast('음성 피드백 녹음 시작', null, '', 1.6, { k: '음성' });
+    else if (m.kind === 'recStop') showToast('음성 피드백 녹음 끝', null, '폰에 녹음 파일이 저장돼요', 2, { k: '음성' });
   } else if (m.t === 'swing') {
     const h = LAT[m.h] !== undefined ? m.h : 'center';
     let delay = null;

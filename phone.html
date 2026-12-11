@@ -107,6 +107,16 @@
   #foot { display: flex; gap: 10px; padding-top: 12px; }
   #foot .ghost { flex: 1; }
   #foot #diagBtn { flex: 0 0 auto; color: var(--dim); }
+  /* 음성 피드백: 녹음 중이면 빨간 점 + 소리 크기 막대 */
+  #voiceRow { display: flex; gap: 10px; align-items: center; padding-top: 10px; }
+  #voiceBtn { flex: 1; }
+  #voiceBtn.rec { color: #ffb3b3; border-color: rgba(255,107,107,.5); }
+  #voiceBtn.rec::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #ff5b5b; margin-right: 8px; vertical-align: 1px; animation: recb 1s steps(2) infinite; }
+  @keyframes recb { 50% { opacity: .2; } }
+  #voiceLv { flex: 0 0 72px; height: 8px; border-radius: 4px; background: var(--card); overflow: hidden; border: 1px solid var(--line); }
+  #voiceLv i { display: block; height: 100%; width: 0; background: #7dff9a; transition: width .08s; }
+  #heard { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: var(--card); font-size: 14px; line-height: 1.45; }
+  #heard.dim { color: var(--dim); }
 
   /* 진단 (기본 접힘) */
   #diag { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; justify-content: flex-end; background: rgba(5,8,14,.65); }
@@ -192,6 +202,8 @@
       <button id="calBtn" class="ghost">정면 보정 다시</button>
       <button id="diagBtn" class="ghost">진단</button>
     </div>
+    <div id="voiceRow"><button id="voiceBtn" class="ghost">음성 피드백</button><div id="voiceLv" class="hidden"><i></i></div></div>
+    <div id="heard" class="hidden"></div>
   </section>
   <div id="warn" class="hidden"></div>
 </main>
@@ -217,6 +229,7 @@
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="js/swing-v2.js?v=20261211d"></script>
 <script src="js/hitsound.js?v=20261210x5"></script>
-<script src="js/phone.js?v=20261211b"></script>
+<script src="js/phone.js?v=20261211v1"></script>
+<script src="js/voice.js?v=20261211v1"></script>
 </body>
 </html>

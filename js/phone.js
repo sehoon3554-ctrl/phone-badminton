@@ -131,6 +131,7 @@
   }
 
   function send(o) { if (conn && conn.open) conn.send(o); }
+  window.PBPhoneSend = send;   // 음성 피드백(js/voice.js)이 노트북에 보낼 때
 
   // 노트북 판정 결과 (맞힘·빠름·늦음·헛스윙): 화면 색 번쩍 + 결과 표시
   const TECH_NAME = { clear: '클리어', drop: '드롭', smash: '스매시', drive: '드라이브', push: '푸시', hairpin: '헤어핀', lift: '리프트', shortServe: '숏 서브', longServe: '롱 서브' };
