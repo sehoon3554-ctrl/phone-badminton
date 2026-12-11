@@ -174,6 +174,12 @@
     }
     else if (m.t === 'paused') setPaused(m.on);
     else if (m.t === 'ping') send({ t: 'pong', a: m.a, b: Date.now(), hz });
+    else if (m.t === 'result' && (m.r === 'arm' || m.r === 'restart')) {
+      // 결과 화면에서 다시 시작하려고 휘두름: 두 번 다 '휙' + 길게 진동 (두 번째는 두 번 울려 다시 시작을 알림). 스윙 기록에는 안 넣음
+      whoosh(); if (navigator.vibrate) navigator.vibrate(m.r === 'restart' ? [160, 70, 220] : 140);
+      if (prevShown) { last = prevShown.last; lastResult = prevShown.lastResult; }
+      draw();
+    }
     else if (m.t === 'result' && m.r === 'ignored') {
       // 경기장 화면이 무시한 스윙(손 흔들림·치고 난 뒤 따라 나온 약한 동작): 화면을 그 전 스윙으로 되돌림
       //   (이전: 서브 직후 이런 동작이 오면 큰 글씨가 그 동작으로 바뀌고 판정이 비어서, 방금 친 서브가 안 보였음)
@@ -195,7 +201,17 @@
   }
 
   // ---------- 시작: 센서 권한(iOS), 화면 꺼짐 방지 ----------
+  // 전체 화면(12-11 사용자: 폰 자동 전체 화면): 브라우저는 터치할 때만 허용 → '시작하기'를 누를 때 바로 켜고,
+  //   나중에 풀리면(앱 전환·뒤로 가기) 화면을 다시 누를 때 다시 켬. 휘두르다 화면이 돌아가지 않게 세로로 고정(안드로이드 크롬)
+  //   iPhone Safari는 웹페이지 전체 화면을 지원하지 않아 그냥 넘어감
+  function goFull() {
+    const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!req || document.fullscreenElement || document.webkitFullscreenElement) return;
+    try { const pr = req.call(el, { navigationUI: 'hide' }); if (pr && pr.then) pr.then(() => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('portrait').catch(() => {}); } catch (e) {} }).catch(() => {}); } catch (e) {}
+  }
+  addEventListener('pointerdown', () => { if (started) goFull(); }, { passive: true });
   startBtn.addEventListener('click', async () => {
+    goFull();
     try {
       if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
         const r = await DeviceMotionEvent.requestPermission();

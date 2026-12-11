@@ -125,7 +125,19 @@ const score = { me: 0, ai: 0 }, games = { me: 0, ai: 0 };   // games: 이긴 판
 const newStats = () => ({ games: [], hits: 0, misses: 0, rally: 0, longest: 0, maxSpeed: 0, techs: {} });
 let mstat = newStats(), overAt = 0, resArm = -1;
 function restartMatch() {
-  resArm = -1; hideResult(); games.me = games.ai = 0; score.me = score.ai = 0; mstat = newStats(); updateScoreEl(); resetRally();
+  resArm = -1; hideResult(); games.me = games.ai = 0; score.me = score.ai = 0; mstat = newStats(); updateScoreEl(); resetRally(); gameStart();
+}
+// GAME START (12-11 사용자): 0:0에서 시작할 때마다(첫 경기, 다시 하기, 다음 게임, 점수 초기화) 화면을 살짝 어둡게 하고
+//   'GAME START'가 한 번 싹 지나가며 새로 시작하는 느낌. 그동안(약 1.7초) 경기는 멈춤. 메뉴·QR 창이 떠 있으면 닫힌 뒤에 보여 줌
+const GS_OFF = COLLECT || new URLSearchParams(location.search).has('record');   // 수집·기록(자동 측정) 모드엔 없음
+let gsT = 0, gsPend = !GS_OFF;
+function gameStart() { if (!GS_OFF) gsPend = true; }
+const gsEl = document.createElement('div'); gsEl.id = 'gstart'; gsEl.setAttribute('aria-live', 'polite'); document.body.append(gsEl);
+function showGameStart() {
+  const n = Math.min(mstat.games.length + 1, 3);
+  gsEl.innerHTML = `<div class="band"><small>GAME ${n} / 3</small><b>GAME START</b><i class="sw"></i></div>`;
+  gsEl.classList.remove('on'); void gsEl.offsetWidth; gsEl.classList.add('on');
+  gsT = 1.7; clearTimeout(gsEl._t); gsEl._t = setTimeout(() => gsEl.classList.remove('on'), 1750);
 }
 let server = 'me', gameT = 0, lastSwing = null, kbStrength = 'mid', lastTech = null;
 
@@ -485,10 +497,11 @@ function togglePause(on = !paused) { paused = on; document.body.classList.toggle
 function keyOf(e) { return e.code && /^Key[A-Z]$/.test(e.code) ? (e.shiftKey ? e.code[3] : e.code[3].toLowerCase()) : e.key; }
 // 결과 화면은 사용자가 고르기 전까지 그대로 둠 (이전: 결과가 뜬 뒤 1.5초가 지나면 아무 스윙·방향키 한 번에 바로 새 경기 → 결과를 읽기도 전에 사라짐).
 //   폰: 결과가 뜨고 3초 뒤부터 한 번 휘두르면 '한 번 더 휘두르면 다시 시작' 안내, 0.8~5초 안에 다시 휘둘러야 새 경기. 키보드: Enter, 마우스·터치: 버튼
-function resultSwing() {
-  if (gameT - overAt < 3) return;
-  if (resArm >= 0 && gameT - resArm > 0.8 && gameT - resArm < 5) { restartMatch(); return; }
-  if (resArm < 0) { resArm = gameT; setResultHint('한 번 더 휘두르면 다시 시작해요'); }
+function resultSwing() {   // 폰에 알려 줄 결과: 'arm'(첫 스윙: 버튼 색 바뀜) / 'restart'(두 번째: 다시 시작) / 'none'(아직 못 받음)
+  if (gameT - overAt < 3) return 'none';
+  if (resArm >= 0 && gameT - resArm > 0.8 && gameT - resArm < 5) { restartMatch(); return 'restart'; }
+  if (resArm < 0) { resArm = gameT; setResultHint('한 번 더 휘두르면 다시 시작해요'); return 'arm'; }
+  return 'none';
 }
 const WATCH_RESTART = 12;   // 관전 모드만 결과 화면 뒤 자동으로 새 경기 (남은 초를 버튼에 보여 줌)
 function resultTick() {
@@ -498,6 +511,7 @@ function resultTick() {
 }
 function onSwing(s, d, h = 'center', ago = 0, meta = null) {
   if (paused) return 'paused';
+  if (gsT > 0) return 'ignored';   // GAME START 화면 동안은 스윙 무시
   // 스윽 민 약한 스윙(soft): 칠 공이 판정 창 안이거나 내 서브일 때만 받음. 아니면 손이 흔들린 것으로 보고 조용히 무시
   if (meta && meta.soft) {
     const e = sh.idealT === null ? null : sh.idealT - (gameT - ago);   // +: 이름, -: 늦음
@@ -506,7 +520,7 @@ function onSwing(s, d, h = 'center', ago = 0, meta = null) {
     const srvOk = sh.state === 'serveMe' && sh.ready && !(meta.peak != null && meta.peak < 13) && !(meta.gyroPk != null && meta.gyroPk < 400);
     if (!(inWin || srvOk)) return 'ignored';
   }
-  if (sh.state === 'over') { if (!(meta && (meta.soft || meta.kb))) resultSwing(); return 'ignored'; }   // 결과 화면: 스윙 한 번으론 안 닫힘(두 번 휘둘러야 다시 시작)
+  if (sh.state === 'over') return meta && (meta.soft || meta.kb) ? 'ignored' : resultSwing();   // 결과 화면: 스윙 한 번으론 안 닫힘(두 번 휘둘러야 다시 시작)   // 결과 화면: 스윙 한 번으론 안 닫힘(두 번 휘둘러야 다시 시작)
   if (sh.state === 'serveMe' && !sh.ready) { showToast('GET READY', '#aaa'); return 'wait'; }
   const planY = me.hitPt ? +me.hitPt.y.toFixed(2) : null, inTech = sh.state === 'serveMe' ? null : ai.shotKind || null, inKmh = Math.round(sh.kmh || 0), st0 = sh.state;
   const r = swingCore(s, d, h, ago, meta);
@@ -763,7 +777,7 @@ function update(dt) {
       updateScoreEl(); showResult({ winner: sh.matchWinner, names: { me: '나', ai: '상대' }, games: mstat.games, stats: mstat, techNames: Object.fromEntries(Object.entries(TECH).map(([k, v]) => [k, v.name])), diff: { cur: diffKey, list: DIFF_ORDER.map(k => [k, DIFF[k].name]) } }, restartMatch, k => setDiff(k));   // 결과 화면에서 다음 경기 난이도를 고름
       return;
     }
-    if (sh.newGame) { sh.newGame = false; score.me = score.ai = 0; updateScoreEl(); } resetRally(); } return; }
+    if (sh.newGame) { sh.newGame = false; score.me = score.ai = 0; updateScoreEl(); gameStart(); } resetRally(); } return; }
   if (sh.state === 'serveMe') { Object.assign(sh, servePt(me, true)); return; }
   if (sh.state === 'landing') { sh.timer -= dt; if (sh.timer <= 0) resolvePoint(); return; }
   if (sh.state === 'serveAI') { Object.assign(sh, servePt(ai, false)); if (sh.ready) sh.timer -= dt; if (sh.timer <= 0) aiServe(); return; }
@@ -1218,7 +1232,7 @@ function onData(m) {
     // 되돌릴 시간: 시계 보정이 있으면 실제 측정값, 없으면 폰 대기 + 왕복/2
     const agoMs = delay !== null && delay > 0 && delay < 1500 ? delay : (m.lagMs || 0) + (net.rtts.length ? med(net.rtts) / 2 : 0);
     const result = onSwing(m.s, m.d, h, agoMs / 1000, m);
-    if (result === 'ignored') { send({ t: 'result', r: sh.state === 'over' && !m.soft ? 'none' : 'ignored' }); return; }   // 결과 화면 스윙 → 폰 '휙', 그 밖에 무시한 스윙 → 폰 화면을 그 전 스윙으로 되돌림   // 결과 화면에서 다시 시작하려고 휘두름 → 폰이 '휙' 소리로 인식됐음을 알려 줌
+    if (result === 'ignored' || result === 'arm' || result === 'restart') { send({ t: 'result', r: result }); return; }   // 결과 화면 스윙(arm·restart) → 폰 '휙'+진동, 무시한 스윙 → 폰 화면을 그 전 스윙으로 되돌림   // 결과 화면에서 다시 시작하려고 휘두름 → 폰이 '휙' 소리로 인식됐음을 알려 줌
     lastSwing = { s: m.s, d: m.d, h, peak: m.peak, vz: m.vz, yaw: m.yaw, detect: m.detect, delay, ago: Math.round(agoMs), result };
     send({ t: 'result', r: result, tech: result === 'hit' ? lastTech : null });   // 폰이 기술별로 진동·소리 세기를 다르게
   }
@@ -1253,10 +1267,11 @@ addEventListener('keydown', e => {
     setSpeed(SPD + (e.key === ']' ? 0.1 : -0.1));
     showToast(`공 속도 ×${SPD.toFixed(1)}`, null, SPD === 1 ? '실제 프로 경기 속도' : SPD < 1 ? '실제보다 느리게' : '실제보다 빠르게');
   }
-  if ((keyOf(e) === 'r' || keyOf(e) === 'R') && !resultShown() && resetArm()) { hideResult(); score.me = score.ai = 0; games.me = games.ai = 0; mstat = newStats(); sh.newGame = false; server = 'me'; sh.state = 'dead'; sh.timer = 0.3; updateScoreEl(); showToast('점수 초기화', null, '0 : 0부터 다시 해요', 1.8, { k: 'R' }); }
+  if ((keyOf(e) === 'r' || keyOf(e) === 'R') && !resultShown() && resetArm()) { hideResult(); score.me = score.ai = 0; games.me = games.ai = 0; mstat = newStats(); sh.newGame = false; server = 'me'; sh.state = 'dead'; sh.timer = 0.3; updateScoreEl(); showToast('점수 초기화', null, '0 : 0부터 다시 해요', 1.8, { k: 'R' }); gameStart(); }
   if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
   if (keyOf(e) === 'h' || keyOf(e) === 'H') toggleHud();
   if (keyOf(e) === 'e' || keyOf(e) === 'E') toggleRoom();
+  if (!COLLECT && (keyOf(e) === 'f' || keyOf(e) === 'F')) toggleFull();
   if (!COLLECT && (keyOf(e) === 'l' || keyOf(e) === 'L')) saveGameLog();
   if (COLLECT && (keyOf(e) === 't' || keyOf(e) === 'T')) pauseKey();   // 일반 게임은 Esc가 타임(메뉴)
   if (e.key === '?' || e.key === '/') toggleHelp();
@@ -1303,6 +1318,28 @@ function toggleRoom() {
   showToast(`체육관 울림 ${PBHitSound.roomOn ? '켜짐' : '꺼짐'}`, null, '타격음·발소리 잔향 · 폰도 같이', 1.6);
 }
 roomRow();
+// 전체화면(F·메뉴): 켜 두면(기본) 첫 클릭·키 입력 때 자동으로 전체화면. 브라우저는 사용자 입력 없이는 전체화면을 허락하지 않음.
+//   전체화면 중에도 Esc가 메뉴를 열도록 Esc를 잡아 둠(크롬 Keyboard Lock: Esc를 길게 누르면 빠져나감)
+const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function fullRow() { const b = document.querySelector('#helpPanel [data-key="f"] span'); if (b) b.textContent = localStorage.getItem('pbFull') === 'off' ? '꺼짐' : '켜짐 · 클릭하면 자동'; }
+function enterFull() {
+  const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!req || isFull()) return;
+  try { const pr = req.call(el, { navigationUI: 'hide' }); if (pr && pr.then) pr.then(() => { try { navigator.keyboard && navigator.keyboard.lock && navigator.keyboard.lock(['Escape']).catch(() => {}); } catch (e) {} }).catch(() => {}); } catch (e) {}
+}
+function toggleFull() {
+  const on = !isFull();
+  localStorage.setItem('pbFull', on ? 'on' : 'off'); fullRow();
+  if (on) enterFull(); else (document.exitFullscreen || document.webkitExitFullscreen || (() => {})).call(document);
+}
+let fullAuto = !COLLECT && localStorage.getItem('pbFull') !== 'off';   // 페이지마다 한 번만 자동(직접 빠져나오면 다시 끌어들이지 않음)
+function autoFull(e) {
+  if (!fullAuto) return; if (e.type === 'keydown' && (e.key === 'Escape' || keyOf(e) === 'f' || keyOf(e) === 'F')) return;
+  if (e.target && e.target.closest && e.target.closest('#helpPanel [data-key="f"]')) return;
+  fullAuto = false; enterFull();
+}
+addEventListener('pointerdown', autoFull, true); addEventListener('keydown', autoFull, true);
+fullRow();
 const helpPanel = document.getElementById('helpPanel'), helpBtn = document.getElementById('helpBtn');
 function toggleHelp(on = helpPanel && helpPanel.classList.contains('hidden')) {
   if (!helpPanel) return;
@@ -1509,7 +1546,10 @@ function frame(t) {
   if (RECORD) return;
   const dt = clamp((t - last) / 1000, 0, 0.1); last = t; fpsAcc += dt; fpsN++; quality.worst = Math.max(quality.worst, dt);
   if (fpsAcc > 1) { fps = Math.round(fpsN / fpsAcc); fpsAcc = fpsN = 0; quality.worstShown = Math.round(quality.worst * 1000); quality.worst = 0; if (t > 4000) adaptQuality(fps); }   // 첫 프레임엔 음수가 나올 수 있음. 로딩 직후 4초는 건너뜀
-  if (paused) { updServeHint(); render(0); } else { update(dt); render(dt); }
+  if (paused) { updServeHint(); render(0); }
+  else if (gsT > 0) { gsT -= dt; render(0); }   // GAME START: 경기를 잠깐 멈춘 채 보여 줌
+  else if (gsPend && !resultShown() && sh.state !== 'over') { gsPend = false; showGameStart(); render(0); }
+  else { update(dt); render(dt); }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

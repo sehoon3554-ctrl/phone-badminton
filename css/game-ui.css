@@ -261,3 +261,17 @@ body.paused > canvas { filter: brightness(.55) saturate(.7) blur(2px); }
 
 /* 듀스: 점수판 아래 띠에 빨간 DEUCE */
 #score .ft b.du { padding: 0 6px; background: var(--hot); color: #fff; font-style: italic; letter-spacing: .06em; }
+
+/* GAME START: 어두운 막 + 비스듬한 띠가 왼쪽에서 싹 들어와 글자가 맺혔다가 오른쪽으로 빠짐 (약 1.7초) */
+#gstart { position: fixed; inset: 0; z-index: 7; display: none; place-items: center; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, rgba(3,5,10,.35), rgba(3,5,10,.75)); }
+#gstart.on { display: grid; animation: gsDim 1.7s ease both; }
+#gstart .band { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 18px 90px 22px 70px; background: linear-gradient(100deg, rgba(8,11,20,.96), rgba(14,22,46,.95)); box-shadow: inset 8px 0 0 var(--me); clip-path: polygon(34px 0, 100% 0, calc(100% - 34px) 100%, 0 100%); overflow: hidden; animation: gsBand 1.7s cubic-bezier(.2,.8,.2,1) both; }
+#gstart .band::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: repeating-linear-gradient(-60deg, var(--me) 0 6px, var(--me-hi) 6px 9px); }
+#gstart small { padding: 3px 14px; background: #fff; color: #0a0e18; font: 800 13px var(--bc-kr); letter-spacing: .02em; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+#gstart b { font: italic 900 clamp(54px, 9vw, 112px)/.95 var(--bc-num); letter-spacing: -.02em; color: #fff; text-shadow: 0 6px 24px rgba(0,0,0,.5); animation: gsText 1.7s cubic-bezier(.2,.8,.2,1) both; }
+#gstart .sw { position: absolute; top: 0; bottom: 0; left: 0; width: 120px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); transform: skewX(-20deg); animation: gsSweep 1.7s ease-out both; }
+@keyframes gsDim { 0% { opacity: 0; } 10%, 82% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes gsBand { 0% { transform: translateX(-60vw) skewX(-8deg); opacity: 0; } 20% { transform: translateX(0) skewX(0); opacity: 1; } 78% { transform: translateX(14px); opacity: 1; } 100% { transform: translateX(60vw) skewX(-8deg); opacity: 0; } }
+@keyframes gsText { 0%, 12% { letter-spacing: .3em; opacity: 0; } 32% { letter-spacing: -.02em; opacity: 1; } 100% { letter-spacing: 0; opacity: 1; } }
+@keyframes gsSweep { 0%, 22% { left: -140px; } 52%, 100% { left: 110%; } }
+@media (prefers-reduced-motion: reduce) { #gstart.on, #gstart .band, #gstart b, #gstart .sw { animation-duration: .01s; animation-iteration-count: 1; } #gstart.on { animation: gsDim 1.7s steps(1) both; } }
