@@ -253,6 +253,7 @@ const FLAT = new Set(['push', 'drive', 'kill']), FLAT_BAND = [1.15, 1.85];
 function launch(s, hitter, isServe = false) {   // isServe: 서브 표시를 먼저 켜야 받는 쪽 계획(planAI)이 서브 리시브로 알아봄
   mstat.rally++; { const rl = document.querySelector('#score .rl'); if (rl) rl.textContent = mstat.rally; }   // 점수판 아래 '랠리 N'
   sh.kmh = Math.hypot(s.vx, s.vy, s.vz) * 3.6;
+  meServeAt = hitter === 'me' && isServe ? gameT : hitter === 'me' ? null : meServeAt;
   if (hitter === 'me') { sh.prevBest = mstat.maxSpeed; sh.best = sh.kmh > mstat.maxSpeed && mstat.hits > 3; mstat.maxSpeed = Math.max(mstat.maxSpeed, sh.kmh); }
   Object.assign(sh, { x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, lastHitter: hitter, netted: false, trail: [], hist: [], frozen: false, isServe, loose: nextLoose && !isServe }); nextLoose = false;
   if (hitter === 'ai') {
@@ -260,11 +261,15 @@ function launch(s, hitter, isServe = false) {   // isServe: 서브 표시를 먼
     // 내 캐릭터는 자동 이동. 수집 모드면 지시한 기술에 맞는 높이·손 쪽에서 치도록
     const want = COLLECT && prompt ? prompt : null;
     // 이동 모델(게임과 같음): 반응 시간 뒤 출발, 칠 시각에 맞춰 도착. 수집 지시가 있으면 그 기술 높이·손 쪽에서 치도록
-    const mvMe = mvAfterDive(me, MOVE_ME);
+    const mvMe0 = mvAfterDive(me, MOVE_ME), sRec = srvRecT(), mvMe = sRec > 0 ? { ...mvMe0, tMin: Math.max(mvMe0.tMin || 0, sRec) } : mvMe0;
     let p = want ? planIntercept(sh, 'me', me, mvMe, 0, BAND[TECH[want.tech].cat], want.side === 'back') : null;
-    if (!p && !COLLECT && sh.loose) p = planIntercept(sh, 'me', me, mvMe, 0, [NET_H - 0.05, 1.85]);   // 네트 위로 뜬 공: 높을 때 끊어 네트 킬
-    if (!p && !COLLECT && FLAT.has(ai.shotKind)) p = planIntercept(sh, 'me', me, mvMe, 0, FLAT_BAND);   // 상대의 납작한 공: 가슴 높이에서 끊어 받기
+    // 끊어 치는 높이 띠에서 제때 못 닿으면(reachable 아님) 그 계획은 버리고 아래 보통 계획으로 (g3a: 서브 뒤 뜬 리턴에 닿지도 못할 킬 높이를
+    //   골라 달려가다 놓쳤음 — 실전 보통 2/3·어려움 2/2, 시뮬 4/4 실점)
+    const okP = q => q && q.reachable ? q : null;
+    if (!p && !COLLECT && sh.loose) p = okP(planIntercept(sh, 'me', me, mvMe, 0, [NET_H - 0.05, 1.85]));   // 네트 위로 뜬 공: 높을 때 끊어 네트 킬
+    if (!p && !COLLECT && FLAT.has(ai.shotKind)) { const q = planIntercept(sh, 'me', me, mvMe, 0, FLAT_BAND); p = sRec > 0 ? okP(q) : q; }   // 상대의 납작한 공: 가슴 높이에서 끊어 받기
     if (!p) p = planIntercept(sh, 'me', me, mvMe, 0, null, !!want && want.side === 'back');
+    if (sRec > 0 && !(p && p.reachable)) { const q = planIntercept(sh, 'me', me, mvMe0, 0); if (q && (q.reachable || !p)) p = q; }   // 서브 직후 여유를 둔 타점이 안 되면 원래대로
     if (p && WATCH && !COLLECT) { const L = predictLand(sh); if (L.net || L.x < -0.15 || Math.abs(L.z) > HALF_W + 0.15) p = null; }   // 관전: 네트에 걸리거나 나가는 공은 그냥 둠 (AI와 같음)
     // AI 헤어핀·드롭·블록: 남색 형편(남는 시간·자세)에 따라 못 받거나(beat: 달려가도 라켓이 안 닿음), 겨우 받아 공격 못 함(me.forced)
     let beat = false; me.forced = false;
@@ -326,7 +331,7 @@ function homeFor(who) {
     //   28% 못 닿았고(닿는 비율: x 3.0 → 49%, 3.5 → 81%, 4.0 이상 → 100%), 스매시 뒤 블록에도 못 닿았음("내가 칠 수밖에 없게 되면 안 돼")
     if (hv > 22 && Math.abs(sh.vy) < 0.3 * hv) dd += 0.5;
     else if (hv > 22 && sh.vy < -0.15 * hv) dd += who === 'me' ? 1.2 : 0.5;   // 방금 스매시: 블록이 짧게 올 것 → 앞으로 따라 들어가 네트 킬 준비 (영상 스매시 → 블록 → 네트 킬)
-    else if (hv < 22) { const L = predictLand(sh); if (!L.net && Math.abs(L.x - NET_X) < 2.3) dd += who === 'me' ? 1.7 : 0.9; }   // AI도 자기 드롭·헤어핀 뒤 0.9m 앞으로(12-12 g2: 0.3m면 뒤에 남아 내 대각 헤어핀에 못 닿음)
+    else if (hv < 22) { const L = predictLand(sh); if (!L.net && Math.abs(L.x - NET_X) < 2.3) dd += who === 'me' ? 1.7 : 0.9; else if (who === 'me' && sh.isServe && Math.abs(L.x - NET_X) < 3.2) dd += 1.3; }   // 숏 서브 뒤엔 앞쪽(네트에서 2.7m)에 서서 리턴을 기다림 (g3a: 홈 2.7m까지 물러나 네트 앞·뜬 리턴에 늦었음)   // AI도 자기 드롭·헤어핀 뒤 0.9m 앞으로(12-12 g2: 0.3m면 뒤에 남아 내 대각 헤어핀에 못 닿음)
   }
   if (who === 'ai' && diffKey === 'easy') dd += 0.5;   // 쉬움 AI는 미드 코트 쪽에 서서 짧은 공(드롭·헤어핀)을 덜 놓침 (12-12 g2: 쉬움 랠리 6.6타, 내 헤어핀·드롭 44%가 득점)
   return { x: H.x + sgn * dd, z: clamp(opp.z * 0.25, -0.6, 0.6) };
@@ -501,6 +506,11 @@ function netErr(s0) {
   for (let a = 0.05; a < 0.6; a += 0.05) { const s = { ...s0, vy: s0.vy - a * Math.hypot(s0.vx, s0.vz) }; if (predictLand(s).net) return s; }
   return s0;
 }
+// g3a: 내 서브 직후(사람이 서브 스윙을 마치고 다시 휘두를 준비가 되기까지) — 실전 기록: 내 서브 → AI 리턴 0.65초, 그 뒤 내 스윙 중앙 0.85초.
+//   AI 리턴을 칠 타점은 서브 친 뒤 SRV_REC초 이후로 잡음(닿는 한, 가능한 늦게 = 공이 내려오며 시간을 벎). AI도 그 안에 닿게만 침(빠른 푸시는 늦춤)
+let meServeAt = null;
+const SRV_REC = [1.4, 1.35, 1.3];
+const srvRecT = () => meServeAt === null || COLLECT ? 0 : Math.max(0, meServeAt + SRV_REC[diffKey === 'easy' ? 0 : diffKey === 'normal' ? 1 : 2] - gameT);
 let flatRun = 0;   // 남색 납작한 공 → AI 납작한 공이 이어진 횟수
 let nextLoose = false;   // 다음 launch가 네트 위로 뜬 느슨한 공인지 (받는 쪽이 높게 끊어 네트 킬)
 function aiShot() {
@@ -577,6 +587,17 @@ function aiShot() {
   const meWide = !!me.dive || NET_X - me.x > 3.8 || (me.vx || 0) < -1.5;   // 바짝 붙인 헤어핀은 남색이 정말 멀리 있거나 넘어졌거나 뒤로 달릴 때만
   const tight = kind === 'net' && !forced && Math.random() < (meWide ? [0.2, 0.35, 0.4][lv] : 0.03);
   let shot = kind === 'net' && err !== 'out' ? netShot({ x: sh.x, y: sh.y, z: sh.z }, tz, tight) : solveShot({ x: sh.x, y: sh.y, z: sh.z }, { x: tx, z: tz }, ang, clr, vel);
+  // 내 서브를 받아친 리턴: 남색이 서브 뒤 다시 휘두를 수 있는 때(srvRecT) 이후에 닿게 — 빠른 푸시·드라이브·킬은 그만큼 느리고 높게
+  //   (g3a 실전: 서브 → 푸시 리턴이 0.6초 만에 바닥 근처(타점 0.35m)라 보통 7/32·어려움 실점)
+  if (!COLLECT && sh.isServe && !err && (kind === 'push' || kind === 'drive' || kind === 'kill')) {
+    const mvR = { ...mvAfterDive(me, MOVE_ME), tMin: srvRecT() - [0, 0, 0.12][lv] };   // 어려움 AI는 조금 덜 봐줌(가끔 푸시로 득점)
+    for (let k = 0; k < 5; k++) {
+      const q = planIntercept(shot, 'me', me, mvR, 0);
+      if (q && q.reachable) break;
+      vel = (vel || 30) * 0.85; ang += 3; tx = Math.min(tx + 0.3, 3.4);
+      shot = solveShot({ x: sh.x, y: sh.y, z: sh.z }, { x: tx, z: tz }, ang, clr, vel);
+    }
+  }
   if (err === 'net') shot = netErr(shot);
   nextLoose = kind === 'looseBlock' && !err;
   launch(shot, 'ai');
@@ -816,7 +837,7 @@ function moveModel(o, P, dt) {
 let WATCH = !COLLECT && (new URLSearchParams(location.search).has('watch') || localStorage.getItem('pbWatch') === '1');
 // 측정용(?watch&simhuman[&late=초]): 관전 모드 남색을 '사람처럼' 침 — 관전 전용 범실·뜬 리턴을 안 쓰고(사람 규칙 그대로), 안 닿는 공은 늘 몸을 던지고,
 //   스윙은 평균 late초 늦게(기본 0.05: 실전 기록 타이밍 중앙 보통 -66ms·어려움 -46ms) ± 표준편차 약 0.07초. 일반 관전·게임에는 영향 없음
-const SIMH = WATCH && new URLSearchParams(location.search).has('simhuman'), SIMH_LATE = +(new URLSearchParams(location.search).get('late') ?? 0.05), SIMH_SD = +(new URLSearchParams(location.search).get('sd') ?? 0.07);   // sd: 스윙 타이밍 흔들림(초, 대략 표준편차)
+const SIMH = WATCH && new URLSearchParams(location.search).has('simhuman'), SIMH_LATE = +(new URLSearchParams(location.search).get('late') ?? 0.05), SIMH_SD = +(new URLSearchParams(location.search).get('sd') ?? 0.07), SIMH_REC = +(new URLSearchParams(location.search).get('rec') ?? 0);   // sd: 스윙 타이밍 흔들림(초, 대략 표준편차), rec: 내 스윙 사이 최소 간격(초, 실전: 내 서브 → 다음 스윙 1.3~1.5초)
 const watchModel = () => WATCH && !SIMH;   // 남색이 관전 전용 모델(범실·뜬 리턴·다이빙 확률)로 치나
 let autoPlan = null;
 const watchEl = document.createElement('div'); watchEl.id = 'watchChip'; watchEl.textContent = '관전 모드, 화면을 누르면 소리가 나요';
@@ -845,19 +866,21 @@ function saveGameLog() {
 function setWatch(on) { WATCH = on && !COLLECT; localStorage.setItem('pbWatch', WATCH ? '1' : '0'); watchEl.style.display = WATCH ? 'block' : 'none'; autoPlan = null; }
 setWatch(WATCH);
 const pick = a => a[Math.random() * a.length | 0];
+let simSwAt = -9, simSwSrv = false;   // 관전 simhuman: 남색이 마지막으로 휘두른 시각
 function autoPlay() {
   if (!WATCH || paused) return;
   if (sh.state === 'over') return;   // 결과 화면 → resultTick
   if (sh.state === 'serveMe' && sh.ready) {
     if (!autoPlan || !autoPlan.serve) autoPlan = { serve: true, at: gameT + rand(0.7, 1.3) };
-    if (gameT >= autoPlan.at) { autoPlan = null; if (Math.random() < 0.6) onSwing('weak', 'down', 'center'); else onSwing('strong', 'up', pick(['left', 'center', 'right'])); }
+    if (gameT >= autoPlan.at) { autoPlan = null; simSwAt = gameT; simSwSrv = true; if (Math.random() < 0.6) onSwing('weak', 'down', 'center'); else onSwing('strong', 'up', pick(['left', 'center', 'right'])); }
     return;
   }
   if ((sh.state === 'toMe' || sh.state === 'landing') && sh.idealT !== null) {
     // 일부러 늦게 휘두르지 않음(이전 7%) — 영상엔 닿는 공을 놓친 점수가 없음. 랠리는 대신 네트·아웃 범실로 끝남(ERR)
     if (!autoPlan || autoPlan.idealT !== sh.idealT) autoPlan = { idealT: sh.idealT, at: sh.idealT + (SIMH ? SIMH_LATE + (rand(-1, 1) + rand(-1, 1) + rand(-1, 1)) * SIMH_SD : rand(-0.04, 0.03)) };
+    if (SIMH && SIMH_REC && simSwSrv && autoPlan.at < simSwAt + SIMH_REC) autoPlan.at = simSwAt + SIMH_REC;
     if (gameT >= autoPlan.at) {
-      autoPlan.at = Infinity;
+      autoPlan.at = Infinity; simSwAt = gameT; simSwSrv = false;
       const y = me.hitPt ? me.hitPt.y : sh.y, r = Math.random(), h = pick(['left', 'center', 'right']);
       if (sh.loose && y >= NET_H - 0.1 && y < 1.9 && me.hitPt && me.hitPt.x > NET_X - 2.2) onSwing('strong', 'down', h);   // 뜬 블록·네트 리턴 → 네트 킬
       else if (y >= 1.9) r < 0.6 ? onSwing('strong', 'down', h) : r < 0.8 ? onSwing('weak', 'down', h) : onSwing('mid', 'up', h);        // 스매시 60%·드롭·클리어
