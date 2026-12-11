@@ -356,15 +356,18 @@
     if (!cal && last && lastResult) {
       const r = lastResult.r;
       res.className = r === 'hit' ? 'hit' : r === 'none' ? 'none' : 'miss';
-      res.textContent = r === 'hit' ? '맞힘' + (TECH_NAME[lastResult.tech] ? ' · ' + TECH_NAME[lastResult.tech] : '') : LR[r] || r;
+      res.textContent = r === 'hit' ? (game === 'pingpong' && TECH_NAME[lastResult.tech] ? '맞힘 · ' + TECH_NAME[lastResult.tech] : '맞힘') : LR[r] || r;   // 배드민턴은 기술 이름을 아래 큰 글씨로
       if (r === 'hit' && /[?&]dev\b/.test(location.search) && window.PBHitSound && PBHitSound.last) res.textContent += ' · 🔊' + PBHitSound.last + (PBHitSound.failed.length ? ` · 실패 ${PBHitSound.failed.length}` : '');
     } else res.className = 'wait';
     big.className = last ? '' : 'idle';
-    big.textContent = !last ? '휘둘러 보세요' : game === 'pingpong' ? LSIDE[last.side] || '-' : LD[last.d] || '-';
+    // 12-11 사용자: '방금 뭘로 인식됐는지 라켓(폰)에서도 보고 싶다' → 맞히면 큰 글씨가 기술 이름(스매시·헤어핀…), 스윙 방향은 아래 칩으로
+    const hitTech = game !== 'pingpong' && !cal && last && lastResult && lastResult.r === 'hit' && TECH_NAME[lastResult.tech];
+    big.textContent = !last ? '휘둘러 보세요' : hitTech ? hitTech : game === 'pingpong' ? LSIDE[last.side] || '-' : LD[last.d] || '-';
     const chips = [];
     if (last) {
       if (game === 'pingpong') chips.push(`<span>${last.d === 'up' ? '드라이브 ↑' : '커트 ↓'}</span>`);
-      else if (LSIDE[last.side]) chips.push(`<span class="${last.side}">${LSIDE[last.side]}</span>`);
+      else { if (hitTech && LD[last.d]) chips.push(`<span>${LD[last.d]}</span>`); }
+      if (game !== 'pingpong' && LSIDE[last.side]) chips.push(`<span class="${last.side}">${LSIDE[last.side]}</span>`);
       if (LH[last.h]) chips.push(`<span>${LH[last.h]}</span>`);
     }
     $('chips').innerHTML = chips.join('');
