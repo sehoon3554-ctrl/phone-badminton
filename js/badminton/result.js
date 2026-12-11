@@ -84,7 +84,9 @@ const CSS = `
 #result .ds button { height: 46px; min-width: 86px; padding: 0 16px; border: 0; background: rgba(255,255,255,.08); color: rgba(255,255,255,.75); font: 800 16px var(--bc-kr); cursor: pointer; clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
 #result .ds button:hover { background: rgba(255,255,255,.16); }
 #result .ds button.on { background: #3d6fd6; color: #fff; }
-#result .ds button.on::after { content: ''; display: inline-block; width: 13px; height: 10px; margin-left: 7px; background: repeating-linear-gradient(90deg, #ff4d2e 0 3px, transparent 3px 5px); transform: skewX(-20deg); }
+#result .ds button::after { content: ''; display: inline-block; width: 13px; height: 10px; margin-left: 7px; background: repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 5px); opacity: .4; transform: skewX(-20deg); }   /* 난이도 막대 1·2·3 */
+#result .ds button[data-d="easy"]::after { width: 3px; } #result .ds button[data-d="normal"]::after { width: 8px; }
+#result .ds button.on::after { background: repeating-linear-gradient(90deg, #ff4d2e 0 3px, transparent 3px 5px); opacity: 1; }
 #result .ds button:focus-visible { outline: 3px solid #6f97ff; outline-offset: -3px; clip-path: none; }
 #result .meta { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: 11.5px; font-weight: 700; color: rgba(220,228,245,.62); }
 #result .meta .num { font-size: 24px; color: #fff; }

@@ -10,7 +10,7 @@ import { loadEquipment } from './assets/equipment.js?v=20261210k';
 import { G, DRAG, COURT, HALF_W, NET_X, NET_H, SPEED, ANGLE, SERVE_ANGLE, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261212g1';
 import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planMove } from './badminton/physics.js?v=20261212g1';
 import { techFromSwing, techTarget, dirFromSwing } from './badminton/shots.js?v=20261212g1';
-import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261212rk';
+import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261212mn';
 
 // ---------- 규칙·물리 상수 ----------
 // 셔틀 속도 배율: 물리 시간을 이만큼 빠르게/느리게 (수집 모드는 1)
@@ -173,6 +173,13 @@ const escH = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;'
 // 중계 하단 자막: [키] 큰 글자 [보조]. text가 'KEY  값'이면 키·값으로 나눔. opt.who: 선수 색 키
 const PCOL = { me: ['#3d6fd6', '#fff'], ai: ['#c9e03a', '#0f1b33'] };
 const PNAME = { me: '나', ai: '상대' };
+// 설정 알림 (12-12 사용자): 메뉴·단축키로 설정을 바꾸면 왼쪽 아래 작은 자막 대신 화면 가운데(메뉴가 열려 있으면 경기장 쪽 가운데)에 큰 띠로 잠깐
+const noticeEl = document.createElement('div'); noticeEl.id = 'notice'; noticeEl.setAttribute('aria-live', 'polite'); document.body.append(noticeEl);
+function notice(title, sub = '', dur = 1.5) {
+  noticeEl.innerHTML = `<div class="band">${sub ? `<small>${escH(sub)}</small>` : ''}<b>${escH(title)}</b></div>`;
+  noticeEl.classList.remove('on'); void noticeEl.offsetWidth; noticeEl.style.setProperty('--nd', dur + 's'); noticeEl.classList.add('on');
+  clearTimeout(noticeEl._t); noticeEl._t = setTimeout(() => noticeEl.classList.remove('on'), dur * 1000);
+}
 function showToast(text, color, sub, dur = 1.6, opt = {}) {
   let k = opt.k, v = text;
   if (k === undefined) { const m = /^(\S+)\s{2,}(.+)$/.exec(text); if (m) { k = m[1]; v = m[2]; } else k = null; }
@@ -760,13 +767,13 @@ function glogPush(e) {
 }
 function updLogRow() { const el = document.querySelector('#helpPanel [data-key="l"] span'); if (el) el.textContent = glog.length ? `${glog.filter(e => e.ev === 'swing').length}번 스윙 · ${glog.filter(e => e.ev === 'point').length}점 기록됨` : '아직 기록 없음'; }
 function saveGameLog() {
-  if (!glog.length) { showToast('경기 기록이 아직 없어요', null, '', 1.6); return; }
+  if (!glog.length) { notice('경기 기록이 아직 없어요', '경기 기록 저장'); return; }
   const d = new Date(), pad = n => String(n).padStart(2, '0');
   const name = `phonminton-game-log-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`;
   const blob = new Blob([JSON.stringify({ kind: 'phonminton-game-log', v: 1, savedAt: d.toISOString(), n: glog.length, entries: glog })], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  showToast('경기 기록 저장', null, name, 2.2);
+  notice('경기 기록 저장', name, 2.2);
 }
 function setWatch(on) { WATCH = on && !COLLECT; localStorage.setItem('pbWatch', WATCH ? '1' : '0'); watchEl.style.display = WATCH ? 'block' : 'none'; autoPlan = null; }
 setWatch(WATCH);
@@ -1026,9 +1033,9 @@ addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && gsWait && !paused) { e.preventDefault(); gsGo(); return; }
   if ((e.key === 'Enter' || e.key === ' ') && sh.state === 'over') { if (document.activeElement && document.activeElement.closest('#result .dif')) return; e.preventDefault(); if (gameT - overAt > 1) restartMatch(); return; }   // 난이도 버튼에 포커스면 그 버튼만 누름
   if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && sh.state === 'over' && resultShown()) { const i = DIFF_ORDER.indexOf(diffKey) + (e.key === 'ArrowRight' ? 1 : -1); if (i >= 0 && i < DIFF_ORDER.length) setDiff(DIFF_ORDER[i]); return; }
-  if (keyOf(e) === 'v' && !COLLECT) { setWatch(!WATCH); showToast(WATCH ? '관전 모드' : '직접 치기', null, WATCH ? '두 선수 모두 자동' : ''); return; }
+  if (keyOf(e) === 'v' && !COLLECT) { setWatch(!WATCH); notice(WATCH ? '관전 모드' : '직접 치기', WATCH ? '두 선수 모두 자동' : '내가 남색 선수'); return; }
   if ((keyOf(e) === 'c' || keyOf(e) === 'C') && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
-    camMode = CAM_MODES[(CAM_MODES.indexOf(camMode) + 1) % CAM_MODES.length]; localStorage.setItem('pbCam2', camMode); applyCamMode(); showToast(CAM_NAME[camMode], null, '카메라');
+    camMode = CAM_MODES[(CAM_MODES.indexOf(camMode) + 1) % CAM_MODES.length]; localStorage.setItem('pbCam2', camMode); applyCamMode(); notice(CAM_NAME[camMode], '카메라');
   }
 });
 const tmpV = new THREE.Vector3();
@@ -1327,7 +1334,7 @@ addEventListener('keydown', e => {
   if (keyOf(e) === 'd' || keyOf(e) === 'D') setDiff(DIFF_ORDER[(DIFF_ORDER.indexOf(diffKey) + 1) % DIFF_ORDER.length]);
   if (e.key === '[' || e.key === ']') {
     setSpeed(SPD + (e.key === ']' ? 0.1 : -0.1));
-    showToast(`공 속도 ×${SPD.toFixed(1)}`, null, SPD === 1 ? '실제 프로 경기 속도' : SPD < 1 ? '실제보다 느리게' : '실제보다 빠르게');
+    notice(`공 속도 ×${SPD.toFixed(1)}`, SPD === 1 ? '실제 프로 경기 속도' : SPD < 1 ? '실제보다 느리게' : '실제보다 빠르게');
   }
   if ((keyOf(e) === 'r' || keyOf(e) === 'R') && !resultShown() && resetArm()) { hideResult(); score.me = score.ai = 0; games.me = games.ai = 0; mstat = newStats(); sh.newGame = false; server = 'me'; sh.state = 'dead'; sh.timer = 0.3; updateScoreEl(); showToast('점수 초기화', null, '0 : 0부터 다시 해요', 1.8, { k: 'R' }); gameStart(); }
   if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
@@ -1351,33 +1358,32 @@ function resetArm() {   // true면 지금 초기화
   if (rArmT) { resetCancel(); return true; }
   rArmT = setTimeout(resetCancel, 3000);
   const b = rRow(); if (b) { b.classList.add('arm'); if (!b.querySelector('span.cf')) b.insertAdjacentHTML('beforeend', '<span class="cf">한 번 더 누르면 점수를 초기화해요</span>'); }
-  showToast('한 번 더 누르면 점수를 초기화해요', null, '', 3, { k: 'R' });
+  notice('한 번 더 누르면 초기화', '점수 초기화', 3);
   return false;
 }
 addEventListener('keydown', e => { if (rArmT && keyOf(e) !== 'r' && keyOf(e) !== 'R') resetCancel(); }, true);
 addEventListener('pointerdown', e => { if (rArmT && !(e.target.closest && e.target.closest('#helpPanel [data-key="r"]'))) resetCancel(); }, true);
 function setDiff(k) {
   diffKey = k; localStorage.setItem('pbDiff', diffKey); updateScoreEl(); setResultDiff(diffKey);
-  showToast(`난이도 ${DIFF[diffKey].name}`, null, `공 속도 ×${SPD.toFixed(1)}`);
+  notice(DIFF[diffKey].name, '난이도');
 }
 document.querySelectorAll('#diffSeg button').forEach(b => b.addEventListener('click', () => setDiff(b.dataset.d)));
 // 메뉴의 설정 줄: 누르면 그 단축키를 누른 것과 같음 (터치 기기에서도 카메라·관전 모드 등을 바꿀 수 있게)
-{ const more = document.querySelector('#helpPanel details.more'); if (more && innerHeight < 560) more.open = false; }   // 폰 가로: 설정은 접어 두고 난이도·공 속도만
 updLogRow();
 document.querySelectorAll('#helpPanel button[data-key]').forEach(b => b.addEventListener('click', () => {
   const k = b.dataset.key; dispatchEvent(new KeyboardEvent('keydown', { key: k, code: 'Key' + k.toUpperCase() }));
 }));
 // ---------- 화면 UI: 상태 정보(H), 메뉴(Esc) ----------
 // 상태 정보(연결 기록·fps·버전 등)는 기본 숨김. 켜고 끈 상태는 기억함
-function toggleHud(on = hud.classList.contains('hidden')) { hud.classList.toggle('hidden', !on); localStorage.setItem('pbHud', on ? 'on' : 'off'); }   // 내용은 0.1초마다 updateHud()가 채움
-toggleHud(localStorage.getItem('pbHud') === 'on');
+function toggleHud(on = hud.classList.contains('hidden'), quiet = false) { hud.classList.toggle('hidden', !on); localStorage.setItem('pbHud', on ? 'on' : 'off'); if (!quiet) notice(`상태 정보 ${on ? '켜짐' : '꺼짐'}`, '연결 · 화면 속도'); }   // 내용은 0.1초마다 updateHud()가 채움
+toggleHud(localStorage.getItem('pbHud') === 'on', true);
 // 체육관 울림(E): 타격음·발소리 잔향 켜고 끄기(js/hitsound.js), 폰도 config로 따라감
 function roomRow() { const b = document.querySelector('#helpPanel [data-key="e"] span'); if (b && window.PBHitSound) b.textContent = PBHitSound.roomOn ? '켜짐 · 타격음 잔향' : '꺼짐'; }
 function toggleRoom() {
   if (!window.PBHitSound) return;
   PBHitSound.roomOn = !PBHitSound.roomOn; roomRow();
   send({ t: 'config', game: 'badminton', raw: COLLECT, room: PBHitSound.roomOn });
-  showToast(`체육관 울림 ${PBHitSound.roomOn ? '켜짐' : '꺼짐'}`, null, '타격음·발소리 잔향 · 폰도 같이', 1.6);
+  notice(`체육관 울림 ${PBHitSound.roomOn ? '켜짐' : '꺼짐'}`, '타격음·발소리 잔향');
 }
 roomRow();
 // 전체화면(F·메뉴): 켜 두면(기본) 첫 클릭·키 입력 때 자동으로 전체화면. 브라우저는 사용자 입력 없이는 전체화면을 허락하지 않음.
@@ -1392,6 +1398,7 @@ function enterFull() {
 function toggleFull() {
   const on = !isFull();
   localStorage.setItem('pbFull', on ? 'on' : 'off'); fullRow();
+  notice(`전체화면 ${on ? '켜짐' : '꺼짐'}`, '전체화면');
   if (on) enterFull(); else (document.exitFullscreen || document.webkitExitFullscreen || (() => {})).call(document);
 }
 let fullAuto = !COLLECT && localStorage.getItem('pbFull') !== 'off';   // 페이지마다 한 번만 자동(직접 빠져나오면 다시 끌어들이지 않음)
@@ -1598,7 +1605,7 @@ addEventListener('keydown', e => {
   if ((keyOf(e) === 'g' || keyOf(e) === 'G') && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
     quality.mode = Q_MODES[(Q_MODES.indexOf(quality.mode) + 1) % Q_MODES.length]; localStorage.setItem('pbQual', quality.mode); quality.bad.clear();
     if (quality.mode !== 'auto') setQuality(quality.mode);
-    showToast(`화질 · ${Q_MODE_NAME[quality.mode]}${quality.mode === 'auto' ? '' : ` (${QL[quality.level].name})`}`, '#e9ecef');
+    notice(Q_MODE_NAME[quality.mode], '화질');
   }
 });
 function adaptQuality(curFps) {

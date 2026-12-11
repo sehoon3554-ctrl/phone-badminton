@@ -147,7 +147,9 @@ canvas { display: block; }
 .seg button { flex: 1; min-width: 0; height: 40px; border: 0; background: rgba(255,255,255,.07); color: rgba(255,255,255,.72); font: 800 15px var(--bc-kr); cursor: pointer; clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
 .seg button:hover { background: rgba(255,255,255,.13); }
 .seg button.on { background: #fff; color: #0a0e18; }
-.seg button.on::after { content: ''; display: inline-block; width: 13px; height: 10px; margin-left: 7px; background: repeating-linear-gradient(90deg, var(--hot) 0 3px, transparent 3px 5px); transform: skewX(-20deg); }
+.seg button::after { content: ''; display: inline-block; width: 13px; height: 10px; margin-left: 7px; background: repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 5px); opacity: .4; transform: skewX(-20deg); }   /* 난이도 막대: 초보자 1 · 중급자 2 · 상급자 3 (12-12 사용자) */
+.seg button[data-d="easy"]::after { width: 3px; } .seg button[data-d="normal"]::after { width: 8px; }
+.seg button.on::after { background: repeating-linear-gradient(90deg, var(--hot) 0 3px, transparent 3px 5px); opacity: 1; }
 #spdBox { display: flex; align-items: center; gap: 16px; margin-bottom: 4px; }
 #spdBox input { flex: 1; min-width: 0; height: 28px; margin: 0; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; }
 #spdBox input::-webkit-slider-runnable-track { height: 14px; background: linear-gradient(90deg, transparent 0 var(--p, 50%), #232a3d var(--p, 50%)), repeating-linear-gradient(-60deg, var(--me) 0 6px, var(--me-hi) 6px 9px); clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
@@ -159,12 +161,7 @@ canvas { display: block; }
 #spdBox em { display: none; }
 kbd { display: inline-grid; place-items: center; min-width: 24px; height: 22px; padding: 0 7px; box-sizing: border-box; background: rgba(255,255,255,.9); color: #0a0e18; font: 700 13px var(--bc-num); letter-spacing: .02em; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
 /* 메뉴 '설정' 접기: 낮은 화면(폰 가로)에서는 접힌 채로 시작 */
-#helpPanel details.more { margin: 16px 0 0; }
-#helpPanel details.more > summary { list-style: none; display: flex; align-items: center; gap: 8px; margin: 0 0 9px; font: 800 11.5px var(--bc-kr); color: var(--dim); letter-spacing: .06em; cursor: pointer; }
-#helpPanel details.more > summary::before { content: ''; width: 12px; height: 4px; background: var(--me); transform: skewX(-30deg); }
-#helpPanel details.more > summary::-webkit-details-marker { display: none; }
-#helpPanel details.more > summary::after { content: ''; width: 7px; height: 7px; margin-left: auto; margin-right: 4px; border-right: 2px solid var(--dim); border-bottom: 2px solid var(--dim); transform: rotate(45deg); }
-#helpPanel details.more[open] > summary::after { transform: rotate(-135deg); margin-top: 4px; }
+#helpPanel .more { margin: 16px 0 0; }
 
 /* ---------- QR 연결 카드 ---------- */
 #pair { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 40%, rgba(18,34,80,.45), rgba(3,5,10,.82) 70%); z-index: 6; }
@@ -228,10 +225,10 @@ kbd { display: inline-grid; place-items: center; min-width: 24px; height: 22px; 
 @media (min-width: 1600px) { #score, #event, #hud, #dock, #helpPanel, #toast, #pair .card { zoom: 1.25; } }
 @media (max-width: 700px) { #score, #event, #toast { zoom: .8; } }
 @media (max-width: 480px) { :root { --mw: 100vw; } #helpPanel { clip-path: none; background: linear-gradient(160deg, rgba(14,19,34,.96), rgba(6,8,15,.98)); padding-left: 22px; padding-right: 22px; border-top: 4px solid var(--me); } #helpBtn.on { width: calc(100vw - 44px); } }
-@media (max-height: 500px) { #helpPanel { padding-top: 14px; padding-bottom: 80px; } #helpPanel::before { font-size: 28px; padding-bottom: 10px; margin-bottom: 12px; } .seg { margin-bottom: 14px; } #helpPanel details.more { margin-top: 14px; } #dock { bottom: 16px; } #toast { bottom: 18px; } }
+@media (max-height: 500px) { #helpPanel { padding-top: 14px; padding-bottom: 80px; } #helpPanel::before { font-size: 28px; padding-bottom: 10px; margin-bottom: 12px; } .seg { margin-bottom: 14px; } #helpPanel .more { margin-top: 14px; } #dock { bottom: 16px; } #toast { bottom: 18px; } }
 
 /* 키보드 포커스: 밝은 파랑 테두리 (잘린 모서리는 포커스일 때 풀어 테두리가 보이게) */
-#helpBtn:focus-visible, #conn:focus-visible, #helpPanel button:focus-visible, #helpPanel a:focus-visible, #helpPanel summary:focus-visible, #pairClose:focus-visible, #spd:focus-visible { outline: 2px solid var(--me-hi); outline-offset: 2px; }
+#helpBtn:focus-visible, #conn:focus-visible, #helpPanel button:focus-visible, #helpPanel a:focus-visible, #pairClose:focus-visible, #spd:focus-visible { outline: 2px solid var(--me-hi); outline-offset: 2px; }
 #helpBtn:focus-visible, #conn:focus-visible, .seg button:focus-visible, #pairClose:focus-visible, #helpPanel a:focus-visible { clip-path: none; outline-offset: -2px; }
 /* 터치 기기: 누르는 곳 44px 이상, 키보드 안내 숨김 */
 @media (pointer: coarse) {
@@ -241,7 +238,6 @@ kbd { display: inline-grid; place-items: center; min-width: 24px; height: 22px; 
   .seg button, #helpPanel button.k, #helpPanel a { min-height: 44px; }
   .seg button { height: 44px; }
   #conn { min-height: 44px; }
-  #helpPanel details.more > summary { min-height: 32px; }
 }
 @media (prefers-reduced-motion: reduce) {
   #toast.in, #score .tag, #score .pt.up span, #helpPanel, #pair .card, #timeout .cap { animation: none !important; }
@@ -306,3 +302,15 @@ body.paused > canvas { filter: brightness(.55) saturate(.7) blur(2px); }
 @keyframes gsSweep { 0%, 30% { left: -140px; } 90%, 100% { left: 110%; } }
 @keyframes gsPulse { 0%, 100% { transform: scale(.7); opacity: .5; } 50% { transform: scale(1.15); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { #gstart.on, #gstart.out, #gstart .band, #gstart b, #gstart .sw, #gstart .rdy i { animation-duration: .01s; animation-iteration-count: 1; } }
+
+/* 설정 알림 (#notice): 메뉴·단축키로 설정을 바꾸면 경기장 가운데에 큰 띠로 잠깐. 메뉴가 열려 있으면 메뉴를 뺀 경기장 쪽의 가운데 */
+#notice { position: fixed; top: 0; bottom: 0; left: 0; right: 0; z-index: 6; display: none; place-items: center; pointer-events: none; }
+body:has(#helpPanel:not(.hidden)) #notice { right: var(--mw); }
+#notice.on { display: grid; animation: ntFade var(--nd, 1.5s) ease both; }
+#notice .band { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: 86%; padding: 14px 64px 18px 52px; background: linear-gradient(100deg, rgba(8,11,20,.95), rgba(14,22,46,.94)); box-shadow: inset 7px 0 0 var(--me), 0 14px 40px rgba(0,0,0,.45); clip-path: polygon(26px 0, 100% 0, calc(100% - 26px) 100%, 0 100%); overflow: hidden; animation: ntBand .35s cubic-bezier(.2,.8,.2,1) both; }
+#notice .band::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: repeating-linear-gradient(-60deg, var(--me) 0 6px, var(--me-hi) 6px 9px); }
+#notice small { padding: 3px 12px; background: #fff; color: #0a0e18; font: 800 12.5px var(--bc-kr); clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+#notice b { font: 900 clamp(28px, 4.4vw, 58px)/1.05 var(--bc-kr); letter-spacing: -.03em; color: #fff; text-shadow: 0 4px 18px rgba(0,0,0,.5); }
+@keyframes ntFade { 0% { opacity: 0; } 8%, 80% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes ntBand { from { transform: translateX(-40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #notice .band { animation: none; } }
