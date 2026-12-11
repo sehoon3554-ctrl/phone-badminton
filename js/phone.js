@@ -118,10 +118,24 @@
   let VIB = {};
   // 진동 세기 (경기장 화면 메뉴 '진동'을 따라감): 0 끔 · 1 약하게(시간 절반) · 2 보통. 브라우저는 세기를 못 바꿔서 길이로 조절
   let vibLv = +(localStorage.getItem('pbVib') ?? 2);
-  const buzz = pat => { if (!navigator.vibrate || !vibLv) return; navigator.vibrate(vibLv === 1 ? (Array.isArray(pat) ? pat.map((x, i) => i % 2 ? x : Math.max(5, Math.round(x / 2))) : Math.max(5, Math.round(pat / 2))) : pat); };
+  // 아이폰: Safari는 진동 API(navigator.vibrate)가 없음 → iOS 18부터 생긴 스위치 체크박스(<input switch>)를 누를 때 나는 '톡' 햅틱을 대신 씀
+  //   (실험적: 화면을 직접 누르지 않은 때에도 나는지는 iOS 버전마다 다를 수 있음. 길게는 못 울리고 짧은 톡을 1~2번)
+  const IOS_HAP = !navigator.vibrate && /iP(hone|od|ad)/.test(navigator.userAgent);
+  let hapLbl = null;
+  const hapTick = () => {
+    if (!hapLbl) {
+      const l = document.createElement('label'), i = document.createElement('input');
+      i.type = 'checkbox'; i.setAttribute('switch', ''); i.tabIndex = -1; l.setAttribute('aria-hidden', 'true');
+      l.style.cssText = 'position:fixed;left:-200px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden';
+      l.addEventListener('click', e => e.stopPropagation()); l.appendChild(i); document.body.appendChild(l); hapLbl = l;
+    }
+    try { hapLbl.click(); } catch (e) {}
+  };
+  const hapPat = pat => { let t = 0; (Array.isArray(pat) ? pat : [pat]).forEach((x, k) => { if (k % 2 === 0) { const n = vibLv > 1 && x >= 150 ? 2 : 1; for (let m = 0; m < n; m++) setTimeout(hapTick, t + m * 80); } t += x; }); };   // 켜짐 구간마다 톡, 긴 진동(센 기술)은 톡톡
+  const buzz = pat => { if (!vibLv) return; if (!navigator.vibrate) { if (IOS_HAP) hapPat(pat); return; } navigator.vibrate(vibLv === 1 ? (Array.isArray(pat) ? pat.map((x, i) => i % 2 ? x : Math.max(5, Math.round(x / 2))) : Math.max(5, Math.round(pat / 2))) : pat); };
   fetch('assets/sounds/manifest.json?v=20261210x3').then(r => r.json()).then(m => { VIB = m.vib || {}; }).catch(() => {});
   function vib(p, tech) {
-    if (!navigator.vibrate || !vibLv) return;
+    if ((!navigator.vibrate && !IOS_HAP) || !vibLv) return;
     const v = VIB[tech] ?? Math.round(p * 70 + 10);
     if (v <= 0) return;
     buzz(Math.round(10 + 2.5 * v));   // 실제 라켓처럼 맞는 순간 한 번만 (센 기술은 더 길게)
