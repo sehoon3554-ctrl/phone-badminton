@@ -333,7 +333,9 @@ function homeFor(who) {
     else if (hv > 22 && sh.vy < -0.15 * hv) dd += who === 'me' ? 1.2 : 0.5;   // 방금 스매시: 블록이 짧게 올 것 → 앞으로 따라 들어가 네트 킬 준비 (영상 스매시 → 블록 → 네트 킬)
     else if (hv < 22) { const L = predictLand(sh); if (!L.net && Math.abs(L.x - NET_X) < 2.3) dd += who === 'me' ? 1.7 : 0.9; else if (who === 'me' && sh.isServe && Math.abs(L.x - NET_X) < 3.2) dd += 1.3; }   // 숏 서브 뒤엔 앞쪽(네트에서 2.7m)에 서서 리턴을 기다림 (g3a: 홈 2.7m까지 물러나 네트 앞·뜬 리턴에 늦었음)   // AI도 자기 드롭·헤어핀 뒤 0.9m 앞으로(12-12 g2: 0.3m면 뒤에 남아 내 대각 헤어핀에 못 닿음)
   }
-  if (who === 'ai' && diffKey === 'easy') dd += 0.5;   // 쉬움 AI는 미드 코트 쪽에 서서 짧은 공(드롭·헤어핀)을 덜 놓침 (12-12 g2: 쉬움 랠리 6.6타, 내 헤어핀·드롭 44%가 득점)
+  if (who === 'ai' && diffKey === 'easy') dd += 0.5;
+  // 보통 AI는 자기 클리어·리프트(높고 깊은 공) 뒤 0.3m 더 앞에서 기다림: 남색이 뒤에서 드롭으로 받아칠 것을 내다봄 (g3: 클리어 뒤 내 드롭 득점 62%)
+  if (who === 'ai' && diffKey === 'normal' && sh.lastHitter === 'ai' && (ai.shotKind === 'clear' || ai.shotKind === 'lift')) dd += 0.3;   // 쉬움 AI는 미드 코트 쪽에 서서 짧은 공(드롭·헤어핀)을 덜 놓침 (12-12 g2: 쉬움 랠리 6.6타, 내 헤어핀·드롭 44%가 득점)
   return { x: H.x + sgn * dd, z: clamp(opp.z * 0.25, -0.6, 0.6) };
 }
 
@@ -358,7 +360,7 @@ function recvSlack(o, P, f, land, ownKind, ownAt, jumped = false) {
   if ((ownKind === 'smash' || ownKind === 'kill') && ownAt != null && gameT - ownAt < 0.9) need += jumped ? 0.25 : 0.15;
   return land.t - 0.08 - need;
 }
-const TOUCH_BEAT = { easy: 0.15, normal: 0.4, hard: 0.65 };   // 남는 시간 −0.55초에서 못 받을 확률 (받는 쪽 난이도: AI가 받을 땐 AI 난이도, 남색은 MOVE_ME)
+const TOUCH_BEAT = { easy: 0.15, normal: 0.3, hard: 0.65 };   // g3: 보통 0.4 → 0.3 (실전 g1 보통 내 드롭 15/30이 바로 득점, 대부분 AI 클리어 뒤 8/13)   // 남는 시간 −0.55초에서 못 받을 확률 (받는 쪽 난이도: AI가 받을 땐 AI 난이도, 남색은 MOVE_ME)
 const SMASH_BEAT_ME = { easy: 0.3, normal: 0.4, hard: 0.55 };
 const TOUCH_BEAT_ME = { easy: 0.5, normal: 0.6, hard: 0.8 };   // AI 헤어핀·드롭을 남색이 못 받을 확률(같은 기준) — 어려울수록 AI가 빈틈을 날카롭게 찌름
 const touchBeat = (sl, k) => clamp((-0.05 - sl) / 0.5, 0, 1) * k;
