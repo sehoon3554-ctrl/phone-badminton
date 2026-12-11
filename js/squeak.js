@@ -20,7 +20,12 @@ window.PBSqueak = (() => {
     COOL: 1.1,        // 선수별 쿨다운(초)
     GAP: 0.3,         // 두 선수 소리 사이 최소 간격
     DECAY: 0.72,       // 한 랠리에서 이미 난 횟수만큼 확률을 이 비율로 줄임 (긴 랠리에도 몇 번만)
-    GAIN: 0.2,        // 가까운 선수 기본 볼륨 (타격음 0.6~1.0보다 확실히 작게)
+    GAIN: 0.2,
+    // 발 디딜 때마다(12-11 사용자: '사뿐사뿐 걷는 게 아니면 발 닿을 때마다 다 소리 나게'):
+    STEP_V: 1.3,      // 최근 0.3초 최고 속도가 이 이상인 채로 발을 디디면 끽 (그보다 느리면 사뿐 → 소리 없음)
+    STEP_P: 0.9,      // 그때 날 확률 (완전히 똑같이 반복되지 않게 조금만 빠짐)
+    STEP_GAP: 0.14,   // 같은 선수 발소리 최소 간격(초)
+    STEP_GAIN: 0.65,  // 보통 발 디딤은 급정지·방향 전환보다 조금 작게 (빠를수록 커짐)        // 가까운 선수 기본 볼륨 (타격음 0.6~1.0보다 확실히 작게)
   };
   let ctx = null, bank = null, loading = null, lastAny = -9, nRally = 0;
   const st = new Map();   // 선수 객체 → 상태
@@ -33,14 +38,14 @@ window.PBSqueak = (() => {
       .then(a => { bank = a.filter(Boolean); }).catch(() => { loading = null; });
     return loading;
   }
-  function play(o, isMe, p) {
+  function play(o, isMe, p, gm = 1) {
     if (!ctx || !bank || !bank.length || ctx.state !== 'running') return false;
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = bank[Math.floor(Math.random() * bank.length)];
     src.playbackRate.value = 0.92 + Math.random() * 0.16;   // ±8%
     // 거리: 카메라(내 코트 뒤, x≈-2.6)에서 멀수록 작게. 상대 선수는 대략 절반
     const d = Math.hypot(o.x + 2.6, 3.3), far = Math.min(1, 6 / d);
-    g.gain.value = CFG.GAIN * far * (0.7 + 0.3 * p) * (0.8 + Math.random() * 0.25);
+    g.gain.value = CFG.GAIN * gm * far * (0.7 + 0.3 * p) * (0.8 + Math.random() * 0.25);
     let node = src.connect(g);
     if (ctx.createStereoPanner) { const pn = ctx.createStereoPanner(); pn.pan.value = Math.max(-0.5, Math.min(0.5, (o.z || 0) / 3.05 * 0.45)); node = node.connect(pn); }   // +z = 화면 오른쪽
     node.connect(ctx.destination);
@@ -50,7 +55,7 @@ window.PBSqueak = (() => {
   }
   function fire(o, isMe, kind, v, p, t) {
     const s = st.get(o);
-    if (t - s.last < CFG.COOL || t - lastAny < CFG.GAP) return;
+    if (t - s.last < CFG.COOL || t - lastAny < CFG.GAP || t - (s.lastStep || -9) < 0.08) return;   // 방금 발 디딤 소리와 겹치지 않게
     const ok = Math.random() < p * Math.pow(CFG.DECAY, nRally);
     if (!ok) { s.last = t - CFG.COOL * 0.5; return; }   // 안 난 것도 짧게 쉼 (같은 동작에서 다시 시도 안 함)
     s.last = t; lastAny = t; nRally++;
@@ -83,12 +88,33 @@ window.PBSqueak = (() => {
       fire(o, isMe, 'cut', s.run.v, p, t); s.run = null;
     }
   }
+  // 발 디딤: 선수 모델(athlete.js)의 발 진행도 ft[i]가 1 미만 → 1이 되는 순간 = 발이 바닥에 닿음
+  function steps(o, isMe, ath, t, live) {
+    const s = st.get(o); if (!s || !ath || !ath.joints) return;
+    const v = Math.hypot(o.vx || 0, o.vz || 0);
+    s.vMax = (s.vMax || []).filter(x => t - x[0] < 0.3); s.vMax.push([t, v]);
+    const vm = Math.max(...s.vMax.map(x => x[1]));
+    const ft = ath.joints().ft, prev = s.ft || ft; s.ft = ft.slice();
+    if (!live || o.walkBack || o.dive) return;
+    for (let i = 0; i < 2; i++) {
+      if (!(prev[i] < 1 && ft[i] >= 1)) continue;
+      if (vm < CFG.STEP_V || t - (s.lastStep || -9) < CFG.STEP_GAP || t - s.last < 0.12) continue;
+      s.lastStep = t;
+      if (Math.random() > CFG.STEP_P) continue;
+      const p = Math.min(1, 0.35 + 0.3 * (vm - CFG.STEP_V));
+      const played = play(o, isMe, p, CFG.STEP_GAIN * (0.75 + 0.25 * p));
+      log.push({ t: +t.toFixed(3), who: isMe ? 'me' : 'ai', kind: 'step', v: +vm.toFixed(2), p: +p.toFixed(2), played });
+      if (log.length > 500) log.shift();
+    }
+  }
   function tick(dt, t, me, ai, sh, actx) {
     if (actx && actx !== ctx) load(actx);
     if (!(dt > 0)) return;
     const live = !!sh && /^(toAI|toMe|landing|dead)$/.test(sh.state);   // 서브 준비·결과 화면에선 안 남
     if (!live) nRally = 0;
     track(me, true, dt, t, live); track(ai, false, dt, t, live);
+    const A = globalThis.__athletes || [];   // [0] 남색(나), [1] 노랑(상대): game3d.js에서 만든 순서
+    steps(me, true, A[0], t, live); steps(ai, false, A[1], t, live);
   }
   return { tick, load, log, CFG, get ready() { return !!bank; } };
 })();
