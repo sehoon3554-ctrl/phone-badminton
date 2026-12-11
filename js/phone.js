@@ -27,11 +27,15 @@
     }[state];
     // 연결 상태 클래스만 바꿈 (live·paused 같은 다른 상태는 그대로)
     document.body.classList.remove('busy', 'ok', 'lost'); document.body.classList.add(...S.cls.split(' '));
-    statusEl.textContent = S.pill; headline.textContent = S.head; sub.textContent = S.sub; $('heroTag').textContent = S.tag;
+    statusEl.textContent = S.pill + (state === 'ok' && slotName ? ' · ' + slotName : ''); headline.textContent = S.head + (state === 'ok' && slotName ? ' · ' + slotName : ''); sub.textContent = S.sub; $('heroTag').textContent = S.tag;
   }
 
   const hostId = location.hash.slice(1);
   if (!hostId) { setConn('noid'); startBtn.classList.add('hidden'); return; }
+  // 2인 대전: 폰마다 고유 id(이 폰 localStorage)를 연결할 때 보냄 → 끊겼다 다시 붙어도 같은 자리(P1/P2). ?p=1·2는 QR로 고른 자리
+  let pid = null; try { pid = localStorage.getItem('pbPid'); if (!pid) { pid = 'ph-' + Math.random().toString(36).slice(2, 10); localStorage.setItem('pbPid', pid); } } catch (e) {}
+  const wantSlot = +(new URLSearchParams(location.search).get('p') || 0);
+  let slotName = '';   // 'P1 남색' / 'P2 노랑' (2인), '쉬는 중'(1인 모드의 두 번째 폰)
 
   // ---------- 연결 ----------
   // 끊김 원인 확인용 기록: 진단 패널에 최근 연결 이벤트 표시
@@ -56,7 +60,7 @@
   }
   function openConn() {
     if (isOpen()) return;
-    const c = peer.connect(hostId, { serialization: 'json', reliable: false });
+    const c = peer.connect(hostId, { serialization: 'json', reliable: false, metadata: { pid, p: wantSlot } });
     conn = c;
     c.on('open', () => {
       tries = 0; lastRecv = performance.now(); nlog('경기장 화면과 연결됨');
@@ -193,6 +197,11 @@
       if (rawOn) send({ t: 'info', ua: navigator.userAgent, game, mode: det.o.mode, calib: det.calib, hz, orientSrc, screen: [screen.width, screen.height] });
     }
     else if (m.t === 'paused') setPaused(m.on);
+    else if (m.t === 'slot') {   // 경기장 화면이 정해 준 자리: 2인이면 P1 남색 / P2 노랑
+      slotName = m.name || ''; document.body.classList.toggle('slot2', m.p === 2); document.body.classList.toggle('slot1', m.p === 1 && !!m.mp2);
+      if (isOpen()) setConn('ok');
+    }
+    else if (m.t === 'full') msg.textContent = '경기장에 이미 라켓 2개가 연결돼 있어요. 한 사람이 나간 뒤 다시 찍어 주세요.';
     else if (m.t === 'ping') send({ t: 'pong', a: m.a, b: Date.now(), hz });
     else if (m.t === 'result' && (m.r === 'arm' || m.r === 'restart' || m.r === 'ready')) {   // ready: GAME START 준비 스윙
       // 결과 화면에서 다시 시작하려고 휘두름: 두 번 다 '휙' + 길게 진동 (두 번째는 두 번 울려 다시 시작을 알림). 스윙 기록에는 안 넣음
@@ -213,7 +222,7 @@
         const e = { sw: last, r: m.r, tech: m.tech, d: last.d, side: last.side, h: last.h, s: last.s };
         if (hist[0] && hist[0].sw === last) hist[0] = e; else { hist.unshift(e); if (hist.length > 6) hist.pop(); }
       }
-      flashEl.style.background = { hit: '#3d6fd6', early: '#b8321c', late: '#b8321c', none: '#2a3350' }[m.r] || '#2a3350';
+      flashEl.style.background = { hit: document.body.classList.contains('slot2') ? '#a8bd1e' : '#3d6fd6', early: '#b8321c', late: '#b8321c', none: '#2a3350' }[m.r] || '#2a3350';
       flashEl.classList.add('go');
       setTimeout(() => flashEl.classList.remove('go'), 60);
       draw();

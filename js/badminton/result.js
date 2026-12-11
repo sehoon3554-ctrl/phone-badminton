@@ -106,8 +106,8 @@ const PHONE = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" strok
 export function showResult(data, onRestart, onDiff) {
   if (!document.getElementById('resultCss')) { const st = document.createElement('style'); st.id = 'resultCss'; st.textContent = CSS; document.head.append(st); }
   hideResult();
-  const { winner, names, games, stats, techNames, diff } = data;
-  const youWin = winner === 'me';
+  const { winner, names, games, stats, techNames, diff, mp2 } = data;   // mp2: 2인 대전 (승리/패배 대신 'P1 승리', 선수별 기록)
+  const youWin = winner === 'me' || !!mp2;
   const won = { me: games.filter(g => g[0] > g[1]).length, ai: games.filter(g => g[1] > g[0]).length };
   const tot = games.reduce((a, g) => [a[0] + g[0], a[1] + g[1]], [0, 0]);   // 총 득점
   const COL = { me: '#3d6fd6', ai: '#c9e03a' };
@@ -117,29 +117,36 @@ export function showResult(data, onRestart, onDiff) {
   const techs = Object.entries(stats.techs || {}).sort((a, b) => b[1] - a[1]).slice(0, 6);
   const wName = esc(names[winner]);
   const sub = `${n}게임 ${n >= 3 ? '접전 끝 ' : ''}${youWin ? '승리' : '패배'}`;
+  const ps = mp2 && stats.p ? stats.p : null, kmh = v => Math.round(v || 0);
+  const winSide = winner === 'me' ? 'me' : 'ai';
   root = document.createElement('div'); root.id = 'result'; if (!youWin) root.classList.add('lose');
   root.innerHTML = `<div class="sl a"></div><div class="sl b"></div><div class="sl c"></div>
   <div class="res">
     <div class="top">
-      <div><div class="kick"><i></i>2026 폰민턴 오픈 · 단식 · 경기 종료</div>
-        <div class="win"><h1>${youWin ? '승리' : '패배'}</h1><div class="who"><span class="tg" style="background:${COL[winner]};color:${winner === 'ai' ? '#0b0f05' : '#fff'}">${wName} 승</span><span>${sub}</span></div></div></div>
-      <div class="big"><div class="side"><span class="num" style="color:${youWin ? '#fff' : 'rgba(255,255,255,.4)'}">${won.me}</span><span class="nm"><i style="background:${COL.me}"></i>${esc(names.me)}</span></div><div class="dash"></div>
-        <div class="side"><span class="num" style="color:${youWin ? 'rgba(255,255,255,.4)' : '#fff'}">${won.ai}</span><span class="nm"><i style="background:${COL.ai}"></i>${esc(names.ai)}</span></div></div>
+      <div><div class="kick"><i></i>2026 폰민턴 오픈 · 단식${mp2 ? ' · 2인 대전' : ''} · 경기 종료</div>
+        <div class="win"><h1${mp2 ? ` style="color:${COL[winSide]}"` : ''}>${mp2 ? `${wName} 승리` : youWin ? '승리' : '패배'}</h1><div class="who"><span class="tg" style="background:${COL[winner]};color:${winner === 'ai' ? '#0b0f05' : '#fff'}">${wName} 승</span><span>${sub}</span></div></div></div>
+      <div class="big"><div class="side"><span class="num" style="color:${(mp2 ? winner === 'me' : youWin) ? '#fff' : 'rgba(255,255,255,.4)'}">${won.me}</span><span class="nm"><i style="background:${COL.me}"></i>${esc(names.me)}</span></div><div class="dash"></div>
+        <div class="side"><span class="num" style="color:${(mp2 ? winner === 'me' : youWin) ? 'rgba(255,255,255,.4)' : '#fff'}">${won.ai}</span><span class="nm"><i style="background:${COL.ai}"></i>${esc(names.ai)}</span></div></div>
     </div>
     <div class="gtab" style="grid-template-columns:minmax(96px,150px) repeat(${Math.max(n, 1)},1fr)">${head}${row('me', 0, '')}${row('ai', 1, ' r2')}</div>
     <div>
-      <div class="stats">
+      ${ps ? `<div class="stats">
+        <div class="st hot"><div class="l">${esc(names.me)} 최고 속도</div><div class="v"><span class="num">${kmh(ps.me.maxSpeed)}</span><em>KM/H</em></div></div>
+        <div class="st hot"><div class="l">${esc(names.ai)} 최고 속도</div><div class="v"><span class="num">${kmh(ps.ai.maxSpeed)}</span><em>KM/H</em></div></div>
+        <div class="st"><div class="l">최장 랠리</div><div class="v"><span class="num">${stats.longest}</span><em class="ko">타</em></div></div>
+        <div class="st"><div class="l">맞힌 샷</div><div class="v"><span class="num">${ps.me.hits}</span><em class="ko">:</em><span class="num">${ps.ai.hits}</span></div><div class="ln"><span>헛스윙 <span class="num">${ps.me.misses}</span> : <span class="num">${ps.ai.misses}</span></span></div></div>
+      </div>` : `<div class="stats">
         <div class="st hot"><div class="l">내 최고 속도</div><div class="v"><span class="num">${Math.round(stats.maxSpeed)}</span><em>KM/H</em></div></div>
         <div class="st"><div class="l">최장 랠리</div><div class="v"><span class="num">${stats.longest}</span><em class="ko">타</em></div></div>
         <div class="st"><div class="l">맞힌 샷</div><div class="v"><span class="num">${stats.hits}</span><em class="ko">번</em></div><div class="ln"><span>헛스윙 <span class="num">${stats.misses}</span></span></div></div>
         <div class="st"><div class="l">스윙 성공률</div><div class="v"><span class="num">${rate}</span><em>%</em></div>
           <div class="ln"><span>성공 <span class="num">${stats.hits}</span></span><span>시도 <span class="num">${tries}</span></span></div><div class="tr"><i style="flex:${rate};background:#3d6fd6"></i><i style="flex:${100 - rate};background:rgba(255,255,255,.14)"></i></div></div>
-      </div>
+      </div>`}
       ${techs.length ? `<div class="tech" style="margin-top:10px">${techs.map(([k, c]) => `<span>${esc(techNames[k] || k)} <b>${c}</b></span>`).join('')}</div>` : ''}
     </div>
     <div class="again">
       <button type="button" class="go"><span class="ph">${PHONE}</span><span class="tx"><b>다시 하기</b><small>${esc(HINT)}</small></span><span class="kc">ENTER</span><span class="fill"></span></button>
-      ${diff ? `<div class="dif"><div class="dl"><span>난이도</span><em>다음 경기</em><kbd>←</kbd><kbd>→</kbd></div><div class="ds" role="radiogroup" aria-label="다음 경기 난이도">${diff.list.map(([k, nm]) => `<button type="button" role="radio" data-d="${k}" aria-checked="${k === diff.cur}" class="${k === diff.cur ? 'on' : ''}">${esc(nm)}</button>`).join('')}</div></div>` : ''}
+      ${diff ? `<div class="dif"><div class="dl"><span>${mp2 ? '판정' : '난이도'}</span><em>다음 경기</em><kbd>←</kbd><kbd>→</kbd></div><div class="ds" role="radiogroup" aria-label="다음 경기 난이도">${diff.list.map(([k, nm]) => `<button type="button" role="radio" data-d="${k}" aria-checked="${k === diff.cur}" class="${k === diff.cur ? 'on' : ''}">${esc(nm)}</button>`).join('')}</div></div>` : ''}
       <div class="meta"><span>총 득점</span><span><span class="num">${tot[0]}</span> : <span class="num">${tot[1]}</span></span></div>
     </div>
   </div>`;

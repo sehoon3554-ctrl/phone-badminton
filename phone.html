@@ -47,6 +47,7 @@
   body.ok .dot { box-shadow: -7px 4px 0 -1px var(--st), -14px 7px 0 -2px var(--st); margin-left: 12px; }
   .busy .dot { animation: blink 1s infinite; }
   body:not(.ok) #pill { color: var(--dim); }
+  body.slot1 #pill { box-shadow: inset 5px 0 0 #3d6fd6; }  body.slot2 #pill { box-shadow: inset 5px 0 0 #c9e03a; }   /* 2인 대전: 내 자리 색 (P1 남색 · P2 노랑) */
   body.lost #pill { color: #ffb4a6; }
   /* 타임(일시정지): 라켓을 쥐는 아래쪽이 아니라 위쪽(라켓 머리 쪽)에 둬서 휘두르다 손바닥에 눌리지 않게 */
   #pauseBtn { position: relative; display: flex; align-items: center; gap: 10px; min-height: 48px; min-width: 112px; padding: 0 22px 0 18px; margin-left: -16px; padding-left: 20px;
@@ -292,7 +293,7 @@
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="js/swing-v2.js?v=20261212dr"></script>
 <script src="js/hitsound.js?v=20261212kp"></script>
-<script src="js/phone.js?v=20261212pw"></script>
+<script src="js/phone.js?v=20261212mp1"></script>
 <script src="js/voice.js?v=20261211v1"></script>
 </body>
 </html>

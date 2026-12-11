@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,600;1,700;1,800;1,900&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="css/game-ui.css?v=20261212sn">
+<link rel="stylesheet" href="css/game-ui.css?v=20261212mp1">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
@@ -24,6 +24,10 @@
     <div class="ttl">폰으로 QR 코드를 찍으세요</div>
     <div class="sub">폰이 라켓이 돼요</div>
     <div id="qr"></div>
+    <div id="pair2" class="hidden">
+      <div class="slot me"><div class="hd"><i></i>P1 남색<small>앞쪽</small></div><div class="q"></div><div class="st">기다리는 중</div></div>
+      <div class="slot ai"><div class="hd"><i></i>P2 노랑<small>먼 쪽</small></div><div class="q"></div><div class="st">기다리는 중</div></div>
+    </div>
     <div id="pairStatus">연결 서버 접속 중…</div>
     <div id="pairUrl"></div>
     <div class="rec devonly" style="display:none"><div id="qrRec"></div><div><b>스윙 기록 모드</b><br>경기장 화면 없이 폰만으로 스윙을 기록해요</div></div>
@@ -42,7 +46,9 @@
   </div>
 </div>
 <div id="helpPanel" class="hidden">
-  <h4>난이도 <span class="keyonly">D</span></h4>
+  <h4>대전 모드</h4>
+  <div class="seg" id="vsSeg"><button data-vs="1p">1인 · 컴퓨터와</button><button data-vs="2p">2인 · 친구와</button></div>
+  <h4 id="diffHd">난이도 <span class="keyonly">D</span></h4>
   <div class="seg" id="diffSeg"><button data-d="easy">초보자</button><button data-d="normal">중급자</button><button data-d="hard">상급자</button></div>
   <h4>공 속도 <span class="keyonly">[ ]</span></h4>
   <label id="spdBox"><input id="spd" type="range" min="0.5" max="1.5" step="0.1" value="1.0"> <b id="spdVal">×1.0</b><em>×1.0 = 실제 프로</em></label>
@@ -91,6 +97,6 @@
   if (new URLSearchParams(location.search).has('watch') || localStorage.getItem('pbWatch') === '1') close();
 })();
 </script>
-<script type="module" src="js/game3d.js?v=20261212m1"></script>
+<script type="module" src="js/game3d.js?v=20261212mp2"></script>
 </body>
 </html>
