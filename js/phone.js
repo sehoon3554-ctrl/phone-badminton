@@ -164,7 +164,7 @@
   $('pauseCap').addEventListener('click', () => { if (paused) askPause(); });
 
   // 노트북 판정 결과 (맞힘·빠름·늦음·헛스윙): 화면 색 번쩍 + 결과 표시
-  const TECH_NAME = { clear: '클리어', drop: '드롭', smash: '스매시', drive: '드라이브', push: '푸시', hairpin: '헤어핀', lift: '리프트', shortServe: '숏 서브', longServe: '롱 서브' };
+  const TECH_NAME = { clear: '클리어', drop: '드롭', smash: '스매시', drive: '드라이브', push: '푸시', kill: '네트 킬', hairpin: '헤어핀', lift: '리프트', shortServe: '숏 서브', longServe: '롱 서브' };
   let lastResult = null;   // { r, tech }
   const hist = [];   // 최근 스윙(판정 받은 것)들, [0]이 방금 것
   let prevShown = null;
