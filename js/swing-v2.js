@@ -161,10 +161,11 @@
   // mid(1.1~1.9m): 휘두른 속도≥6.4 드라이브, 아니면 푸시 (드라이브/푸시·클리어/스매시는 정답 라벨이 불확실 → 추가 수집 중) / low(<1.1m): 세기<63 헤어핀, 아니면 리프트
   // 서브: 세기<55 숏(실전 숏 27~32, 롱 76), 아니면 롱 / low 경계 63 → 115 (12-11 실전 기록)
   SwingV2.isSmash = function (f) {
-    if (f.gpost != null && f.pkG != null) return (f.gpost - 0.262) / 0.457 + (f.pkG - 732) / 777 >= 0.92;
+    // 12-11 실전 게임(사용자): 세게 내리친 스윙도 대부분 클리어로 나옴 → 경계를 낮춤 (0.92→0.6, 4.03→3.5, 232→205). 경기 기록(L)으로 다시 맞출 것
+    if (f.gpost != null && f.pkG != null) return (f.gpost - 0.262) / 0.457 + (f.pkG - 732) / 777 >= 0.6;
     // 빠른 모드(gpost 없음): 준비동작(pre) + 라켓면 기울기(gz) 점수. 세 기록 45번: 예전 규칙 35 → 39, 기록 하나씩 빼고 검증 35 → 37
-    if (f.pre != null && f.gz != null) return f.pre / 36 + f.gz / 0.71 >= 4.03;
-    return f.peak >= 232 || f.pre >= 115;
+    if (f.pre != null && f.gz != null) return f.pre / 36 + f.gz / 0.71 >= 3.5;
+    return f.peak >= 205 || f.pre >= 115;
   };
   SwingV2.badmintonTech = function (f, hitY, isServe) {
     if (isServe) return f.soft || f.peak < 55 ? 'shortServe' : 'longServe';

@@ -320,7 +320,7 @@ function aiCanReach() {
   return Math.hypot(ai.x - h.x, ai.z - h.z) <= P.reach[h.y < 1.1 ? 0 : h.y < 1.9 ? 1 : 2] + 0.5;
 }
 // 상대(노란 선수) 타격음: 폰과 같은 기술별 소리(사운드 고르기에서 정한 것)를 노트북 스피커로
-const AI_SND = { block: 'drop', kill: 'smash', net: 'hairpin' };
+const AI_SND = { block: 'drop', kill: 'smash', net: 'hairpin', shortLift: 'lift' };
 const SND_POWER = { smash: 1.0, clear: 0.8, lift: 0.75, longServe: 0.75, drive: 0.55, push: 0.45, drop: 0.2, hairpin: 0.12, shortServe: 0.15 };
 let sndCtx = null;
 function unlockSnd() {   // 브라우저는 클릭·키 입력 뒤에만 소리를 허용
@@ -356,6 +356,7 @@ function aiShot() {
     clear: () => { ang = rand(16, 20); tx = rand(0.2, 1.4); },
     net:   () => { ang = lv === 2 && sh.y > 1.2 ? 12 : lv === 2 && sh.y > 0.8 ? 28 : 40; clr = 0.04; tx = rand(5.6, 6.4); tz = rand(-2.2, 2.2); },   // 어려움: 타점이 높으면 낮고 빠르게 (영상 네트샷 → 받아치기 0.3~0.6초)
     lift:  () => { ang = lv === 2 ? rand(27, 31) : rand(34, 38); tx = rand(0.2, 1.2); },   // 어려움: 영상 리프트는 0.8~1.1초 만에 뒤코트 도착(꼭대기 ≈3m)
+    shortLift: () => { ang = rand(36, 42); tx = rand(2.2, 3.6); },   // 몰려서 짧게 올린 공: 미드 코트에 높게 떠 스매시하기 좋음
     push:  () => { vel = 30; ang = 10; clr = 0.04; tx = rand(1.2, 2.6); },
     kill:  () => { vel = 35; ang = -5; clr = 0.06; tx = rand(1.4, 2.8); },
     drive: () => { vel = 45; ang = 10; clr = 0.08; tx = rand(0.2, 1.5); },
@@ -365,12 +366,15 @@ function aiShot() {
   const forced = ai.saveDive || ai.late;   // 늦음: 팔·런지를 끝까지 뻗어야 닿음 / 다이빙
   if (forced) kind = sh.y < 1.5 ? mix([[55, 'lift'], [45, 'net']]) : mix([[50, 'clear'], [50, 'drop']]);
   else if (sh.x > 10.2 && sh.y > 1.8) kind = mix([[[0, 55, 80][lv] + (ai.jumpy ? 40 : 0), 'smash'], [[30, 25, 12][lv], 'drop'], [[70, 20, 8][lv], 'clear']]);
+  else if (!forced && (lastTech === 'push' || lastTech === 'drive' || lastTech === 'kill') && sh.y >= 0.9 && sh.y < 2.1) kind = mix([[[35, 45, 45][lv], 'push'], [[25, 35, 40][lv], 'drive'], [[25, 12, 8][lv], 'lift'], [[15, 8, 7][lv], 'net']]);   // 납작한 공을 받음: 납작하게 되받아 빠른 주고받기 (12-11 사용자: 푸시로 빠르게 오가는 재미가 없음)
+  else if (lastTech === 'drop' && sh.x < 8.9) kind = mix([[[60, 60, 50][lv], 'shortLift'], [[30, 30, 38][lv], 'net'], [[10, 10, 12][lv], 'push']]);   // 내 드롭에 끌려 나옴: 대개 짧게 띄워 줌 → 빈 뒤·옆 공간에 스매시로 마무리할 기회
   else if (lastTech === 'smash' || (spd > 14 && sh.vy < 0)) kind = mix([[[40, 60, 70][lv], 'block'], [[50, 25, 10][lv], 'lift'], [[10, 15, 20][lv], 'drive']]);   // 내 스매시를 받음
   else if (sh.x >= 8.9 && sh.y > 1.9) kind = mix([[[0, 35, 60][lv], 'smash'], [[30, 30, 25][lv], 'drop'], [[70, 35, 15][lv], 'clear']]);   // 미드 높은 공 끊어 치기
   else if (sh.x < 8.9 && sh.y >= NET_H - 0.05) kind = mix([[[20, 60, 80][lv], lv ? 'kill' : 'push'], [[80, 40, 20][lv], 'net']]);
-  else if (sh.x < 8.9) kind = mix([[[50, 55, 55][lv], 'net'], [[45, 30, 25][lv], 'lift'], [[5, 15, 20][lv], 'push']]);
-  else kind = mix([[[20, 40, 45][lv], 'drive'], [[30, 30, 35][lv], 'drop'], [[50, 30, 20][lv], 'clear']]);
+  else if (sh.x < 8.9) kind = mix([[[45, 45, 50][lv], 'net'], [[45, 30, 25][lv], 'lift'], [[10, 25, 25][lv], 'push']]);
+  else kind = mix([[[30, 50, 50][lv], 'drive'], [[30, 25, 30][lv], 'drop'], [[40, 25, 20][lv], 'clear']]);
   ai.shotKind = kind;
+  glogPush({ ev: 'hit', who: 'ai', tech: kind, x: +sh.x.toFixed(2), y: +sh.y.toFixed(2), z: +sh.z.toFixed(2), forced: !!forced, inTech: lastTech, inKmh: Math.round(sh.kmh || 0) });
   aiHitSound(kind);   // 상대 타구음은 노트북(화면)에서, 내 타구음은 폰(라켓)에서
   SHOT[kind]();
   tx += rand(-d.aimErr, d.aimErr); tz = tz * d.spread + rand(-d.aimErr, d.aimErr);
@@ -417,7 +421,9 @@ function onSwing(s, d, h = 'center', ago = 0, meta = null) {
   }
   if (sh.state === 'over') { if (gameT - overAt > 1.5 && !(meta && meta.soft)) restartMatch(); return 'ignored'; }   // 결과 화면: 폰으로 스윙하면 다시 시작
   if (sh.state === 'serveMe' && !sh.ready) { showToast('GET READY', '#aaa'); return 'wait'; }
+  const planY = me.hitPt ? +me.hitPt.y.toFixed(2) : null, inTech = sh.state === 'serveMe' ? null : ai.shotKind || null, inKmh = Math.round(sh.kmh || 0), st0 = sh.state;
   const r = swingCore(s, d, h, ago, meta);
+  glogPush({ ev: 'swing', who: 'me', st: st0, result: r.result, tech: r.tech || null, techY: r.techY == null ? null : +r.techY.toFixed(2), planY, inTech, inKmh, dtErr: r.dtErr == null ? null : Math.round(r.dtErr * 1000), from: r.from || null, det: { s, d, h }, phone: meta });
   if (r.result === 'hit') { mstat.hits++; if (r.tech) mstat.techs[r.tech] = (mstat.techs[r.tech] || 0) + 1; }
   else if (r.result === 'early' || r.result === 'late') mstat.misses++;
   if (COLLECT) {
@@ -509,6 +515,7 @@ function resolvePoint() {
   score[winner]++; server = winner; updateScoreEl();
   const rallyN = mstat.rally; mstat.longest = Math.max(mstat.longest, mstat.rally); mstat.rally = 0;
   if (arena) arena.cheer(winner === 'me' ? 1 : 0.5);
+  glogPush({ ev: 'point', winner, why, by: h, last: h === 'me' ? lastTech : ai.shotKind, rally: rallyN, score: [score.me, score.ai], games: [games.me, games.ai] });
   const WHY = { NET: '네트에 걸림', OUT: '아웃', 'SERVICE FAULT': '서비스 폴트' };
   const rl = mstat.longest === rallyN && rallyN >= 12 ? `랠리 ${rallyN}타, 오늘 최장` : rallyN >= 10 ? `랠리 ${rallyN}타` : '';
   showToast(PNAME[winner], null, WHY[why] || rl, 1.6, { k: 'POINT', who: winner });   // 아웃·네트·폴트면 이유, 아니면 긴 랠리 타 수
@@ -564,6 +571,27 @@ let WATCH = !COLLECT && (new URLSearchParams(location.search).has('watch') || lo
 let autoPlan = null;
 const watchEl = document.createElement('div'); watchEl.id = 'watchChip'; watchEl.textContent = '관전 모드, 화면을 누르면 소리가 나요';
 addEventListener('pointerdown', () => { watchEl.textContent = '관전 모드, V로 끄기'; }, { once: true }); document.body.append(watchEl);
+// 경기 기록(일반 게임, 관전 모드 제외): 내 스윙(폰 센서 특징 포함)·상대 타구·득점을 이 브라우저에만 모아 두고, 메뉴의 '경기 기록 저장'(L)으로 파일로 받음
+const GLOG_KEY = 'pbGameLog';
+let glog = []; try { glog = JSON.parse(localStorage.getItem(GLOG_KEY) || '[]'); } catch (e) { glog = []; }
+let glogT = 0;
+function glogPush(e) {
+  if (COLLECT || WATCH) return;
+  glog.push({ at: Date.now(), diff: diffKey, ...e });
+  if (glog.length > 6000) glog.splice(0, glog.length - 6000);
+  clearTimeout(glogT); glogT = setTimeout(() => { try { localStorage.setItem(GLOG_KEY, JSON.stringify(glog)); } catch (er) {} }, 800);
+  updLogRow();
+}
+function updLogRow() { const el = document.querySelector('#helpPanel [data-key="l"] span'); if (el) el.textContent = glog.length ? `${glog.filter(e => e.ev === 'swing').length}번 스윙 · ${glog.filter(e => e.ev === 'point').length}점 기록됨` : '아직 기록 없음'; }
+function saveGameLog() {
+  if (!glog.length) { showToast('경기 기록이 아직 없어요', null, '', 1.6); return; }
+  const d = new Date(), pad = n => String(n).padStart(2, '0');
+  const name = `phonminton-game-log-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`;
+  const blob = new Blob([JSON.stringify({ kind: 'phonminton-game-log', v: 1, savedAt: d.toISOString(), n: glog.length, entries: glog })], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  showToast('경기 기록 저장', null, name, 2.2);
+}
 function setWatch(on) { WATCH = on && !COLLECT; localStorage.setItem('pbWatch', WATCH ? '1' : '0'); watchEl.style.display = WATCH ? 'block' : 'none'; autoPlan = null; }
 setWatch(WATCH);
 const pick = a => a[Math.random() * a.length | 0];
@@ -1037,6 +1065,7 @@ addEventListener('keydown', e => {
   if (keyOf(e) === 'r' || keyOf(e) === 'R') { hideResult(); score.me = score.ai = 0; games.me = games.ai = 0; mstat = newStats(); sh.newGame = false; server = 'me'; sh.state = 'dead'; sh.timer = 0.3; updateScoreEl(); }
   if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
   if (keyOf(e) === 'h' || keyOf(e) === 'H') toggleHud();
+  if (!COLLECT && (keyOf(e) === 'l' || keyOf(e) === 'L')) saveGameLog();
   if (keyOf(e) === 't' || keyOf(e) === 'T') togglePause();
   if (e.key === '?' || e.key === '/') toggleHelp();
   if (e.key === 'Escape') toggleHelp();
@@ -1050,6 +1079,7 @@ function setDiff(k) {
 document.querySelectorAll('#diffSeg button').forEach(b => b.addEventListener('click', () => setDiff(b.dataset.d)));
 // 메뉴의 설정 줄: 누르면 그 단축키를 누른 것과 같음 (터치 기기에서도 카메라·관전 모드 등을 바꿀 수 있게)
 { const more = document.querySelector('#helpPanel details.more'); if (more && innerHeight < 560) more.open = false; }   // 폰 가로: 설정은 접어 두고 난이도·공 속도만
+updLogRow();
 document.querySelectorAll('#helpPanel button[data-key]').forEach(b => b.addEventListener('click', () => {
   const k = b.dataset.key; dispatchEvent(new KeyboardEvent('keydown', { key: k, code: 'Key' + k.toUpperCase() }));
 }));
