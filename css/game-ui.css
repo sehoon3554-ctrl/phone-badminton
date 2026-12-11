@@ -33,7 +33,7 @@ canvas { display: block; }
 #score .nm small { font: 600 10.5px var(--bc-kr); color: var(--dim); letter-spacing: 0; }
 #score .gm { width: 34px; flex: none; display: grid; place-items: center; font: italic 700 19px var(--bc-num); color: rgba(255,255,255,.38); font-variant-numeric: tabular-nums; }
 #score .gm.w { color: #fff; }
-#score .pt { width: 58px; flex: none; display: grid; place-items: center; font: italic 800 30px/1 var(--bc-num); font-variant-numeric: tabular-nums; clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); }
+#score .pt { width: 58px; flex: none; display: grid; place-items: center; font: italic 800 30px/1 var(--bc-num); font-variant-numeric: tabular-nums; clip-path: polygon(9px 0, 100% 0, 100% 100%, 0 100%); }   /* 오른쪽 끝은 곧게: 줄 끝 어두운 삼각형까지 선수 색으로 (12-12 사용자) */
 #score .row.me .pt { background: var(--me); color: #fff; }
 #score .row.ai .pt { background: var(--op); color: #0b0f05; }
 #score .pt span { padding-right: 2px; }
