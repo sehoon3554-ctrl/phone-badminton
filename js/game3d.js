@@ -730,6 +730,7 @@ function update(dt) {
     me.diveDone = true; missReach(me, sh.land.x - 0.3, sh.land.z, true);
   }
 
+  if (window.PBSqueak) PBSqueak.tick(dt, gameT, me, ai, sh, sndCtx);   // 운동화 끽끽 소리 (js/squeak.js)
   if ((sh.state === 'serveMe' || sh.state === 'serveAI') && !sh.ready) {
     const near = o => Math.hypot(o.x - o.tx, o.z - o.tz) < 0.1 && Math.hypot(o.vx || 0, o.vz || 0) < 0.25;
     if (near(me) && near(ai)) {   // 둘 다 제자리에 섰음 → 서브 준비
@@ -1125,7 +1126,7 @@ function startPeer() {
       nlog('폰 연결됨'); lastRecv = performance.now(); clearTimeout(overlayTimer);
       pairEl.classList.add('hidden');
       net.rtts = []; net.offset = null; net.bestRtt = Infinity;
-      send({ t: 'config', game: 'badminton', raw: COLLECT });   // 수집 모드면 폰이 센서 원본을 실시간으로 보냄
+      send({ t: 'config', game: 'badminton', raw: COLLECT, room: !window.PBHitSound || PBHitSound.roomOn });   // 수집 모드면 폰이 센서 원본을 실시간으로 보냄
       send({ t: 'paused', on: paused });   // 다시 붙은 폰에 타임 상태 알려 줌
       setTimeout(readIceType, 1500);
     });
@@ -1234,6 +1235,7 @@ addEventListener('keydown', e => {
   if ((keyOf(e) === 'r' || keyOf(e) === 'R') && !resultShown() && resetArm()) { hideResult(); score.me = score.ai = 0; games.me = games.ai = 0; mstat = newStats(); sh.newGame = false; server = 'me'; sh.state = 'dead'; sh.timer = 0.3; updateScoreEl(); showToast('점수 초기화', null, '0 : 0부터 다시 해요', 1.8, { k: 'R' }); }
   if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
   if (keyOf(e) === 'h' || keyOf(e) === 'H') toggleHud();
+  if (keyOf(e) === 'e' || keyOf(e) === 'E') toggleRoom();
   if (!COLLECT && (keyOf(e) === 'l' || keyOf(e) === 'L')) saveGameLog();
   if (COLLECT && (keyOf(e) === 't' || keyOf(e) === 'T')) pauseKey();   // 일반 게임은 Esc가 타임(메뉴)
   if (e.key === '?' || e.key === '/') toggleHelp();
@@ -1271,6 +1273,15 @@ document.querySelectorAll('#helpPanel button[data-key]').forEach(b => b.addEvent
 // 상태 정보(연결 기록·fps·버전 등)는 기본 숨김. 켜고 끈 상태는 기억함
 function toggleHud(on = hud.classList.contains('hidden')) { hud.classList.toggle('hidden', !on); localStorage.setItem('pbHud', on ? 'on' : 'off'); }   // 내용은 0.1초마다 updateHud()가 채움
 toggleHud(localStorage.getItem('pbHud') === 'on');
+// 체육관 울림(E): 타격음·발소리 잔향 켜고 끄기(js/hitsound.js), 폰도 config로 따라감
+function roomRow() { const b = document.querySelector('#helpPanel [data-key="e"] span'); if (b && window.PBHitSound) b.textContent = PBHitSound.roomOn ? '켜짐 · 타격음 잔향' : '꺼짐'; }
+function toggleRoom() {
+  if (!window.PBHitSound) return;
+  PBHitSound.roomOn = !PBHitSound.roomOn; roomRow();
+  send({ t: 'config', game: 'badminton', raw: COLLECT, room: PBHitSound.roomOn });
+  showToast(`체육관 울림 ${PBHitSound.roomOn ? '켜짐' : '꺼짐'}`, null, '타격음·발소리 잔향 · 폰도 같이', 1.6);
+}
+roomRow();
 const helpPanel = document.getElementById('helpPanel'), helpBtn = document.getElementById('helpBtn');
 function toggleHelp(on = helpPanel && helpPanel.classList.contains('hidden')) {
   if (!helpPanel) return;

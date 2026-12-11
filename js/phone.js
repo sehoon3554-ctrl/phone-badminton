@@ -155,6 +155,7 @@
     if (m.t === 'config') {
       if (m.game && m.game !== game) setGame(m.game);
       rawOn = !!m.raw;
+      if (window.PBHitSound && m.room !== undefined) PBHitSound.roomOn = m.room;   // 체육관 울림: 경기장 화면 메뉴(E)를 따라감
       if (rawOn) send({ t: 'info', ua: navigator.userAgent, game, mode: det.o.mode, calib: det.calib, hz, orientSrc, screen: [screen.width, screen.height] });
     }
     else if (m.t === 'paused') setPaused(m.on);

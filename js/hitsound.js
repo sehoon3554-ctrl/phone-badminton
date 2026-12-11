@@ -4,8 +4,51 @@
 window.PBHitSound = (() => {
   const base = new URL('../assets/sounds/', document.currentScript ? document.currentScript.src : location.href);
   let ctx = null, bank = null, loading = null;
+  // ---- 체육관 울림: 타격음과 나란히(병렬) 보내는 잔향. 마른 소리(탁)는 그대로 바로 나가고, 울림만 따로 더해짐 ----
+  //  임펄스 응답은 코드로 만듦(라이선스 걱정 없음): 사전 지연 20ms → 초기 반사 몇 개 → 어두워지며 사라지는 잡음 꼬리(RT60 ≈0.95초)
+  //  폰은 작은 스피커·손맛이 중요해서 옅게, 경기장(노트북) 화면은 풍성하게. 켜고 끄기: 노트북 메뉴(E) → 폰도 따라감
+  const PHONE = /phone|sound-mapper/.test(location.pathname);
+  const RT60 = 0.95, PRE = 0.02;
+  const rooms = new WeakMap();   // AudioContext마다 한 번만 만듦
+  let roomOn = localStorage.getItem('pbRoom') !== '0';
+  function makeIR(c) {
+    const sr = c.sampleRate, n = Math.ceil(sr * (PRE + RT60 * 1.15)), ir = c.createBuffer(2, n, sr);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = ir.getChannelData(ch);
+      // 초기 반사: 바닥·가까운 벽 (채널마다 조금 다르게 → 넓게 들림)
+      for (const [ms, a] of [[0, 0.55], [7, 0.4], [13, 0.33], [22, 0.28], [31, 0.22], [43, 0.18], [58, 0.14], [74, 0.1]]) {
+        const i = Math.floor(sr * (PRE + (ms + (ch ? 1.7 : 0) + Math.random() * 1.5) / 1000)); if (i < n) d[i] += a * (Math.random() < 0.5 ? -1 : 1);
+      }
+      // 꼬리: 지수 감쇠 잡음. 시간이 갈수록 저역통과를 낮춰 고음이 먼저 사라지게(체육관 꼬리는 어두움)
+      let lp = 0;
+      for (let i = Math.floor(sr * (PRE + 0.012)); i < n; i++) {
+        const t = i / sr - PRE, env = Math.pow(10, -3 * t / RT60) * Math.min(1, t / 0.03);
+        const fc = 6500 * Math.exp(-t * 2.2) + 900, k = 1 - Math.exp(-2 * Math.PI * fc / sr);
+        lp += k * ((Math.random() * 2 - 1) - lp);
+        d[i] += lp * env * 0.6;
+      }
+    }
+    return ir;
+  }
+  function room(c) {
+    let r = rooms.get(c);
+    if (!r) {
+      const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 220;   // 저역은 안 울림 (웅웅거림 방지)
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5000;
+      const cv = c.createConvolver(); cv.buffer = makeIR(c);
+      hp.connect(lp).connect(cv).connect(c.destination);
+      r = { input: hp, cv }; rooms.set(c, r); api.rooms++;
+    }
+    return r;
+  }
+  // node의 소리를 울림으로도 보냄 (amt: 이 화면 기본 울림 양에 곱함, 발소리는 조금 덜)
+  function roomSend(c, node, amt = 1) {
+    if (!roomOn || !c || !node) return;
+    const s = c.createGain(); s.gain.value = api.wet * amt; node.connect(s).connect(room(c).input);
+  }
   function load(actx) {
     ctx = actx;
+    try { room(ctx); } catch (e) {}   // 첫 타구 때 버벅이지 않게 미리 만듦
     if (loading) return loading;
     loading = fetch(new URL('manifest.json?v=20261210x3', base)).then(r => r.json()).then(async man => {
       const get = files => Promise.all(files.map(f => fetch(new URL(f, base)).then(r => r.arrayBuffer())
@@ -29,9 +72,11 @@ window.PBHitSound = (() => {
     api.last = (src.buffer.__f || '?').replace(/^hit_|\.mp3$/g, '') + (list === bank.tech[tech] ? '' : ' (기본)');   // 폰 화면에 어떤 소리가 났는지 표시
     src.playbackRate.value = (p >= 0.95 ? 1.06 : 1) * (0.96 + Math.random() * 0.08);
     g.gain.value = Math.min(1, 0.55 + 0.45 * p) * (0.9 + Math.random() * 0.1);
-    src.connect(g).connect(ctx.destination); src.start();
+    src.connect(g).connect(ctx.destination); roomSend(ctx, g); src.start();   // 마른 소리는 바로, 울림은 나란히
     return true;
   }
-  const api = { load, play, last: '', failed: [], get ready() { return !!bank; } };
+  const api = { load, play, roomSend, room, last: '', failed: [], rooms: 0, wet: PHONE ? 0.3 : 0.6,
+    get roomOn() { return roomOn; }, set roomOn(v) { roomOn = !!v; localStorage.setItem('pbRoom', roomOn ? '1' : '0'); },
+    get ready() { return !!bank; } };
   return api;
 })();

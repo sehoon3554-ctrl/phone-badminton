@@ -9,3 +9,10 @@
 
 hit_S01.mp3 ~ hit_S21.mp3: 사용자가 제공한 배드민턴 타구음 녹음에서 잘라낸 것(사용자가 게임에 써도 된다고 확인).
 잡음을 줄이고 0.32초로 잘라 음량만 맞춤. 어떤 기술에 어떤 소리를 쓸지는 sound-mapper.html에서 고름.
+
+운동화 바닥 끽끽 소리 샘플 출처 (모두 Freesound, Creative Commons 0 — 저작자 표시 의무 없음, 감사의 뜻으로 기록)
+0.16~0.24초로 잘라 잡음을 조금 줄이고 음량을 맞춘 것 (squeak_01.mp3 ~ squeak_10.mp3, 경기장 화면 전용: js/squeak.js)
+
+- https://freesound.org/s/71224/  (30 Sneaker Squeaks.wav) → squeak_01 ~ squeak_05
+- https://freesound.org/s/88502/  (sneaker squeak rubber.wav) → squeak_06 ~ squeak_09
+- https://freesound.org/s/187343/  (Rubber Shoe Squeak.wav) → squeak_10

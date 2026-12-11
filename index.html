@@ -44,6 +44,7 @@
   <button class="k" type="button" data-key="g"><kbd>G</kbd> 화질 <span>자동 · 높음 ~ 최저</span></button>
   <button class="k" type="button" data-key="q"><kbd>Q</kbd> QR 코드 <span>폰 연결하기</span></button>
   <button class="k" type="button" data-key="h"><kbd>H</kbd> 상태 정보 <span>연결 · 화면 속도</span></button>
+  <button class="k" type="button" data-key="e"><kbd>E</kbd> 체육관 울림 <span>켜짐 · 타격음 잔향</span></button>
   <button class="k" type="button" data-key="l"><kbd>L</kbd> 경기 기록 저장 <span>아직 기록 없음</span></button>
   <button class="k wide danger" type="button" data-key="r"><kbd>R</kbd> 점수 초기화 <span>두 번 누르면 0 : 0부터 다시</span></button>
   </div>
@@ -58,7 +59,8 @@
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="js/swing-v2.js?v=20261211d"></script>
-<script src="js/hitsound.js?v=20261210x5"></script>
+<script src="js/hitsound.js?v=20261211rv"></script>
+<script src="js/squeak.js?v=20261211rv"></script>
 <script>
 // 키보드 없는 폰·태블릿: 닫기 버튼, 바깥 누르기로 QR 창 닫기 / 오른쪽 위 연결 표시 누르면 다시 열기. 관전 모드면 처음부터 닫음
 (() => {
@@ -69,6 +71,6 @@
   if (new URLSearchParams(location.search).has('watch') || localStorage.getItem('pbWatch') === '1') close();
 })();
 </script>
-<script type="module" src="js/game3d.js?v=20261211pt"></script>
+<script type="module" src="js/game3d.js?v=20261211rv"></script>
 </body>
 </html>
