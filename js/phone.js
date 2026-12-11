@@ -93,7 +93,7 @@
   function hitSound(p) {
     if (!actx) return;
     const t = actx.currentTime, out = actx.createGain();
-    out.gain.value = 0.12 + 0.88 * p; out.connect(actx.destination);
+    out.gain.value = (window.PBHitSound ? PBHitSound.vol : 1) * (0.12 + 0.88 * p); out.connect(actx.destination);
     // 줄에 맞는 순간: 짧은 잡음 터짐 (세게 칠수록 밝고 날카롭게)
     const len = 0.03 + 0.05 * p, buf = actx.createBuffer(1, Math.ceil(actx.sampleRate * len), actx.sampleRate), ch = buf.getChannelData(0);
     for (let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / ch.length, 3);
@@ -116,12 +116,15 @@
   // 기술별 진동 세기 0~100 (assets/sounds/manifest.json의 "vib", 타격음·진동 고르기 페이지에서 정함)
   // 폰 진동은 세기(진폭)를 못 바꿔서 길이(최대 260ms)로 세기를 냄. 타구는 항상 한 번만 울림. 값이 없으면 기술 세기로 기본값
   let VIB = {};
+  // 진동 세기 (경기장 화면 메뉴 '진동'을 따라감): 0 끔 · 1 약하게(시간 절반) · 2 보통. 브라우저는 세기를 못 바꿔서 길이로 조절
+  let vibLv = +(localStorage.getItem('pbVib') ?? 2);
+  const buzz = pat => { if (!navigator.vibrate || !vibLv) return; navigator.vibrate(vibLv === 1 ? (Array.isArray(pat) ? pat.map((x, i) => i % 2 ? x : Math.max(5, Math.round(x / 2))) : Math.max(5, Math.round(pat / 2))) : pat); };
   fetch('assets/sounds/manifest.json?v=20261210x3').then(r => r.json()).then(m => { VIB = m.vib || {}; }).catch(() => {});
   function vib(p, tech) {
-    if (!navigator.vibrate) return;
+    if (!navigator.vibrate || !vibLv) return;
     const v = VIB[tech] ?? Math.round(p * 70 + 10);
     if (v <= 0) return;
-    navigator.vibrate(Math.round(10 + 2.5 * v));   // 실제 라켓처럼 맞는 순간 한 번만 (센 기술은 더 길게)
+    buzz(Math.round(10 + 2.5 * v));   // 실제 라켓처럼 맞는 순간 한 번만 (센 기술은 더 길게)
   }
   // 헛스윙 '휙': 잡음에 대역 필터를 빠르게 쓸어 올렸다 내림 (파일 없이 합성 → 라이선스 걱정 없음)
   function whoosh() {
@@ -139,7 +142,7 @@
       const p = POWER[tech] ?? 0.5;
       vib(p, tech);
       if (!(window.PBHitSound && PBHitSound.play(p, tech))) { hitSound(p); if (window.PBHitSound) PBHitSound.last = PBHitSound.ready ? '합성음' : '합성음(소리 파일 아직 못 불러옴)'; }   // 실제 타구음 샘플(기술별), 없으면 합성음
-    } else { if (navigator.vibrate) navigator.vibrate(8); whoosh(); }   // 헛스윙(결과 화면에서 다시 시작하려고 휘두른 것 포함): 짧은 진동 + 바람 가르는 '휙' 소리
+    } else { buzz(8); whoosh(); }   // 헛스윙(결과 화면에서 다시 시작하려고 휘두른 것 포함): 짧은 진동 + 바람 가르는 '휙' 소리
   }
 
   function send(o) { if (conn && conn.open) conn.send(o); }
@@ -155,7 +158,7 @@
     pauseBtn.firstElementChild.textContent = paused ? '계속' : '타임';
   }
   function showPauseBtn() { pauseBtn.classList.toggle('hidden', !started || game !== 'badminton'); if (game !== 'badminton') setPaused(false); }
-  const askPause = () => { send({ t: 'pause' }); if (navigator.vibrate) navigator.vibrate(20); };
+  const askPause = () => { send({ t: 'pause' }); buzz(20); };
   pauseBtn.addEventListener('click', askPause);
   $('pauseCap').addEventListener('click', () => { if (paused) askPause(); });
 
@@ -169,14 +172,16 @@
     if (m.t === 'config') {
       if (m.game && m.game !== game) setGame(m.game);
       rawOn = !!m.raw;
-      if (window.PBHitSound && m.room !== undefined) PBHitSound.roomOn = m.room;   // 체육관 울림: 경기장 화면 메뉴(E)를 따라감
+      if (window.PBHitSound && m.room !== undefined) PBHitSound.roomOn = m.room;
+      if (window.PBHitSound && m.hitVol !== undefined) PBHitSound.vol = m.hitVol;   // 타격음 크기: 경기장 화면 메뉴를 따라감
+      if (m.vib !== undefined) { vibLv = m.vib; localStorage.setItem('pbVib', vibLv); }   // 체육관 울림: 경기장 화면 메뉴(E)를 따라감
       if (rawOn) send({ t: 'info', ua: navigator.userAgent, game, mode: det.o.mode, calib: det.calib, hz, orientSrc, screen: [screen.width, screen.height] });
     }
     else if (m.t === 'paused') setPaused(m.on);
     else if (m.t === 'ping') send({ t: 'pong', a: m.a, b: Date.now(), hz });
     else if (m.t === 'result' && (m.r === 'arm' || m.r === 'restart' || m.r === 'ready')) {   // ready: GAME START 준비 스윙
       // 결과 화면에서 다시 시작하려고 휘두름: 두 번 다 '휙' + 길게 진동 (두 번째는 두 번 울려 다시 시작을 알림). 스윙 기록에는 안 넣음
-      whoosh(); if (navigator.vibrate) navigator.vibrate(m.r === 'restart' ? [160, 70, 220] : 140);
+      whoosh(); buzz(m.r === 'restart' ? [160, 70, 220] : 140);
       if (prevShown) { last = prevShown.last; lastResult = prevShown.lastResult; }
       draw();
     }
@@ -307,11 +312,11 @@
     // 진동·소리는 노트북이 판정한 결과(기술)를 받은 뒤 hitFeedback()에서 세기별로 냄
     if (cal) {
       const step = G.steps[cal.i];
-      if (G.of(d) !== step || d.scrH == null) { if (navigator.vibrate) navigator.vibrate([30, 60, 30]); last = Object.assign({ calNote: `지금은 ${G.name[step]} 차례예요` }, d); draw(); return; }
+      if (G.of(d) !== step || d.scrH == null) { buzz([30, 60, 30]); last = Object.assign({ calNote: `지금은 ${G.name[step]} 차례예요` }, d); draw(); return; }
       cal.got[step].push(d.scrH);
       // 한 번 인식될 때마다 진동 (단계 끝은 두 번, 보정 끝은 길게)
       const nDone = cal.got[step].length, lastStep = cal.i === G.steps.length - 1;
-      if (navigator.vibrate) navigator.vibrate(nDone < CAL_N ? 60 : lastStep ? [120, 80, 120, 80, 250] : [80, 60, 80]);
+      buzz(nDone < CAL_N ? 60 : lastStep ? [120, 80, 120, 80, 250] : [80, 60, 80]);
       { const ce = $('cal'); ce.classList.remove('ok'); void ce.offsetWidth; ce.classList.add('ok'); }
       if (cal.got[step].length >= CAL_N) {
         if (cal.i < G.steps.length - 1) cal.i++;

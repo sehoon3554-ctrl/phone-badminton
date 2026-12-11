@@ -63,6 +63,7 @@ window.PBHitSound = (() => {
   }
   // p: 0(아주 약하게) ~ 1(스매시). 샘플이 아직 없으면 false를 돌려줘서 합성음으로 대신함
   function play(p, tech) {
+    if (!api.vol) return true;   // 설정에서 '끔': 합성음으로 대신하지도 않음
     if (!ctx || !bank) return false;
     const cat = p >= 0.7 ? 'strong' : p >= 0.4 ? 'mid' : 'soft';
     const list = tech && bank.tech[tech] && bank.tech[tech].length ? bank.tech[tech] : bank[cat] && bank[cat].length ? bank[cat] : bank.strong;
@@ -71,11 +72,11 @@ window.PBHitSound = (() => {
     src.buffer = list[Math.floor(Math.random() * list.length)];
     api.last = (src.buffer.__f || '?').replace(/^hit_|\.mp3$/g, '') + (list === bank.tech[tech] ? '' : ' (기본)');   // 폰 화면에 어떤 소리가 났는지 표시
     src.playbackRate.value = (p >= 0.95 ? 1.06 : 1) * (0.96 + Math.random() * 0.08);
-    g.gain.value = Math.min(1, 0.55 + 0.45 * p) * (0.9 + Math.random() * 0.1);
+    g.gain.value = api.vol * Math.min(1, 0.55 + 0.45 * p) * (0.9 + Math.random() * 0.1);   // vol: 메뉴 '타격음'
     src.connect(g).connect(ctx.destination); roomSend(ctx, g); src.start();   // 마른 소리는 바로, 울림은 나란히
     return true;
   }
-  const api = { load, play, roomSend, room, last: '', failed: [], rooms: 0, wet: PHONE ? 0.3 : 0.6,
+  const api = { load, play, roomSend, room, last: '', failed: [], rooms: 0, wet: PHONE ? 0.3 : 0.6, vol: 1,
     get roomOn() { return roomOn; }, set roomOn(v) { roomOn = !!v; localStorage.setItem('pbRoom', roomOn ? '1' : '0'); },
     get ready() { return !!bank; } };
   return api;

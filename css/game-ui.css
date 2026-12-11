@@ -314,3 +314,13 @@ body:has(#helpPanel:not(.hidden)) #notice { right: var(--mw); }
 @keyframes ntFade { 0% { opacity: 0; } 8%, 80% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes ntBand { from { transform: translateX(-40px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { #notice .band { animation: none; } }
+
+/* 소리·진동 크기 줄 (12-12 사용자): 이름 + 끔·작게·보통·크게 */
+#helpPanel .lv { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 6px 4px 12px; background: rgba(255,255,255,.05); border-left: 3px solid rgba(255,255,255,.14); box-sizing: border-box; }
+#helpPanel .lv > b { flex: 1; font: 800 13.5px var(--bc-kr); color: #fff; white-space: nowrap; }
+#helpPanel .lv .vs { display: flex; gap: 3px; }
+#helpPanel .lv .vs button { min-width: 44px; height: 34px; padding: 0 8px; border: 0; background: rgba(255,255,255,.07); color: rgba(255,255,255,.7); font: 800 12px var(--bc-kr); cursor: pointer; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+#helpPanel .lv .vs button:hover { background: rgba(255,255,255,.14); }
+#helpPanel .lv .vs button.on { background: #fff; color: #0a0e18; }
+#helpPanel .lv .vs button[data-l="0"].on { background: #8a93a6; color: #0a0e18; }
+#helpPanel .lv .vs button:focus-visible { outline: 2px solid var(--me-hi); outline-offset: -2px; clip-path: none; }

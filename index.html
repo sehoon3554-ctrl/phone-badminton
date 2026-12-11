@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,600;1,700;1,800;1,900&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="css/game-ui.css?v=20261212mb">
+<link rel="stylesheet" href="css/game-ui.css?v=20261212lv">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
@@ -46,15 +46,25 @@
   <div class="seg" id="diffSeg"><button data-d="easy">초보자</button><button data-d="normal">중급자</button><button data-d="hard">상급자</button></div>
   <h4>공 속도 <span class="keyonly">[ ]</span></h4>
   <label id="spdBox"><input id="spd" type="range" min="0.5" max="1.5" step="0.1" value="1.0"> <b id="spdVal">×1.0</b><em>×1.0 = 실제 프로</em></label>
-  <div class="more"><h4>설정</h4>
+  <!-- 설정은 종류별로 (12-12 사용자): 화면 · 소리·진동 · 연결·기록 -->
+  <div class="more"><h4>화면</h4>
   <div class="rows">
   <button class="k" type="button" data-key="c"><kbd>C</kbd> 카메라 <span id="camMode"></span></button>
   <button class="k" type="button" data-key="v"><kbd>V</kbd> 관전 모드 <span>두 선수 모두 자동</span></button>
   <button class="k" type="button" data-key="g"><kbd>G</kbd> 화질 <span>자동 · 높음 ~ 최저</span></button>
-  <button class="k" type="button" data-key="q"><kbd>Q</kbd> QR 코드 <span>폰 연결하기</span></button>
-  <button class="k" type="button" data-key="h"><kbd>H</kbd> 상태 정보 <span>연결 · 화면 속도</span></button>
   <button class="k" type="button" data-key="f"><kbd>F</kbd> 전체화면 <span>켜짐 · 클릭하면 자동</span></button>
+  <button class="k" type="button" data-key="h"><kbd>H</kbd> 상태 정보 <span>연결 · 화면 속도</span></button>
+  </div></div>
+  <div class="more"><h4>소리 · 진동</h4>
+  <div class="rows">
+  <div class="lv" data-lv="shoe"><b>신발 소리</b><div class="vs"><button data-l="0">끔</button><button data-l="1">작게</button><button data-l="2">보통</button><button data-l="3">크게</button></div></div>
+  <div class="lv" data-lv="hit"><b>타격음</b><div class="vs"><button data-l="0">끔</button><button data-l="1">작게</button><button data-l="2">보통</button><button data-l="3">크게</button></div></div>
+  <div class="lv" data-lv="vib"><b>폰 진동</b><div class="vs"><button data-l="0">끔</button><button data-l="1">약하게</button><button data-l="2">보통</button></div></div>
   <button class="k" type="button" data-key="e"><kbd>E</kbd> 체육관 울림 <span>켜짐 · 타격음 잔향</span></button>
+  </div></div>
+  <div class="more"><h4>연결 · 기록</h4>
+  <div class="rows">
+  <button class="k" type="button" data-key="q"><kbd>Q</kbd> QR 코드 <span>폰 연결하기</span></button>
   <button class="k" type="button" data-key="l"><kbd>L</kbd> 경기 기록 저장 <span>아직 기록 없음</span></button>
   <button class="k wide danger" type="button" data-key="r"><kbd>R</kbd> 점수 초기화 <span>두 번 누르면 0 : 0부터 다시</span></button>
   </div>
@@ -69,8 +79,8 @@
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="js/swing-v2.js?v=20261212dr"></script>
-<script src="js/hitsound.js?v=20261211rv"></script>
-<script src="js/squeak.js?v=20261212s2"></script>
+<script src="js/hitsound.js?v=20261212lv"></script>
+<script src="js/squeak.js?v=20261212lv"></script>
 <script>
 // 키보드 없는 폰·태블릿: 닫기 버튼, 바깥 누르기로 QR 창 닫기 / 오른쪽 위 연결 표시 누르면 다시 열기. 관전 모드면 처음부터 닫음
 (() => {
@@ -81,6 +91,6 @@
   if (new URLSearchParams(location.search).has('watch') || localStorage.getItem('pbWatch') === '1') close();
 })();
 </script>
-<script type="module" src="js/game3d.js?v=20261212mb"></script>
+<script type="module" src="js/game3d.js?v=20261212lv"></script>
 </body>
 </html>

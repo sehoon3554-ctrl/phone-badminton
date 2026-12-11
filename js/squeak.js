@@ -40,13 +40,13 @@ window.PBSqueak = (() => {
     return loading;
   }
   function play(o, isMe, p, gm = 1) {
-    if (!ctx || !bank || !bank.length || ctx.state !== 'running') return false;
+    if (!ctx || !bank || !bank.length || ctx.state !== 'running' || !api.vol) return false;   // 설정에서 '끔'이면 소리 없음
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = bank[Math.floor(Math.random() * bank.length)];
     src.playbackRate.value = 0.92 + Math.random() * 0.16;   // ±8%
     // 거리: 카메라(내 코트 뒤, x≈-2.6)에서 멀수록 작게. 상대 선수는 대략 절반
     const d = Math.hypot(o.x + 2.6, 3.3), far = Math.min(1, 6 / d);
-    g.gain.value = CFG.GAIN * gm * far * (0.7 + 0.3 * p) * (0.8 + Math.random() * 0.25);
+    g.gain.value = api.vol * CFG.GAIN * gm * far * (0.7 + 0.3 * p) * (0.8 + Math.random() * 0.25);
     let node = src.connect(g);
     if (ctx.createStereoPanner) { const pn = ctx.createStereoPanner(); pn.pan.value = Math.max(-0.5, Math.min(0.5, (o.z || 0) / 3.05 * 0.45)); node = node.connect(pn); }   // +z = 화면 오른쪽
     node.connect(ctx.destination);
@@ -117,5 +117,6 @@ window.PBSqueak = (() => {
     const A = globalThis.__athletes || [];   // [0] 남색(나), [1] 노랑(상대): game3d.js에서 만든 순서
     steps(me, true, A[0], t, live); steps(ai, false, A[1], t, live);
   }
-  return { tick, load, log, CFG, get ready() { return !!bank; } };
+  const api = { tick, load, log, CFG, vol: 1, get ready() { return !!bank; } };   // vol: 메뉴 '신발 소리' (0 끔 · 0.5 작게 · 1 보통 · 1.5 크게)
+  return api;
 })();

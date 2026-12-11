@@ -1228,7 +1228,7 @@ function startPeer() {
       nlog('폰 연결됨'); lastRecv = performance.now(); clearTimeout(overlayTimer);
       pairEl.classList.add('hidden');
       net.rtts = []; net.offset = null; net.bestRtt = Infinity;
-      send({ t: 'config', game: 'badminton', raw: COLLECT, room: !window.PBHitSound || PBHitSound.roomOn });   // 수집 모드면 폰이 센서 원본을 실시간으로 보냄
+      send(Object.assign({ t: 'config', game: 'badminton', raw: COLLECT, room: !window.PBHitSound || PBHitSound.roomOn }, lvConfig()));   // 수집 모드면 폰이 센서 원본을 실시간으로 보냄
       send({ t: 'paused', on: paused });   // 다시 붙은 폰에 타임 상태 알려 줌
       setTimeout(readIceType, 1500);
     });
@@ -1382,10 +1382,24 @@ function roomRow() { const b = document.querySelector('#helpPanel [data-key="e"]
 function toggleRoom() {
   if (!window.PBHitSound) return;
   PBHitSound.roomOn = !PBHitSound.roomOn; roomRow();
-  send({ t: 'config', game: 'badminton', raw: COLLECT, room: PBHitSound.roomOn });
+  send(Object.assign({ t: 'config', game: 'badminton', raw: COLLECT, room: PBHitSound.roomOn }, lvConfig()));
   notice(`체육관 울림 ${PBHitSound.roomOn ? '켜짐' : '꺼짐'}`, '타격음·발소리 잔향');
 }
 roomRow();
+// 소리·진동 크기 (12-12 사용자: 신발 소리·폰 진동을 싫어하는 사람도 있으니): 신발 소리·타격음 0 끔·1 작게·2 보통·3 크게, 폰 진동 0 끔·1 약하게·2 보통. 기억하고 폰에도 알림
+const LV_VOL = [0, 0.5, 1, 1.5], LV_NAME = { shoe: ['끔', '작게', '보통', '크게'], hit: ['끔', '작게', '보통', '크게'], vib: ['끔', '약하게', '보통'] };
+const LV_TITLE = { shoe: '신발 소리', hit: '타격음', vib: '폰 진동' }, LV_KEY = { shoe: 'pbVolShoe', hit: 'pbVolHit', vib: 'pbVib' };
+const lv = {}; for (const k in LV_KEY) lv[k] = Math.min(LV_NAME[k].length - 1, +(localStorage.getItem(LV_KEY[k]) ?? 2));
+function lvConfig() { return { hitVol: LV_VOL[lv.hit], vib: lv.vib }; }
+function applyLv(k, l, say) {
+  lv[k] = l; localStorage.setItem(LV_KEY[k], l);
+  if (window.PBSqueak) PBSqueak.vol = LV_VOL[lv.shoe];
+  if (window.PBHitSound) PBHitSound.vol = LV_VOL[lv.hit];
+  document.querySelectorAll(`#helpPanel .lv[data-lv="${k}"] button`).forEach(b => b.classList.toggle('on', +b.dataset.l === l));
+  if (say) { send(Object.assign({ t: 'config', game: 'badminton', raw: COLLECT, room: !window.PBHitSound || PBHitSound.roomOn }, lvConfig())); notice(LV_NAME[k][l], LV_TITLE[k]); }
+}
+for (const k in LV_KEY) applyLv(k, lv[k], false);
+document.querySelectorAll('#helpPanel .lv').forEach(row => row.addEventListener('click', e => { const b = e.target.closest('button'); if (b) applyLv(row.dataset.lv, +b.dataset.l, true); }));
 // 전체화면(F·메뉴): 켜 두면(기본) 첫 클릭·키 입력 때 자동으로 전체화면. 브라우저는 사용자 입력 없이는 전체화면을 허락하지 않음.
 //   전체화면 중에도 Esc가 메뉴를 열도록 Esc를 잡아 둠(크롬 Keyboard Lock: Esc를 길게 누르면 빠져나감)
 const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
