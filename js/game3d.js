@@ -1,7 +1,7 @@
 // 노트북 쪽 3D 게임 화면 + PeerJS 호스트
 // 좌표(미터): x = 내 코트 끝(0) → AI 코트 끝(13.4), y = 위, z = 옆 (+z가 화면 오른쪽, 내 캐릭터의 오른손 쪽)
 import * as THREE from 'three';
-import { makeAthlete } from './athlete.js?v=20261212m3';
+import { makeAthlete } from './athlete.js?v=20261212m4';
 import { buildArena } from './arena.js?v=20261212cl';
 import { loadPeople } from './assets/people.js?v=20261210m';
 import { loadVenue } from './assets/venue.js?v=20261210j';
@@ -621,7 +621,7 @@ function planDive(land) {
 function missReach(o, tx, tz, isMe) {
   const d = Math.hypot(tx - o.x, tz - o.z);
   if (d >= DIVE_MIN && d <= 3.2 && Math.random() < 0.15) { startDive(o, tx, tz); return; }   // 12-11 사용자: 다이빙은 정말 급하고 먼 공일 때만
-  o.contactAt = gameT; o.hitPt = { x: tx, y: 0.35, z: tz }; o.hitKind = null;
+  o.contactAt = gameT; o.hitPt = { x: tx, y: 0.35, z: tz }; o.hitKind = null; o.missAt = gameT;
   o.tx = o.x + (tx - o.x) * 0.35; o.tz = o.z + (tz - o.z) * 0.35;   // 한 발 더 뻗음
 }
 // 다이빙 뒤 일어나기: 영상(다이빙 리트리브) 출발 → 다시 선 자세까지 ≈1.25초. 그 전엔 움직이지도 치지도 못함 (사용자 결정:
@@ -1316,10 +1316,13 @@ function lockedKind(o, pt, facing) {
   if (o._kindPt !== pt) { o._kindPt = pt; o._kind = strokeKind({ x: o.tx ?? o.x, z: o.tz ?? o.z }, pt, facing); }
   return o._kind;
 }
+const MISS_LAG = 0.2;
 function athleteInput(o, isMe) {
   const facing = isMe ? 1 : -1;
   let u = null, hit = o.hitPt, kind = 'drive';
-  if (o.contactAt !== null && gameT - o.contactAt < 0.6) u = gameT - o.contactAt;
+  // m4: 못 받는 공에 팔 뻗기(missReach)는 타격 시각 = 지금이라 첫 프레임에 라켓이 1~1.7m 순간이동했음 → 보이는 스윙만 MISS_LAG초 늦게(짧게 압축된 스윙으로 뻗음)
+  const lag = o.contactAt !== null && o.missAt === o.contactAt && !o.hitKind ? MISS_LAG : 0;
+  if (o.contactAt !== null && gameT - o.contactAt < 0.6 + lag) u = gameT - o.contactAt - lag;
   // 스윙을 기다리는 동안: 앞으로 휘두르기 시작한 자리(-0.05)까지 그대로 나아가 기다림 (이전 -0.12에서 멈췄다가 타격 순간 0으로 한 프레임에 건너뜀)
   // 관전 모드: 자동 스윙 시각(autoPlan.at)을 미리 알므로 그 시각 기준으로 휘두름 → -0.05에서 멈춰 기다리다 타격 프레임에 라켓이 0.2~0.4m 건너뛰지 않음
   else if (isMe && WATCH && sh.state === 'toMe' && autoPlan && autoPlan.idealT === sh.idealT && isFinite(autoPlan.at) && o.hitPt) u = Math.min(gameT - autoPlan.at, -1 / 240);

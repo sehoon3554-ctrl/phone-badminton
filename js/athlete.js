@@ -18,9 +18,16 @@ const L_UA = 0.29, L_FA = 0.27;                          // 위팔, 아래팔
 const HEAD_OFF = 0.52;                                    // 손 → 라켓 헤드 중심
 // 런지 (영상 측정, 게임 다리 길이 0.89m 기준으로 환산)
 //   [앞(네트) 방향, 옆 방향]: 골반-앞발 0.45/0.60m, 보폭 0.85/1.2m; 골반 0.72m = 골반비 0.70
-const LUNGE_FOOT_TO_HIT = 0.55, LUNGE_HIP_BACK = [0.45, 0.6], LUNGE_HIP_Y = 0.72, LUNGE_STANCE = [0.85, 1.2];
+// m4: 실제 경기 영상(중계 화면 2D, 다리 길이로 나눔) 런지 타격 ±0.15초: 보폭 최대 1.17·덜 굽힌 무릎 148°·골반비 0.86, 게임 0.97·127°·0.80
+//   → 앞발을 0.08m 더 내딛고(골반 자리는 그대로) 뒷발을 더 뒤에(이미 디딘 뒷발도 앞발에서 0.88m 안이면 뒤로 옮겨 디딤), 골반을 높게:
+//   다리를 길게 벌리고 무릎은 덜 굽힘 (같은 경기로 다시 재면 보폭 최대 1.17, 무릎 150°, 골반비 0.87)
+//   이전: LUNGE_FOOT_TO_HIT 0.55, LUNGE_HIP_BACK [0.45, 0.6], LUNGE_HIP_Y 0.72, LUNGE_STANCE [0.85, 1.2], 뒷발 쓸 만한 자리 0.55~1.35m
+const LUNGE_FOOT_TO_HIT = 0.47, LUNGE_HIP_BACK = [0.53, 0.68], LUNGE_HIP_Y = 0.86, LUNGE_STANCE = [1.0, 1.3], LUNGE_BACK_OK = [0.88, 1.4];
 const P_MIN = 0.64;   // 골반 중심 최저 높이 (고관절 0.59 = 다리 편 높이의 0.62배, 영상 런지 최저값)
 const HIP_TWIST = 0.8, CROSS_TURN = 0.6, HIP_UNCROSS = [1.2, 1.7, 0.35];   // HIP_UNCROSS: [골반 오른쪽 축과 두 발 방향이 이 각(rad, 69°)을 넘으면 골반을 돌림, 최대 회전, 상체가 따라 도는 비율]   // 골반 회전 / 어깨 회전 (영상 오버헤드: 백스윙 0.8~0.9, 타격 0.6)
+// m4 튐 막기: 걸음 중 발 최대 속도(m/s, 타격 직전 걸음을 앞당겨 끝낼 때도), 빈손 목표 최대 속도(골반 기준 m/s), 상체 비틀기(tw) 최대 빠르기(/s)
+const FOOT_VMAX = 7, LH_VMAX = 6, TW_VMAX = 30;
+const TORSO_E = [0.125, 0.175];   // 라켓 팔이 피할 몸통 타원(앞뒤·좌우 반지름, m) — 측정 기준(0.115·0.165)보다 1cm 넉넉히
 const ARM_MAX = 0.545;   // 어깨→손목 최대 거리 = 팔꿈치 약 153° (영상 타격 순간 팔꿈치 139~154°, 이전 게임 170°로 곧게 폄)
 const ARM_MIN = 0.15;    // 어깨→손목 최소 거리 = 팔꿈치 최대 굽힘 약 150° (사람 한계 145~150°)
 const OVER_RISE = 0.08, OVER_SIDE_LEAN = 0.32;
@@ -31,6 +38,10 @@ const OVER_RISE = 0.08, OVER_SIDE_LEAN = 0.32;
 const BH_HI = [1.6, 0.5];   // 머리 위 백핸드 백스윙으로 섞는 타점 높이 시작·폭
 // 머리 위 백핸드 손 자리(몸 기준 앞·위·오른쪽): 팔꿈치를 어깨 위로 들어 셔틀 쪽을 가리키고 아래팔은 왼가슴 앞(몸통 밖 0.28m)으로 늘어뜨림
 const BH_K0 = [0.3, 1.25, -0.05], BH_K1 = [0.32, 1.33, -0.2];
+// m4: 머리 위 백핸드 빈손(왼팔): 실제 경기 영상은 머리 높이 위 타구 57~75%에서 왼손목이 어깨 위인데, 게임은 백핸드 쪽 공에서 0%
+//   (왼손이 허리 높이 0.85~1.0m) → 머리 위 백핸드는 왼팔을 몸 왼쪽 옆·위로 들어 균형(백스윙~타격), 팔로스루에서 내림.
+//   [시작 높이(m), 폭(m)], 키프레임별 손 자리(몸 기준 앞·위·오른쪽)와 섞는 비율
+const BH_LH = [1.9, 0.3], BH_L = [[0.22, 1.38, -0.52, 0.7], [0.12, 1.5, -0.6, 1], [0.08, 1.48, -0.64, 1], [0.05, 1.2, -0.5, 0.35]];
 const HIT_ARC = { over: [-0.3, 0.7], drive: [0.2, 0.85], under: [-0.2, 0.75], back: [-1.1, -0.2] }, HIT_YAW_MAX = 2.0;
 const DIVE_LEAD = 0.25;   // 골반 스프링이 뒤처지는 만큼 다이빙 몸 내밀기 목표를 앞으로(m)
 const DIVE_REACH = 1.3;   // 다이빙으로 받아 낼 때 몸통을 셔틀 쪽으로 더 내미는 최대(m) — 타격 0.45초 전부터 서서히
@@ -686,6 +697,7 @@ export function makeAthlete(scene, o = {}) {
       // 머리 위 백핸드(m1): 백스윙 손을 왼어깨 높이로 들고(팔꿈치는 위·셔틀 쪽) 그 자리에서 위로 채 올림. 이전: 손이 가슴 높이(1.3m)에
       //   있다가 머리 위 타점으로 올라가며 아래팔이 가슴 앞을 가로질러 지나감(머리 위 백핸드 235개 중 227개, 스윙마다 약 8프레임 팔이 몸통 안)
       if (which === 'h' && kind === 'back' && hit && (fr === K[0] || fr === K[1])) { const hw = clamp((hit.y - BH_HI[0]) / BH_HI[1], 0, 1); if (hw > 0) { const q = fr === K[1] ? BH_K1 : BH_K0; toWorld(_bhW, q, base); out.lerp(_bhW, hw); } }
+      if (which === 'l' && kind === 'back' && hit) { const k = K.indexOf(fr), hw = k < 0 ? 0 : clamp((hit.y - BH_LH[0]) / BH_LH[1], 0, 1) * BH_L[k][3]; if (hw > 0) { toWorld(_bhW, BH_L[k], base); out.lerp(_bhW, hw); } }
       return out;
     };
     const A = i < 0 ? READY : frames[i], B = i < 0 ? K[0] : frames[i + 1];
@@ -796,7 +808,11 @@ export function makeAthlete(scene, o = {}) {
       }
       if (ft.t < 1) {   // 발을 옮기는 중
         let adv = dt / ft.dur;
-        if (swU !== null && swU < -0.02 && swU > -0.25) adv = Math.max(adv, (1 - ft.t) * dt / Math.max(dt, -swU - 0.02));   // 타격 전에 내려옴
+        if (swU !== null && swU < -0.02 && swU > -0.25) {   // 타격 전에 내려옴
+          // m4: 단, 발 속도는 초당 FOOT_VMAX(m)까지: 타격 0.04초 전에 시작한 런지 걸음이 한두 프레임에 끝나 발이 1.3m 순간이동하던 것
+          const sl = Math.hypot(ft.to.x - ft.from.x, ft.to.z - ft.from.z);
+          adv = Math.max(adv, Math.min((1 - ft.t) * dt / Math.max(dt, -swU - 0.02), FOOT_VMAX * dt / Math.max(sl, 1e-3) / 1.5));   // sstep 최대 기울기 1.5
+        }
         ft.t = Math.min(1, ft.t + adv);
         // 런지 발 목표가 걸음 중간에 바뀌면 따라가되, 걸음 끝 무렵엔 거의 못 바꿈 (발이 다 내려온 뒤라 목표를 옮기면 발이 그만큼
         //   한 프레임에 미끄러짐 — 이전: 매 프레임 30%씩, 런지 시작 순간 발목 0.4m/프레임). 남은 차이는 다음 걸음이 메움
@@ -864,6 +880,9 @@ export function makeAthlete(scene, o = {}) {
           // 밀어내는 양은 0.2m까지만: 다른 발이 런지 등으로 멀리 건너가 있으면 그 발이 다음 걸음에 풂.
           //   이전: 끝없이 밀어 몸이 가는 반대쪽으로 1m 넘게 디뎌 다리가 옆으로 수평으로 뻗었음
           if (gap < minGap) ft.to.addScaledVector(r, side * Math.min(minGap - gap, 0.2));
+          // m4: 달릴 때도 다른 발이 디딜(또는 디딘) 자리를 넘어 교차해 딛지는 않음: 서브 뒤 대각선 뒤로 물러날 때 두 발이 거의 같이 떠
+          //   서로 엇갈린 자리(오른발이 왼발보다 0.1m 왼쪽)에 내려앉아, 멈춘 채 다리를 꼰 자세로 0.3초 넘게 서 있었음
+          if (run) { const og = (ft.to.dot(r) - (other.t < 1 ? other.to : other.p).dot(r)) * side; if (og < 0.06) ft.to.addScaledVector(r, side * Math.min(0.06 - og, 0.2)); }
         }
         ft.t = 0; ft.slideT = 0; ft.shuf = shuf ? (i === lead ? 1 : 2) : 0; lastFoot = i;
       }
@@ -1097,6 +1116,7 @@ export function makeAthlete(scene, o = {}) {
     return true;
   }
   const reachHit = V(), _rd = V(), _rv = V(), _rh = V(), reachKD = V(), reachKH = V(), _rq = new THREE.Quaternion(), _rq0 = new THREE.Quaternion(); let reachW = 0, reachPath = false;
+  const lhRel = V(), _lhD = V(), _lhE = V(), _tq = V(); let lhT = null, twSm = 0, twT = null;   // 빈손 목표(골반 기준) 속도 제한
   const elbE = V(), _eh = V(), _bhE = V(0.5, 0.85, -0.1), _bhW = V(); let elbW = 0;   // 스윙 키프레임의 팔꿈치 방향(몸통 기준)과 섞는 비율
   const footYaw = [V(1, 0, 0), V(1, 0, 0)], footYawOn = [false, false], FOOT_PIVOT = 100 * Math.PI / 180;
   function placeBody(handTarget, leftTarget, racketDir) {
@@ -1211,6 +1231,23 @@ export function makeAthlete(scene, o = {}) {
         }
       }
       ik(sh[i], armT, L_UA, L_FA, pole, elbow[i], wrist[i], ARM_MAX, ARM_MIN); armN[i].copy(_n);
+      // m4: 라켓 팔(위팔 바깥쪽·아래팔)이 몸통(골반~가슴 타원 기둥) 속을 지나면 그만큼 손 목표를 몸통 앞(또는 뒤)으로 옮겨 다시 IK.
+      //   손 목표만 몸통 밖으로 밀던 이전 규칙으로는 손이 몸 앞에 있어도 아래팔·팔꿈치가 배·가슴 속을 지나는 프레임이 1.3% 남았음
+      //   (백핸드 백스윙·낮은 공 팔로스루). 타격 순간 근처(reachW)는 셔틀에 닿는 자리를 지키려고 덜 고침
+      if (i && !useLegPole) for (let it = 0; it < 2; it++) {
+        let need = 0, sg = 1, kk = 0;
+        for (let k = 0; k < 9; k++) {
+          const q = k < 4 ? _tq.lerpVectors(sh[i], elbow[i], 0.4 + 0.2 * k) : _tq.lerpVectors(elbow[i], wrist[i], 0.25 * (k - 4));
+          _tq.sub(P); const u = _tq.dot(U); if (u < 0.02 || u > 0.55) continue;
+          const fq = _tq.dot(Ft), rq = _tq.dot(Rt) / TORSO_E[1]; if (rq * rq >= 1) continue;
+          const n = TORSO_E[0] * Math.sqrt(1 - rq * rq) - Math.abs(fq); if (n > need) { need = n; sg = fq >= -0.02 ? 1 : -1; kk = k; }
+        }
+        if (need < 0.003) break;
+        // 팔꿈치 쪽(위팔·아래팔 앞부분)이 몸통 뒤쪽 절반 속이면 손은 두고 팔꿈치를 앞으로(사람 팔꿈치는 가슴을 뚫고 뒤로 가지 않음)
+        if (sg < 0 && kk < 6) pole.addScaledVector(Ft, 1.5 * pole.length()).addScaledVector(U, 0.3 * pole.length());
+        else armT.addScaledVector(Ft, sg * (need + 0.01) * (1 - reachW));
+        ik(sh[i], armT, L_UA, L_FA, pole, elbow[i], wrist[i], ARM_MAX, ARM_MIN); armN[i].copy(_n);
+      }
       placeBetween(uArm[i], sh[i], elbow[i]);
       tmp.lerpVectors(sh[i], elbow[i], 0.35); placeBetween(sleeve[i], sh[i], tmp);
       placeBetween(fArm[i], elbow[i], wrist[i]);
@@ -1408,6 +1445,10 @@ export function makeAthlete(scene, o = {}) {
       }
       if (inp.swing) tw = swingPose(inp.swing.kind, uPose, inp.swing.hit, G, handT[1], handT[0], D);
       else { const R = inp.stance === 'receive' ? RECEIVE : READY; toWorld(handT[1], R.h, G); toWorld(handT[0], R.l, G); dirWorld(D, R.d); }
+      // m4: 상체 비틀기 빠르기 제한(tw 초당 TW_VMAX, 보이는 회전 ×0.6 = 초당 약 1000°): 오버헤드 팔로스루 도중 새 스윙이 시작되면
+      //   비틀기가 팔로스루(+1.6)에서 준비 자세(0)로 한 프레임에 건너뛰어 상체가 2~3프레임에 90° 넘게 홱 돌았음
+      if (twT !== null && inp.t > twT && inp.t - twT < 0.1) { const mx = TW_VMAX * (inp.t - twT); tw = twSm + clamp(tw - twSm, -mx, mx); }
+      twSm = tw; twT = inp.t;
       // 기다리는 자세에서 살짝 들썩임
       const bob = inp.swing ? 0 : Math.sin(inp.t * 7 + inp.facing) * 0.012 * (speed < 0.3 ? 1 : 0);
 
@@ -1520,7 +1561,7 @@ export function makeAthlete(scene, o = {}) {
         P.addScaledVector(tmp, lungeAmt);
       }
       P.y = (stance === 'receive' ? 0.82 : stance === 'serve' ? 0.9 : 0.86) - Math.min(speed, 5) * 0.012 - shufW * 0.06 + bob + airY;
-      if (LT) P.y = lerp(P.y, LUNGE_HIP_Y, lungeAmt);   // 영상 런지 골반비 0.68~0.70
+      if (LT) P.y = lerp(P.y, LUNGE_HIP_Y, lungeAmt);   // m4: 골반 목표는 거의 선 높이 — 실제 높이는 벌린 다리 길이 제한(아래)이 정함 (중계 화면 골반비 0.88, 영상 0.86~0.88)
       P.y += OVER_RISE * overW * (1 - (inp.jump || 0));
       // 타점이 어깨에서 팔+라켓 길이(약 1.0m)보다 멀면 타격 ±0.3초 동안 골반을 셔틀 쪽으로 옮기고(체중 이동) 상체를 기울여
       //   어깨를 내밂. 이전: 머리 위 백핸드·옆 공에서 몸이 타점에서 0.9~1.5m 떨어진 채 라켓만 휘둘러, 라켓 헤드가 셔틀에서
@@ -1559,10 +1600,10 @@ export function makeAthlete(scene, o = {}) {
       //   발 상태(feet)는 그대로 두고 그리는 발목만 lungeAmt 만큼 옮김 → 런지가 끝나면 원래 자리로 미끄러져 돌아옴
       if (LT && lungeAmt > 0.01 && airY <= 0.03) {
         tmp.copy(feet[1].p).addScaledVector(LD, -lerp(LUNGE_STANCE[0], LUNGE_STANCE[1], LL));
-        {   // 뒷발이 이미 쓸 만한 자리(앞발 뒤 0.55~1.35m, 런지 선에서 옆으로 0.45m 안)면 그 자리에 둠: 정해진 보폭 자리로 끌어오면 디딘 뒷발이
+        {   // 뒷발이 이미 쓸 만한 자리(앞발 뒤 LUNGE_BACK_OK 0.88~1.4m, 런지 선에서 옆으로 0.45m 안)면 그 자리에 둠: 정해진 보폭 자리로 끌어오면 디딘 뒷발이
           //   바닥을 미끄러져 옴(이전: 런지 뒷발 미끄러짐이 발 미끄러짐 거리의 절반). 벗어난 만큼만 가장 가까운 쓸 만한 자리로
           tmp2.copy(feet[0].p).sub(feet[1].p).setY(0);
-          const al = -tmp2.dot(LD), la = tmp2.x * -LD.z + tmp2.z * LD.x, al2 = clamp(al, 0.55, 1.35), la2 = clamp(la, -0.45, 0.45);
+          const al = -tmp2.dot(LD), la = tmp2.x * -LD.z + tmp2.z * LD.x, al2 = clamp(al, LUNGE_BACK_OK[0], LUNGE_BACK_OK[1]), la2 = clamp(la, -0.45, 0.45);
           tmp.copy(feet[1].p).addScaledVector(LD, -al2).add(tmp2.set(-LD.z, 0, LD.x).multiplyScalar(la2)); tmp.y = 0;
         }
         const gap = (feet[1].p.dot(r) - tmp.dot(r));
@@ -1625,6 +1666,11 @@ export function makeAthlete(scene, o = {}) {
         if ((sw.kind === 'drive' || sw.kind === 'back') && sw.hit.y < 1.15) { reachKD.y -= 1.1 * clamp((1.15 - sw.hit.y) / 0.35, 0, 1); reachKD.normalize(); }
         reachKH.copy(sw.hit).addScaledVector(reachKD, -HEAD_OFF);
       }
+      // m4: 빈손 목표는 골반 기준 초당 LH_VMAX(m)까지만 옮김: 늦게 시작한 스윙은 백스윙 키프레임을 한두 프레임에 압축해 지나가
+      //   왼손이 한 프레임에 0.5m 넘게 건너뛰었음(머리 위 백핸드에서 왼팔을 들게 한 뒤 더 잦아짐)
+      _lhD.copy(handT[0]).sub(P);
+      if (lhT !== null && inp.t - lhT < 0.1 && inp.t > lhT) { _lhE.copy(_lhD).sub(lhRel); const d = _lhE.length(), mx = LH_VMAX * (inp.t - lhT); if (d > mx) _lhD.copy(lhRel).addScaledVector(_lhE, mx / d); }
+      lhRel.copy(_lhD); lhT = inp.t; handT[0].copy(P).add(_lhD);
       placeBody(handT[1], handT[0], D);
       reachW = 0; reachPath = false;
     },
