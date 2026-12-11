@@ -263,7 +263,8 @@ body.paused > canvas { filter: brightness(.55) saturate(.7) blur(2px); }
 @media (prefers-reduced-motion: reduce) { body > canvas { transition: none; } }
 
 /* 듀스: 점수판 아래 띠에 빨간 DEUCE */
-#score .ft b.du { padding: 0 6px; background: var(--hot); color: #fff; font-style: italic; letter-spacing: .06em; }
+#score .ft b.du { padding: 0 6px; background: #f2700c; color: #fff; font-style: italic; letter-spacing: .06em; }
+#score .ft b.du.gd { background: #e0ac20; color: #2a1d00; }
 
 /* GAME START: 어두운 막 + 비스듬한 띠가 왼쪽에서 싹 들어와 글자가 맺혔다가 오른쪽으로 빠짐 (약 1.7초) */
 #gstart { position: fixed; inset: 0; z-index: 7; display: none; place-items: center; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, rgba(3,5,10,.35), rgba(3,5,10,.75)); }
@@ -279,12 +280,12 @@ body.paused > canvas { filter: brightness(.55) saturate(.7) blur(2px); }
 #gstart.fl { pointer-events: none !important; cursor: default; }
 #gstart.fl b { font-size: clamp(40px, 7.5vw, 100px); }
 #gstart.fl .rdy i { display: none; }
-#gstart.gold .band { background: linear-gradient(100deg, rgba(150,22,12,.96), rgba(214,46,28,.95)); box-shadow: inset 8px 0 0 #ff7a5c; }
-#gstart.gold .band::after { background: repeating-linear-gradient(-60deg, #ff7a5c 0 6px, #ffd0c4 6px 9px); }
-#gstart.gold small { color: #b3200f; }
-#gstart.deu .band { background: linear-gradient(100deg, rgba(178,82,6,.96), rgba(240,130,20,.95)); box-shadow: inset 8px 0 0 #ffc061; }
-#gstart.deu .band::after { background: repeating-linear-gradient(-60deg, #ffc061 0 6px, #ffe8c2 6px 9px); }
-#gstart.deu small { color: #a24a00; }
+#gstart.gold .band { background: linear-gradient(100deg, rgba(140,98,6,.96), rgba(222,170,32,.95)); box-shadow: inset 8px 0 0 #ffe27a; }
+#gstart.gold .band::after { background: repeating-linear-gradient(-60deg, #ffe27a 0 6px, #fff6cc 6px 9px); }
+#gstart.gold small { color: #7a5600; }
+#gstart.deu .band { background: linear-gradient(100deg, rgba(186,64,0,.96), rgba(255,118,10,.95)); box-shadow: inset 8px 0 0 #ffa64d; }
+#gstart.deu .band::after { background: repeating-linear-gradient(-60deg, #ffa64d 0 6px, #ffdcb8 6px 9px); }
+#gstart.deu small { color: #b33f00; }
 #gstart .sc { display: flex; align-items: baseline; gap: 14px; margin-top: 2px; font: italic 900 clamp(34px, 5vw, 60px)/1 var(--bc-num); color: #fff; }
 #gstart .sc i { font-style: normal; opacity: .5; font-size: .7em; }
 #gstart .sc .ai { color: #c9e03a; }
