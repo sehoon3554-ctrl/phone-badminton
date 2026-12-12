@@ -1,4 +1,5 @@
 // 튜토리얼 (라켓 화면): 경기장 화면이 보낸 {t:'tut'} 카드를 라켓에도 (지금 단계, 한 줄 설명, 진행, 방금 스윙이 좋았는지와 이유)
+//   튜토리얼 중에는 평소 스윙 결과(큰 글씨, 세기 막대, 이전 스윙)를 숨겨 카드 결과와 섞이지 않게 함 (body.tut)
 //   받은 값은 netmsg.js의 cleanTut로 검사하고, 글은 정해진 말(TUT_L, TUT_WHY)로만 만들어 textContent로 씀. js/phone.js가 PBTut로 넘겨 줌
 //   라켓에서 '건너뛰기'(한 번 더 물어봄), '다음으로'(8번 넘게 못 했을 때만 보임)를 누르면 {t:'tut', k:'skip'|'next'}를 보냄
 import { cleanTut, TUT_IDS, TUT_L, TUT_ASK, TUT_ASK_SUB, TUT_WHY } from './badminton/netmsg.js?v=20261217st';
@@ -32,6 +33,7 @@ st.textContent = `
 #tutCard .bt button.pri { background: #fff; color: #0a0e18; font-weight: 900; }
 #tutCard .bt .q { flex-basis: 100%; font: 800 17px var(--kr, sans-serif); }
 #tutCard .bt button:focus-visible { outline: 3px solid var(--me-hi, #6f97ff); outline-offset: -3px; }
+body.tut #result, body.tut #big, body.tut #chips, body.tut #str, body.tut #meter, body.tut #hist { display: none !important; }
 @media (max-height: 560px) { #tutCard .h { font-size: 24px; } #tutCard .l { font-size: 15px; } #tutCard .f b { font-size: 26px; } }`;
 document.head.append(st);
 
@@ -44,7 +46,7 @@ function box() {
   const sw = document.getElementById('swing');
   if (!sw) return null;
   card = mk('div'); card.id = 'tutCard'; card.setAttribute('role', 'status'); card.setAttribute('aria-live', 'polite');
-  sw.prepend(card);
+  sw.prepend(card); document.body.classList.add('tut');
   return card;
 }
 function kick(m) {
@@ -93,7 +95,7 @@ function draw(fb) {
 function on(d) {
   const m = cleanTut(d);
   if (!m) return;
-  if (m.k === 'off') { if (card) card.remove(); card = null; last = null; conf = false; return; }
+  if (m.k === 'off') { if (card) card.remove(); card = null; document.body.classList.remove('tut'); last = null; conf = false; return; }
   if (m.k === 'fb') {   // 진행 숫자를 바꾸고 결과를 크게 (다음 카드가 오면 사라짐)
     if (last && last.k === 'card') { last = { ...last, ok: m.ok, n: m.n, more: m.more }; draw(m); clearTimeout(fbT); fbT = setTimeout(() => { if (last && last.k === 'card') draw(); }, 2200); }
     return;
