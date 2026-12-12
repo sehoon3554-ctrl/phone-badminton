@@ -170,7 +170,7 @@ kbd { display: inline-grid; place-items: center; min-width: 24px; height: 22px; 
 #pair { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 40%, rgba(18,34,80,.45), rgba(3,5,10,.82) 70%); z-index: 6; }
 #pair.hidden { display: none; }
 #pair .card { position: relative; width: min(360px, calc(100vw - 32px)); max-height: calc(100vh - 24px); overflow-y: auto; box-sizing: border-box; padding: 0 24px 20px; background: linear-gradient(160deg, rgba(14,19,34,.97), rgba(6,8,15,.98)); border-top: 5px solid var(--me); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%); text-align: left; font-family: var(--bc-kr); color: var(--ink); animation: eaInR .3s cubic-bezier(.2,.8,.2,1); }
-#pair .card::before { content: '폰 연결'; display: inline-block; margin: 0 0 14px -24px; padding: 5px 22px 5px 24px; background: #fff; color: #0a0e18; font: 900 12.5px var(--bc-kr); clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+#pair .card::before { content: '라켓 연결'; display: inline-block; margin: 0 0 14px -24px; padding: 5px 22px 5px 24px; background: #fff; color: #0a0e18; font: 900 12.5px var(--bc-kr); clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
 #pair .ttl { font: italic 900 24px/1.15 var(--bc-kr); letter-spacing: -.04em; }
 #pair .sub { font: 600 13px/1.5 var(--bc-kr); color: var(--dim); margin-top: 6px; }
 #qr { background: #fff; padding: 12px; line-height: 0; width: min(236px, 62vw); aspect-ratio: 1; height: auto; margin: 16px auto 12px; box-sizing: border-box; }
@@ -470,3 +470,24 @@ body:has(#helpPanel:not(.hidden)) #dock > #event { display: none; }
 #score .pt.up::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 25%, rgba(255,255,255,.5) 50%, transparent 75%); transform: translateX(-110%); animation: ptSheen .7s ease-out .12s; pointer-events: none; }
 @keyframes ptSheen { to { transform: translateX(110%); } }
 @media (prefers-reduced-motion: reduce) { #toast.in .v::after, #toast.in .main::after, #score .pt.up::after { display: none; } #toast.out { transform: none; } }
+#dock > #netChip { position: absolute; top: calc(100% + 8px); right: 0; white-space: nowrap; }   /* 핑 표시: 메뉴 줄 아래 (화면 크기·배율 따라 같이 움직임) */
+/* 라켓 바꾸기·끊기 (12-12 사용자) */
+#pairSwap { margin: 14px 0 12px; padding: 12px 14px; background: rgba(61,111,214,.16); border-left: 4px solid var(--me-hi); text-align: left; }
+#pairSwap b { display: block; font: italic 900 18px/1.2 var(--bc-kr); letter-spacing: -.03em; color: #fff; }
+#pairSwap span { display: block; margin-top: 4px; font: 700 13px var(--bc-kr); color: var(--dim); }
+#pairSwap .bt { display: flex; gap: 8px; margin-top: 10px; }
+#pairSwap button { flex: 1; min-height: 44px; border: 0; cursor: pointer; font: italic 900 15px var(--bc-kr); letter-spacing: -.02em; display: flex; align-items: center; justify-content: center; gap: 8px; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+#pairSwap button[data-a="yes"] { background: var(--me); color: #fff; }
+#pairSwap button[data-a="no"] { background: rgba(255,255,255,.12); color: #fff; }
+#pairSwap kbd { height: 19px; font-size: 11px; }
+#pair.swap #qr, #pair.swap #pairUrl { display: none; }
+#pairDrop, #pair2 .drop { margin-top: 10px; width: 100%; min-height: 44px; border: 1px solid rgba(255,120,100,.5); background: transparent; color: #ffb4a6; font: 800 14px var(--bc-kr); cursor: pointer; }
+#pairDrop:hover, #pair2 .drop:hover { background: rgba(255,77,46,.14); }
+#pair2 .drop { margin-top: 8px; min-height: 36px; font-size: 13px; }
+#pairDrop.hidden, #pair2 .drop.hidden { display: none; }
+#pairSwap button:focus-visible, #pairDrop:focus-visible, #pair2 .drop:focus-visible { outline: 2px solid var(--me-hi); outline-offset: 2px; clip-path: none; }
+@media (pointer: coarse) { #pairSwap kbd { display: none; } }
+#score .tt .ev { display: flex; align-items: center; gap: 8px; padding-right: 10px; font: 800 12.5px var(--bc-kr); color: #4a5266; white-space: nowrap; }   /* 대회명 옆 종목: 흰 띠의 빈 곳을 채움 (12-12 사용자) */
+#score .tt .ev::before { content: ''; width: 1px; height: 11px; background: rgba(10,14,24,.25); margin-right: 2px; }
+#score .tt .t + .ev { margin-left: -6px; }
+#pair.linked #pairStatus, #pair.swap #pairStatus { display: none; }   /* 연결된 동안엔 '기다리는 중' 문구 숨김 */

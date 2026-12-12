@@ -23,6 +23,7 @@
       wait: { cls: 'busy', tag: 'PHONE RACKET', pill: '연결 중', head: '연결 중…', sub: '' },
       ok:   { cls: 'ok', tag: 'READY', pill: '연결됨', head: '연결됨', sub: '폰을 라켓처럼 쥐고 시작하세요' },
       lost: { cls: 'lost busy', tag: 'PHONE RACKET', pill: '다시 연결 중', head: '다시 연결 중…', sub: '' },
+      off:  { cls: 'lost', tag: 'PHONE RACKET', pill: '연결 끊김', head: '연결 끊김', sub: '' },
       noid: { cls: 'lost', tag: 'NO LINK', pill: '연결 안 됨', head: 'QR 코드로 접속하세요', sub: '경기장 화면의 QR 코드를 폰 카메라로 찍어 주세요' },
     }[state];
     // 연결 상태 클래스만 바꿈 (live·paused 같은 다른 상태는 그대로)
@@ -44,6 +45,7 @@
   document.addEventListener('visibilitychange', () => nlog(document.visibilityState === 'visible' ? '화면 다시 보임' : '화면 가려짐(다른 앱/잠금) — 연결이 끊길 수 있음'));
 
   let peer, conn = null, started = false, lastRecv = 0, tries = 0;
+  let stopped = false, pendingSwap = false;   // stopped: 끊김·바뀜 → 다시 붙지 않음, pendingSwap: 경기장 화면이 바꿀지 묻는 중
   const isOpen = () => conn && conn.open;
   function connect() {
     if (isOpen()) return;                       // 이미 연결돼 있으면 새로 만들지 않음 (예전: 오류마다 새 연결 → 노트북이 옛 연결을 끊어서 깜빡임)
@@ -59,7 +61,7 @@
     else { try { peer.reconnect(); } catch (e) {} retry(); }
   }
   function openConn() {
-    if (isOpen()) return;
+    if (isOpen() || stopped) return;
     const c = peer.connect(hostId, { serialization: 'json', reliable: false, metadata: { pid, p: wantSlot } });
     conn = c;
     c.on('open', () => {
@@ -71,7 +73,7 @@
       if (started) startBtn.style.display = 'none';
     });
     c.on('data', d => { lastRecv = performance.now(); onData(d); });
-    c.on('close', () => { if (conn === c) { conn = null; nlog('연결 닫힘'); setConn('lost'); retry(); } });
+    c.on('close', () => { if (conn === c) { conn = null; nlog('연결 닫힘'); if (stopped) return; setConn('lost'); retry(); } });
     c.on('error', e => nlog('연결 오류: ' + (e && e.type || e)));
   }
   let retryTimer = null;
@@ -81,8 +83,26 @@
   }
   // 노트북은 0.5초마다 ping을 보냄. 4초 넘게 아무것도 안 오면 연결이 멈춘 것 → 닫고 다시 연결
   setInterval(() => {
-    if (isOpen() && performance.now() - lastRecv > 4000) { nlog('4초간 응답 없음 → 다시 연결'); const c = conn; conn = null; setConn('lost'); try { c.close(); } catch (e) {} retry(); }
+    if (isOpen() && !pendingSwap && performance.now() - lastRecv > 4000) { nlog('4초간 응답 없음 → 다시 연결'); const c = conn; conn = null; setConn('lost'); try { c.close(); } catch (e) {} retry(); }
   }, 1000);
+  // ---- 라켓 바꾸기·끊기 (12-12 사용자) ----
+  const GATE = { wait: ['바꿀지 묻는 중', "경기장 화면에서 '바꾸기'를 누르면 이 폰이 라켓이 돼요"], swap: ['다른 라켓으로 바뀌었어요', ''], no: ['경기장 화면에서 그대로 두기로 했어요', ''], drop: ['경기장 화면에서 연결을 끊었어요', ''], self: ['연결을 끊었어요', ''] };
+  function gate(k) {
+    const g = $('gate'); g.classList.toggle('hidden', !k); if (!k) return;
+    const [h, t] = GATE[k] || GATE.self; $('gateHead').textContent = h; $('gateSub').textContent = t;
+    g.classList.toggle('wait', k === 'wait'); $('gateBtn').classList.toggle('hidden', k === 'wait');
+  }
+  function stopLink(why) {   // 다시 붙지 않음 (이전: 끊기면 1초 뒤 다시 붙어 다른 폰과 자리를 뺏고 뺏겼음)
+    stopped = true; pendingSwap = false; clearTimeout(retryTimer); nlog('연결 끝: ' + (why || 'self'));
+    const c = conn; conn = null; setTimeout(() => { try { c && c.close(); } catch (e) {} }, 300);
+    setConn('off'); gate(why || 'self'); pillMenu(false);
+  }
+  const pillEl = $('pill');
+  function pillMenu(on) { $('pillMenu').classList.toggle('hidden', !on); pillEl.setAttribute('aria-expanded', on); }
+  pillEl.addEventListener('click', e => { e.stopPropagation(); pillMenu(isOpen() && !pendingSwap && $('pillMenu').classList.contains('hidden')); });
+  document.addEventListener('click', e => { if (!e.target.closest('#pillMenu, #pill')) pillMenu(false); });
+  $('dropBtn').addEventListener('click', () => { send({ t: 'bye' }); stopLink('self'); });
+  $('gateBtn').addEventListener('click', () => location.reload());
   setConn('wait');
   connect();
 
@@ -189,6 +209,7 @@
   const flashEl = $('flash');
   function onData(m) {
     if (m.t === 'config') {
+      if (pendingSwap) { pendingSwap = false; gate(null); }   // 경기장 화면에서 '바꾸기' → 이 폰이 라켓
       if (m.game && m.game !== game) setGame(m.game);
       rawOn = !!m.raw;
       if (window.PBHitSound && m.room !== undefined) PBHitSound.roomOn = m.room;
@@ -201,6 +222,8 @@
       slotName = m.name || ''; document.body.classList.toggle('slot2', m.p === 2); document.body.classList.toggle('slot1', m.p === 1 && !!m.mp2);
       if (isOpen()) setConn('ok');
     }
+    else if (m.t === 'pending') { pendingSwap = true; gate('wait'); }
+    else if (m.t === 'bye') stopLink(m.why);
     else if (m.t === 'full') msg.textContent = '경기장에 이미 라켓 2개가 연결돼 있어요. 한 사람이 나간 뒤 다시 찍어 주세요.';
     else if (m.t === 'ping') send({ t: 'pong', a: m.a, b: Date.now(), hz });
     else if (m.t === 'result' && (m.r === 'arm' || m.r === 'restart' || m.r === 'ready')) {   // ready: GAME START 준비 스윙
