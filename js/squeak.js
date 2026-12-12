@@ -1,4 +1,4 @@
-// 운동화 바닥 끽끽 소리 (경기장 화면 전용). 실제 녹음: Freesound CC0 (assets/sounds/CREDITS.txt)
+// 운동화 바닥 끽끽 소리 (판단은 경기장 화면, 소리는 경기장 또는 라켓: 메뉴 '소리 나는 곳'). 실제 녹음: Freesound CC0 (assets/sounds/CREDITS.txt)
 // game3d.js의 update()가 매 프레임 PBSqueak.tick(dt, gameT, me, ai, sh, sndCtx)를 부름. 선수 속도(vx, vz)만 보고 판단:
 //   stop: 빠르게 달리다(최고 속도 ≥ STOP_V) 짧은 시간 안에 거의 멈춤 → 네트 앞 런지·급정지
 //   cut : 빠르게 달리던 방향(≥ CUT_V)과 반대쪽으로 다시 달려 나감 → 급한 방향 전환
@@ -40,15 +40,23 @@ window.PBSqueak = (() => {
     return loading;
   }
   function play(o, isMe, p, gm = 1) {
-    if (!ctx || !bank || !bank.length || ctx.state !== 'running' || !api.vol) return false;   // 설정에서 '끔'이면 소리 없음
+    if (!api.vol) return false;   // 설정에서 '끔'이면 소리 없음
+    // 거리: 카메라(내 코트 뒤, x≈-2.6)에서 멀수록 작게. 상대 선수는 대략 절반
+    const d = Math.hypot(o.x + 2.6, 3.3), far = Math.min(1, 6 / d);
+    const gain = CFG.GAIN * gm * far * (0.7 + 0.3 * p) * (0.8 + Math.random() * 0.25);
+    const pan = Math.max(-0.5, Math.min(0.5, (o.z || 0) / 3.05 * 0.45));   // +z = 화면 오른쪽
+    if (api.route && api.route(gain, pan) === false) return 'racket';   // 소리 나는 곳(game3d.js): 라켓에서만이면 라켓으로 보내고 화면에선 안 냄
+    return api.out(gain, pan);   // api.out: 시험에서 감쌀 수 있게
+  }
+  // 실제 재생: gain(크기 설정 곱하기 전), pan(-0.5~0.5). 라켓(phone.js)도 경기장이 보낸 {t:'snd', k:'step'}을 받아 이걸 부름
+  function out(gain, pan = 0) {
+    if (!ctx || !bank || !bank.length || ctx.state !== 'running' || !api.vol) return false;
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = bank[Math.floor(Math.random() * bank.length)];
     src.playbackRate.value = 0.92 + Math.random() * 0.16;   // ±8%
-    // 거리: 카메라(내 코트 뒤, x≈-2.6)에서 멀수록 작게. 상대 선수는 대략 절반
-    const d = Math.hypot(o.x + 2.6, 3.3), far = Math.min(1, 6 / d);
-    g.gain.value = api.vol * CFG.GAIN * gm * far * (0.7 + 0.3 * p) * (0.8 + Math.random() * 0.25);
+    g.gain.value = api.vol * gain;
     let node = src.connect(g);
-    if (ctx.createStereoPanner) { const pn = ctx.createStereoPanner(); pn.pan.value = Math.max(-0.5, Math.min(0.5, (o.z || 0) / 3.05 * 0.45)); node = node.connect(pn); }   // +z = 화면 오른쪽
+    if (ctx.createStereoPanner && pan) { const pn = ctx.createStereoPanner(); pn.pan.value = pan; node = node.connect(pn); }
     node.connect(ctx.destination);
     if (window.PBHitSound && PBHitSound.roomSend) PBHitSound.roomSend(ctx, node, 0.7);   // 같은 체육관 울림, 타격음보다 조금 덜
     src.start();
@@ -117,6 +125,6 @@ window.PBSqueak = (() => {
     const A = globalThis.__athletes || [];   // [0] 남색(나), [1] 노랑(상대): game3d.js에서 만든 순서
     steps(me, true, A[0], t, live); steps(ai, false, A[1], t, live);
   }
-  const api = { tick, load, log, CFG, vol: 1, get ready() { return !!bank; } };   // vol: 메뉴 '신발 소리' (0 끔 · 0.5 작게 · 1 보통 · 1.5 크게)
+  const api = { tick, load, out, log, CFG, vol: 1, route: null, get ready() { return !!bank; } };   // route: 경기장이 정하는 '소리 나는 곳'   // vol: 메뉴 '신발 소리' (0 끔 · 0.5 작게 · 1 보통 · 1.5 크게)
   return api;
 })();

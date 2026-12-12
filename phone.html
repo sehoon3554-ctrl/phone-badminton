@@ -216,6 +216,9 @@
     clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
 
   /* 경기 중 끊김 (12-12 사용자: 끊겨도 '휘둘러 보세요'가 그대로였음): 큰 글씨 대신 경고, 세기 막대는 흐리게 */
+  #sndTap { display: none; flex-shrink: 0; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; padding: 11px 18px; background: #141b2e; color: #ffd166; font: 800 16px var(--kr); word-break: keep-all; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+  #sndTap svg { width: 18px; height: 18px; }
+  body.sndLock #sndTap { display: flex; }
   #lostCap { display: none; flex-direction: column; align-items: flex-start; gap: 8px; color: #ff8f78; font: italic 900 40px/1.1 var(--kr); letter-spacing: -.05em; word-break: keep-all; }
   #lostCap small { padding: 3px 14px; background: var(--hot); color: #fff; font: italic 800 15px var(--num); letter-spacing: .12em; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
   #lostCap small::after { content: ''; display: inline-block; width: 7px; height: 7px; margin-left: 8px; background: #fff; vertical-align: middle; animation: blink 1s infinite; }
@@ -367,6 +370,8 @@
       <div id="meter"><div id="bar"></div></div>
       <div id="hist" class="hidden"><div class="h">스윙 기록</div><ol id="histList"></ol></div>
     </div>
+    <!-- 소리 나는 곳이 '라켓에서만'인데 소리가 잠겨 있을 때 (iOS 등은 화면을 한 번 눌러야 소리가 남) -->
+    <div id="sndTap" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 9.5l5 5m0-5l-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>화면을 한 번 눌러 소리 켜기</div>
     <div id="foot">
       <button id="calBtn" class="ghost">정면 보정 다시</button>
       <button id="diagBtn" class="ghost">진단</button>
@@ -400,7 +405,8 @@
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="js/swing-v2.js?v=20261212dr"></script>
 <script src="js/hitsound.js?v=20261215qa"></script>
-<script src="js/phone.js?v=20261215qa"></script>
+<script src="js/squeak.js?v=20261215sd"></script>
+<script src="js/phone.js?v=20261215sd"></script>
 <!-- 음성 피드백: 개발용. 주소에 ?dev가 있을 때만 버튼을 보이고 js/voice.js를 불러옴 (12-12 사용자: 일반 사용자에게 마이크 권한 요청이 뜨지 않게) -->
 <script>(() => { const dev = /[?&]dev\b/.test(location.search) || /[?&]dev\b/.test(location.hash); if (!dev) return;
   document.getElementById('voiceRow').classList.remove('hidden'); const s = document.createElement('script'); s.src = 'js/voice.js?v=20261211v1'; s.async = false; document.body.appendChild(s); })();</script>

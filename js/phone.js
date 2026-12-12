@@ -162,11 +162,28 @@
   const POWER = { smash: 1.0, clear: 0.8, lift: 0.75, longServe: 0.75, drive: 0.55, push: 0.45, drop: 0.2, hairpin: 0.12, shortServe: 0.15 };
   let actx = null;
   function unlockAudio() {
-    try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); window.PBHitSound && PBHitSound.load(actx); } catch (e) {}
+    try { if (!actx) { actx = new (window.AudioContext || window.webkitAudioContext)(); actx.onstatechange = updSndLock; } if (actx.state === 'suspended') actx.resume(); window.PBHitSound && PBHitSound.load(actx); window.PBSqueak && PBSqueak.load(actx); } catch (e) {}
+    setTimeout(updSndLock, 100);
   }
   addEventListener('touchstart', unlockAudio, { passive: true }); addEventListener('click', unlockAudio);
+  // 소리 나는 곳(경기장 메뉴, config로 받음): split 나눠서(내 타격음만) / racket 라켓에서만(경기장 소리도 {t:'snd'}로 받아서) / screen 화면에서만(소리 없음, 진동은 그대로)
+  let sndAt = 'split', sndHere = true;
+  // 라켓에서만인데 소리가 잠겨 있으면(iOS 등은 화면을 눌러야 소리가 남) 안내
+  function updSndLock() { document.body.classList.toggle('sndLock', started && sndAt === 'racket' && !(actx && actx.state === 'running')); }
+  setInterval(updSndLock, 1000);
+  const SND_TECH = Object.keys(POWER);
+  function playSnd(m) {   // 경기장이 보낸 소리 (상대 타격음, 발소리)
+    if (!sndHere) return;
+    if (m.k === 'hit') {
+      const tech = SND_TECH.includes(m.tech) ? m.tech : null, p = num(m.p, 0, 1); if (!tech || p == null) return;
+      if (!(window.PBHitSound && PBHitSound.play(p, tech))) hitSound(p);
+    } else if (m.k === 'step') {
+      const g = num(m.g, 0, 1), pan = num(m.pan, -0.5, 0.5); if (g == null) return;
+      if (window.PBSqueak) PBSqueak.out(g, pan || 0);
+    }
+  }
   function hitSound(p) {
-    if (!actx) return;
+    if (!actx || !sndHere) return;
     const t = actx.currentTime, out = actx.createGain();
     out.gain.value = (window.PBHitSound ? PBHitSound.vol : 1) * (0.12 + 0.88 * p); out.connect(actx.destination);
     // 줄에 맞는 순간: 짧은 잡음 터짐 (세게 칠수록 밝고 날카롭게)
@@ -218,7 +235,7 @@
   }
   // 헛스윙 '휙': 잡음에 대역 필터를 빠르게 쓸어 올렸다 내림 (파일 없이 합성 → 라이선스 걱정 없음)
   function whoosh() {
-    if (!actx) return;
+    if (!actx || !sndHere) return;
     const t = actx.currentTime, len = 0.26, buf = actx.createBuffer(1, Math.ceil(actx.sampleRate * len), actx.sampleRate), ch = buf.getChannelData(0);
     for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
     const n = actx.createBufferSource(); n.buffer = buf;
@@ -232,7 +249,7 @@
       if (window.PBHitSound && PBHitSound.alias) tech = PBHitSound.alias(tech);   // 네트 킬 → 푸시 소리·세기·진동
       const p = POWER[tech] ?? 0.5;
       vib(p, tech);
-      if (!(window.PBHitSound && PBHitSound.play(p, tech))) { hitSound(p); if (window.PBHitSound) PBHitSound.last = PBHitSound.ready ? '합성음' : '합성음(소리 파일 아직 못 불러옴)'; }   // 실제 타구음 샘플(기술별), 없으면 합성음
+      if (sndHere && !(window.PBHitSound && PBHitSound.play(p, tech))) { hitSound(p); if (window.PBHitSound) PBHitSound.last = PBHitSound.ready ? '합성음' : '합성음(소리 파일 아직 못 불러옴)'; }   // 실제 타구음 샘플(기술별), 없으면 합성음
     } else { buzz(8); whoosh(); }   // 헛스윙(결과 화면에서 다시 시작하려고 휘두른 것 포함): 짧은 진동 + 바람 가르는 '휙' 소리
   }
 
@@ -278,6 +295,9 @@
       if (window.PBHitSound && typeof m.room === 'boolean') PBHitSound.roomOn = m.room;
       const hv = num(m.hitVol, 0, 2); if (window.PBHitSound && hv != null) PBHitSound.vol = hv;   // 타격음 크기: 경기장 화면 메뉴를 따라감 (0~1.5)
       if (num(m.vib, 0, 3) != null) { vibLv = vibOf(m.vib); LS.set('pbVib', vibLv); }   // 진동 세기: 경기장 화면 메뉴를 따라감 (0 끔 ~ 3 강하게)
+      const sv = num(m.shoeVol, 0, 2); if (window.PBSqueak && sv != null) PBSqueak.vol = sv;   // 신발 소리 크기 (라켓에서만일 때 발소리를 여기서 냄)
+      if (['split', 'racket', 'screen'].includes(m.sndAt)) sndAt = m.sndAt;
+      sndHere = m.sndHere !== false; updSndLock();   // 화면에서만이면 이 폰은 소리를 안 냄 (예전 경기장은 이 값을 안 보냄 → 지금처럼 소리 냄)
       if (rawOn) send({ t: 'info', ua: navigator.userAgent, game, mode: det.o.mode, calib: det.calib, hz, orientSrc, screen: [screen.width, screen.height] });
     }
     else if (m.t === 'paused') setPaused(m.on === true, typeof m.why === 'string' ? m.why.slice(0, 40) : '');
@@ -289,6 +309,7 @@
     else if (m.t === 'pending') { pendingSwap = true; gate('wait'); }
     else if (m.t === 'bye') stopLink(has(GATE, m.why) && m.why !== 'wait' ? m.why : 'drop');   // why: swap·no·drop·dup (모르는 값이면 '경기장 화면에서 끊었어요')
     else if (m.t === 'full') stopLink('full');   // 거절: 연결됨·시작하기를 감추고 이유와 다음 할 일만 (이전: 'READY 연결됨'과 '이미 2개'가 같이 떴음)
+    else if (m.t === 'snd') playSnd(m);   // 소리 나는 곳이 라켓에서만: 경기장 소리
     else if (m.t === 'ping') send({ t: 'pong', a: num(m.a, -1e15, 1e15), b: Date.now(), hz });
     else if (m.t !== 'result') return;
     else if (!RESULTS.includes(m.r)) return;
@@ -352,7 +373,7 @@
     } catch (e) { console.warn('requestPermission', e); /* 실패해도 일단 진행 — 값이 안 들어오면 아래에서 안내 */ }
     window.addEventListener('devicemotion', onMotion);
     if (window.__pbStartHook) window.__pbStartHook();
-    started = true; send({ t: 'live' });   // 경기장 화면: 새 라켓이 준비됨 → 멈춘 경기 이어 감
+    started = true; updSndLock(); send({ t: 'live' });   // 경기장 화면: 새 라켓이 준비됨 → 멈춘 경기 이어 감
     document.body.classList.add('live'); showPauseBtn(); draw();   // draw: 시작했다는 것(go)을 경기장 화면에 바로 알림
     hero.classList.add('hidden'); live.classList.remove('hidden');
     keepAwake();

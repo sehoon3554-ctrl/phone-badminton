@@ -834,21 +834,52 @@ function aiCanReach() {
 const AI_SND = { block: 'drop', looseBlock: 'drop', kill: 'push', net: 'hairpin', shortLift: 'lift' };
 const SND_POWER = { smash: 1.0, clear: 0.8, lift: 0.75, longServe: 0.75, drive: 0.55, push: 0.45, drop: 0.2, hairpin: 0.12, shortServe: 0.15 };
 let sndCtx = null;
+// ---- 소리 나는 곳 (메뉴 O, 12-12 사용자: 이어폰을 폰에 꽂거나 노트북 소리를 못 낼 때) ----
+//  split  나눠서(기본): 내 타격음은 내 라켓(폰)에서, 상대 타격음과 발소리는 화면(노트북)에서
+//  racket 라켓에서만: 모든 게임 소리를 이 노트북에 연결된 라켓에서 (2인이면 두 라켓 모두, 온라인이면 이 노트북의 라켓). 노트북은 무음
+//  screen 화면에서만: 모든 소리를 노트북에서, 라켓은 소리 없음(진동은 그대로)
+//  경기장 소리는 모두 여기(sndHit, PBSqueak.route)를 지나며 어디서 낼지 정함. 라켓으로는 {t:'snd'} 메시지 (폰이 같은 소리 파일로 재생)
+const SND_AT = ['split', 'racket', 'screen'], SND_AT_NAME = { split: '나눠서', racket: '라켓만', screen: '화면만' };
+const SND_AT_SUB = { split: '내 타격음은 라켓, 나머지는 화면에서', racket: '모든 소리를 라켓에서', screen: '모든 소리를 화면에서' };
+let sndAtSet = SND_AT.includes(LS.get('pbSndAt')) ? LS.get('pbSndAt') : 'split';
+const sndAt = () => COLLECT ? 'split' : sndAtSet;   // 수집 모드는 늘 지금처럼
+const sndRackets = () => (LOC2() ? ['me', 'ai'] : ['me']).filter(slotOpen);   // 이 노트북의 라켓 (1인 모드에서 쉬는 두 번째 폰은 뺌)
+// 타격음: kind = 기술, own = 이 타구를 친 라켓이 이 노트북에 연결된 자리('me', 'ai')면 그 자리 (그 폰은 판정 결과를 받고 스스로 소리를 냄)
+function sndHit(kind, own = null) {
+  const tech = AI_SND[kind] || kind, p = (SND_POWER[tech] ?? 0.5) * 0.85, at = sndAt(), rk = sndRackets();
+  if (at === 'racket' && rk.length) { for (const s of rk) if (s !== own) send({ t: 'snd', k: 'hit', tech, p: +p.toFixed(2) }, s); return; }   // 라켓이 하나도 없으면 화면에서
+  if (at === 'split' && own) return;
+  if (!sndCtx || !window.PBHitSound) return;
+  PBHitSound.play(p, tech);
+}
+// 판정 결과를 받아 스스로 타격음을 내는 라켓 자리: 관전 모드(컴퓨터가 침), 온라인 방장의 친구 쪽(친구 폰은 친구 노트북에)은 없음
+const sndOwn = side => WATCH || (ONL && side !== 'me') ? null : side;
+// 발소리(js/squeak.js): 소리를 내기 직전에 물어봄. false면 화면에선 안 냄
+if (window.PBSqueak) PBSqueak.route = (g, pan) => {
+  const at = sndAt(), rk = sndRackets();
+  if (at === 'racket' && rk.length) { const m = { t: 'snd', k: 'step', g: +g.toFixed(3), pan: +pan.toFixed(2) }; for (const s of rk) send(m, s); return false; }
+  return true;
+};
+function sndConfig() { return { sndAt: sndAt(), sndHere: sndAt() !== 'screen', shoeVol: LV_VOL[lv.shoe] }; }   // 라켓에 알리는 값 (config에 같이)
+function sndAtRow() { const b = document.querySelector('#helpPanel [data-key="o"] span'); if (b) b.textContent = SND_AT_NAME[sndAt()]; }
+function cycleSndAt() {
+  if (COLLECT) return;
+  sndAtSet = SND_AT[(SND_AT.indexOf(sndAtSet) + 1) % SND_AT.length]; LS.set('pbSndAt', sndAtSet); sndAtRow(); updSndOff();
+  send(Object.assign({ t: 'config', game: 'badminton', raw: COLLECT, room: !window.PBHitSound || PBHitSound.roomOn }, lvConfig()));
+  notice(SND_AT_SUB[sndAtSet], '소리 나는 곳', 2);
+}
 function unlockSnd() {   // 브라우저는 클릭·키 입력 뒤에만 소리를 허용
   if (RECORD) return;
   try { if (!sndCtx) sndCtx = new (window.AudioContext || window.webkitAudioContext)(); if (sndCtx.state === 'suspended') sndCtx.resume(); window.PBHitSound && PBHitSound.load(sndCtx); } catch (e) {}
 }
 addEventListener('pointerdown', unlockSnd); addEventListener('keydown', unlockSnd);
+let updSndOff = () => {};
 // 소리 꺼짐 표시: 소리가 막혀 있는 동안만 (사용자 12-11: 시작 버튼 대신 표시만)
 {
   const el = document.getElementById('sndOff');
-  const upd = () => { if (el) el.classList.toggle('hidden', RECORD || !!(sndCtx && sndCtx.state === 'running')); };
+  const upd = () => { if (el) el.classList.toggle('hidden', RECORD || !!(sndCtx && sndCtx.state === 'running') || sndAt() === 'racket'); };   // 라켓에서만: 노트북은 소리를 안 내니 표시도 없음
+  updSndOff = upd;
   if (el) { upd(); addEventListener('pointerdown', () => setTimeout(upd, 50)); addEventListener('keydown', () => setTimeout(upd, 50)); setInterval(upd, 1000); }
-}
-function aiHitSound(kind) {
-  if (!sndCtx || !window.PBHitSound) return;
-  const tech = AI_SND[kind] || kind;
-  PBHitSound.play((SND_POWER[tech] ?? 0.5) * 0.85, tech);
 }
 // ---- 범실 모델 (영상 26점: 위너 54% · 압박받은 리턴 범실 27% · 아웃 19%, 닿는 공을 그냥 놓친 점수 0) ----
 //  press: 스매시·킬을 받거나 늦게(다이빙·끝까지 뻗어) 받은 리턴, attack: 스매시·킬·드라이브·푸시, high: 리프트·클리어, touch: 네트샷·드롭·블록
@@ -954,7 +985,7 @@ function aiShot() {
   const err = COLLECT ? null : errPick(kind, pressed, ERR_K[diffKey] * (1 + 0.5 * tired));
   ai.shotKind = kind;
   glogPush({ ev: 'hit', who: 'ai', tech: kind, err, x: +sh.x.toFixed(2), y: +sh.y.toFixed(2), z: +sh.z.toFixed(2), forced: !!forced, inTech: lastTech, inKmh: Math.round(sh.kmh || 0) });
-  aiHitSound(kind);   // 상대 타구음은 노트북(화면)에서, 내 타구음은 폰(라켓)에서
+  sndHit(kind);   // 컴퓨터 타구음: 나눠서면 노트북(화면)에서 (내 타구음은 폰(라켓)에서)
   SHOT[kind]();
   if (lateY !== null) {   // 늦은 타점: 스매시는 느리게(×0.6~1.0), 어깨 높이 클리어는 조금 높고 짧게, 허리 아래는 리프트 궤적
     if (kind === 'smash') vel *= Math.max(0.6, Math.min(1, 0.6 + 0.4 * (lateY - 1.75) / 0.5));
@@ -1011,7 +1042,7 @@ function aiServe() {
   else { ang = rand(38, 42); tx = rand(0.3, diffKey === 'easy' ? 1.6 : 0.9); }
   const tz = -serveSign * rand(0.5, 2.2);
   launch(solveShot(sp, { x: tx, z: tz }, ang, short ? 0.06 : 0.15), 'ai', true);
-  aiHitSound(short ? 'shortServe' : 'longServe');
+  sndHit(short ? 'shortServe' : 'longServe');
   ai.swingT = 0; ai.swingDir = 'up';
 }
 
@@ -1112,7 +1143,7 @@ function swingCore(s, d, h, ago, meta = null, side = 'me') {
     o.hitPt = from;
     launch(solveShot(from, target, TECH[tech].ang, TECH[tech].clear, TECH[tech].v), side, true);
     hitCaption(tech, side);
-    lastTech = tech; o.shotKind = tech; o.lateShot = false; onlHit(side, tech); if (WATCH) aiHitSound(tech);   // 관전 모드: 폰이 없으니 내 선수 타구음도 노트북에서
+    lastTech = tech; o.shotKind = tech; o.lateShot = false; onlHit(side, tech); sndHit(tech, sndOwn(side));   // 관전 모드면 폰이 치지 않으니 내 선수 타구음도 노트북에서
     return { result: 'hit', tech, from };
   }
   if (!incomingTo(side) || sh.idealT === null) { miss('#aaa'); return { result: 'none' }; }
@@ -1188,7 +1219,7 @@ function swingCore(s, d, h, ago, meta = null, side = 'me') {
   lastTech = tech;   // planAI가 이번 타구 종류를 보게 먼저 (이전: 지난 타구로 판단 → 드롭·납작한 공 대응이 한 박자 늦음)
   if (isHuman(other(side))) planHuman(other(side), ff); else planAI(ff);   // 받는 쪽은 실제 타구 시각부터 반응
   hitCaption(tech, side, lateHit && lw >= 0.5);   // 중계 자막: 기술 이름 + 타구 속도 (물러나 친 공은 아래 줄에 표시)
-  lastTech = tech; onlHit(side, tech); if (WATCH) aiHitSound(tech);
+  lastTech = tech; onlHit(side, tech); sndHit(tech, sndOwn(side));
   return { result: 'hit', dtErr, tech, techY, frozenWait, late: lateHit && lw >= 0.5, from: { x: +from.x.toFixed(2), y: +from.y.toFixed(2), z: +from.z.toFixed(2) } };
 }
 
@@ -2308,6 +2339,7 @@ addEventListener('keydown', e => {
   if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
   if (keyOf(e) === 'h' || keyOf(e) === 'H') toggleHud();
   if (keyOf(e) === 'e' || keyOf(e) === 'E') toggleRoom();
+  if (keyOf(e) === 'o' || keyOf(e) === 'O') cycleSndAt();
   if (!COLLECT && (keyOf(e) === 'f' || keyOf(e) === 'F')) toggleFull();
   if (!COLLECT && (keyOf(e) === 'l' || keyOf(e) === 'L')) saveGameLog();
   if (COLLECT && (keyOf(e) === 't' || keyOf(e) === 'T')) pauseKey();   // 일반 게임은 Esc가 타임(메뉴)
@@ -2357,12 +2389,12 @@ function toggleRoom() {
   send(Object.assign({ t: 'config', game: 'badminton', raw: COLLECT, room: PBHitSound.roomOn }, lvConfig()));
   notice(`체육관 울림 ${PBHitSound.roomOn ? '켜짐' : '꺼짐'}`, '타격음과 발소리 잔향');
 }
-roomRow();
+roomRow(); sndAtRow();
 // 소리·진동 크기 (12-12 사용자: 신발 소리·폰 진동을 싫어하는 사람도 있으니): 신발 소리·타격음 0 끔·1 작게·2 보통·3 크게, 폰 진동 0 끔·1 약하게·2 보통. 기억하고 폰에도 알림
 const LV_VOL = [0, 0.5, 1, 1.5], LV_NAME = { shoe: ['끔', '작게', '보통', '크게'], hit: ['끔', '작게', '보통', '크게'], vib: ['끔', '약하게', '보통', '강하게'] };
 const LV_TITLE = { shoe: '신발 소리', hit: '타격음', vib: '폰 진동' }, LV_KEY = { shoe: 'pbVolShoe', hit: 'pbVolHit', vib: 'pbVib' };
 const lv = {}; for (const k in LV_KEY) lv[k] = Math.min(LV_NAME[k].length - 1, +(LS.get(LV_KEY[k]) ?? 2));
-function lvConfig() { return { hitVol: LV_VOL[lv.hit], vib: lv.vib }; }
+function lvConfig() { return Object.assign({ hitVol: LV_VOL[lv.hit], vib: lv.vib }, sndConfig()); }   // 소리 나는 곳, 신발 소리 크기도 같이 (라켓에서만일 때 폰이 발소리를 냄)
 function applyLv(k, l, say) {
   lv[k] = l; LS.set(LV_KEY[k], l);
   if (window.PBSqueak) PBSqueak.vol = LV_VOL[lv.shoe];
@@ -2735,9 +2767,8 @@ function remLag() {   // 손님 스윙이 늦게 도착하는 시간(초) 추정
   const base = (room.rttMed ?? 120) / 2000 + BUF + 0.04;
   return clamp(Math.max(base, room.lag.length ? med(room.lag) : 0), 0, 0.7);
 }
-function onlHit(side, tech) {   // 상대 타구음은 내 노트북에서 (내 타구음은 내 폰에서)
+function onlHit(side, tech) {   // 손님 노트북에 방장 타구음을 알림 (소리는 sndHit)
   if (ONL !== 'host') return;
-  if (side === 'ai') aiHitSound(tech);
   emitUi('hit', [side, tech]);
 }
 function emitScore() {
@@ -3025,7 +3056,7 @@ function guestRecv(d) {
       const r = NM.oneOf(d.r, ['hit', 'early', 'late', 'none', 'ignored', 'arm', 'restart', 'ready', 'wait', 'paused'], 'none');
       send({ t: 'result', r, tech: r === 'hit' && TECH[d.tech] ? d.tech : null }, 'me');
       if (lastSwing) lastSwing.result = r;
-      if (r === 'hit' && TECH[d.tech]) lastTech = d.tech;
+      if (r === 'hit' && TECH[d.tech]) { lastTech = d.tech; sndHit(d.tech, 'me'); }   // 내 타구음: 화면에서만이면 내 노트북에서 (아니면 내 폰이 냄)
       break;
     }
     case 'rm': room.rm = { me: NM.bool(d.me), ai: NM.bool(d.ai) }; room._rmk = ''; updRmHint(); break;
@@ -3056,7 +3087,7 @@ function guestUi(f, a) {
     }
     case 'hres': hideResult(); room.hostOv = false; if (sh.state === 'over') sh.state = 'dead'; updateScoreEl(); break;   // 다시 하기: 점수판 머리글('경기 종료' → GAME 1 / 3)을 바로 다시 그림
     case 'cheer': if (arena) arena.cheer(NM.num(a, 0, 1, 0.5)); break;
-    case 'hit': if (Array.isArray(a) && a[0] === 'me' && TECH[a[1]]) aiHitSound(a[1]); break;   // 친구(P1) 타구음은 내 노트북에서
+    case 'hit': if (Array.isArray(a) && a[0] === 'me' && TECH[a[1]]) sndHit(a[1]); break;   // 친구(P1) 타구음: 소리 나는 곳에 따라 내 노트북이나 내 라켓에서
   }
 }
 function guestSwing(w) { if (onlLinkOk()) sendL({ t: 'sw', s: w.s, d: w.d, h: w.h, vg: +w.vg.toFixed(3), kb: !!w.kb, m: NM.cleanMeta(w.m) }); }
