@@ -13,7 +13,7 @@ import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTiming, aimLa
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261215qa';
 import * as NM from './badminton/netmsg.js?v=20261216mg';
 import { makeChat } from './badminton/chat.js?v=20261216mg';
-import { makeDrill } from './badminton/drill.js?v=20261216d8';
+import { makeDrill } from './badminton/drill.js?v=20261216e2';
 import { makeRset } from './badminton/rset.js?v=20261216mg';
 import { makeAiReact } from './badminton/aireact.js?v=20261215em';
 

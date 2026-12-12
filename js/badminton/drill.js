@@ -23,7 +23,7 @@ const FEED = {
   over: { ai: { x: 11.9, z: 0 }, from: { x: 11.5, y: 1.0 }, x: [0.6, 0.75, 0.9], z: [1.0, 1.1, 1.2], ang: [38, 40, 39], clr: 0.15, snd: 'clear' },
   under: { ai: { x: 8.6, z: 0 }, from: { x: 8.2, y: 0.95 }, x: [5.45, 5.55, 5.4], z: [0.9, 1.0, 1.1], ang: [32, 34, 30], clr: 0.12, snd: 'drop' },
 };
-const CARD_T = 7.0, CARD_MAX = 9.0, FB_T = 1.1, GAP_T = 0.9, AFTER_HIT = 1.4, BALL_MAX = 6;   // 카드 읽는 시간 2초 → 7초 (12-12 사용자: 다 못 읽고 치게 됨)
+const CARD_T = 2.0, CARD_MAX = 4.0, FB_T = 1.1, GAP_T = 0.9, AFTER_HIT = 1.4, BALL_MAX = 6;   // 카드가 두 단어로 짧아져 다시 2초 (12-12 사용자: 7초는 너무 김)
 const OVER_LATE_MIN = 0.16;   // 오버에 '직선(늦게)'를 시키려면 초록 구간이 정타 뒤로 이만큼(초)은 남아야 함
 
 const CSS = `
