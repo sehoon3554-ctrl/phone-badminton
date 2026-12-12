@@ -25,10 +25,18 @@
       lost: { cls: 'lost busy', tag: 'PHONE RACKET', pill: '다시 연결 중', head: '다시 연결 중…', sub: '' },
       off:  { cls: 'lost', tag: 'PHONE RACKET', pill: '연결 끊김', head: '연결 끊김', sub: '' },
       noid: { cls: 'lost', tag: 'NO LINK', pill: '연결 안 됨', head: 'QR 코드로 접속하세요', sub: '경기장 화면의 QR 코드를 폰 카메라로 찍어 주세요' },
+      // 경기장 화면을 못 찾음 (12-12 사용자: 제목은 '연결 중…', 버튼은 회색 '시작하기'로 어긋났음)
+      nohost: { cls: 'lost', tag: 'NO SIGNAL', pill: '못 찾음', head: '경기장 화면을 못 찾았어요', sub: '노트북의 경기장 화면이 켜져 있는지 확인하고 다시 연결을 눌러 주세요. 그동안 계속 찾고 있어요.' },
     }[state];
     // 연결 상태 클래스만 바꿈 (live·paused 같은 다른 상태는 그대로)
     document.body.classList.remove('busy', 'ok', 'lost'); document.body.classList.add(...S.cls.split(' '));
     statusEl.textContent = S.pill + (state === 'ok' && slotName ? ' ' + slotName : ''); headline.textContent = S.head + (state === 'ok' && slotName ? ' ' + slotName : ''); sub.textContent = S.sub; $('heroTag').textContent = S.tag;
+    // 시작 전 버튼: 못 찾으면 '다시 연결'(누를 수 있음), 찾는 중이면 회색 '연결 중', 연결되면 '시작하기'
+    if (state === 'nohost') { startBtn.disabled = false; startBtn.dataset.retry = '1'; startBtn.textContent = '다시 연결'; }
+    else if (state !== 'ok') { delete startBtn.dataset.retry; startBtn.disabled = true; startBtn.textContent = state === 'noid' ? '시작하기' : '연결 중'; }
+    else { delete startBtn.dataset.retry; startBtn.disabled = false; startBtn.textContent = '시작하기'; }
+    // 경기 중 끊김: 큰 글씨 대신 '연결 끊김, 다시 붙는 중' + 경고 띠 (body.lost.live, CSS)
+    if ((state === 'lost' || state === 'nohost') && started) msg.textContent = state === 'nohost' ? '경기장 화면을 못 찾았어요. 노트북의 게임 화면이 켜져 있는지 확인해 주세요.' : '경기장 화면과 연결이 끊겼어요. 폰 화면을 켠 채로 기다리면 저절로 다시 붙어요.';
   }
 
   const hostId = location.hash.slice(1);
@@ -54,7 +62,11 @@
       peer.on('open', () => { nlog('중계 서버 접속'); openConn(); });
       peer.on('error', err => {
         nlog('오류: ' + err.type);
-        if (!isOpen()) { msg.textContent = err.type === 'peer-unavailable' ? '경기장 화면을 찾을 수 없어요. 경기장 화면이 열려 있는지 확인하세요.' : '연결 오류: ' + err.type; retry(); }
+        if (!isOpen() && !stopped) {
+          if (err.type === 'peer-unavailable') { setConn('nohost'); if (!started) msg.textContent = ''; }
+          else msg.textContent = '연결 오류: ' + err.type;
+          retry();
+        }
       });
       peer.on('disconnected', () => { nlog('중계 서버 끊김(게임 연결은 유지)'); setTimeout(() => { try { if (!peer.destroyed && peer.disconnected) peer.reconnect(); } catch (e) {} }, 1000); });
     } else if (!peer.disconnected) openConn();
@@ -68,8 +80,8 @@
       tries = 0; lastRecv = performance.now(); nlog('경기장 화면과 연결됨');
       msg.textContent = '';
       setConn('ok');
+      send({ t: 'hello', live: started });   // 경기장 화면에 이 폰이 이미 시작했는지 알림 (새 라켓이면 시작할 때까지 경기 멈춤)
       calSent = null; sendCal();   // 다시 붙으면 보정 상태 다시 알림
-      startBtn.disabled = false; startBtn.textContent = '시작하기';
       if (started) startBtn.style.display = 'none';
     });
     c.on('data', d => { lastRecv = performance.now(); onData(d); });
@@ -86,7 +98,15 @@
     if (isOpen() && !pendingSwap && performance.now() - lastRecv > 4000) { nlog('4초간 응답 없음 → 다시 연결'); const c = conn; conn = null; setConn('lost'); try { c.close(); } catch (e) {} retry(); }
   }, 1000);
   // ---- 라켓 바꾸기·끊기 (12-12 사용자) ----
-  const GATE = { wait: ['바꿀지 묻는 중', "경기장 화면에서 '바꾸기'를 누르면 이 폰이 라켓이 돼요"], swap: ['다른 라켓으로 바뀌었어요', ''], no: ['경기장 화면에서 그대로 두기로 했어요', ''], drop: ['경기장 화면에서 연결을 끊었어요', ''], self: ['연결을 끊었어요', ''] };
+  //   결과 중심 문구 (12-12 사용자): 이 폰이 지금 어떤 상태인지 + 다음 할 일
+  const GATE = {
+    wait: ['바꿀지 묻는 중', "경기장 화면에서 '바꾸기'를 누르면 이 폰이 라켓이 돼요"],
+    swap: ['다른 폰이 라켓이 됐어요', '이 폰은 쉬어도 돼요. 다시 쓰려면 다시 연결을 누르세요.'],
+    no: ['원래 라켓을 계속 써요', '이 폰은 연결 안 됐어요. 바꾸려면 다시 연결을 누른 뒤 경기장 화면에서 바꾸기를 고르세요.'],
+    drop: ['경기장 화면에서 연결을 끊었어요', '다시 쓰려면 다시 연결을 누르세요.'],
+    self: ['라켓 연결을 끊었어요', '다시 쓰려면 다시 연결을 누르세요.'],
+    full: ['라켓 자리가 다 찼어요', '경기장에 라켓 2개가 이미 연결돼 있어요. 한 사람이 연결을 끊은 뒤 다시 연결을 누르세요.'],
+  };
   function gate(k) {
     const g = $('gate'); g.classList.toggle('hidden', !k); if (!k) return;
     const [h, t] = GATE[k] || GATE.self; $('gateHead').textContent = h; $('gateSub').textContent = t;
@@ -189,9 +209,13 @@
 
   // ---------- 타임(일시정지): 배드민턴만. 노트북이 멈춤/계속을 정하고 {t:'paused', on}으로 알려 줌 ----------
   const pauseBtn = $('pauseBtn');
-  let paused = false;
-  function setPaused(on) {
-    paused = !!on;
+  let paused = false, pauseWhy = '';
+  const capK = $('pauseCap').querySelector('.k'), capV = $('pauseCap').querySelector('.v');
+  function setPaused(on, why = '') {
+    paused = !!on; pauseWhy = paused ? why : '';
+    // 멈춘 이유가 있으면(상대 라켓·노트북을 기다림) '눌러서 계속해요' 대신 이유 (눌러도 안 풀리니까)
+    capK.lastChild.textContent = pauseWhy ? '잠깐 멈춤' : '타임아웃'; capV.textContent = pauseWhy || '눌러서 계속해요';
+    $('pauseCap').classList.toggle('why', !!pauseWhy);
     document.body.classList.toggle('paused', paused);
     pauseBtn.classList.toggle('on', paused); pauseBtn.setAttribute('aria-pressed', paused);
     pauseBtn.firstElementChild.textContent = paused ? '계속' : '타임';
@@ -199,7 +223,7 @@
   function showPauseBtn() { pauseBtn.classList.toggle('hidden', !started || game !== 'badminton'); if (game !== 'badminton') setPaused(false); }
   const askPause = () => { send({ t: 'pause' }); buzz(20); };
   pauseBtn.addEventListener('click', askPause);
-  $('pauseCap').addEventListener('click', () => { if (paused) askPause(); });
+  $('pauseCap').addEventListener('click', () => { if (paused && !pauseWhy) askPause(); });
 
   // 노트북 판정 결과 (맞힘·빠름·늦음·헛스윙): 화면 색 번쩍 + 결과 표시
   const TECH_NAME = { clear: '클리어', drop: '드롭', smash: '스매시', drive: '드라이브', push: '푸시', kill: '네트 킬', hairpin: '헤어핀', lift: '리프트', shortServe: '숏 서브', longServe: '롱 서브' };
@@ -217,14 +241,14 @@
       if (m.vib !== undefined) { vibLv = m.vib; localStorage.setItem('pbVib', vibLv); }   // 체육관 울림: 경기장 화면 메뉴(E)를 따라감
       if (rawOn) send({ t: 'info', ua: navigator.userAgent, game, mode: det.o.mode, calib: det.calib, hz, orientSrc, screen: [screen.width, screen.height] });
     }
-    else if (m.t === 'paused') setPaused(m.on);
+    else if (m.t === 'paused') setPaused(m.on, typeof m.why === 'string' ? m.why.slice(0, 40) : '');
     else if (m.t === 'slot') {   // 경기장 화면이 정해 준 자리: 2인이면 P1 남색 / P2 노랑
       slotName = m.name || ''; document.body.classList.toggle('slot2', m.p === 2); document.body.classList.toggle('slot1', m.p === 1 && !!m.mp2);
       if (isOpen()) setConn('ok');
     }
     else if (m.t === 'pending') { pendingSwap = true; gate('wait'); }
     else if (m.t === 'bye') stopLink(m.why);
-    else if (m.t === 'full') msg.textContent = '경기장에 이미 라켓 2개가 연결돼 있어요. 한 사람이 나간 뒤 다시 찍어 주세요.';
+    else if (m.t === 'full') stopLink('full');   // 거절: 연결됨·시작하기를 감추고 이유와 다음 할 일만 (이전: 'READY 연결됨'과 '이미 2개'가 같이 떴음)
     else if (m.t === 'ping') send({ t: 'pong', a: m.a, b: Date.now(), hz });
     else if (m.t === 'result' && (m.r === 'arm' || m.r === 'restart' || m.r === 'ready')) {   // ready: GAME START 준비 스윙
       // 결과 화면에서 다시 시작하려고 휘두름: 두 번 다 '휙' + 길게 진동 (두 번째는 두 번 울려 다시 시작을 알림). 스윙 기록에는 안 넣음
@@ -263,6 +287,7 @@
   }
   addEventListener('pointerdown', () => { if (started) goFull(); }, { passive: true });
   startBtn.addEventListener('click', async () => {
+    if (startBtn.dataset.retry) { nlog('다시 연결 누름'); clearTimeout(retryTimer); tries = 0; setConn('wait'); connect(); return; }   // 경기장 화면을 못 찾았을 때
     goFull();
     try {
       if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
@@ -274,7 +299,7 @@
     } catch (e) { console.warn('requestPermission', e); /* 실패해도 일단 진행 — 값이 안 들어오면 아래에서 안내 */ }
     window.addEventListener('devicemotion', onMotion);
     if (window.__pbStartHook) window.__pbStartHook();
-    started = true;
+    started = true; send({ t: 'live' });   // 경기장 화면: 새 라켓이 준비됨 → 멈춘 경기 이어 감
     document.body.classList.add('live'); showPauseBtn();
     hero.classList.add('hidden'); live.classList.remove('hidden');
     keepAwake();
