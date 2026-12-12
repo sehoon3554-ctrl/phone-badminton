@@ -94,7 +94,7 @@ export function cleanToast(a) {
   return [str(a[0], 40), null, typeof a[2] === 'string' ? a[2].slice(0, 60) : undefined, num(a[3], 0.2, 5, 1.6), opt];
 }
 export const cleanSet = r => (r && typeof r === 'object' ? { winner: side(r.winner, 'me'), me: int(r.me, 0, 99), ai: int(r.ai, 0, 99), gme: int(r.gme, 0, 3), gai: int(r.gai, 0, 3), n: int(r.n, 1, 3, 1) } : null);
-export const cleanFlash = f => (f && typeof f === 'object' ? { me: int(f.me, 0, 99), ai: int(f.ai, 0, 99), gold: bool(f.gold) } : null);
+export const cleanFlash = f => (f && typeof f === 'object' ? { me: int(f.me, 0, 99), ai: int(f.ai, 0, 99), gold: bool(f.gold), pt: oneOf(f.pt, ['gp', 'mp'], null), who: oneOf(f.who, ['me', 'ai'], 'me') } : null);
 
 // 결과 화면: 이름·기술 이름·난이도 목록은 손님 쪽 것을 씀. 숫자만 받음
 export function cleanResult(d, techKeys) {

@@ -307,7 +307,10 @@ body.paused > canvas { filter: brightness(.55) saturate(.7) blur(2px); }
 #gstart.deu .band { background: linear-gradient(100deg, rgba(150,50,0,.96), rgba(192,78,0,.95)); box-shadow: inset 8px 0 0 #ffa64d; }
 #gstart.deu .band::after { background: repeating-linear-gradient(-60deg, #ffa64d 0 6px, #ffdcb8 6px 9px); }
 #gstart.deu small { color: #b33f00; }
-#gstart.gold b, #gstart.deu b { text-shadow: 0 2px 0 rgba(0,0,0,.3), 0 6px 24px rgba(0,0,0,.5); }   /* 금색, 주황 끝을 낮추고 글자 아래 그늘 (흰 글자 2.1:1, 2.7:1이던 것) */
+#gstart.gpt .band { background: linear-gradient(100deg, rgba(140,10,22,.96), rgba(196,24,38,.95)); box-shadow: inset 8px 0 0 #ff6b78; }   /* 게임 포인트·매치 포인트: 빨강 (12-12 사용자) */
+#gstart.gpt .band::after { background: repeating-linear-gradient(-60deg, #ff6b78 0 6px, #ffd0d5 6px 9px); }
+#gstart.gpt small { color: #a3111f; }
+#gstart.gold b, #gstart.deu b, #gstart.gpt b { text-shadow: 0 2px 0 rgba(0,0,0,.3), 0 6px 24px rgba(0,0,0,.5); }   /* 금색, 주황 끝을 낮추고 글자 아래 그늘 (흰 글자 2.1:1, 2.7:1이던 것) */
 #gstart .sc { display: flex; align-items: baseline; gap: 14px; margin-top: 2px; font: italic 900 clamp(34px, 5vw, 60px)/1 var(--bc-num); color: #fff; }
 #gstart .sc i { font-style: normal; opacity: .5; font-size: .7em; }
 #gstart .sc .ai { color: #c9e03a; }

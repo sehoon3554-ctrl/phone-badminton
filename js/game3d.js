@@ -11,8 +11,8 @@ import { G, COURT, HALF_W, NET_X, NET_H, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI
 import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planLate, liftShot } from './badminton/physics.js?v=20261215rc';
 import { techFromSwing, techTarget, dirFromSwing, lateShot } from './badminton/shots.js?v=20261214lt';
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261215qa';
-import * as NM from './badminton/netmsg.js?v=20261215ch';
-import { makeChat } from './badminton/chat.js?v=20261215ch';
+import * as NM from './badminton/netmsg.js?v=20261215mp';
+import { makeChat } from './badminton/chat.js?v=20261215mp';
 
 // ---------- 저장소 (localStorage·sessionStorage) ----------
 // 쿠키 차단·사생활 보호 모드·용량 초과면 저장소에 손대기만 해도 오류가 나서 페이지가 아예 안 떴음 → 실패하면 이 탭 메모리에만 둠
@@ -306,7 +306,7 @@ function showSetEnd(r) {
   const win = r.winner === 'me', n = r.n;
   // 2인: WIN/LOSE 대신 'P1 승' / 'P2 승' (이긴 선수 색), 둘 중 아무나 휘두르면 다음 게임
   gsEl.innerHTML = `<div class="band"><small>GAME ${n} / 3<i class="sep"></i>게임 ${r.gme} – ${r.gai}</small><b>${MP2 ? `${PNAME[r.winner]} 승` : win ? 'WIN' : 'LOSE'}</b><div class="sc"><span class="me">${r.me}</span><i>:</i><span class="ai">${r.ai}</span></div><i class="sw"></i></div><div class="rdy"><i></i>${MP2 ? '둘 중 한 사람이 라켓을 휘두르면 다음 게임' : '라켓을 한 번 휘두르면 다음 게임'}</div>`;
-  gsEl.classList.remove('on', 'wait', 'out', 'lose', 'fl', 'gold', 'deu', 'p2w'); void gsEl.offsetWidth; gsEl.classList.add('on'); gsEl.classList.toggle('lose', !win && !MP2); gsEl.classList.toggle('p2w', MP2 && !win);
+  gsEl.classList.remove('on', 'wait', 'out', 'lose', 'fl', 'gold', 'deu', 'p2w', 'gpt'); void gsEl.offsetWidth; gsEl.classList.add('on'); gsEl.classList.toggle('lose', !win && !MP2); gsEl.classList.toggle('p2w', MP2 && !win);
   gsReady = { me: false, ai: false };
   for (const t of TOASTS) if (t.t > 0) { t.t = 0; t.el.style.opacity = 0; }   // POINT 자막이 카드 밑에 남지 않게
   gsKind = 'set'; gsSetShown = r; gsT = 1.0; gsWait = false; clearTimeout(gsEl._t);
@@ -317,8 +317,13 @@ function showFlash(f) {
   emitUi('flash', f);
   // 설명 줄은 뺌 (12-12 사용자). 단, 이 화면에서 처음 맞는 10:10 듀스에만 띠 안에 작게 '2점 앞서면 이겨요' (12-12 사용자: 21점인 줄 알던 분이 규칙을 몰라 당황)
   const why = !f.gold && !deuceTold ? '<em class="why">2점 앞서면 이겨요</em>' : ''; if (!f.gold) deuceTold = true;
+  if (f.pt) {   // 게임 포인트·매치 포인트: 빨간 띠, 작은 줄에 점수와 포인트를 쥔 사람
+    gsEl.innerHTML = `<div class="band"><small>${f.me} : ${f.ai}<i class="sep"></i>${PNAME[f.who] || ''}</small><b>${f.pt === 'mp' ? 'MATCH POINT' : 'GAME POINT'}</b><i class="sw"></i></div>`;
+    gsEl.classList.remove('on', 'wait', 'out', 'lose', 'gold', 'deu', 'p2w', 'gpt'); void gsEl.offsetWidth; gsEl.classList.add('on', 'fl', 'wait', 'gpt');
+    gsKind = 'flash'; gsT = 1.5; gsWait = false; clearTimeout(gsEl._t); return;
+  }
   gsEl.innerHTML = `<div class="band"><small>${f.me} : ${f.ai}</small><b>${f.gold ? 'GOLDEN POINT' : 'DEUCE'}</b>${why}<i class="sw"></i></div>`;
-  gsEl.classList.remove('on', 'wait', 'out', 'lose', 'gold', 'deu', 'p2w'); void gsEl.offsetWidth; gsEl.classList.add('on', 'fl', 'wait'); gsEl.classList.toggle('gold', !!f.gold); gsEl.classList.toggle('deu', !f.gold);   // 듀스는 주황   // 골든 포인트는 금색 (12-12 사용자)
+  gsEl.classList.remove('on', 'wait', 'out', 'lose', 'gold', 'deu', 'p2w', 'gpt'); void gsEl.offsetWidth; gsEl.classList.add('on', 'fl', 'wait'); gsEl.classList.toggle('gold', !!f.gold); gsEl.classList.toggle('deu', !f.gold);   // 듀스는 주황   // 골든 포인트는 금색 (12-12 사용자)
   gsKind = 'flash'; gsT = 1.7; gsWait = false; clearTimeout(gsEl._t);
 }
 function showGameStart() {
@@ -329,7 +334,7 @@ function showGameStart() {
   const rdy = MP2 ? `<div class="rdy two"><span>두 사람 모두 라켓을 한 번 휘두르면 시작</span><span class="pr me"></span><span class="pr ai"></span></div>`
     : `<div class="rdy"><i></i><span class="t">${gsRdyTxt()}</span></div>`;
   gsEl.innerHTML = `<div class="band"><small>GAME ${n} / 3${MP2 ? (ONL ? '<i class="sep"></i>온라인 대전' : '<i class="sep"></i>2인 대전') : ''}</small><b>GAME START</b>${n === 1 && !mstat.games.length ? `<em class="rule">${RULE_LINE}</em>` : ''}<i class="sw"></i></div>${rdy}`;   // 첫 게임에만 규칙 한 줄
-  gsEl.classList.remove('on', 'wait', 'out', 'lose', 'fl', 'gold', 'deu', 'p2w'); void gsEl.offsetWidth; gsEl.classList.add('on');
+  gsEl.classList.remove('on', 'wait', 'out', 'lose', 'fl', 'gold', 'deu', 'p2w', 'gpt'); void gsEl.offsetWidth; gsEl.classList.add('on');
   updReady();
   gsKind = 'start'; gsT = gsAuto ? 1.4 : 1.0; gsWait = false; clearTimeout(gsEl._t);
 }
@@ -360,7 +365,7 @@ function gsReadySwing(side) {
 function gsGo() {   // 준비 완료 → 띠가 오른쪽으로 빠지고 경기 계속
   if (!gsWait) return; gsWait = false; gsEl.classList.add('out'); emitUi('go');
   gsAuto = gsKind === 'set' && !MP2;   // 세트 결과 카드에서 휘두름 → 다음 GAME START는 기다리지 않음 (2인은 나머지 한 사람을 기다림)
-  clearTimeout(gsEl._t); gsEl._t = setTimeout(() => gsEl.classList.remove('on', 'wait', 'out', 'fl', 'gold', 'deu'), 450);
+  clearTimeout(gsEl._t); gsEl._t = setTimeout(() => gsEl.classList.remove('on', 'wait', 'out', 'fl', 'gold', 'deu', 'gpt'), 450);
 }
 gsEl.addEventListener('pointerdown', () => { if (ONL === 'guest') { if (gsWait) sendL({ t: 'rdy' }); return; } if (ONL === 'host') { if (gsWait && !paused) gsReadySwing('me'); return; } if (MP2 && gsKind === 'start') return; gsGo(); });   // 온라인: 클릭은 내 준비 신호만. 2인: 두 사람이 각자 휘둘러야 시작 (화면 클릭으로 건너뛰지 않음)
 let server = 'me', gameT = 0, lastSwing = null, kbStrength = 'mid', lastTech = null;
@@ -1285,7 +1290,13 @@ function resolvePoint() {
   showToast(PNAME[winner], null, WHY[why] || rl, 1.6, { k: 'POINT', who: winner });   // 아웃·네트·폴트면 이유, 아니면 긴 랠리 타 수
   // 듀스 알림 (12-12 사용자): 10:10부터 동점이 되면 DEUCE(2점 앞서야 이김), 14:14면 GOLDEN POINT(듀스 없이 다음 1점이 이김, 15점 상한)
   //   GAME START처럼 화면 가운데 크게, 스윙 없이 1.7초 보여 주고 지나감
-  if (!COLLECT && !GS_OFF && score.me === score.ai && score.me >= GAME_PTS - 1) gsFlash = { me: score.me, ai: score.ai, gold: score.me === GAME_CAP - 1 };  const scEl = document.getElementById('score'); scEl.classList.remove('pulse'); void scEl.offsetWidth; scEl.classList.add('pulse');
+  if (!COLLECT && !GS_OFF && score.me === score.ai && score.me >= GAME_PTS - 1) gsFlash = { me: score.me, ai: score.ai, gold: score.me === GAME_CAP - 1 };
+  // 게임 포인트·매치 포인트 알림 (12-12 사용자: 듀스처럼 화면 가운데 빨간 띠로). 누가 포인트를 쥐었는지가 바뀔 때만 (10:5 → 10:6처럼 같은 사람이 계속 쥐면 다시 안 띄움)
+  else if (!COLLECT && !GS_OFF && !wonGame(score[winner], score[winner === 'me' ? 'ai' : 'me'])) {
+    const hold = (a, b) => { for (const w of ['me', 'ai']) { const s0 = w === 'me' ? a : b, s1 = w === 'me' ? b : a; if (wonGame(s0 + 1, s1)) return w + (games[w] === GAMES_WIN - 1 ? ':mp' : ':gp'); } return ''; };
+    const now = hold(score.me, score.ai), before = hold(score.me - (winner === 'me' ? 1 : 0), score.ai - (winner === 'ai' ? 1 : 0));
+    if (now && now !== before) { const [who, pt] = now.split(':'); gsFlash = { me: score.me, ai: score.ai, gold: false, pt, who }; }
+  }  const scEl = document.getElementById('score'); scEl.classList.remove('pulse'); void scEl.offsetWidth; scEl.classList.add('pulse');
   sh.state = 'dead'; sh.timer = 1.4;
   // 한 판 11점, 10:10부터 듀스(2점 차), 15점 상한: 판 끝. 잠깐 보여 주고 0:0으로 새 판, 이긴 쪽이 먼저 서브
   // 3판 2선승(사용자 요청): 2판 먼저 이기면 경기 끝 → MATCH 자막 뒤 판 수·점수 모두 0으로 새 경기
@@ -2548,7 +2559,7 @@ function syncOverlayPause() {
   timeEl.classList.toggle('ov', ovPause);
   // QR 창·라켓 보정·메뉴가 떠 있으면 GAME START를 띄우지 않음: 이미 떠 있으면 거두고, 창이 닫히면 처음부터 다시 띄움
   //   (메뉴: Esc·폰 타임 버튼으로 열면 GAME START 띠가 메뉴를 덮고 난이도 버튼 대신 띠가 눌렸음)
-  if (open && (gsT > 0 || gsWait)) { emitUi('gshide'); if (gsKind === 'set') gsSet = gsSetShown; if (gsKind !== 'flash') gsPend = true; gsT = 0; gsWait = false; clearTimeout(gsEl._t); gsEl.classList.remove('on', 'wait', 'out', 'fl', 'gold', 'deu'); }
+  if (open && (gsT > 0 || gsWait)) { emitUi('gshide'); if (gsKind === 'set') gsSet = gsSetShown; if (gsKind !== 'flash') gsPend = true; gsT = 0; gsWait = false; clearTimeout(gsEl._t); gsEl.classList.remove('on', 'wait', 'out', 'fl', 'gold', 'deu', 'gpt'); }
 }
 // 폰 타임 버튼(·수집 모드 T 키): 일반 게임엔 따로 '타임'이 없고 Esc와 같음 — 메뉴를 열면 멈추고, 닫으면 계속 (12-11 사용자)
 //   수집 모드는 메뉴가 경기를 멈추지 않으니 예전처럼 타임 자막으로 멈춤. 결과 화면에선 무시
@@ -2968,7 +2979,7 @@ function startGuest(code) {
   resetRoomState();
   ONL = 'guest'; room.code = code; saveOnl();
   if (vsMode !== 'on') vsMode = 'on';   // 저장은 메뉴에서 고를 때만(setVs). 초대 링크(?join)로 들어온 것은 이 페이지에서만
-  applyVs(); newMatch(); hideResult(); gsEl.classList.remove('on', 'wait', 'out', 'fl', 'gold', 'deu'); gsT = 0; gsWait = false; gsPend = false; gsSet = null; gsFlash = null;
+  applyVs(); newMatch(); hideResult(); gsEl.classList.remove('on', 'wait', 'out', 'fl', 'gold', 'deu', 'gpt'); gsT = 0; gsWait = false; gsPend = false; gsSet = null; gsFlash = null;
   room.note = `방 ${code} 찾는 중…`; renderRoom(); roomEl.classList.remove('hidden');
   dropPeer();
   const p = room.peer = new Peer({ debug: 1 });
@@ -3125,7 +3136,7 @@ function guestUi(f, a) {
     case 'rdy': gsReady = { me: !!(a && a.me), ai: !!(a && a.ai) }; updReady(); break;
     case 'wait': gsT = 0; gsWait = true; gsEl.classList.add('wait'); break;
     case 'go': gsWait = true; gsGo(); break;
-    case 'gshide': gsT = 0; gsWait = false; clearTimeout(gsEl._t); gsEl.classList.remove('on', 'wait', 'out', 'fl', 'gold', 'deu'); break;
+    case 'gshide': gsT = 0; gsWait = false; clearTimeout(gsEl._t); gsEl.classList.remove('on', 'wait', 'out', 'fl', 'gold', 'deu', 'gpt'); break;
     case 'res': {
       const r = NM.cleanResult(a, Object.keys(TECH)); if (!r) break;
       room.rm = { me: false, ai: false }; room._rmk = '';
