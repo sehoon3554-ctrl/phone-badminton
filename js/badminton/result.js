@@ -1,6 +1,6 @@
 // 경기 결과 화면 (3판 2선승이 끝나면): 큰 기울임 '승리/패배', 게임 수 2–1, 판별 점수표, 기록 카드, 다시 하기
 // data: { winner: 'me'|'ai', names: {me, ai}, games: [[me, ai], ...], stats: { hits, misses, longest, maxSpeed, techs: {tech: n} }, techNames: {tech: '이름'} }
-//   car: 도장깨기 (career.js finish) { win, n, of, name, next: { n, name, stage, role, quote, img } | null, last } → 큰 버튼 '다음 상대' / '다시 도전', 옆에 '사다리로'(onLadder)
+//   car: 스토리 모드 (career.js finish) { win, n, of, name, next: { n, name, stage, role, quote, img } | null, last } → 큰 버튼 '다음 상대' / '다시 도전', 옆에 '사다리로'(onLadder)
 const CSS = `
 #result { position: fixed; inset: 0; z-index: 20; opacity: 0; transition: opacity .35s; font-family: var(--bc-kr, system-ui, sans-serif); color: #f3f5fa; overflow-y: auto; overflow-x: hidden;
   background: radial-gradient(ellipse at 28% 38%, rgba(18,34,80,.55), rgba(3,5,10,.92) 70%), linear-gradient(0deg, rgba(3,5,10,.9), rgba(3,5,10,.3)); }
@@ -126,7 +126,7 @@ export function showResult(data, onRestart, onDiff, onLadder) {
   const { winner, names, games, stats, techNames, diff, mp2, onl, car } = data;   // onl: 온라인 대전(머리글 '온라인 대전')   // mp2: 2인 대전 (승리/패배 대신 'P1 승리', 선수별 기록)
   const youWin = winner === 'me' || !!mp2;
   const g1 = games[games.length - 1] || [0, 0];
-  const won = car ? { me: g1[0], ai: g1[1] } : { me: games.filter(g => g[0] > g[1]).length, ai: games.filter(g => g[1] > g[0]).length };   // 도장깨기(1게임): 큰 숫자는 그 게임 점수
+  const won = car ? { me: g1[0], ai: g1[1] } : { me: games.filter(g => g[0] > g[1]).length, ai: games.filter(g => g[1] > g[0]).length };   // 스토리 모드(1게임): 큰 숫자는 그 게임 점수
   const tot = games.reduce((a, g) => [a[0] + g[0], a[1] + g[1]], [0, 0]);   // 총 득점
   const COL = { me: '#3d6fd6', ai: '#c9e03a' };
   const n = games.length, tries = stats.hits + stats.misses, rate = tries ? Math.round(stats.hits / tries * 100) : 0;
@@ -142,7 +142,7 @@ export function showResult(data, onRestart, onDiff, onLadder) {
   root.innerHTML = `<div class="sl a"></div><div class="sl b"></div><div class="sl c"></div>
   <div class="res">
     <div class="top">
-      <div><div class="kick"><i></i>${car ? `<span>도장깨기</span><span>${car.n} / ${car.of}</span>` : `<span>2026 폰민턴 오픈</span><span>단식${onl ? ' 온라인 대전' : mp2 ? ' 2인 대전' : ''}</span>`}<span>경기 종료</span></div>
+      <div><div class="kick"><i></i>${car ? `<span>스토리 모드</span><span>${car.n} / ${car.of}</span>` : `<span>2026 폰민턴 오픈</span><span>단식${onl ? ' 온라인 대전' : mp2 ? ' 2인 대전' : ''}</span>`}<span>경기 종료</span></div>
         <div class="win"><h1 id="resT"${mp2 ? ` style="color:${COL[winSide]}"` : ''}>${mp2 ? `${wName} 승리` : youWin ? '승리' : '패배'}</h1><div class="who"><span>${sub}</span></div></div></div>
       ${car && car.win ? nextHtml(car) : `<div class="big"><div class="side"><span class="num" style="color:${(mp2 ? winner === 'me' : youWin) ? '#fff' : 'rgba(255,255,255,.4)'}">${won.me}</span><span class="nm"><i style="background:${COL.me}"></i>${esc(names.me)}</span></div><div class="dash"></div>
         <div class="side"><span class="num" style="color:${(mp2 ? winner === 'me' : youWin) ? 'rgba(255,255,255,.4)' : '#fff'}">${won.ai}</span><span class="nm"><i style="background:${COL.ai}"></i>${esc(names.ai)}</span></div></div>`}
@@ -184,10 +184,10 @@ export function showResult(data, onRestart, onDiff, onLadder) {
   });
   requestAnimationFrame(() => requestAnimationFrame(() => root && root.classList.add('on')));
 }
-// 도장깨기: 이기면 '다음 상대 열림' 카드 (마지막 상대를 이기면 '도장깨기 완료')
+// 스토리 모드: 이기면 '다음 상대 열림' 카드 (마지막 상대를 이기면 '스토리 완료')
 const SIL = '<svg viewBox="0 0 60 80" aria-hidden="true"><circle cx="30" cy="27" r="13"/><path d="M6 80c0-17 10-30 24-30s24 13 24 30z"/></svg>';
 function nextHtml(c) {
-  if (!c.next) return `<div class="nx champ"><div class="tx"><span class="tgx">도장깨기 완료</span><span class="nm2">${c.of}명을 모두 이겼어요</span><span class="rl2">열린 상대는 사다리에서 언제든 다시 고를 수 있어요</span></div></div>`;
+  if (!c.next) return `<div class="nx champ"><div class="tx"><span class="tgx">스토리 완료</span><span class="nm2">${c.of}명을 모두 이겼어요</span><span class="rl2">열린 상대는 사다리에서 언제든 다시 고를 수 있어요</span></div></div>`;
   const x = c.next;
   return `<div class="nx"><span class="fc">${SIL}<b>${esc(x.name[0])}</b><img alt="" src="${esc(x.img)}"></span><div class="tx"><span class="tgx">다음 상대 열림</span><span class="nm2">${esc(x.name)}</span><span class="rl2">${esc(x.stage)}, ${esc(x.role)}</span><q>${esc(x.quote)}</q></div></div>`;
 }

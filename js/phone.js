@@ -800,7 +800,8 @@
       if (pendKmh && now - pendKmh.at < 800) kmhPut(pendKmh.v);   // 속도가 판정보다 먼저 도착한 경우
       pendKmh = null;
     } else if (d.t === 'drill') { if (window.PBDrill) PBDrill.onMsg(d); }   // 라켓 시험 카드 (js/phone-drill.js, 검사는 netmsg.js)
-    else if (d.t === 'opp') { window.__pbOpp = d; if (window.PBOpp) window.PBOpp(d); }   // 도장깨기 상대 이름 (검사와 그리기는 js/racket-settings.js)
+    else if (d.t === 'opp') { window.__pbOpp = d; if (window.PBOpp) window.PBOpp(d); }
+    else if (d.t === 'line') { window.__pbLine = d; if (window.PBLine) window.PBLine(d); }   // 스토리 대사 (검사와 그리기는 js/racket-settings.js)   // 스토리 모드 상대 이름 (검사와 그리기는 js/racket-settings.js)
     else if (d.t === 'cfg') {   // 라켓 설정 (타임 화면): 검사와 그리기는 js/racket-settings.js (모듈이라 늦게 뜨면 마지막 것을 맡겨 둠)
       window.__pbCfg = d; if (window.PBRset) window.PBRset(d);
     } else if (d.t === 'kmh') {

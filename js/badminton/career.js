@@ -1,4 +1,4 @@
-// 도장깨기 (메인 모드): 가상 선수 10명을 차례로 이기는 사다리. 모두 가상의 인물 (실존 선수, 유명인, 팀, 브랜드와 겹치지 않게)
+// 스토리 모드 (메인 모드, 코드 이름 career): 가상 선수 10명을 차례로 이기는 사다리. 모두 가상의 인물 (실존 선수, 유명인, 팀, 브랜드와 겹치지 않게)
 //   데이터(PERSONAS) + 진행 저장(localStorage 'pbCareer', game3d.js의 LS 감싸개로만) + 사다리 화면 + 경기 전 소개 카드
 //   난이도: 상대마다 기본 난이도(diff) + 성향(mod). game3d.js는 PM()으로 mod를 읽어 몇 곳(범실, 이동, 구질 배합, 수비, 빠른 공)에만 곱함
 //   mod 값: err 범실 배율, spd 이동 속도 배율, rt 첫발 반응 더하기(초), reach 팔 길이 더하기(m), def 못 받을 확률 배율(작을수록 수비가 단단),
@@ -44,7 +44,7 @@ export const persona = n => PERSONAS[n - 1] || null;
 export const eul = name => { const c = String(name).charCodeAt(String(name).length - 1) - 0xAC00; return c >= 0 && c < 11172 ? (c % 28 ? '을' : '를') : '을(를)'; };
 export const portrait = n => `assets/img/opp/${String(n).padStart(2, '0')}.webp`;
 
-// ---- 진행 저장: { unlocked: 열린 마지막 번호(0 = 튜토리얼 전), beaten: [이긴 번호], tutDone } ----
+// ---- 진행 저장: { unlocked: 열린 마지막 번호(0 = 튜토리얼 전), beaten: [이긴 번호], lost: [진 적 있는 번호], tutDone, introSeen 첫 이야기, name 내 이름 } ----
 const KEY = 'pbCareer';
 export function loadProg(LS) {
   let o = null; try { o = JSON.parse(LS.get(KEY) || 'null'); } catch (e) { o = null; }
@@ -53,9 +53,12 @@ export function loadProg(LS) {
   const tutDone = !!(ok && o.tutDone);
   let unlocked = ok && Number.isInteger(o.unlocked) ? Math.min(CAREER_N, Math.max(0, o.unlocked)) : 0;
   unlocked = Math.max(unlocked, tutDone ? 1 : 0, ...beaten.map(n => Math.min(CAREER_N, n + 1)));
-  return { unlocked, beaten, tutDone };
+  const lost = ok && Array.isArray(o.lost) ? [...new Set(o.lost.filter(n => Number.isInteger(n) && n >= 1 && n <= CAREER_N))] : [];
+  const name = ok && typeof o.name === 'string' ? o.name.slice(0, NAME_MAX) : null;
+  return { unlocked, beaten, lost, tutDone, introSeen: !!(ok && o.introSeen), name };
 }
-export const saveProg = (LS, p) => LS.set(KEY, JSON.stringify({ unlocked: p.unlocked, beaten: p.beaten, tutDone: p.tutDone }));
+export const saveProg = (LS, p) => LS.set(KEY, JSON.stringify({ unlocked: p.unlocked, beaten: p.beaten, lost: p.lost, tutDone: p.tutDone, introSeen: p.introSeen, name: p.name }));
+export const NAME_MAX = 8;
 
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 // 초상: 그림(assets/img/opp/NN.webp)이 없으면 실루엣 + 이름 첫 글자
@@ -115,36 +118,31 @@ const CSS = `
 .car .btn.pri:hover { background: #eef2fb; }
 .car .btn.sm { min-height: 44px; }
 .car .btn:focus-visible { outline: 3px solid var(--me-hi); outline-offset: -3px; clip-path: none; }
-/* 경기 전 소개 카드 */
-#carIntro .in { justify-content: center; }
-#carIntro .vs { display: grid; grid-template-columns: minmax(200px, 360px) 1fr; gap: clamp(20px, 4vw, 56px); align-items: center; }
-#carIntro .face { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 26px), calc(100% - 26px) 100%, 0 100%); box-shadow: inset 0 -6px 0 var(--op); }
-#carIntro .face .ini { font-size: clamp(60px, 8vw, 110px); }
-#carIntro .tg { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-#carIntro .tg span { padding: 3px 14px 3px 10px; background: #fff; color: #0a0e18; font: 900 13px var(--bc-kr); clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
-#carIntro .tg span.n { background: var(--hot); color: #fff; font: italic 800 14px var(--bc-num); letter-spacing: .04em; }
-#carIntro h2 { font-size: clamp(54px, 7.6vw, 112px); }
-#carIntro .who { margin-top: 6px; font: 800 18px var(--bc-kr); color: var(--dim); }
-#carIntro q { display: block; margin: clamp(14px, 3vh, 28px) 0 0; padding: 4px 0 4px 18px; border-left: 5px solid var(--op); font: italic 800 clamp(22px, 2.4vw, 32px)/1.3 var(--bc-kr); letter-spacing: -.03em; color: #fff; quotes: '\\201C' '\\201D'; }
-#carIntro .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 18px; }
-#carIntro .chips span { display: inline-flex; align-items: center; height: 32px; padding: 0 18px; background: rgba(255,255,255,.08); font: 800 14px var(--bc-kr); color: var(--ink); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
-#carIntro .chips span.d { background: rgba(61,111,214,.35); }
-#carIntro .ft { margin-top: clamp(18px, 4vh, 36px); }
-#carIntro .ft small { margin-left: 6px; }
-@media (max-width: 900px) { .car .grp { grid-template-columns: 1fr; } .car .row { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; } #carIntro .vs { grid-template-columns: 1fr; } #carIntro .face { max-width: 220px; } }
-@media (max-height: 760px) and (min-width: 901px) { .car .in { padding-top: 64px; gap: 12px; } .car h2 { font-size: 52px; } .car .face { aspect-ratio: 1 / 1; } .car .cd .rl { min-height: 0; } #carIntro .face { aspect-ratio: 4 / 5; } #carIntro h2 { font-size: 72px; } }
+/* 내 이름 정하기 */
+#carName .in { justify-content: center; max-width: 760px; }
+#carName label { display: block; margin-top: 18px; font: 800 14px var(--bc-kr); color: var(--dim); }
+#carName input { display: block; width: 100%; box-sizing: border-box; margin-top: 8px; height: 72px; padding: 0 22px; border: 0; border-left: 6px solid var(--me); background: rgba(16,21,36,.95); color: #fff; font: italic 900 36px var(--bc-kr); letter-spacing: -.03em; outline: none; }
+#carName input:focus { border-left-color: var(--op); box-shadow: inset 0 -3px 0 var(--me-hi); }
+#carName .ft { margin-top: 22px; }
+.car .me2 { display: flex; align-items: center; gap: 10px; margin-top: 10px; font: 700 14px var(--bc-kr); color: var(--dim); }
+.car .me2 b { padding: 2px 14px 2px 10px; background: var(--me); color: #fff; font: 900 15px var(--bc-kr); clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+.car .me2 button { min-height: 32px; padding: 0 16px; border: 0; background: rgba(255,255,255,.1); color: #fff; font: 800 13px var(--bc-kr); cursor: pointer; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+.car .me2 button:hover { background: rgba(255,255,255,.18); }
+@media (max-width: 900px) { .car .grp { grid-template-columns: 1fr; } .car .row { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; } }
+@media (max-height: 760px) and (min-width: 901px) { .car .in { padding-top: 64px; gap: 12px; } .car h2 { font-size: 52px; } .car .face { aspect-ratio: 1 / 1; } .car .cd .rl { min-height: 0; } }
 @media (min-width: 1600px) and (min-height: 900px) { .car .in { zoom: 1.15; } }
 @media (prefers-reduced-motion: reduce) { .car .in { animation: none; } .car .cd { transition: none; } }
 `;
 
-// G: { LS, onPick(p) 이 상대와 경기, onFree() 자유 경기로, startTutorial(done, skip) 있으면 튜토리얼 }
+// G: { LS, onPick(p) 이 상대와 경기(대사부터), onFree() 연습으로, startTutorial(done, skip) 있으면 튜토리얼, playIntro(done) 첫 이야기, clean(글) 이름 다듬기 }
 export function makeCareer(G) {
   if (!document.getElementById('carCss')) { const st = document.createElement('style'); st.id = 'carCss'; st.textContent = CSS; document.head.append(st); }
   let prog = loadProg(G.LS);
   const save = () => saveProg(G.LS, prog);
   const mk = (id, label) => { const e = document.createElement('div'); e.id = id; e.className = 'car hidden'; e.setAttribute('role', 'dialog'); e.setAttribute('aria-modal', 'true'); e.setAttribute('aria-label', label); document.body.append(e); return e; };
-  const ladder = mk('carLadder', '도장깨기'), intro = mk('carIntro', '상대 소개');
+  const ladder = mk('carLadder', '스토리 모드'), nameEl = mk('carName', '내 이름');
   const isBeaten = n => prog.beaten.includes(n), isOpen = n => n <= prog.unlocked;
+  const myName = () => prog.name || '나';
 
   function renderLadder() {
     const won = prog.beaten.length;
@@ -158,61 +156,72 @@ export function makeCareer(G) {
     };
     const grp = (s, a, b) => `<div><div class="st">${s}<i>${a}–${b}</i></div><div class="row" style="grid-template-columns:repeat(${b - a + 1},minmax(0,1fr))">${PERSONAS.slice(a - 1, b).map(card).join('')}</div></div>`;
     ladder.innerHTML = `<div class="sl a"></div><div class="sl b"></div><div class="in">
-      <div class="hd"><div><div class="kick"><i></i><span>단식</span><span>상대마다 11점 1게임</span></div><h2>도장깨기</h2>
-        <p>동네에서 세계까지, 가상의 선수 10명을 차례로 이겨요. 이기면 다음 상대가 열려요.</p></div>
+      <div class="hd"><div><div class="kick"><i></i><span>단식</span><span>상대마다 11점 1게임</span></div><h2>스토리 모드</h2>
+        <p>동네에서 세계까지, 가상의 선수 10명을 차례로 이겨요. 이기면 다음 상대가 열려요.</p>
+        <div class="me2"><span>내 이름</span><b></b><button type="button" data-a="name">이름 바꾸기</button></div></div>
         <div class="prog"><span>이긴 상대</span><b>${won}</b><em>/ ${CAREER_N}</em></div></div>
       ${prog.tutDone ? '' : `<div class="tut"><div class="tx"><b>튜토리얼부터</b><small>라켓 휘두르는 법을 짧게 익혀요. 건너뛰어도 돼요</small></div>
         <button type="button" class="btn pri" data-a="tut">튜토리얼 시작</button><button type="button" class="btn sm" data-a="skip">건너뛰기</button></div>`}
       <div class="grp">${grp('동네', 1, 3)}${grp('전국', 4, 7)}${grp('세계', 8, 10)}</div>
       <div class="ft"><button type="button" class="btn sm" data-a="free">연습으로</button><small>열린 상대는 누구든 다시 고를 수 있어요</small></div></div>`;
+    ladder.querySelector('.me2 b').textContent = myName();
     wireFaces(ladder);
   }
   ladder.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
-    if (b.dataset.n) { showIntro(persona(+b.dataset.n)); return; }
+    if (b.dataset.n) { pick(persona(+b.dataset.n)); return; }
     const a = b.dataset.a;
     if (a === 'tut') { hideLadder(); if (!(G.startTutorial && G.startTutorial(tutDone, tutDone))) tutDone(); }   // 튜토리얼이 아직 없으면 끝낸 것으로
     else if (a === 'skip') tutDone();
     else if (a === 'free') { hideLadder(); G.onFree(); }
+    else if (a === 'name') showName(showLadder);
   });
-  function tutDone() {   // 튜토리얼을 마치거나 건너뜀 → 1번 열림, 바로 1번 소개
+  function tutDone() {   // 튜토리얼을 마치거나 건너뜀 → 1번 열림, 바로 1번
     prog.tutDone = true; prog.unlocked = Math.max(prog.unlocked, 1); save();
-    showIntro(persona(1));
+    pick(persona(1));
   }
-  function showLadder() { prog = loadProg(G.LS); renderLadder(); intro.classList.add('hidden'); ladder.classList.remove('hidden'); ladder.scrollTop = 0; }
+  function showLadder() { prog = loadProg(G.LS); renderLadder(); nameEl.classList.add('hidden'); ladder.classList.remove('hidden'); ladder.scrollTop = 0; }
   function hideLadder() { ladder.classList.add('hidden'); }
-
-  let introP = null;
-  function showIntro(p) {
-    if (!p || !isOpen(p.n)) { showLadder(); return; }
-    introP = p;
-    intro.innerHTML = `<div class="sl a"></div><div class="sl b"></div><div class="in"><div class="kick"><i></i><span>도장깨기</span><span>상대 ${p.n} / ${CAREER_N}</span><span>11점 1게임</span></div>
-      <div class="vs">${faceHtml(p)}<div>
-        <div class="tg"><span class="n">VS</span><span>${esc(p.stage)}</span>${isBeaten(p.n) ? '<span>이긴 상대</span>' : ''}</div>
-        <h2>${esc(p.name)}</h2><div class="who">${p.age}세, ${esc(p.role)}</div>
-        <q>${esc(p.quote)}</q>
-        <div class="chips">${p.style.map(s => `<span>${esc(s)}</span>`).join('')}<span class="d">${{ easy: '초보자', normal: '중급자', hard: '상급자' }[p.diff]}급</span></div>
-        <div class="ft"><button type="button" class="btn pri" data-a="go">대결 시작</button><button type="button" class="btn sm" data-a="back">다른 상대 고르기</button><small>라켓을 휘둘러도 시작해요</small></div>
-      </div></div></div>`;
-    wireFaces(intro);
-    ladder.classList.add('hidden'); intro.classList.remove('hidden'); intro.scrollTop = 0;
-    G.onPick(p, false);   // 상대를 정함 (경기는 소개를 닫은 뒤 GAME START부터)
+  // 스토리 모드로 들어옴: 이름이 없으면 이름부터, 처음이면 첫 이야기, 그다음 사다리
+  function enter() {
+    prog = loadProg(G.LS);
+    if (prog.name === null) showName(enter);
+    else if (!prog.introSeen) { prog.introSeen = true; save(); hideAll(); G.playIntro(showLadder); }
+    else showLadder();
   }
-  intro.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'go') goIntro(); else if (b.dataset.a === 'back') showLadder(); });
-  function goIntro() { if (intro.classList.contains('hidden')) return false; intro.classList.add('hidden'); if (introP) G.onPick(introP, true); return true; }
+  // 내 이름 (최대 8자, 채팅과 같은 글 다듬기). 비우면 '나'
+  function showName(then) {
+    nameEl.innerHTML = `<div class="sl a"></div><div class="sl b"></div><div class="in"><div class="kick"><i></i><span>스토리 모드</span></div><h2>이름이 뭐예요?</h2>
+      <label for="carNameIn">대사와 점수판에 나오는 내 이름 (${NAME_MAX}자까지)</label><input id="carNameIn" maxlength="${NAME_MAX * 2}" autocomplete="off" spellcheck="false" placeholder="나">
+      <div class="ft"><button type="button" class="btn pri" data-a="ok">이 이름으로</button></div></div>`;
+    const inp = nameEl.querySelector('input'); inp.value = prog.name || '나';
+    const ok = () => { const v = Array.from(G.clean(inp.value)).slice(0, NAME_MAX).join('').trim(); prog.name = v || '나'; save(); G.onName && G.onName(prog.name); nameEl.classList.add('hidden'); then(); };
+    nameEl.querySelector('[data-a="ok"]').addEventListener('click', ok);
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
+    ladder.classList.add('hidden'); nameEl.classList.remove('hidden');
+    setTimeout(() => { inp.focus(); inp.select(); }, 30);
+  }
+  function pick(p) {
+    if (!p || !isOpen(p.n)) { showLadder(); return; }
+    hideAll(); G.onPick(p);
+  }
+  function hideAll() { ladder.classList.add('hidden'); nameEl.classList.add('hidden'); }
 
-  // 경기가 끝남: 이기면 저장하고 다음 상대를 엶. 결과 화면에 넘길 정보
+  // 경기가 끝남: 이기면 저장하고 다음 상대를 엶, 지면 '진 적 있음'(다음엔 again 대사). 결과 화면에 넘길 정보
   function finish(n, win) {
     const p = persona(n), nx = persona(n + 1);
     const fresh = win && !isBeaten(n);
-    if (win) { if (!prog.beaten.includes(n)) prog.beaten.push(n); prog.beaten.sort((a, b) => a - b); prog.unlocked = Math.max(prog.unlocked, Math.min(CAREER_N, n + 1)); save(); }
+    if (win) { if (!prog.beaten.includes(n)) prog.beaten.push(n); prog.beaten.sort((a, b) => a - b); prog.unlocked = Math.max(prog.unlocked, Math.min(CAREER_N, n + 1)); }
+    else if (!prog.lost.includes(n)) prog.lost.push(n);
+    save();
     return { win, n, of: CAREER_N, name: p.name, next: win && nx ? { n: nx.n, name: nx.name, stage: nx.stage, role: nx.role, quote: nx.quote, img: portrait(nx.n), fresh } : null, last: win && !nx, all: prog.beaten.length };
   }
   return {
-    get prog() { return prog; }, showLadder, tutMark: () => { prog.tutDone = true; prog.unlocked = Math.max(prog.unlocked, 1); save(); }, hideLadder, showIntro, goIntro, finish,
-    ladderEl: ladder, introEl: intro,
-    ladderOn: () => !ladder.classList.contains('hidden'), introOn: () => !intro.classList.contains('hidden'),
-    hideAll: () => { ladder.classList.add('hidden'); intro.classList.add('hidden'); },
+    get prog() { return prog; }, myName, enter, showLadder, hideLadder, showName, pick, finish, hideAll,
+    tutMark: () => { prog.tutDone = true; prog.unlocked = Math.max(prog.unlocked, 1); save(); },
+    lostTo: n => prog.lost.includes(n) && !isBeaten(n),
+    ladderEl: ladder, nameEl,
+    ladderOn: () => !ladder.classList.contains('hidden'), nameOn: () => !nameEl.classList.contains('hidden'),
     reload: () => { prog = loadProg(G.LS); },
   };
 }

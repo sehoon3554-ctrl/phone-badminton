@@ -1,7 +1,7 @@
 // 라켓 설정 (12-16 사용자: "핸드폰으로도 화면 메뉴의 설정을 할 수 있으면"). 라켓(phone.html) 타임 화면 안의 '설정'
 //   경기장 화면이 {t:'cfg'}로 지금 값과 이 라켓이 바꿀 수 있는 것(keys)을 알려 주면 그림. 누르면 {t:'cfgSet', k, v}를 보내고, 경기장이 적용한 값을 다시 보내 줌
 //   QR 코드, 대전 모드, 관전 모드, 전체화면, 경기 기록 저장은 경기장 화면에만 있음. 받은 값 검사는 netmsg.js (경기장과 같은 규칙)
-import { cleanCfg, CFG_SPD, cleanOpp, oppText } from './badminton/netmsg.js?v=20261217ca';
+import { cleanCfg, CFG_SPD, cleanOpp, oppText, cleanLine } from './badminton/netmsg.js?v=20261217cb';
 
 const $ = id => document.getElementById(id);
 const panel = $('rsetPanel'), rows = $('rsetRows'), note = $('rsetNote');
@@ -87,7 +87,7 @@ setInterval(() => {
 }, 500);
 draw();
 
-// 도장깨기 상대 (경기장 {t:'opp'}): 위쪽 막대에 'vs 박만석 (1/10)'. 검사는 netmsg.js cleanOpp, 글은 textContent로만. js/phone.js가 PBOpp로 넘겨 줌
+// 스토리 모드 상대 (경기장 {t:'opp'}): 위쪽 막대에 'vs 박만석 (1/10)'. 검사는 netmsg.js cleanOpp, 글은 textContent로만. js/phone.js가 PBOpp로 넘겨 줌
 {
   const st = document.createElement('style');
   st.textContent = `#oppTag { flex: 0 1 auto; min-width: 0; height: 30px; display: flex; align-items: center; padding: 0 16px 0 10px; background: var(--op, #c9e03a); color: #0f1b33; font: 900 14px var(--kr, sans-serif); letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
@@ -98,4 +98,35 @@ draw();
   if (top) top.insertBefore(tag, pill && pill.parentNode === top ? pill : null);
   window.PBOpp = d => { tag.textContent = oppText(cleanOpp(d)); };
   if (window.__pbOpp) window.PBOpp(window.__pbOpp);
+}
+
+// 스토리 대사 (경기장 {t:'line'}): 지금 줄을 크게 + '스윙하면 다음' + 건너뛰기({t:'lineSkip'}). 검사는 netmsg.js cleanLine, 글은 textContent로만. js/phone.js가 PBLine으로 넘겨 줌
+{
+  const st = document.createElement('style');
+  st.textContent = `#lineCard { position: fixed; left: 12px; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 30; padding: 18px 18px 14px; background: rgb(8,11,20); border-left: 6px solid var(--op, #c9e03a); color: #fff; font-family: var(--kr, sans-serif); box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+  #lineCard.hidden { display: none; }
+  #lineCard.me { border-left-color: #3d6bff; } #lineCard.nar { border-left-color: rgba(255,255,255,.35); }
+  #lineCard .who { display: inline-block; padding: 3px 14px 3px 10px; background: var(--op, #c9e03a); color: #0f1b33; font: 900 15px var(--kr, sans-serif); clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+  #lineCard.me .who { background: #3d6bff; color: #fff; } #lineCard.nar .who { display: none; }
+  #lineCard .cnt { float: right; font: 700 12px var(--kr, sans-serif); color: rgba(255,255,255,.5); }
+  #lineCard p { margin: 12px 0 14px; font: 800 22px/1.45 var(--kr, sans-serif); letter-spacing: -.02em; word-break: keep-all; }
+  #lineCard.nar p { font-style: italic; font-weight: 600; color: rgba(255,255,255,.85); text-align: center; }
+  #lineCard .ft { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  #lineCard .ft span { font: 800 15px var(--kr, sans-serif); color: var(--op, #c9e03a); }
+  #lineCard button { min-height: 44px; padding: 0 20px; border: 0; background: rgba(255,255,255,.14); color: #fff; font: 800 15px var(--kr, sans-serif); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }`;
+  document.head.append(st);
+  const card = document.createElement('div'); card.id = 'lineCard'; card.className = 'hidden'; card.setAttribute('role', 'status'); card.setAttribute('aria-live', 'polite');
+  card.innerHTML = '<span class="who"></span><span class="cnt"></span><p></p><div class="ft"><span>스윙하면 다음</span><button type="button">건너뛰기</button></div>';
+  document.body.append(card);
+  card.querySelector('button').addEventListener('click', () => { send({ t: 'lineSkip' }); card.classList.add('hidden'); });
+  window.PBLine = d => {
+    const l = cleanLine(d);
+    if (!l || !l.on) { card.classList.add('hidden'); return; }
+    card.classList.remove('op', 'me', 'nar', 'hidden'); card.classList.add(l.who);
+    card.querySelector('.who').textContent = l.name || (l.who === 'me' ? '나' : '');
+    card.querySelector('.cnt').textContent = `${l.i} / ${l.n}`;
+    card.querySelector('p').textContent = l.text;
+  };
+  if (window.__pbLine) window.PBLine(window.__pbLine);
+  setInterval(() => { if (!card.classList.contains('hidden') && !(window.PBPhoneOpen && window.PBPhoneOpen())) { card.classList.add('hidden'); window.__pbLine = null; } }, 700);   // 연결이 끊기면 닫음
 }
