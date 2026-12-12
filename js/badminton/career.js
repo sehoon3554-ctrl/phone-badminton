@@ -4,36 +4,39 @@
 //   mod 값: err 범실 배율, spd 이동 속도 배율, rt 첫발 반응 더하기(초), reach 팔 길이 더하기(m), def 못 받을 확률 배율(작을수록 수비가 단단),
 //     w 구질 무게 배율 {구질: 배}, oh 머리 위 공 배합 [스매시, 드롭, 클리어] (난이도 표 대신), jump 점프 스매시 확률, fast 빠른 공(킬, 푸시, 드라이브) 속도 배율,
 //     aim 코스 흩어짐 배율(작을수록 정확), fat 지치는 정도 배율
+//     fav 주무기 [구질, 확률]: 그 구질을 칠 수 있는 상황이면 고른 구질을 이 확률로 주무기로 바꿈 (game3d.js pmFav, 12-19 사용자 "상대들이 주무기를 더 자주")
+//       clear 머리 위 공은 클리어, 낮은 공은 리프트 / drop 머리 위 공은 드롭, 네트 앞 낮은 공은 헤어핀 / smash 머리 위 공은 스매시, 네트 위로 뜬 공은 킬
+//       net 네트 앞 낮은 공은 헤어핀, 머리 위 공은 드롭 / drive 가슴 높이 공과 미드 코트 어깨 위 공은 드라이브, 네트 앞 공은 푸시 / lift 낮은 공은 리프트, 머리 위 공은 클리어
 export const CAREER_N = 10, CAREER_PTS = 11;
 const STAGE = ['동네', '전국', '세계'];
 const P = (n, name, age, stage, role, quote, style, diff, mod, look) => ({ n, id: n, name, age, stage: STAGE[stage], role, quote, style, diff, mod, look });
 export const PERSONAS = [
   P(1, '박만석', 58, 0, '동네 새벽 클럽 회장', '새벽 6시 체육관 열쇠는 내가 갖고 있지', ['높고 긴 클리어', '발이 느림', '범실 많음'], 'easy',
-    { err: 1.15, spd: 0.9, rt: 0.05, reach: -0.1, def: 1.4, oh: [0, 8, 92], w: { clear: 2.5, lift: 1.8, drop: 0.4, net: 0.6, push: 0.5, drive: 0.5 }, aim: 1.4 },
+    { err: 1.15, spd: 0.9, rt: 0.05, reach: -0.1, def: 1.4, oh: [0, 4, 96], w: { clear: 2.5, lift: 1.8, drop: 0.25, net: 0.5, push: 0.5, drive: 0.5 }, aim: 1.4, fav: ['clear', 0.6] },
     { height: 1.68, build: 'heavy', hair: 'thin_short', hairColor: '#4a4a4a', skin: 'medium', shirt: '#e8772e', trim: '#ffffff', shorts: '#2a3550', acc: ['headband'] }),
   P(2, '한유진', 21, 0, '대학 배드민턴 동아리 에이스', '드롭 하나는 자신 있어요', ['드롭', '짧은 공'], 'easy',
-    { err: 1.25, spd: 0.92, rt: 0.04, def: 1.25, oh: [0, 60, 40], w: { drop: 2.2, net: 1.8, lift: 0.7 } },
+    { err: 1.25, spd: 0.92, rt: 0.04, def: 1.25, oh: [0, 70, 30], w: { drop: 2.2, net: 1.8, lift: 0.7 }, fav: ['drop', 0.55] },
     { height: 1.63, build: 'slim', hair: 'ponytail', hairColor: '#6b4226', skin: 'light', shirt: '#59b7e8', trim: '#ffffff', shorts: '#eeeeee', acc: [] }),
   P(3, '오태풍', 34, 0, '직장인 리그 스매시 맨', '올라오면 무조건 때린다', ['스매시 많음', '수비 약함'], 'easy',
-    { err: 0.6, spd: 1.05, def: 0.8, oh: [62, 8, 30], jump: 0.25, w: { kill: 1.5, push: 1.3, block: 0.7 } },
+    { err: 0.6, spd: 1.05, def: 0.8, oh: [72, 6, 22], jump: 0.25, w: { kill: 1.5, push: 1.3, block: 0.7 }, fav: ['smash', 0.55] },
     { height: 1.80, build: 'muscle', hair: 'buzz', hairColor: '#111111', skin: 'medium', shirt: '#d9363e', trim: '#1c1c22', shorts: '#1c1c22', acc: ['wristband'] }),
   P(4, '서하늘', 27, 1, '구청장배 대회 우승자', '네트 앞은 내 구역', ['헤어핀', '네트 플레이', '짧게 끊음'], 'normal',
-    { err: 3.0, spd: 0.9, def: 2.6, oh: [15, 55, 30], w: { net: 2.4, drop: 1.6, lift: 0.6, clear: 0.7 } },
+    { err: 3.0, spd: 0.9, def: 2.6, oh: [15, 55, 30], w: { net: 2.4, drop: 1.6, lift: 0.6, clear: 0.7 }, fav: ['net', 0.7] },
     { height: 1.66, build: 'avg', hair: 'bob', hairColor: '#111111', skin: 'light', shirt: '#3cc7a6', trim: '#ffffff', shorts: '#eeeeee', acc: ['hairpin'] }),
   P(5, '강철민', 31, 1, '시 대표 선수', '한 번 더 넘기면 돼', ['수비 벽', '긴 랠리'], 'normal',
-    { err: 1.3, def: 1.05, reach: 0.05, fat: 0.8, oh: [18, 32, 50], w: { lift: 1.5, clear: 1.4, block: 1.3, kill: 0.7 } },
+    { err: 1.3, def: 1.05, reach: 0.05, fat: 0.8, oh: [18, 27, 55], w: { lift: 1.5, clear: 1.4, block: 1.3, kill: 0.7 }, fav: ['lift', 0.45] },
     { height: 1.85, build: 'big', hair: 'crew', hairColor: '#111111', skin: 'medium', shirt: '#8a93a3', trim: '#1c1c22', shorts: '#1c1c22', acc: ['kneepad'] }),
   P(6, '윤미르', 24, 1, '실업팀 신인', '빠른 게 좋아요', ['빠른 드라이브', '푸시', '납작한 랠리'], 'normal',
-    { err: 1.05, spd: 1.04, fast: 1.08, def: 0.95, w: { drive: 2.4, push: 2.0, kill: 1.3, lift: 0.6, clear: 0.7 } },
+    { err: 1.05, spd: 1.04, fast: 1.08, def: 0.95, oh: [20, 25, 55], w: { drive: 2.4, push: 2.0, kill: 1.3, lift: 0.6, clear: 0.7, drop: 0.6 }, fav: ['drive', 0.75] },
     { height: 1.74, build: 'slim', hair: 'fringe', hairColor: '#e6cf8f', skin: 'light', shirt: '#d8f03a', trim: '#1c1c22', shorts: '#1c1c22', acc: [] }),
   P(7, '최다온', 29, 1, '전국체전 금메달', '빈 곳은 꼭 찾아요', ['올라운더', '빈 곳 공략'], 'hard',
     { err: 3.4, spd: 0.92, def: 2.8, aim: 0.9 },
     { height: 1.70, build: 'avg', hair: 'high_ponytail', hairColor: '#111111', skin: 'medium', shirt: '#7a4fd6', trim: '#ffffff', shorts: '#eeeeee', acc: ['headband'] }),
   P(8, '마테오 리바스', 26, 2, '국제 오픈 대회 단골', '점프는 높을수록 좋지', ['점프 스매시', '강한 공격'], 'hard',
-    { err: 2.2, def: 1.7, oh: [75, 15, 10], jump: 0.85, fast: 1.05, w: { kill: 1.4, push: 1.2 } },
+    { err: 2.2, def: 1.7, oh: [75, 15, 10], jump: 0.85, fast: 1.05, w: { kill: 1.4, push: 1.2 }, fav: ['smash', 0.5] },
     { height: 1.83, build: 'muscle', hair: 'curly', hairColor: '#3b2416', skin: 'olive', shirt: '#ffffff', trim: '#c8283a', shorts: '#c8283a', acc: ['wristband'] }),
   P(9, '타카세 린', 23, 2, '아시아 투어 신성', '다 받아 낼게요', ['빠른 발', '수비 뒤 역습'], 'hard',
-    { err: 1.05, spd: 1.06, rt: -0.01, def: 0.85, reach: 0.05, w: { lift: 1.3, block: 1.2 } },
+    { err: 1.05, spd: 1.06, rt: -0.01, def: 0.85, reach: 0.05, w: { lift: 1.3, block: 1.2 }, fav: ['lift', 0.3] },
     { height: 1.72, build: 'slim', hair: 'middle_part', hairColor: '#111111', skin: 'light', shirt: '#1f3f8f', trim: '#ffffff', shorts: '#eeeeee', acc: [] }),
   P(10, '빅토르 헤일', 31, 2, '세계 랭킹 1위 챔피언', '마지막 문이다', ['약점 없음', '범실 아주 적음'], 'hard',
     { err: 0.7, spd: 1.08, rt: -0.01, def: 0.8, aim: 0.7, fat: 0.8 },

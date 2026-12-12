@@ -15,7 +15,7 @@ import * as NM from './badminton/netmsg.js?v=20261217st';
 import { makeChat } from './badminton/chat.js?v=20261218u';
 import { makeDrill } from './badminton/drill.js?v=20261219r';
 import { makeRset } from './badminton/rset.js?v=20261217st';
-import { makeCareer, CAREER_N, persona, portrait } from './badminton/career.js?v=20261219r';
+import { makeCareer, CAREER_N, persona, portrait } from './badminton/career.js?v=20261219fe';
 import { makeStory } from './badminton/story.js?v=20261217st';
 import { STORY_INTRO, STORY } from './badminton/story-lines.js?v=20261217st';
 import { makeTutorial } from './badminton/tutorial.js?v=20261219r';
@@ -532,7 +532,7 @@ function launch(s, hitter, isServe = false) {   // isServe: 서브 표시를 먼
     sh.prevBest = st.maxSpeed; sh.best = sh.kmh > st.maxSpeed && st.hits > 3; st.maxSpeed = Math.max(st.maxSpeed, sh.kmh);
     if (MP2) mstat.maxSpeed = Math.max(mstat.maxSpeed, sh.kmh);
   }
-  Object.assign(sh, { x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, lastHitter: hitter, netted: false, trail: [], hist: [], frozen: false, isServe, loose: nextLoose && !isServe, late: null, lateEnd: null, ouT: null, weak: !isServe && !!P(hitter).weakShot }); nextLoose = false;
+  Object.assign(sh, { x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, lastHitter: hitter, netted: false, trail: [], hist: [], frozen: false, isServe, loose: nextLoose && !isServe, nk: !isServe && Math.abs(s.x - NET_X) < NK.d && (P(hitter).shotKind === 'kill' || (FLAT.has(P(hitter).shotKind) && s.vy < -0.3)), late: null, lateEnd: null, ouT: null, weak: !isServe && !!P(hitter).weakShot }); nextLoose = false;
   if (SIMH) simLog.push({ e: 'hit', t: +gameT.toFixed(2), who: hitter, tech: isServe ? 'serve' : P(hitter).weakShot ? 'weak' : P(hitter).shotKind, late: !isServe && !!P(hitter).lateShot, srv: isServe, x: +s.x.toFixed(2), y: +s.y.toFixed(2), z: +s.z.toFixed(2), ax: +ai.x.toFixed(2), az: +ai.z.toFixed(2), mx: +me.x.toFixed(2), mz: +me.z.toFixed(2), kmh: Math.round(sh.kmh) });   // 측정용(g5)
   if (hitter === 'ai') { sh.state = 'toMe'; planHuman('me'); }
   else if (isHuman('ai')) { sh.state = 'toAI'; planHuman('ai'); }   // 2인: 노랑도 사람 — 남색과 같은 자동 이동·타점 계획(거울)
@@ -577,6 +577,7 @@ function planHuman(side, elapsed = 0) {
     const sl = recvSlack(me, mvMe, 1, predictLand(sh), lastTech, me.contactAt);
     const tM = tiredMe();   // 12-16: 지칠수록 '겨우 받음'이 잦음
     if (sl < (ai.shotKind === 'smash' || ai.shotKind === 'kill' ? TIRED.forcedAtk * tM : 0.2 + TIRED.forced * tM)) me.forced = true;
+    if (sh.nk) me.forced = true;   // 12-19 네트 바로 앞 킬은 받아도 겨우 (올리거나 네트로 버팀)
   }
   o.leap = null;
   // 12-16 D2: 몰려서 겨우 닿는 먼 공(2.3m 넘게)은 가끔 몸을 던져 받음 (지칠수록 자주). 원·칠 시각은 그대로, 넘어지면 일어나는 동안 빈 곳이 생김
@@ -849,7 +850,7 @@ function planAI(elapsed = 0) {
     ai.reactAt = gameT; ai.willHit = true; ai.hitPt = { x: land.x, y: 0.4, z: land.z }; return;
   }
   if (!p) { planDive(land); return; }
-  if (!p.reachable && p.dive && !ai.dive && (COLLECT || srvRecv || Math.random() < mv.diveSave)) {   // 수집 모드: 다음 지시 공을 보내야 하니 항상 받아 냄
+  if (!p.reachable && p.dive && !ai.dive && (COLLECT || srvRecv || Math.random() < Math.min(0.95, mv.diveSave + AI_DIVE.add))) {   // 수집 모드: 다음 지시 공을 보내야 하니 항상 받아 냄
     // 런지로도 안 닿는 공: 몸을 던져 받아 냄 (영상: 다이빙 리트리브가 타구의 약 4%, 랠리당 0.4회)
     const q = p.dive;
     ai.hitAt = gameT + q.t; ai.willHit = true; ai.saveDive = true; ai.stretch = 2; ai.late = true; ai.hitPt = { x: q.x, y: q.y, z: q.z };
@@ -864,6 +865,12 @@ function planAI(elapsed = 0) {
   ai.willHit = COLLECT || (p.reachable && (srvRecv || Math.random() >= d.miss)); ai.whyNo = ai.willHit ? null : p.reachable ? 'miss' : 'far';   // 수집 모드: AI는 놓치지 않음(지시 공을 계속 보내야 함)
   // 내 스매시: 잘 맞은(타이밍) 가파른·옆줄 쪽·몸 쪽 스매시는 AI가 못 받기도 함 (12-12 실전 어려움: AI가 내 스매시를 100% 받아 "스매시가 너무 안 먹힌다")
   if (!COLLECT && !srvRecv && ai.willHit && lastTech === 'smash' && smashQ && Math.random() < smashBeat(smashQ)) { if (Math.random() < AI_DIVE.beat[aiLv()]) aiDiveSave(p); else { ai.willHit = false; ai.whyNo = 'sb'; } }   // 12-16 D3: 뚫린 공 일부는 몸을 던져 겨우
+  // 12-19 내 네트 킬: 네트 바로 앞에서 내리꽂은 공은 대개 못 받음. 이미 받을 자리에 서 있었으면 덜, 뚫린 공 일부는 몸을 던져 겨우 (받아도 공격 못 함)
+  if (!COLLECT && !srvRecv && ai.willHit && sh.nk && sh.lastHitter === 'me' && !drillOn()) {
+    const pre = Math.hypot(p.sx - ai.x, p.sz - ai.z) < NK.pre, b = Math.min(0.85, NK.beat[aiLv()] * Math.sqrt(pmDef()) * (pre ? NK.preK : 1));
+    if (Math.random() < b) { if (Math.random() < NK.dive) aiDiveSave(p); else { ai.willHit = false; ai.whyNo = 'nk'; } }
+    else ai.late = true;
+  }
   // 내 헤어핀·드롭: AI 형편(남는 시간·자세)에 따라 못 받거나, 겨우 받아 공격 못 함(ai.late → 리프트·네트로 버팀)
   if (!COLLECT && !srvRecv && ai.willHit && (lastTech === 'hairpin' || lastTech === 'drop')) {
     const sl = recvSlack(ai, d.mv, -1, land, ai.shotKind, ownAt, ownJump);
@@ -904,7 +911,7 @@ function planDive(land) {
 // 못 받는 공에 대한 반응: 1~3.2m 떨어졌을 때만 30% 확률로 몸을 던지고, 아니면 팔을 뻗어 닿으려다 놓침
 function missReach(o, tx, tz, isMe) {
   const d = Math.hypot(tx - o.x, tz - o.z);
-  if (d >= DIVE_MIN && d <= 3.2 && Math.random() < 0.15) { startDive(o, tx, tz); return; }   // 12-11 사용자: 다이빙은 정말 급하고 먼 공일 때만
+  if (d >= DIVE_MIN && d <= 3.2 && Math.random() < (isMe ? AI_DIVE.missMe : AI_DIVE.miss)) { startDive(o, tx, tz); return; }   // 12-19: 0.15 → 더 자주   // 12-11 사용자: 다이빙은 정말 급하고 먼 공일 때만
   o.contactAt = gameT; o.hitPt = { x: tx, y: 0.35, z: tz }; o.hitKind = null; o.missAt = gameT;
   o.tx = o.x + (tx - o.x) * 0.35; o.tz = o.z + (tz - o.z) * 0.35;   // 한 발 더 뻗음
 }
@@ -921,7 +928,7 @@ const diveHitOk = (o, P, at = gameT) => {   // at: 스윙 시각 (온라인 손�
   if (!o.dive) { const h = o.hitPt; return !!h && Math.hypot(o.x - h.x, o.z - h.z) <= P.reach[h.y < 1.1 ? 0 : h.y < 1.9 ? 1 : 2] + 0.5; }
   const t = at - o.dive.t0; return t >= DIVE_HIT_MIN - 1e-6 && t <= DIVE_HIT_MAX;
 };
-const DIVE_MIN = 2.4;   // 몸 중심 → 타점이 이보다 가까우면 몸을 던지지 않고 런지로 뻗어 침 (12-11 사용자: 두 선수 다 다이빙이 너무 잦음 — 10분 77랠리에 69번)   // 다이빙으로 받아 낼 수 있는 몸 중심 → 타점 최대 거리 (던진 거리 2m + 팔·라켓)
+const DIVE_MIN = 2.1;   // 12-19: 2.4 → 2.1 (다이빙을 조금 더 자주)   // 몸 중심 → 타점이 이보다 가까우면 몸을 던지지 않고 런지로 뻗어 침 (12-11 사용자: 두 선수 다 다이빙이 너무 잦음 — 10분 77랠리에 69번)   // 다이빙으로 받아 낼 수 있는 몸 중심 → 타점 최대 거리 (던진 거리 2m + 팔·라켓)
 const downLeft = o => o.dive ? Math.max(0, o.dive.t0 + DIVE_T - gameT) : 0;
 // 일어나는 동안: 반응(첫발)을 일어난 뒤로 미루고, 그 전 타점은 고르지 않음
 function mvAfterDive(o, mv) { const d = downLeft(o); return d > 0 ? { ...mv, react: Math.max(mv.react, d + 0.05), tMin: d + 0.1 } : mv; }
@@ -1040,11 +1047,20 @@ const DROP_FORCED_HARD = [30, 35, 35];
 // 빠른 주고받기: 납작한 공이 이어지면 끊는 기준(5번째부터, 이전 3번째·[0.1, 0.35, 0.55]), 미드 낮은 공 드라이브, 네트 높이 공 푸시·네트
 const FLAT_BREAK = { n: 5, p: [0.1, 0.3, 0.45] }, MID_DRIVE = [10, 50, 55], NETH_PUSH = [15, 30, 38], NETH_NET = [55, 45, 42];
 // 다이빙과 빈 곳: OPEN_SKIP = 남색이 넘어져 있을 때(일어나기까지 0.25초 넘게) 닿게 고치지 않고 반대쪽 빈 곳으로 칠 확률 (이때만 못 받는 공이 있음)
-const OPEN_SKIP = [0.3, 0.5, 0.7], DOWN_OPEN = 0.25;
+const OPEN_SKIP = [0.45, 0.65, 0.8], DOWN_OPEN = 0.25;   // 12-19: [0.3, 0.5, 0.7] → 올림 (사용자 "넘어져 있을 때 빈 곳으로 공격해서 이기는 게 재밌다")
+// 12-19 남색이 넘어져 있으면(DOWN_OPEN초 넘게 남음) AI가 띄우지 않고 공격 구질(스매시·킬·푸시·헤어핀)로 빈 곳을 노리는 확률
+const DOWN_ATK = [0.4, 0.7, 0.85];
+// 12-19 네트 킬 (사용자 "네트킬을 나도 상대도 너무 잘 받아서 말이 안 된다", 기록: AI 킬 98%·내 킬 90%를 받음)
+//   d: 네트에서 이 거리(m) 안에서 아래로 내리꽂은 빠른 공(킬)만. skip: AI 킬이 남색에게 닿게 느리게·몸 쪽으로 고치지 않는 확률
+//   (미리 자리 잡았으면 그대로 닿고, 아니면 몸을 던져 가끔 살림), win: 남색 판정 창 배율
+//   beat: 남색 킬을 AI가 못 받는 확률(성향 def의 제곱근을 곱함), pre: AI가 이미 받을 자리에서 이 거리(m) 안이면 ×preK, dive: 뚫린 공 중 몸을 던져 겨우 받는 비율
+//   z, tx: 고치지 않는 킬이 떨어질 곳 (남색 반대쪽 옆줄에서 m 안쪽이 아니라 가운데에서 z m, 끝선에서 tx m)
+const NK = { d: 1.8, skip: [0.35, 0.5, 0.6], z: [1.6, 2.4], tx: [2.6, 4.2], win: 0.7, beat: [0.78, 0.72, 0.65], pre: 0.45, preK: 0.55, dive: 0.25 };
 // 남색 다이빙 받기: 몰려서 겨우 닿는 dist m 넘는 공, 확률 p0 + pT·지침
-const ME_DIVE = { dist: 2.3, p0: 0.06, pT: 0.2 };
+const ME_DIVE = { dist: 2.0, p0: 0.12, pT: 0.25 };   // 12-19: { dist 2.3, p0 0.06, pT 0.2 } → 조금 더 자주 (사용자 "다이빙을 더 많이")
 // AI 다이빙 받기: 늦은 낮은 공(lowY 아래, dist m 넘게) 확률 p0 + pS·(1 − 체력) / AI를 뚫은 드롭·헤어핀·스매시 중 몸을 던져 겨우 받는 비율 beat
-const AI_DIVE = { lowY: 1.6, dist: 2.0, p0: 0.45, pS: 0.35, beat: [0.5, 0.45, 0.4] };
+// 12-19: dist 2.0 → 1.5, p0 0.45 → 0.6, 런지로도 안 닿는 공에 몸을 던지는 확률(MOVE.diveSave)에 add를 더함, 못 받는 공에 그냥 몸을 던지는 확률 miss (사람 쪽 missMe)
+const AI_DIVE = { lowY: 1.6, dist: 1.5, p0: 0.6, pS: 0.35, beat: [0.5, 0.45, 0.4], add: 0.2, miss: 0.4, missMe: 0.2 };
 const DIVE_SAVE_MIN = 1.6;   // 다이빙 받기는 이 거리부터 몸을 던짐 (보통 다이빙 DIVE_MIN 2.4)
 const aiLv = () => diffKey === 'easy' ? 0 : diffKey === 'normal' ? 1 : 2;
 function meReachQ(shot, tMin) {
@@ -1088,6 +1104,30 @@ function reachFix(shot, kind, from, tx, tz, ang, clr, vel) {
 const mixPick = opts => { const w = PM()?.w; if (w) opts = opts.map(o => [o[0] * (w[o[1]] ?? 1), o[1]]); let r = Math.random() * opts.reduce((t, o) => t + o[0], 0); for (const o of opts) { r -= o[0]; if (r <= 0) return o[1]; } return opts[opts.length - 1][1]; };
 // 스토리 모드: 머리 위 공 배합을 상대 성향(oh: [스매시, 드롭, 클리어])으로 (점프 중이면 스매시 조금 더). 구질 무게 w는 mixPick이 곱함
 const pmOH = (o, jump = false) => { const h = PM()?.oh; return h ? [[h[0] * (jump ? 1.3 : 1), 'smash'], [h[1], 'drop'], [h[2], 'clear']] : o; };
+// 스토리 모드 주무기(career.js mod.fav = [구질, 확률]): 그 구질을 칠 수 있는 상황이면 고른 구질을 확률 p로 주무기로 바꿈
+//   (12-19 사용자: 첫 상대(클리어)가 드롭을 자꾸 치고, '빠른 게 좋아요' 상대가 드라이브·푸시를 별로 안 침 — 무게 w만으로는 그 구질이 후보에 없는 상황이 많았음)
+//   상황(c = 칠 때 셔틀)마다 주무기 쪽 구질: hi 머리 위 공(뒤·미드), net 네트 앞 낮은 공, up 네트 위로 뜬 공, mid 가슴 높이 공
+const FAV_MAP = {
+  clear: { hi: 'clear', net: 'lift', mid: 'clear', from: ['drop', 'smash', 'net', 'push', 'drive', 'shortLift'] },
+  drop:  { hi: 'drop', net: 'net', from: ['clear', 'smash', 'lift', 'push'] },
+  smash: { hi: 'smash', up: 'kill', from: ['clear', 'drop', 'push', 'net', 'lift'] },
+  net:   { net: 'net', hi: 'drop', up: 'net', from: ['lift', 'push', 'clear', 'smash'] },
+  drive: { mid: 'drive', up: 'push', net: 'push', hi: 'drive', from: ['lift', 'clear', 'drop', 'net', 'block', 'shortLift', 'smash', 'looseBlock'] },
+  lift:  { net: 'lift', hi: 'clear', mid: 'lift', from: ['net', 'push', 'drop', 'smash', 'drive', 'kill'] },
+};
+const favOf = kind => { const f = PM()?.fav, m = f && FAV_MAP[f[0]]; return !!m && (kind === f[0] || Object.values(m).includes(kind)); };
+function pmFav(kind, c) {
+  const f = PM()?.fav, m = f && FAV_MAP[f[0]]; if (!m || COLLECT || favOf(kind) || !m.from.includes(kind) || Math.random() >= f[1]) return kind;
+  const sit = c.x < 9.2 && c.y >= KILL_BAND[0] ? 'up' : c.x < 8.9 && c.y < NET_H + 0.25 ? (c.y >= NET_H - 0.1 ? 'up' : 'net')
+    : c.y > 1.8 && c.x >= 8.9 ? 'hi' : c.y >= 0.9 && c.y < 2.1 && c.x >= 8.9 ? 'mid' : null;
+  let k = sit && m[sit];
+  if (!k) return kind;
+  if (k === 'kill' && (c.y < KILL_BAND[0] || aiLv() === 0)) k = 'push';   // 낮으면 킬 대신 푸시, 쉬움은 킬 없음
+  if (k === 'push' && c.y < NET_H - 0.1) return kind;   // 네트보다 낮은 공은 밀 수 없음
+  if (k === 'drive' && sit === 'hi' && (c.x > 11.2 || c.y > 2.5)) return kind;   // 빠른 공 상대: 미드 코트 어깨 위 공은 납작하게 끊음 (뒤 끝·아주 높은 공은 그대로)
+  if (k === 'smash' && (c.isServe || aiLv() === 0 && !PM()?.oh?.[0])) return kind;   // 서브 리턴은 스매시로 바꾸지 않음
+  return k;
+}
 function aiPickKind(c) {
   const mix = mixPick, lv = aiLv();
   // 물러나 늦게 친 높은 공(planAI): 타점 높이로 — 머리 높이면 느린 스매시·드롭·클리어, 어깨~가슴이면 드롭·클리어, 허리 아래면 리프트성 클리어 (shots.js lateShot과 같은 기준)
@@ -1112,11 +1152,12 @@ function aiPickKind(c) {
   // 공격할 기회(12-12 사용자 "때릴 기회를 안 줬어", "푸시할 공을 안 준다"): 리프트·클리어·네트 위로 뜬 공을 조금 더 (실전: 보통 27%·어려움 15% → 30~35%·20% 이상)
   else if (c.x < 8.9) kind = mix([[[47, 42, 42][lv], 'net'], [[48, 34, 38][lv], 'lift'], [[5, 24, 24][lv], 'push'], [[0, 5, 6][lv], 'looseBlock']]);
   else kind = mix([[MID_DRIVE[lv], 'drive'], [[35, 25, 28][lv], 'drop'], [[55, 27, 30][lv], 'clear']]);
+  if (!forced && lateY === null) kind = pmFav(kind, c);   // 스토리 모드 주무기
   // 납작한 주고받기(푸시·드라이브)가 길어지면 끊음(12-12 g2 "상급자는 랠리는 길게, 결정구는 날카롭게": 어려움 타구의 절반이 푸시·드라이브라 랠리 17타):
   //   FLAT_BREAK.n번째 이후 AI 차례에 FLAT_BREAK.p 확률 — 높으면 내리꽂고(네트 앞) 아니면 짧게 떨어뜨림(블록·헤어핀)
   flatRun = !forced && FLAT.has(lastTech) && FLAT.has(kind) ? flatRun + 1 : 0;
   let openAim = false;   // 결정구: 남색 반대쪽 빈 곳으로
-  if (!COLLECT && flatRun >= FLAT_BREAK.n && Math.random() < FLAT_BREAK.p[lv]) { kind = c.y >= KILL_BAND[0] && c.x < 9.5 ? 'kill' : c.x < 8.9 ? 'net' : 'block'; flatRun = 0; openAim = lv === 2 || (lv === 1 && Math.random() < 0.5); }
+  if (!COLLECT && flatRun >= FLAT_BREAK.n && Math.random() < FLAT_BREAK.p[lv] * (favOf(kind) ? 0.4 : 1)) { kind = c.y >= KILL_BAND[0] && c.x < 9.5 ? 'kill' : c.x < 8.9 ? 'net' : 'block'; flatRun = 0; openAim = lv === 2 || (lv === 1 && Math.random() < 0.5); }
   return { kind, openAim };
 }
 // 12-16 K3: 치기 KILL_WARN초 전에 구질을 미리 정함 — 킬이면 '킬!' 자막과 뛰어드는 준비 자세(athleteInput). 셔틀은 칠 시각까지 그대로 날아가므로 미리 움직여 봄
@@ -1166,9 +1207,16 @@ function aiShot() {
   // 구질: 킬 준비 자세를 보이느라 미리 정했으면(aiPreKind) 그대로, 아니면 지금
   const pick = ai.pre || aiPickKind(sh); ai.pre = null;
   let kind = pick.kind, openAim = pick.openAim;
+  // 12-19 남색이 넘어져 있으면 띄워 주지 않고 공격 구질로 빈 곳을 (사용자 "상대가 넘어져 있을 때 빈 곳으로 공격해서 이기는 게 재밌다, 그렇게 지는 것도 좋다")
+  //   (아래 openKill과 같은 판정: 이때만 남색에게 닿게 고치지 않음)
+  const downAtk = !COLLECT && !drillOn() && downLeft(me) > DOWN_OPEN && Math.random() < OPEN_SKIP[lv];
+  if (downAtk && !forced && Math.random() < DOWN_ATK[lv]) {
+    const k2 = sh.x < 9.2 && sh.y >= KILL_BAND[0] ? (lv ? 'kill' : 'push') : sh.x < 9.2 && sh.y >= NET_H - 0.1 ? 'push' : sh.x < 8.9 ? 'net' : sh.y > 1.8 ? (lv ? 'smash' : 'drop') : sh.y >= 0.9 ? 'drive' : null;
+    if (k2) { kind = k2; openAim = true; }
+  }
   // 남색이 자리를 비운 틈(뒤쪽·다이빙·뒤로 달리는 중·방금 스매시)을 찌름 — 어려울수록 자주: 네트 앞 낮은 공은 헤어핀, 높은 공은 클리어 대신 드롭
   const meOut = !!me.dive || NET_X - me.x > 3.3 || (me.vx || 0) < -1.0 || lastTech === 'smash' || lastTech === 'kill';
-  if (!COLLECT && !forced && !inLoose && meOut && Math.random() < [0.1, 0.55, 0.65][lv]) {
+  if (!COLLECT && !forced && !inLoose && meOut && !(favOf(kind) && Math.random() < 0.7) && Math.random() < [0.1, 0.55, 0.65][lv]) {
     const oa = lv === 2 || (lv === 1 && Math.random() < 0.5);   // g5d: 보통도 절반은 빈 쪽으로
     if (sh.x < 8.9 && sh.y < NET_H + 0.25 && (kind === 'lift' || kind === 'push')) { kind = 'net'; openAim = oa; }
     else if (sh.y > 1.8 && kind === 'clear') { kind = 'drop'; openAim = oa; }
@@ -1187,8 +1235,12 @@ function aiShot() {
   }
   tx += rand(-d.aimErr, d.aimErr); tz = tz * d.spread + rand(-d.aimErr, d.aimErr);
   // 12-16 D1: 남색이 넘어져 있으면(일어나기까지 DOWN_OPEN초 넘게) 가끔 닿게 고치지 않고 반대쪽 빈 곳으로 — 이때만 못 받는 공이 있음
-  const openKill = !COLLECT && !err && !drillOn() && downLeft(me) > DOWN_OPEN && Math.random() < OPEN_SKIP[lv];
+  const openKill = downAtk && !err;
   if (openKill) openAim = true;
+  // 12-19 네트 바로 앞에서 내리꽂는 킬: 가끔 남색에게 닿게 고치지 않음 (미리 자리 잡았으면 닿고, 아니면 몸을 던져 가끔 살림)
+  //   이때는 남색이 없는 쪽 미드 코트로 가파르게 (실제 네트 킬처럼. 이전: 늘 깊게 = 물러나 기다리는 남색 쪽)
+  const nkHard = !COLLECT && !err && !drillOn() && !sh.isServe && kind === 'kill' && sh.x - NET_X < NK.d && Math.random() < NK.skip[lv];
+  if (nkHard) { tz = -(Math.sign(me.z) || (Math.random() < 0.5 ? 1 : -1)) * rand(NK.z[0], NK.z[1]); tx = rand(NK.tx[0], NK.tx[1]); }
   if (openAim) tz = -(Math.sign(me.z) || (Math.random() < 0.5 ? 1 : -1)) * rand(1.4, 2.2) + rand(-d.aimErr, d.aimErr) * 0.5;   // 어려움 결정구는 남색 반대쪽
   if (err === 'out') ({ x: tx, z: tz } = errTarget({ x: tx, z: tz }, kind, true));
   ai.contactAt = gameT; ai.hitPt = { x: sh.x, y: sh.y, z: sh.z }; ai.hitKind = kind0;
@@ -1208,7 +1260,7 @@ function aiShot() {
     }
   }
   // 빠른 공(푸시·드라이브·킬): 남색이 RT_ME_MIN초(킬은 FT_KILL) 넘게 남는 타점에 닿을 수 있을 때까지 조금씩 느리고 높게 (사람 반응 한계, 12-12 hd)
-  if (!COLLECT && !sh.isServe && !err && !openKill && (kind === 'push' || kind === 'drive' || kind === 'kill')) {
+  if (!COLLECT && !sh.isServe && !err && !openKill && !nkHard && (kind === 'push' || kind === 'drive' || kind === 'kill')) {
     const mvR = { ...mvAfterDive(me, meMv()), tMin: kind === 'kill' ? FT_KILL[diffKey] : RT_ME_MIN };
     // 12-16 킬: 느리게 하기 전에 먼저 남색 몸 쪽으로 (빠른 그대로 받을 수 있게 — 이전엔 느려지고 짧아져 스매시처럼 옴)
     if (kind === 'kill') for (let k = 0; k < 4; k++) {
@@ -1225,7 +1277,7 @@ function aiShot() {
     }
   }
   // 12-15 rc: 그래도 남색이 자동 이동으로 제때 못 닿는 공이면 닿을 때까지 코스·속도를 바꿈 (모든 기술, 범실 공은 빼고)
-  if (!COLLECT && !err && !openKill) shot = reachFix(shot, kind, { x: sh.x, y: sh.y, z: sh.z }, tx, tz, ang, clr, vel);
+  if (!COLLECT && !err && !openKill && !nkHard) shot = reachFix(shot, kind, { x: sh.x, y: sh.y, z: sh.z }, tx, tz, ang, clr, vel);
   if (err === 'net') shot = netErr(shot);
   nextLoose = kind === 'looseBlock' && !err;
   ai.lateShot = lateY !== null;
@@ -1380,11 +1432,12 @@ function swingCore(s, d, h, ago, meta = null, side = 'me') {
   const frozenWait = frozenHit ? Math.round((swingT - sh.frozenAt) * 1000) : null;
   const dtErr = frozenHit ? 0 : sh.idealT - swingT;
   if (sh.frozen && !frozenHit) { showToast('WAIT', '#ff9a5a', '셔틀이 멈춘 뒤 스윙'); return { result: 'early', dtErr: sh.idealT - swingT }; }
-  if (dtErr > EW() || (sh.x - NET_X) * fs > 0) { miss('#ff9a5a', '너무 빨라요'); return { result: 'early', dtErr }; }
+  const nkW = sh.nk && !MP2 && sh.lastHitter !== side && !drillOn() ? NK.win : 1;   // 12-19 네트 바로 앞 킬은 판정 창이 좁음
+  if (dtErr > EW() * nkW || (sh.x - NET_X) * fs > 0) { miss('#ff9a5a', '너무 빨라요'); return { result: 'early', dtErr }; }
   // 늦은 타구: 머리 위로 넘어간 높은 공(sh.late)을 앞 타점보다 LATE_SPLIT초 넘게 늦게 침 → 실제 셔틀 높이에서 (보통 창 LW가 지났어도 구간 안이면 침)
   const lateHit = !frozenHit && !!sh.late && swingT > sh.idealT + LATE_A && swingT <= sh.late.t1 + LATE_GRACE;
   const lw = lateHit ? lateW(swingT - sh.idealT) : 0;
-  if (dtErr < -LW() && !lateHit) { miss('#ff9a5a', '너무 늦어요'); return { result: 'late', dtErr }; }
+  if (dtErr < -LW() * nkW && !lateHit) { miss('#ff9a5a', '너무 늦어요'); return { result: 'late', dtErr }; }
   // 스윙 순간의 셔틀콕 위치에서 쳐 내고, 지난 시간만큼 앞으로 돌려서 지금 위치로
   let past = sh.hist.length ? sh.hist[0] : { t: gameT, x: sh.x, y: sh.y, z: sh.z };
   for (const p of sh.hist) if (Math.abs(p.t - swingT) < Math.abs(past.t - swingT)) past = p;
@@ -1787,8 +1840,8 @@ function update(dt) {
     if (near(me) && near(ai)) {   // 둘 다 제자리에 섰음 → 서브 준비
       sh.ready = true; me.walkBack = ai.walkBack = false;
       // 위쪽 서브 안내가 뜨는 서브(2인·온라인 전부, 1인 내 서브)는 같은 말이 겹치니 SERVE 자막을 띄우지 않음
-      if (!MP2 && (sh.state === 'serveAI' || WATCH || COLLECT)) showToast(sh.state === 'serveMe' ? (WATCH ? '남색 선수 서브' : '내 서브') : (WATCH ? '라임 선수 서브' : '상대 서브'), null, '', 1.4, { k: 'SERVE', who: sh.state === 'serveMe' ? 'me' : 'ai' });   // 서브하는 선수 쪽 아래 모서리 (12-11 사용자: 상대 서브도 표시)
-      if (sh.state === 'serveAI') sh.timer = 0.9;
+      if (!MP2 && (sh.state === 'serveAI' || WATCH || COLLECT) && (GS_OFF || drillOn())) showToast(sh.state === 'serveMe' ? (WATCH ? '남색 선수 서브' : '내 서브') : (WATCH ? '라임 선수 서브' : '상대 서브'), null, '', 1.4, { k: 'SERVE', who: sh.state === 'serveMe' ? 'me' : 'ai' });   // 서브하는 선수 쪽 아래 모서리 (12-11 사용자: 상대 서브도 표시)
+      if (sh.state === 'serveAI') sh.timer = WATCH || GS_OFF || drillOn() ? 0.9 : 1.2;   // 12-19: 서브 안내 띠를 본 뒤에 서브 (이 순간 띠가 뜸)
     }
   }
   autoPlay();
@@ -1967,6 +2020,17 @@ const shMesh = equip ? equip.makeShuttle() : makeShuttle(); shMesh.scale.setScal
 // 셔틀 그림자: 가장자리가 부드럽게 퍼지는 점 (공이 어디 떨어질지 읽는 단서)
 const shadowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   gr.addColorStop(0, 'rgba(0,0,0,.75)'); gr.addColorStop(0.45, 'rgba(0,0,0,.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+// 12-19 떨어진 자리 표시: 점수가 난 뒤 셔틀이 바닥에 있는 동안 둘레에 고리 (코트 안 흰색, 밖 빨강)
+const landRing = new THREE.Mesh(new THREE.RingGeometry(0.17, 0.24, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+landRing.rotation.x = -Math.PI / 2; landRing.visible = false; landRing.renderOrder = 2; scene.add(landRing);
+let landRingT = 0;
+function landRingTick(dt) {
+  const on = sh.state === 'dead' && sh.y < 0.05 && !sh.netted;   // 늦은 스윙을 기다리는 동안(landing)은 아직 점수 전이라 안 띄움
+  if (!on) { landRing.visible = false; landRingT = 0; return; }
+  if (!landRing.visible) { landRing.visible = true; landRingT = 0; landRing.material.color.set(sh.x < -0.02 || sh.x > COURT + 0.02 || Math.abs(sh.z) > HALF_W + 0.02 ? 0xff5a5a : 0xffffff); }
+  landRingT += dt; const k = (landRingT % 0.9) / 0.9;
+  landRing.position.set(sh.x, 0.012, sh.z); landRing.scale.setScalar(1 + 0.7 * k); landRing.material.opacity = Math.min(1, landRingT / 0.15) * (0.95 - 0.6 * k);
+}
 const shadow = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
 shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
 const TRAIL_N = 40;
@@ -2166,7 +2230,7 @@ function render(dt, draw = true) {
     shMesh.lookAt(tmpV.set(shMesh.position.x - 0.45 * f, shMesh.position.y - 1, shMesh.position.z));
   } else if (sh.vx || sh.vy || sh.vz) shMesh.lookAt(tmpV.set(sh.x + sh.vx, sh.y + sh.vy, sh.z + sh.vz));
   else shMesh.lookAt(tmpV.set(sh.x, sh.y - 1, sh.z));   // 바닥에 멈춘 셔틀: 코르크가 아래
-  shadow.position.set(sh.x, 0.01, sh.z);
+  shadow.position.set(sh.x, 0.01, sh.z); landRingTick(dt);
   const sc = clamp(1 - sh.y * 0.08, 0.5, 1); shadow.scale.set(sc, sc, 1);
   sh.trail.forEach((v, i) => trailPos.setXYZ(i, v.x, v.y, v.z));
   trailPos.needsUpdate = true; trailGeo.setDrawRange(0, sh.trail.length);
@@ -2210,7 +2274,7 @@ function render(dt, draw = true) {
   } else if (cm === 'zoom') {
     // 같은 중계 위치에서 망원으로 당겨 공·선수 쪽을 따라감 (작은 화면용)
     setFov(2 * Math.atan(0.112 / Math.min(camera.aspect, 1.786)) * 180 / Math.PI);
-    const live = sh.state !== 'dead';
+    const live = sh.state !== 'dead' || sh.timer > 0.5;   // 12-19: 점수가 난 뒤에도 잠깐은 떨어진 셔틀 쪽을 봄
     const fx = live ? sh.x * 0.6 + (me.x + ai.x) * 0.2 : (me.x + ai.x) / 2;
     const fz = live ? sh.z * 0.5 + (me.z + ai.z) * 0.25 : (me.z + ai.z) / 2;
     zoomLook.lerp(tmpV.set(clamp(fx, 2.6, 10.6), 0.9, clamp(fz * 0.7, -1.6, 1.6)), 1 - Math.exp(-dt * 2.2));
@@ -3597,7 +3661,7 @@ function frame(t) {
     if (gsWait && (WATCH || (gsAuto && gsKind === 'start'))) { gsGo(); gsAuto = false; }   // 세트 카드에서 이미 휘둘렀으면 GAME START는 그대로 지나감   // 관전 모드: 휘두를 사람이 없으니 띠만 지나가고 바로 시작 (이전: '준비되면 휘두르세요'에서 영영 멈춤)
     tickToast(dt); updServeHint(); render(0);
   }
-  else if (gsFlash && !resultShown() && sh.state !== 'over' && !gsEl.classList.contains('out')) { const f = gsFlash; gsFlash = null; showFlash(f); render(0); }
+  else if (gsFlash && srvReadyNow() && !resultShown() && sh.state !== 'over' && !gsEl.classList.contains('out')) { const f = gsFlash; gsFlash = null; showFlash(f); render(0); }
   else if (gsSet && !resultShown() && sh.state !== 'over' && !gsEl.classList.contains('out')) { const r = gsSet; gsSet = null; showSetEnd(r); render(0); }
   else if (gsPend && !resultShown() && sh.state !== 'over' && !gsEl.classList.contains('out')) { gsPend = false; showGameStart(); render(0); }
   else { update(dt); render(dt); }
@@ -3777,14 +3841,18 @@ function showServe(f) {
   emitUi('srv', { me: f.me, ai: f.ai, srv: f.srv });
   const col = LOC2() ? `<i class="sep"></i>${f.srv === 'me' ? '남색' : '라임'}` : '';   // 한 화면 2인: P1·P2가 어느 색인지
   const a = MYSIDE(), o2 = other(a);   // 점수는 이 화면 점수판 순서(내 선수 먼저)로: 온라인 손님은 거꾸로
-  gsEl.innerHTML = `<div class="band srvb ${f.srv}"><small>${f[a]} : ${f[o2]}${col}</small><b>${escH(srvName(f.srv))}</b><i class="sw"></i></div>`;
+  // 12-19 사용자 "점수 안내가 너무 작아서 잘 안 보여": 점수를 '누구 서브'보다 크게, 한 줄에 (좁은 화면은 두 줄)
+  gsEl.innerHTML = `<div class="band srvb ${f.srv}">${col ? `<small>${col.replace('<i class="sep"></i>', '')}</small>` : ''}<div class="sl"><span class="ssc" aria-label="점수 ${f[a]} 대 ${f[o2]}">${f[a]}<i>:</i>${f[o2]}</span><b>${escH(srvName(f.srv))}</b></div><i class="sw"></i></div>`;
   gsEl.classList.remove('on', 'wait', 'out', 'lose', 'gold', 'deu', 'p2w', 'gpt'); void gsEl.offsetWidth; gsEl.classList.add('on', 'fl');
   gsKind = 'srv'; clearTimeout(gsEl._t);   // 다른 띠가 뜨면 그쪽이 이 타이머를 지움
   gsEl._t = setTimeout(() => { if (gsKind !== 'srv') return; gsEl.classList.add('out'); gsEl._t = setTimeout(() => { if (gsKind === 'srv') gsEl.classList.remove('on', 'out', 'fl'); }, 450); }, 1100);
   return true;
 }
+// 듀스·게임 포인트 띠(안에 다음 서브 줄)도 서브 준비가 끝난 뒤에 (12-19: 이전엔 공이 떨어진 다음 프레임에 떠서 떨어진 자리를 못 봄)
+function srvReadyNow() { return ONL === 'guest' || ((sh.state === 'serveMe' || sh.state === 'serveAI') && sh.ready) || (sh.state !== 'dead' && sh.state !== 'landing' && sh.state !== 'serveMe' && sh.state !== 'serveAI'); }
 function srvTick() {   // 방장·혼자: 서브 자리가 잡히면 한 번 (온라인 손님은 방장이 보낸 'srv'로)
-  if (ONL === 'guest' || GS_OFF || (sh.state !== 'serveMe' && sh.state !== 'serveAI') || drillOn()) return;   // 라켓 시험, 튜토리얼 중엔 서브 띠가 없음
+  // 12-19 사용자 "서브 안내는 서브 넣을 준비가 다 되고": 두 선수가 서브 자리에 서고 셔틀이 서버 손에 있을 때(sh.ready)에만 (그 전엔 떨어진 자리를 봄)
+  if (ONL === 'guest' || GS_OFF || (sh.state !== 'serveMe' && sh.state !== 'serveAI') || !sh.ready || drillOn()) return;   // 라켓 시험, 튜토리얼 중엔 서브 띠가 없음
   const k = srvKey(); if (k === srvSeen) return;
   if (paused || resultShown() || gsPend || gsFlash || gsSet || gsT > 0 || gsWait || (gsEl.classList.contains('on') && gsKind !== 'srv')) return;
   srvSeen = k; showServe({ me: score.me, ai: score.ai, srv: server });
