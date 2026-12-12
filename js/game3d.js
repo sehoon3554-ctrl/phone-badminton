@@ -8,11 +8,11 @@ import { loadVenue } from './assets/venue.js?v=20261210j';
 import { makeShuttle } from './models.js?v=20261210h';
 import { loadEquipment } from './assets/equipment.js?v=20261210k';
 import { G, COURT, HALF_W, NET_X, NET_H, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261212g5d';
-import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planLate, liftShot } from './badminton/physics.js?v=20261215rc';
-import { techFromSwing, techTarget, dirFromSwing, lateShot } from './badminton/shots.js?v=20261214lt';
+import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planLate, liftShot } from './badminton/physics.js?v=20261215rm';
+import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTiming, aimLabel, aimTarget } from './badminton/shots.js?v=20261215rm';
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261215qa';
-import * as NM from './badminton/netmsg.js?v=20261215em';
-import { makeChat } from './badminton/chat.js?v=20261215em';
+import * as NM from './badminton/netmsg.js?v=20261215rm';
+import { makeChat } from './badminton/chat.js?v=20261215rm';
 import { makeAiReact } from './badminton/aireact.js?v=20261215em';
 
 // ---------- 저장소 (localStorage·sessionStorage) ----------
@@ -225,6 +225,21 @@ const LATE_GO = 0.06, LATE_LEAD = 0.12, LATE_GRACE = 0.06, LATE_SPLIT = 0.15;
 const LATE_A = 0.05, LATE_B = 0.35;
 const lateW = lateness => { const k = clamp((lateness - LATE_A) / (LATE_B - LATE_A), 0, 1); return k * k * (3 - 2 * k); };
 const lateEndT = () => sh.late ? Math.max(sh.idealT + LW(), sh.late.t1 + LATE_GRACE) : sh.idealT + LW();   // 이때까지 안 치면 놓침
+// ---- 원 색 = 칠 수 있는 스윙 (12-15 rg 사용자): 초록 = 오버헤드, 주황 = 언더핸드 ----
+// 사람 선수에게 오는 모든 공은 앞 타점(idealT)에서 끝나지 않고 셔틀이 바닥 직전(physics.js LATE_ALL_LO 0.35m)까지 내려오는 동안 칠 수 있음(sh.late).
+//   판정 높이(앞 타점 높이 → 늦을수록 실제 셔틀 높이, lateW)가 OU_Y 이상이면 오버헤드 구간(초록), 아래면 언더 구간(주황).
+//   sh.ouT: 초록 → 주황으로 바뀌는 시각. 원 색과 판정이 이 한 값을 같이 씀. 공마다 셋 중 하나 (12-15 rg 사용자 "처음부터 주황으로 올 수도"):
+//     처음부터 주황 = 선수가 제때 닿는 가장 이른 타점(planMove)이 이미 어깨 아래인 공(네트 앞 드롭·헤어핀, 낮은 푸시·드라이브, 스매시 수비) → ouT를 앞 타점보다 한참 전으로
+//     끝까지 초록 = 머리 위 타점만 있고 어깨 아래로 내려오기 전에 따라갈 수 없는 공 → null
+//     초록 → 주황 = 둘 다 있는 공(높이 떠서 떨어지는 클리어·리프트 등)
+const OU_Y = 1.5;
+// 색과 다른 스윙은 맞기는 하지만 약하게 높이 떠서 넘어감(상대에게 쉬운 공). 머리 위(MIS_UP_Y 이상)에서 올려 치거나 허리 아래(MIS_DN_Y 미만)에서 내려칠 때만:
+//   그 사이(어깨~가슴)는 원래 옆으로 치는 높이(드라이브·푸시)라 어느 쪽 스윙도 정상. 폰이 위아래를 확실히 잰 스윙만(수직 속도 |vz| 기준),
+//   반동 없이 민 스윙(soft)·언더 구간의 약한 터치(헤어핀)는 방향이 애매해 그대로 (12-12 실전 기록: 낮은 공 스윙 41%가 '아래로'로 나옴, 대부분 손목 터치)
+const MIS_UP_Y = 1.9, MIS_DN_Y = 1.1, MIS_VUP = 1.0, MIS_VDN = 1.5;
+// 원 색: 초록은 그대로, 주황은 HUD 주황(#ffa64d)보다 조금 진하게 — 색약이어도 밝기로 구분되게(상대 휘도 0.78 / 0.40)
+const RING_OVER = new THREE.Color('#7dff9a'), RING_UNDER = new THREE.Color('#ff8a2a'), RING_WHITE = new THREE.Color('#ffffff'), RING_FADE = 0.12;
+const zoneUnderAt = t => sh.ouT != null && t >= sh.ouT;
 // 컴퓨터(그리고 관전 모드 남색)가 물러나 칠 확률: 영상 비율. 여유 있게 셔틀 뒤로 들어간 공은 LATE_P_CALM, 몰려서(가위차기로 물러나야 하거나
 //   셔틀 앞에 서야 하거나 끝까지 뻗어야 닿는) 공은 LATE_P_PRESS
 const LATE_P_CALM = 0.04, LATE_P_PRESS = 0.3;
@@ -273,10 +288,10 @@ function inServiceCourt(x, z, by) {
 // 상대(AI)만 쓰는 타구 이름 → 자막 기술 (블록은 따로 이름)
 const AI_CAP = { net: 'hairpin', shortLift: 'lift', looseBlock: 'block' };
 const CAP_EXTRA = { block: { name: '블록', en: 'BLOCK' } };
-function hitCaption(tech, who = 'me', late = false) {
+function hitCaption(tech, who = 'me', late = false, note = null) {
   // 실제 중계처럼 속도는 빠른 공(스매시·드라이브)에만. 나머지는 기술 이름만 짧게. late: 뒤로 물러나 떨어지는 공을 친 타구
   const fast = tech === 'smash' || tech === 'drive';
-  const best = fast && sh.best && sh.kmh > 150, sub = best ? '오늘 최고 속도' : late ? '물러나 낮은 타점' : mstat.rally >= 8 ? `랠리 ${mstat.rally}타` : '';
+  const best = fast && sh.best && sh.kmh > 150, sub = best ? '오늘 최고 속도' : note ? note : late ? '물러나 낮은 타점' : mstat.rally >= 8 ? `랠리 ${mstat.rally}타` : '';
   // 큰 비스듬한 속도 자막: 기술 이름(한글) + km/h. 오늘 최고면 빨간 태그 + 이전 최고(이번 공 전까지의 내 최고 속도)
   const T = TECH[tech] || CAP_EXTRA[tech]; if (!T) return;
   if (fast) showToast(String(Math.round(sh.kmh)), null, sub, SHOT_CAP_T, { k: T.en, en: T.en, unit: 'KM/H', who, shot: true, hot: best, prev: best && sh.prevBest > 0 && Math.round(sh.prevBest) < Math.round(sh.kmh) ? Math.round(sh.prevBest) : 0 });
@@ -466,7 +481,7 @@ function resetRally() {
   const zS = sz * 0.6, zR = -sz * 0.8;   // 수집 모드도 실제 규칙대로 대각선   // 리시버는 대각선(서로 오른쪽 코트끼리 → z 부호 반대)
   Object.assign(me, { tx: srvX[0], tz: server === 'me' ? zS : zR, leap: null, contactAt: null, diveDone: false, pend: null, arriveAt: null, saveDive: false, diveAt: null });
   Object.assign(ai, { tx: srvX[1], tz: server === 'me' ? zR : zS, leap: null, hitAt: null, contactAt: null, diveAt: null, jumpy: false, pend: null, arriveAt: null, saveDive: false });
-  Object.assign(sh, { trail: [], hist: [], netted: false, vx: 0, vy: 0, vz: 0, idealT: null, frozen: false, late: null, lateEnd: null });
+  Object.assign(sh, { trail: [], hist: [], netted: false, vx: 0, vy: 0, vz: 0, idealT: null, frozen: false, late: null, lateEnd: null, ouT: null, weak: false });
   if (COLLECT) { prompt = choosePrompt(server === 'me' ? 'serve' : 'rally'); if (server === 'me') showPrompt(); }
   // 점수가 난 뒤: 두 선수가 서브 자리로 걸어 들어가고, 둘 다 서야 서브 시작 (수집 모드는 바로)
   sh.ready = false; me.walkBack = ai.walkBack = true;
@@ -498,8 +513,8 @@ function launch(s, hitter, isServe = false) {   // isServe: 서브 표시를 먼
     sh.prevBest = st.maxSpeed; sh.best = sh.kmh > st.maxSpeed && st.hits > 3; st.maxSpeed = Math.max(st.maxSpeed, sh.kmh);
     if (MP2) mstat.maxSpeed = Math.max(mstat.maxSpeed, sh.kmh);
   }
-  Object.assign(sh, { x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, lastHitter: hitter, netted: false, trail: [], hist: [], frozen: false, isServe, loose: nextLoose && !isServe, late: null, lateEnd: null }); nextLoose = false;
-  if (SIMH) simLog.push({ e: 'hit', t: +gameT.toFixed(2), who: hitter, tech: isServe ? 'serve' : P(hitter).shotKind, late: !isServe && !!P(hitter).lateShot, srv: isServe, x: +s.x.toFixed(2), y: +s.y.toFixed(2), z: +s.z.toFixed(2), ax: +ai.x.toFixed(2), az: +ai.z.toFixed(2), mx: +me.x.toFixed(2), mz: +me.z.toFixed(2) });   // 측정용(g5)
+  Object.assign(sh, { x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, lastHitter: hitter, netted: false, trail: [], hist: [], frozen: false, isServe, loose: nextLoose && !isServe, late: null, lateEnd: null, ouT: null, weak: !isServe && !!P(hitter).weakShot }); nextLoose = false;
+  if (SIMH) simLog.push({ e: 'hit', t: +gameT.toFixed(2), who: hitter, tech: isServe ? 'serve' : P(hitter).weakShot ? 'weak' : P(hitter).shotKind, late: !isServe && !!P(hitter).lateShot, srv: isServe, x: +s.x.toFixed(2), y: +s.y.toFixed(2), z: +s.z.toFixed(2), ax: +ai.x.toFixed(2), az: +ai.z.toFixed(2), mx: +me.x.toFixed(2), mz: +me.z.toFixed(2) });   // 측정용(g5)
   if (hitter === 'ai') { sh.state = 'toMe'; planHuman('me'); }
   else if (isHuman('ai')) { sh.state = 'toAI'; planHuman('ai'); }   // 2인: 노랑도 사람 — 남색과 같은 자동 이동·타점 계획(거울)
   else {
@@ -554,13 +569,26 @@ function planHuman(side, elapsed = 0) {
     goTo(o, q.sx, q.sz, gameT + mvMe.react, o.diveAt);
   }
   // 머리 위로 넘어가는 높은 공: 앞 타점 뒤로 늦게 쳐도 되는 구간 (수집 모드·다이빙·못 닿는 공은 없음)
-  sh.late = null; sh.lateEnd = null; o.planPt = o.hitPt;
+  sh.late = null; sh.lateEnd = null; sh.ouT = null; o.planPt = o.hitPt;
   if (p && !beat && p.reachable && !COLLECT && !o.saveDive) {
-    const lt = planLate(sh, side, o, mvMe, p);
-    if (lt && lt.t1 - p.t >= LATE_SPLIT + 0.08) { sh.late = { t1: gameT + lt.t1, y1: lt.y1, press: !!(p.leap || p.fb || p.late), pts: lt.pts.map(q => ({ ...q, t: gameT + q.t })) }; sh.lateEnd = sh.late.t1; }
+    // 12-15 rg: 모든 공에서 바닥 직전까지 (hi: 예전 '늦은 오버헤드' 조건을 채우는 높은 공 — 관전 모드가 일부러 물러나 칠 확률에만 씀)
+    const lt = planLate(sh, side, o, mvMe, p, false, { all: true }), ltHi = planLate(sh, side, o, mvMe, p);
+    if (lt) { sh.late = { t1: gameT + lt.t1, y1: lt.y1, press: !!(p.leap || p.fb || p.late), hi: !!(ltHi && ltHi.t1 - p.t >= LATE_SPLIT + 0.08), pts: lt.pts.map(q => ({ ...q, t: gameT + q.t })) }; sh.lateEnd = sh.late.t1; }
+  }
+  if (sh.idealT !== null && !COLLECT) {   // 원 색이 바뀌는 시각(판정과 같은 규칙: 판정 높이 = 앞 타점 높이 → 늦을수록 실제 셔틀 높이)
+    const baseY = o.hitPt ? o.hitPt.y : sh.y;
+    if (baseY < OU_Y) sh.ouT = sh.idealT - 30;
+    else if (sh.late) {
+      let pq = { t: sh.idealT, y: baseY };
+      for (const q of sh.late.pts) {
+        const yE = baseY + (q.y - baseY) * lateW(q.t - sh.idealT);
+        if (yE < OU_Y) { const yP = pq.y, k = clamp((yP - OU_Y) / Math.max(1e-3, yP - yE), 0, 1); sh.ouT = pq.t + (q.t - pq.t) * k; break; }
+        pq = { t: q.t, y: yE };
+      }
+    }
   }
   sh.land = predictLand(sh); sh.launchT = gameT;
-  if (SIMH && side === 'me') simLog.push({ e: 'in', tech: sh.isServe ? 'serve' : opp.shotKind, ring: sh.idealT !== null, ft: sh.idealT !== null ? +(sh.idealT - gameT).toFixed(2) : null, reach: !!(p && p.reachable), beat, y: p ? +p.y.toFixed(2) : null });   // 측정용: 남색 쪽으로 온 공 — 원이 뜨는지, 칠 때까지 시간
+  if (SIMH && side === 'me') simLog.push({ e: 'in', tech: sh.isServe ? 'serve' : opp.shotKind, ring: sh.idealT !== null, ft: sh.idealT !== null ? +(sh.idealT - gameT).toFixed(2) : null, reach: !!(p && p.reachable), beat, y: p ? +p.y.toFixed(2) : null, rc: sh.idealT === null ? null : sh.ouT === null ? 'g' : sh.ouT <= sh.idealT ? 'o' : 'go' });   // 측정용: 남색 쪽으로 온 공 — 원이 뜨는지, 칠 때까지 시간
   if (want) { showPrompt(); want.idealAt = p ? Date.now() + p.t * 1000 : null; want.hit = p ? { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2) } : null; }
   { const h = homeFor(os); goTo(opp, h.x, h.z); }
   // 상대가 칠 때 스플릿 스텝: 치기 0.25초 전부터 칠 때까지 속도를 줄임 (영상: 상대 타구 0.15초 전 속도 최소 ≈0.65m/s)
@@ -729,7 +757,7 @@ function planAI(elapsed = 0) {
     : netIn && d.mv ? { ...d.mv, reach: d.mv.reach.map((r, i) => i ? r : r + netIn), lunge: d.mv.lunge + netIn * 0.7 } : d.mv;
   // 12-15 rc: 내 리프트·클리어는 셔틀이 내려오는 뒤쪽 하프(네트에서 LIFT_BACK 넘게)에서만 침 — 앞쪽에서 끊는 장면 0 (physics.js planMove의 lb).
   //   짧게 떨어지는 리프트는 떨어지는 곳 0.4m 앞까지
-  const liftIn = !COLLECT && !srvRecv && (lastTech === 'lift' || lastTech === 'clear');
+  const liftIn = !COLLECT && !srvRecv && !sh.weak && (lastTech === 'lift' || lastTech === 'clear');   // 색과 다른 스윙으로 약하게 뜬 공(sh.weak)은 쉬운 공 — 앞에서 바로 내리꽂아도 됨
   //   그래도 앞쪽 하프에 떨어지는 짧은 리프트는 머리 아래(1.6m)로 내려온 뒤에만 침 — 앞에서 머리 위로 내리꽂는 장면이 없게
   const lbD = land.x - NET_X - 0.4, mvL = liftIn && mvB ? { ...mvB, lb: Math.max(0.8, Math.min(LIFT_BACK, lbD)), lbY: lbD < LIFT_BACK ? 1.6 : null } : mvB;
   const mv = mvAfterDive(ai, fatMv('ai', mvL && elapsed > 0 ? { ...mvL, react: Math.max(0, mvL.react - elapsed) } : mvL));
@@ -1143,9 +1171,10 @@ function onSwing(s, d, h = 'center', ago = 0, meta = null, side = 'me') {
   // 2인: 칠 차례가 아닌 사람의 스윙(상대가 칠 공·상대 서브)은 화면 자막 없이 헛스윙으로만
   if (MP2 && !incomingTo(side) && sh.state !== srvSt(side)) return 'none';
   const o = P(side), planY = o.hitPt ? +o.hitPt.y.toFixed(2) : null, inTech = sh.state === srvSt(side) ? null : P(other(side)).shotKind || null, inKmh = Math.round(sh.kmh || 0), st0 = sh.state;
+  const ltLeft = sh.late && sh.idealT !== null ? +(sh.late.t1 - (gameT - ago)).toFixed(3) : null, inY = o.hitPt ? +o.hitPt.y.toFixed(2) : null;   // 측정용
   const r = swingCore(s, d, h, ago, meta, side);
-  if (SIMH && side === 'me') simLog.push({ e: 'sw', r: r.result, dt: r.dtErr == null ? null : +r.dtErr.toFixed(3) });   // 측정용: 남색 스윙 결과
-  glogPush({ ev: 'swing', who: side, st: st0, result: r.result, tech: r.tech || null, techY: r.techY == null ? null : +r.techY.toFixed(2), planY, late: r.late ? 1 : 0, inTech, inKmh, dtErr: r.dtErr == null ? null : Math.round(r.dtErr * 1000), from: r.from || null, det: { s, d, h }, phone: meta, ...(MP2 ? { vs: '2p' } : {}) });
+  if (SIMH && side === 'me') simLog.push({ e: 'sw', lt: ltLeft, inTech, y: inY, r: r.result, dt: r.dtErr == null ? null : +r.dtErr.toFixed(3), tech: r.tech || null, under: !!r.under, weak: !!r.weak, aim: r.aim ?? null });   // 측정용: 남색 스윙 결과
+  glogPush({ ev: 'swing', who: side, st: st0, result: r.result, tech: r.tech || null, techY: r.techY == null ? null : +r.techY.toFixed(2), planY, late: r.late ? 1 : 0, under: r.under ? 1 : 0, weak: r.weak ? 1 : 0, aim: r.aim ?? null, inTech, inKmh, dtErr: r.dtErr == null ? null : Math.round(r.dtErr * 1000), from: r.from || null, det: { s, d, h }, phone: meta, ...(MP2 ? { vs: '2p' } : {}) });
   if (r.result === 'hit' && st0 !== srvSt(side)) gotRecv = true;
   if (r.result === 'hit') { mstat.hits++; mstat.p[side].hits++; if (r.tech) mstat.techs[r.tech] = (mstat.techs[r.tech] || 0) + 1; }
   else if (r.result === 'early' || r.result === 'late') { mstat.misses++; mstat.p[side].misses++; }
@@ -1193,7 +1222,7 @@ function swingCore(s, d, h, ago, meta = null, side = 'me') {
     o.hitPt = from;
     launch(solveShot(from, target, TECH[tech].ang, TECH[tech].clear, TECH[tech].v), side, true);
     hitCaption(tech, side);
-    lastTech = tech; o.shotKind = tech; o.lateShot = false; onlHit(side, tech); sndHit(tech, sndOwn(side));   // 관전 모드면 폰이 치지 않으니 내 선수 타구음도 노트북에서
+    lastTech = tech; o.shotKind = tech; o.lateShot = false; o.weakShot = false; onlHit(side, tech); sndHit(tech, sndOwn(side));   // 관전 모드면 폰이 치지 않으니 내 선수 타구음도 노트북에서
     return { result: 'hit', tech, from };
   }
   if (!incomingTo(side) || sh.idealT === null) { miss('#aaa'); return { result: 'none' }; }
@@ -1220,19 +1249,36 @@ function swingCore(s, d, h, ago, meta = null, side = 'me') {
   //   늦은 타구: 고른 기술(앞 타점 높이로 판정)을 실제 타점 높이에 맞게 약하게 (스매시 → 느린 스매시·드롭, 허리 아래 → 리프트성 클리어)
   //   (물러나 따라가는 동안 o.hitPt는 따라가는 점이라, 기술은 처음 계획한 앞 타점 o.planPt 높이로 고름)
   const baseY = sh.late && o.planPt ? o.planPt.y : o.hitPt ? o.hitPt.y : past.y, yEff = lateHit ? baseY + (past.y - baseY) * lw : baseY, techY = yEff;
-  let tech = COLLECT && prompt && labelOn ? prompt.tech : techFromSwing(s, d, baseY, pastL.x, f);
-  const lateK = lateHit ? lateShot(tech, yEff) : null;
+  // 12-15 rg 원 색 = 구간: 초록(오버헤드) 구간은 예전처럼 앞 타점 높이로 고른 기술을 실제 높이에 맞게(lateShot), 주황(언더) 구간에서 늦게 친 공은
+  //   그 높이의 언더 기술(리프트·헤어핀·낮은 드라이브·푸시)로. 멈춤 모드(수집)는 앞 타점 그대로
+  const under = !frozenHit && !COLLECT && zoneUnderAt(swingT);
+  let tech = COLLECT && prompt && labelOn ? prompt.tech : techFromSwing(s, d, under && lateHit ? yEff : baseY, pastL.x, f);
+  const lateK = lateHit && !under ? lateShot(tech, yEff) : null;
   if (lateK && lateK.tech === 'smash') lateK.vK = 1 - 0.4 * clamp((baseY - yEff) / Math.max(0.3, baseY - 1.75), 0, 1);   // 앞 타점 높이에서 ×1.0, 1.75m까지 내려오면 ×0.6
   if (lateK) tech = lateK.tech;
-  if ((o.saveDive || o.forced) && !COLLECT && tech !== 'lift' && tech !== 'hairpin') tech = s === 'weak' || (f && f.soft) ? 'hairpin' : 'lift';   // 몸을 던져 받은 공·몰려서(남는 시간 < 0.2초) 겨우 받은 공은 공격 못 하고 올리거나 네트로 버팀
-  const dirH = COLLECT ? null : dirFromSwing(f, techY);   // 폰 방향 인식(코트 기준 좌우). 키보드·예전 폰은 null → 예전 방식
+  const forcedTech = (o.saveDive || o.forced) && !COLLECT;
+  if (forcedTech && tech !== 'lift' && tech !== 'hairpin') tech = s === 'weak' || (f && f.soft) ? 'hairpin' : 'lift';   // 몸을 던져 받은 공·몰려서(남는 시간 < 0.2초) 겨우 받은 공은 공격 못 하고 올리거나 네트로 버팀
+  // 색과 다른 스윙(초록에 언더, 주황에 오버): 맞기는 하지만 약하게 높이 뜸. 폰이 위아래를 확실히 잰 스윙만 (MIS_* 설명은 위)
+  const vz = f && typeof f.vz === 'number' ? f.vz : f && typeof f.vUp === 'number' ? f.vUp : null, soft = !!(f && f.soft);
+  const weakSw = !COLLECT && !forcedTech && !soft && (
+    (!under && d === 'up' && yEff >= MIS_UP_Y && (vz === null || vz > MIS_VUP)) ||
+    (under && d === 'down' && yEff < MIS_DN_Y && s !== 'weak' && (vz === null || vz < -MIS_VDN)));
+  if (weakSw) tech = under ? 'lift' : 'clear';
+  // 좌우 = 치는 시점 (12-15 rg): 그 구간(오버/언더)의 정타 시각보다 이르면 크로스, 늦으면 직선. 폰 회전량(m.h)은 안 씀(기록만).
+  //   키보드 시험 입력(←/→ 누른 채)과 측정용 고정 전략만 예전처럼 h로
+  const hOver = (!f || (meta && meta.kb)) && h !== 'center' ? h : null;
+  //   초록 → 주황으로 바뀐 뒤의 언더 구간은 짧아서(0.1~0.3초) 시간 대신 구간 안 위치로: 앞 40% 크로스 쪽, 뒤 40% 직선 쪽 (앞·뒤 20%는 완전히)
+  const uSeg = under && sh.late && sh.ouT > sh.idealT ? Math.max(0.05, sh.late.t1 - sh.ouT) : 0, uFr = uSeg ? (swingT - sh.ouT) / uSeg : 0;
+  const aim = frozenHit || COLLECT ? 0 : uSeg ? (uFr < 0.4 ? Math.min(1, (0.4 - uFr) / 0.2) : uFr > 0.6 ? -Math.min(1, (uFr - 0.6) / 0.2) : 0) : aimFromTiming(swingT - sh.idealT);
+  const stroke = planHit ? lockedKind(o, planHit, fs) : strokeKind(o, past, fs), lefty = LS.get('pbHand') === 'left';
   const tgtT = lateK && lateK.lift ? 'lift' : tech;   // 리프트성 클리어는 리프트처럼 높고 깊게
-  const tgtL = COLLECT && prompt ? { ...prompt.target } : dirH ? techTarget(tgtT, s, dirH, pastL.z) : techTarget(tgtT, s, h);
+  const tgtL = COLLECT && prompt ? { ...prompt.target } : hOver ? techTarget(tgtT, s, hOver, pastL.z) : aimTarget(tgtT, s, aim, pastL.z, stroke === 'back', lefty);
+  if (weakSw) { tgtL.x = NET_X + rand(2.9, 3.9); tgtL.z *= 0.5; }   // 약한 공: 상대 코트 가운데쯤
   if (lateK && lateK.ang) tgtL.x -= 0.4;   // 어깨 높이 클리어: 조금 짧게
   const dtEff = lateHit ? dtErr * (1 - lw) : dtErr;   // 늦을수록 그 타점에 맞춰 친 것으로 (경계에서 이어지게)   // 늦은 타구는 그 타점에 맞춰 친 것 — 타이밍 어긋남으로 흩어지지 않음
   // 타이밍이 어긋날수록 떨어지는 곳이 흩어짐 (수집 모드는 덜)
   // 게임 보정: 판정 창 안의 조금 이르고 늦은 스윙은 잘 맞은 것처럼. 많이 어긋날 때만 조금 흩어지고, 떨어지는 곳은 늘 코트 안쪽으로
-  const missK = clamp((Math.abs(dtEff) - 0.08 * winK()) / 0.25, 0, 1) * ({ easy: 0.25, normal: 0.45, hard: 0.7 }[diffKey]);
+  const missK = weakSw ? 0 : clamp((Math.abs(dtEff) - 0.08 * winK()) / 0.25, 0, 1) * ({ easy: 0.25, normal: 0.45, hard: 0.7 }[diffKey]);
   tgtL.x += rand(-1, 1) * missK; tgtL.z += rand(-1, 1) * missK;
   tgtL.x = clamp(tgtL.x, NET_X + 0.5, COURT - 0.45); tgtL.z = clamp(tgtL.z, -HALF_W + 0.35, HALF_W - 0.35);
   const tgt = mir(side, tgtL);
@@ -1242,17 +1288,18 @@ function swingCore(s, d, h, ago, meta = null, side = 'me') {
   o.hitPt = from;
   // 관전 모드만: 남색도 AI와 같은 범실 모델·뜬 리턴 (사람이 칠 땐 자기 스윙이 결과를 만듦)
   const inFast = Math.hypot(sh.vx, sh.vy, sh.vz) > 14 && sh.vy < 0;   // AI와 같은 기준: 빠르게 내려오는 공을 받음
-  const wErr = watchModel() && !COLLECT ? errPick(tech, opp.shotKind === 'smash' || opp.shotKind === 'kill' || inFast || Math.abs(dtEff) > 0.12) : null;
+  const wErr = watchModel() && !COLLECT && !weakSw ? errPick(tech, opp.shotKind === 'smash' || opp.shotKind === 'kill' || inFast || Math.abs(dtEff) > 0.12) : null;
   //   사람(관전 모드 아님): 뜬 헤어핀은 타이밍이 0.1초 넘게 어긋난 헤어핀만(스매시·킬을 받을 때 55%, 아니면 35%) — 이전엔 사람에겐 뜬 리턴이 없었지만
   //   AI가 1.5m 넘는 헤어핀을 거의 다 킬해서 같은 결과였음(12-12 실전 "헤어핀을 스매시 때리는 빈도가 너무 높다"). 잘 친 헤어핀은 뜨지 않음
   const pressIn = opp.shotKind === 'smash' || opp.shotKind === 'kill';
-  const wLoose = !COLLECT && !wErr && tech === 'hairpin' && (watchModel() ? (pressIn || o.forced) && Math.random() < LOOSE_P : (o.forced || Math.abs(dtEff) > 0.1) && Math.random() < (pressIn || o.forced ? 0.55 : 0.35));
+  const wLoose = !COLLECT && !wErr && !weakSw && tech === 'hairpin' && (watchModel() ? (pressIn || o.forced) && Math.random() < LOOSE_P : (o.forced || Math.abs(dtEff) > 0.1) && Math.random() < (pressIn || o.forced ? 0.55 : 0.35));
   const tgt2 = wErr === 'out' ? errTarget(tgt, tech, side !== 'me') : tgt;
   // 헤어핀: 보통은 네트 0.8~1.3m 너머로 낮게(netShot), 타이밍이 좋고(0.06초 안) 몰리지 않았는데 상대가 자리를 비웠으면 70% 네트에 바짝
   const oppAway = (opp.x - NET_X) * fs;   // 상대가 네트에서 얼마나 물러나 있나
   const oppOut = !!opp.dive || oppAway > 3.3 || (opp.vx || 0) * fs > 1.0 || opp.shotKind === 'smash' || opp.shotKind === 'kill';
   const tightMe = tech === 'hairpin' && !forcedIn && Math.abs(dtEff) < 0.06 && oppOut && Math.random() < 0.7;
-  let mShot = wLoose ? solveShot(from, { x: NET_X + fs * rand(0.8, 1.4), z: tgt.z }, rand(22, 28), rand(0.3, 0.45))
+  let mShot = weakSw ? solveShot(from, tgt2, 45, 0.4)   // 약한 공: 느리고 높게 (꼭대기 4~5m, 첫 속도 15~20m/s, 상대 코트 가운데)
+    : wLoose ? solveShot(from, { x: NET_X + fs * rand(0.8, 1.4), z: tgt.z }, rand(22, 28), rand(0.3, 0.45))
     : tech === 'hairpin' && wErr !== 'out' && !COLLECT ? netShot(from, tgt2.z, tightMe)
     : lateK && lateK.lift ? liftShot(from, tgt2, TECH.lift.ang, TECH.lift.clear)
     : lateK ? solveShot(from, tgt2, TECH[tech].ang + (lateK.ang || 0), TECH[tech].clear, techV(tech) * (lateK.vK || 1))
@@ -1261,16 +1308,20 @@ function swingCore(s, d, h, ago, meta = null, side = 'me') {
   if (wErr === 'net') mShot = netErr(mShot);
   nextLoose = wLoose;
   smashQ = side === 'me' && tech === 'smash' ? { dt: dtEff, z: tgt.z, x: from.x, aiZ: ai.z, vK: lateK && lateK.vK || 1 } : null;
-  o.shotKind = tech; o.lateShot = lateHit && lw >= 0.5;
+  // 바닥 직전 네트 바로 앞에서 퍼 올린 리프트는 깊이 못 감(하프 라인 앞에 떨어짐): 약하게 뜬 공으로 (상대가 앞에서 받아도 '리프트 끊기'가 아님)
+  const shortLift = !weakSw && !COLLECT && tech === 'lift' && (() => { const L = predictLand(mShot); return !L.net && (L.x - NET_X) * fs > 0 && (L.x - NET_X) * fs < 3.5; })();
+  o.shotKind = tech; o.lateShot = lateHit && lw >= 0.5 && !under; o.weakShot = weakSw || shortLift;
   launch(mShot, side);
   const ff = Math.max(0, gameT - past.t);
   for (let t = 0; t < ff; t += 1 / 240) { const px = sh.x; step(sh, 1 / 240); if (!sh.netted && hitsNet(px, sh)) { sh.netted = true; sh.vx = sh.vz = 0; sh.vy = Math.min(sh.vy, 0); } if (sh.y <= 0) { sh.y = 0.01; break; } }
   if (side === 'me' && !isHuman('ai') && !COLLECT) readNote(readKey(from, mstat.rally === 3 && server === 'me'), tech);   // g5: 버릇 기억 (launch 뒤라 랠리 수 +1)
   lastTech = tech;   // planAI가 이번 타구 종류를 보게 먼저 (이전: 지난 타구로 판단 → 드롭·납작한 공 대응이 한 박자 늦음)
   if (isHuman(other(side))) planHuman(other(side), ff); else planAI(ff);   // 받는 쪽은 실제 타구 시각부터 반응
-  hitCaption(tech, side, lateHit && lw >= 0.5);   // 중계 자막: 기술 이름 + 타구 속도 (물러나 친 공은 아래 줄에 표시)
+  // 중계 자막: 기술 이름 + 타구 속도. 아래 줄: 약하게 넘어간 공 > 크로스·직선 > 물러나 친 공 (정타는 아무것도 안 붙임)
+  const al = hOver || COLLECT ? 'center' : aimLabel(aim);
+  hitCaption(tech, side, lateHit && lw >= 0.5 && !under, weakSw ? (under ? '오버 스윙이라 약하게' : '언더 스윙이라 약하게') : shortLift ? '바닥 직전이라 짧게' : al === 'cross' ? '크로스' : al === 'straight' ? '직선' : null);
   lastTech = tech; onlHit(side, tech); sndHit(tech, sndOwn(side));
-  return { result: 'hit', dtErr, tech, techY, frozenWait, late: lateHit && lw >= 0.5, from: { x: +from.x.toFixed(2), y: +from.y.toFixed(2), z: +from.z.toFixed(2) } };
+  return { result: 'hit', dtErr, tech, techY, frozenWait, late: lateHit && lw >= 0.5, under, weak: weakSw, short: shortLift, aim: +aim.toFixed(2), stroke, tgtZ: +tgtL.z.toFixed(2), from: { x: +from.x.toFixed(2), y: +from.y.toFixed(2), z: +from.z.toFixed(2) } };
 }
 
 function resolvePoint() {
@@ -1359,6 +1410,8 @@ LS.remove('pbWatch');   // 예전 버전이 남긴 값 정리
 //   스윙은 평균 late초 늦게(기본 0.05: 실전 기록 타이밍 중앙 보통 -66ms·어려움 -46ms) ± 표준편차 약 0.07초. 일반 관전·게임에는 영향 없음
 const SIMH = WATCH && new URLSearchParams(location.search).has('simhuman'), SIMH_LATE = +(new URLSearchParams(location.search).get('late') ?? 0.05), SIMH_SD = +(new URLSearchParams(location.search).get('sd') ?? 0.07), SIMH_REC = +(new URLSearchParams(location.search).get('rec') ?? 0);   // sd: 스윙 타이밍 흔들림(초, 대략 표준편차), rec: 내 스윙 사이 최소 간격(초, 실전: 내 서브 → 다음 스윙 1.3~1.5초)
 const SIMH_LATEP = +(new URLSearchParams(location.search).get('latep') ?? 0);
+// 측정용(12-15 rg): underp = 초록 → 주황으로 바뀌는 공을 일부러 늦게(주황 구간에서) 언더로 칠 확률, mis = 원 색과 반대 방향으로 휘두를 확률 (둘 다 기본 0)
+const SIMH_UNDERP = +(new URLSearchParams(location.search).get('underp') ?? 0), SIMH_MIS = +(new URLSearchParams(location.search).get('mis') ?? 0);
 // 측정용(?simhuman&rt): 사람 반응 한계 — 상대가 친 뒤 칠 때까지 시간(ft)이 짧으면 못 휘두름. 12-12 실전 기록(어려움): 0.35초 안 드라이브 44%·푸시 8%·킬 11%, 0.35~0.45초 80~90%, 0.45초 넘으면 거의 다 (스매시는 미리 대비해 0.35초 안도 80%)
 const SIMH_RT = SIMH && new URLSearchParams(location.search).has('rt');
 const rtSucc = (ft, tech) => clamp((tech === 'smash' ? 0.55 : 0.1) + (ft - 0.25) * (tech === 'smash' ? 2.5 : 4.5), 0.05, 1);   // simhuman 남색이 물러나 늦게 치는 비율 배율 (0 = 안 함)
@@ -1491,19 +1544,23 @@ function autoPlay() {
       autoPlan = { idealT: sh.idealT, at: sh.idealT + (SIMH ? SIMH_LATE + (rand(-1, 1) + rand(-1, 1) + rand(-1, 1)) * SIMH_SD : rand(-0.04, 0.03)) };
       if (SIMH_RT && !sh.isServe) { const ft = sh.idealT - (sh.launchT ?? gameT); if (Math.random() > rtSucc(ft, ai.shotKind)) { autoPlan.at = Infinity; simLog.push({ e: 'rtfail', ft: +ft.toFixed(2), tech: ai.shotKind }); } }
       // 머리 위로 넘어가는 높은 공: 컴퓨터(AI)와 같은 비율로 물러나 늦게 침 (simhuman 측정은 latep 배율, 기본 0 — 예전과 같게)
-      if (sh.late && Math.random() < lateChance(sh.late.press) * (SIMH ? SIMH_LATEP : 1)) { const q = latePick({ y1: sh.late.y1, pts: sh.late.pts }); autoPlan.at = q.t; autoPlan.late = true; }
+      if (sh.late && sh.late.hi && Math.random() < lateChance(sh.late.press) * (SIMH ? SIMH_LATEP : 1)) { const q = latePick({ y1: sh.late.y1, pts: sh.late.pts }); autoPlan.at = q.t; autoPlan.late = true; }
+      if (SIMH && SIMH_UNDERP && sh.late && sh.ouT !== null && sh.ouT > sh.idealT && sh.late.t1 - sh.ouT > 0.08 && Math.random() < SIMH_UNDERP) { autoPlan.at = rand(sh.ouT + 0.03, sh.late.t1 - 0.03); autoPlan.late = true; }
     }
     if (SIMH && SIMH_REC && simSwSrv && autoPlan.at < simSwAt + SIMH_REC) autoPlan.at = simSwAt + SIMH_REC;
     if (gameT >= autoPlan.at) {
       autoPlan.at = Infinity; simSwAt = gameT; simSwSrv = false;
-      const y = me.planPt && sh.late ? me.planPt.y : me.hitPt ? me.hitPt.y : sh.y, r = Math.random(), h = simH(pick(['left', 'center', 'right']));   // 늦게 칠 땐 처음 계획한(앞) 타점 높이로 고르고, 실제 높이에 맞게 약해짐
+      // 12-15 rg: 휘두르는 순간 원 색을 보고 스윙 방향을 고름 — 주황(언더 구간)이면 지금 셔틀 높이로 언더 기술, 초록이면 처음 계획한(앞) 타점 높이로.
+      //   좌우는 치는 시점이 정함(h = 가운데 → 게임이 시점으로). mis 확률로 색과 반대 방향
+      const und = zoneUnderAt(gameT), y = und ? (me.hitPt ? me.hitPt.y : sh.y) : me.planPt && sh.late ? me.planPt.y : me.hitPt ? me.hitPt.y : sh.y, r = Math.random(), h = SIMH ? simH('center') : pick(['left', 'center', 'right']);   // 일반 관전: 예전처럼 좌우를 골라 줌(자동 스윙은 시점이 거의 정타라)
       simRally++;
+      const flip = SIMH_MIS && Math.random() < SIMH_MIS, sw = (a, dd, hh) => onSwing(a, flip ? (dd === 'up' ? 'down' : 'up') : dd, hh);
       const st = SIMH_ST && simStrat(SIMH_ST, y, h);
       if (st) onSwing(...st);
-      else if (sh.loose && y >= NET_H - 0.1 && y < 1.9 && me.hitPt && me.hitPt.x > NET_X - 2.2) onSwing('strong', 'down', h);   // 뜬 블록·네트 리턴 → 네트 킬
-      else if (y >= 1.9) r < 0.6 ? onSwing('strong', 'down', h) : r < 0.8 ? onSwing('weak', 'down', h) : onSwing('mid', 'up', h);        // 스매시 60%·드롭·클리어
-      else if (y >= 1.1) r < 0.5 ? onSwing('mid', 'up', h) : onSwing('mid', 'down', h);                                                 // 드라이브·푸시
-      else r < 0.55 ? onSwing('strong', 'up', h) : onSwing('weak', 'down', h);                                                           // 리프트·헤어핀
+      else if (sh.loose && y >= NET_H - 0.1 && y < 1.9 && me.hitPt && me.hitPt.x > NET_X - 2.2) sw('strong', 'down', h);   // 뜬 블록·네트 리턴 → 네트 킬
+      else if (y >= 1.9 && !und) r < 0.6 ? sw('strong', 'down', h) : r < 0.8 ? sw('weak', 'down', h) : sw('mid', 'down', h);        // 스매시 60%·드롭·클리어
+      else if (y >= 1.1) r < 0.5 ? sw('mid', 'up', h) : sw('mid', 'down', h);                                                 // 드라이브·푸시
+      else r < 0.55 ? sw('strong', 'up', h) : sw('weak', 'down', h);                                                           // 리프트·헤어핀
     }
   } else if (!(sh.state === 'serveMe')) autoPlan = null;
 }
@@ -1771,6 +1828,7 @@ const corkTex = reticleTex(g => {
 const mkRet = tex => { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, color: '#7dff9a' })); m.renderOrder = 10; m.visible = false; scene.add(m); return m; };
 const ring = mkRet(featherTex), cork = mkRet(corkTex), ringMat = ring.material;
 const RET_IN = 0.13;   // 코르크 고리(칠 때 깃털 고리가 맞춰질 크기)
+const ringCol = new THREE.Color(), ringTmp = new THREE.Color();
 
 const camPos = new THREE.Vector3(-2.6, 3.3, 0.55), camLook = new THREE.Vector3(9.5, 0.6, 0.3);
 // 중계 카메라: 실제 경기 중계 화면에서 코트 선 위치로 맞춘 값 (베이스라인 뒤 약 26m, 높이 7.4m, 망원)
@@ -1925,8 +1983,8 @@ function render(dt, draw = true) {
   ring.visible = cork.visible = false;
   if ((sh.state === 'toMe' || (LOC2() && sh.state === 'toAI')) && sh.idealT !== null) {   // 2인: 노랑이 칠 공에도 (온라인 손님은 장면이 돌려져 있어 자기 공도 'toMe')   // 2인: 노랑이 칠 공에도 타이밍 고리
     const left = sh.idealT - gameT, now = sh.frozen || left <= EW();
-    // 늦게 쳐도 되는 공(sh.lateEnd: 머리 위로 넘어가는 높은 공): 다가올 때 코르크 고리가 주황, 보통 창이 지난 뒤에도 셔틀을 따라
-    //   주황 고리가 남아 점점 옅어짐(이때 치면 물러나 낮은 타점에서 침). 손님 화면은 방장이 보낸 lateEnd
+    // 앞 타점이 지난 뒤에도 칠 수 있는 공(sh.lateEnd: 12-15 rg부터 모든 공, 바닥 직전까지): 고리가 셔틀을 따라 남고 끝날수록 조금 옅어짐.
+    //   색 = 지금 칠 수 있는 스윙: 초록 오버헤드, 주황 언더핸드(sh.ouT에서 RING_FADE초 동안 부드럽게 바뀜). 손님 화면은 방장이 보낸 lateEnd·ouT
     const lateEnd = sh.lateEnd ?? null, lateNow = lateEnd !== null && !sh.frozen && left < -LATE_SPLIT && gameT <= lateEnd;
     let r = null;
     if (sh.frozen) r = RET_IN * (1.45 + 0.08 * Math.sin(gameT * 8));
@@ -1936,12 +1994,14 @@ function render(dt, draw = true) {
       for (const m of [ring, cork]) { m.visible = true; m.position.copy(shMesh.position); m.quaternion.copy(camera.quaternion); }
       ring.rotateZ(Math.max(0, left) * 2.2);   // 조여 들며 살짝 돌다가 칠 때 멈춤
       ring.scale.setScalar(r); cork.scale.setScalar(RET_IN);
-      if (lateNow) {   // 늦은 구간: 주황, 끝날수록 옅게
+      const u = sh.ouT == null || sh.frozen ? 0 : clamp((gameT - sh.ouT) / RING_FADE + 0.5, 0, 1), uu = u * u * (3 - 2 * u);
+      ringCol.copy(RING_OVER).lerp(RING_UNDER, uu);
+      if (lateNow) {   // 앞 타점이 지난 구간: 끝날수록 조금 옅게 (마지막 기회까지 보이게)
         const k = clamp((lateEnd - gameT) / Math.max(0.1, lateEnd - (sh.idealT + LATE_SPLIT)), 0, 1);
-        ringMat.color.set('#ffb347'); ringMat.opacity = 0.3 + 0.55 * k; cork.material.color.set('#ffb347'); cork.material.opacity = 0.25 + 0.5 * k;
-      } else {
-        ringMat.color.set(now ? '#7dff9a' : '#ffffff'); ringMat.opacity = now ? 0.95 : 0.55 + 0.4 * (1 - Math.min(1, left / 0.6));
-        cork.material.color.set(now ? '#7dff9a' : lateEnd !== null ? '#ffb347' : '#ffffff'); cork.material.opacity = now ? 0.95 : 0.5;
+        ringMat.color.copy(ringCol); ringMat.opacity = 0.5 + 0.45 * k; cork.material.color.copy(ringCol); cork.material.opacity = 0.45 + 0.45 * k;
+      } else {   // 다가올 때: 흰색이 섞인 옅은 색 → 칠 때(now) 진한 색
+        ringMat.color.copy(now ? ringCol : ringTmp.copy(ringCol).lerp(RING_WHITE, 0.3)); ringMat.opacity = now ? 0.95 : 0.55 + 0.4 * (1 - Math.min(1, left / 0.6));
+        cork.material.color.copy(ringCol); cork.material.opacity = now ? 0.95 : 0.6;
       }
     }
   }
@@ -3161,7 +3221,7 @@ function poseOf(o) {
 }
 function hostSnap() {
   const run = !paused && !(gsT > 0 || gsWait);   // 방장 경기 시각이 흐르는 중
-  return { t: 's', g: r3(gameT), n: room.hitN, st: sh.state, run, pz: paused, sh: [r3(sh.x), r3(sh.y), r3(sh.z), r3(sh.vx), r3(sh.vy), r3(sh.vz)], id: sh.idealT == null ? null : r3(sh.idealT), le: sh.lateEnd == null ? null : r3(sh.lateEnd), rd: sh.ready ? 1 : 0, ls: sh.landSide, ss: serveSign, me: poseOf(me), ai: poseOf(ai) };
+  return { t: 's', g: r3(gameT), n: room.hitN, st: sh.state, run, pz: paused, sh: [r3(sh.x), r3(sh.y), r3(sh.z), r3(sh.vx), r3(sh.vy), r3(sh.vz)], id: sh.idealT == null ? null : r3(sh.idealT), le: sh.lateEnd == null ? null : r3(sh.lateEnd), ou: sh.ouT == null ? null : r3(Math.max(sh.ouT, gameT - 5)), rd: sh.ready ? 1 : 0, ls: sh.landSide, ss: serveSign, me: poseOf(me), ai: poseOf(ai) };
 }
 function onlTick(dt) {
   if (!ONL) return;
@@ -3216,7 +3276,7 @@ function applySnaps(dt) {
   if (B && b.n === a.n && b.st === a.st) { x = A.x + (B.x - A.x) * f; y = A.y + (B.y - A.y) * f; z = A.z + (B.z - A.z) * f; vx = A.vx + (B.vx - A.vx) * f; vy = A.vy + (B.vy - A.vy) * f; vz = A.vz + (B.vz - A.vz) * f; }
   else if (B && f >= 0.5) { const e = t - b.g; src = b; x = B.x + B.vx * e; y = B.y + B.vy * e - 0.5 * G * e * e; z = B.z + B.vz * e; vx = B.vx; vy = B.vy; vz = B.vz; }
   else { const fly = a.st === 'toMe' || a.st === 'toAI', e = fly ? Math.min(t - a.g, B ? 1 : 0.15) : 0; x = A.x + A.vx * e; y = A.y + A.vy * e - (fly ? 0.5 * G * e * e : 0); z = A.z + A.vz * e; }
-  Object.assign(sh, { x, y: Math.max(y, 0), z, vx, vy, vz, state: src.st, idealT: src.id, lateEnd: src.le, ready: !!src.rd, landSide: src.ls, frozen: false });
+  Object.assign(sh, { x, y: Math.max(y, 0), z, vx, vy, vz, state: src.st, idealT: src.id, lateEnd: src.le, ouT: src.ou, ready: !!src.rd, landSide: src.ls, frozen: false });
   serveSign = src.ss;
   if (src.n !== room.lastN) { sh.trail = []; room.lastN = src.n; }   // 새 타구: 꼬리 새로
   if (sh.state === 'toMe' || sh.state === 'toAI' || sh.state === 'landing') { sh.trail.push({ x: sh.x, y: sh.y, z: sh.z }); if (sh.trail.length > 40) sh.trail.shift(); }
@@ -3262,7 +3322,7 @@ function updNetChip() {   // 핑 표시 (편도 150ms 넘으면 경고)
   if (netChipEl.textContent !== t) netChipEl.textContent = t;
 }
 
-window.__pb = { get lastTech() { return lastTech; }, startDive, resetRally, get net() { return net; }, slots, setVs: v => setVs(v), get MP2() { return MP2; }, get ONL() { return ONL; }, room, get glog() { return glog; }, startHost, startGuest, onlLeave, remLag, sh, me, ai, score, games, setWatch, mstat: () => mstat, onSwing, rec, TECH, predictLand, solveShot, planIntercept, MOVE, get prompt() { return prompt; }, saveRecording, dbg: { renderer, camera, scene }, get gameT() { return gameT; }, get conn() { return conn; } };
+window.__pb = { get lastTech() { return lastTech; }, test: { launch, swingCore: (...a) => swingCore(...a), hostSnap: () => hostSnap() }, startDive, resetRally, get net() { return net; }, slots, setVs: v => setVs(v), get MP2() { return MP2; }, get ONL() { return ONL; }, room, get glog() { return glog; }, startHost, startGuest, onlLeave, remLag, sh, me, ai, score, games, setWatch, mstat: () => mstat, onSwing, rec, TECH, predictLand, solveShot, planIntercept, MOVE, get prompt() { return prompt; }, saveRecording, dbg: { renderer, camera, scene }, get gameT() { return gameT; }, get conn() { return conn; } };
 
 let last = performance.now(), fps = 0, fpsAcc = 0, fpsN = 0;
 // ?record: 영상 녹화용 — 실시간 대신 __pb.tick(dt)로 정해진 간격만큼씩 진행

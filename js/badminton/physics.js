@@ -225,21 +225,34 @@ function lateSpot(b, f, backhand) {
 }
 // p(앞 타점 계획) 뒤로 이어지는 '늦게 쳐도 되는 구간': 앞 타점 → 셔틀이 LATE_LO까지 내려오는 곳. 제때 갈 수 있는 점까지만
 //   돌려줌: { t1(끝 시각, 지금부터 초), y1, pts: [{ t, x, y, z, sx, sz }] (1/30초 간격) } 또는 null
-function planLate(b0, side, who, P, p, backhand = false) {
-  if (!p || !p.reachable || p.y < LATE_Y0 || typeof P !== 'object') return null;
-  if (predictLand(b0).top < LATE_TOP) return null;   // 납작한 공(드라이브·푸시·스매시)은 아님
+// opt.all(12-15 rg, 사람 선수): 높은 공만이 아니라 모든 공에서, 셔틀이 opt.lo(바닥 직전 높이)까지 내려오는 동안 이어짐.
+//   몸이 설 자리는 lateSpot(셔틀 뒤·라켓 쪽 옆)이 제때 안 되면 처음 칠 자리(p.sx, p.sz)에서 셔틀 쪽으로 팔·런지가 닿는 만큼만(reach) 다가간 자리
+//   (네트 앞 낮은 공은 런지 거리에서 치므로 셔틀 바로 옆까지는 못 감)
+const LATE_ALL_LO = 0.35;
+function planLate(b0, side, who, P, p, backhand = false, opt = null) {
+  const all = !!(opt && opt.all), lo = all ? (opt.lo ?? LATE_ALL_LO) : LATE_LO;
+  if (!p || !p.reachable || typeof P !== 'object') return null;
+  if (!all && (p.y < LATE_Y0 || predictLand(b0).top < LATE_TOP)) return null;   // 납작한 공(드라이브·푸시·스매시)은 아님
   const b = copy(b0), f = side === 'me' ? 1 : -1, pts = [];
+  const [xlo, xhi] = f > 0 ? [-1.3, 5.9] : [7.5, 14.7];
   let t = 0, next = p.t + 1 / 30;
   for (let i = 0; i < 2400; i++) {
     const px = b.x; step(b, 1 / 240); t += 1 / 240;
     if (hitsNet(px, b)) return null;
     if (t <= p.t) continue;
-    if (b.vy >= 0 || (b.vx * f) > 0.5) return null;   // 앞 타점 뒤엔 내 코트 뒤쪽으로 떨어지는 공이어야 함
-    if (b.y < LATE_LO) break;
+    if ((b.vx * f) > 0.5) return null;   // 앞 타점 뒤엔 내 코트 뒤쪽으로 떨어지는 공이어야 함
+    if (b.vy >= 0) { if (all) continue; return null; }
+    if (b.y < lo) break;
     if (t < next) continue;
     next += 1 / 30;
-    const B = lateSpot(b, f, backhand);
-    if (travelTime(P, f, who, B.x - who.x, B.z - who.z) > Math.max(0, t - P.react) + P.carry) break;   // 여기부턴 못 따라감
+    const tAv = Math.max(0, t - P.react) + P.carry, can = B => travelTime(P, f, who, B.x - who.x, B.z - who.z) <= tAv;
+    let B = lateSpot(b, f, backhand);
+    if (!can(B)) {
+      if (!all || p.sx == null) break;   // 여기부턴 못 따라감
+      const R = P.reach[b.y < 1.1 ? 0 : b.y < 1.9 ? 1 : 2] - 0.1, gx = p.sx - b.x, gz = p.sz - b.z, gl = Math.hypot(gx, gz) || 1, r = Math.min(gl, R);
+      B = { x: clamp(b.x + gx / gl * r, xlo, xhi), z: clamp(b.z + gz / gl * r, -4.2, 4.2) };
+      if (!can(B)) break;
+    }
     pts.push({ t, x: b.x, y: b.y, z: b.z, sx: B.x, sz: B.z });
   }
   if (pts.length < 4) return null;   // 0.12초도 안 되면 앞에서 치는 것과 같음
@@ -247,4 +260,4 @@ function planLate(b0, side, who, P, p, backhand = false) {
   return { t1: L.t, y1: L.y, pts };
 }
 
-export { liftShot, phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planMove, planLate, lateSpot, LATE_LO };
+export { liftShot, phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planMove, planLate, lateSpot, LATE_LO, LATE_ALL_LO };

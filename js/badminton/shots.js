@@ -5,7 +5,8 @@ import { TECH, LAT } from './config.js?v=20261212g5d';
 function techFromSwing(s, d, y, x, f = null) {
   // 폰이 보낸 스윙 특징이 있으면 실전 기록으로 만든 규칙(js/swing-v2.js의 badmintonTech)
   if (f && f.vMag != null && window.SwingV2 && SwingV2.badmintonTech) return SwingV2.badmintonTech(f, y, false, x);
-  if (y >= 1.9) return d === 'up' ? 'clear' : s === 'strong' ? 'smash' : 'drop';
+  // 머리 위: 오버헤드(아래로) 스윙으로 세게 = 스매시, 중간 = 클리어, 약하게 = 드롭 (12-15 rg: 올려 치는 스윙은 언더라 약한 공 — game3d.js 스윙 방향 판정. 이전: 올려 치면 클리어)
+  if (y >= 1.9) return d === 'up' ? 'clear' : s === 'strong' ? 'smash' : s === 'mid' ? 'clear' : 'drop';
   if (y >= 1.45 && x > 4.5 && d === 'down' && s === 'strong') return 'kill';   // 네트 앞(네트에서 2.2m 안) 어깨 높이 공을 세게 내려침 → 네트 킬 (이전: 푸시)
   if (y >= 1.1) return d === 'up' ? 'drive' : 'push';
   if (x > 4.2) return d === 'up' && s !== 'weak' ? 'lift' : 'hairpin';
@@ -37,6 +38,29 @@ function dirFromSwing(f, y) {
   return sc > DIR_T ? 'right' : sc < -DIR_T ? 'left' : 'center';
 }
 
+// ---- 좌우는 치는 시점으로 (12-15 rg 사용자 "좌우가 내 맘대로 안 됨" — 폰 회전량 기록: 오버헤드 103번 중 64번이 오른쪽) ----
+// 실제 배드민턴처럼 일찍(몸 앞에서) 맞히면 크로스(대각선), 늦게(몸 옆·뒤에서) 맞히면 직선. e = 스윙 시각 − 그 구간의 이상 타점 시각(초, +가 늦음)
+//   가운데 범위 AIM_C0~AIM_C1: 사람 스윙은 평균 30~40ms 늦음(12-12 실전 2200번: 중앙 +30~41ms, 사분위 −30~+90ms) → 그 둘레를 정타로.
+//   범위 밖으로 AIM_RAMP초 더 어긋나면 완전히 크로스·직선
+const AIM_C0 = -0.02, AIM_C1 = 0.09, AIM_RAMP = 0.06;
+// 돌려줌: +1 크로스 … 0 정타 … −1 직선
+function aimFromTiming(e) {
+  if (e < AIM_C0) return Math.min(1, (AIM_C0 - e) / AIM_RAMP);
+  if (e > AIM_C1) return -Math.min(1, (e - AIM_C1) / AIM_RAMP);
+  return 0;
+}
+const aimLabel = a => a >= 0.5 ? 'cross' : a <= -0.5 ? 'straight' : 'center';
+// 시점(aim)으로 떨어질 곳: 치는 사람 기준 좌표(fromZ: + = 오른쪽). 직선 = 내가 선 쪽 옆줄과 나란히, 크로스 = 반대쪽 옆줄.
+//   코트 가운데(±0.5m 안)에서 치면 직선 쪽은 포핸드면 라켓 쪽(오른손 = 오른쪽), 백핸드면 반대쪽. 정타는 가운데에서 약간 크로스
+function aimTarget(tech, s, aim, fromZ, back = false, lefty = false) {
+  const [a, b] = TECH[tech].zone, k = { weak: 0.4, mid: 0.5, strong: 0.65 }[s] ?? 0.5;
+  const n = tech === 'hairpin' || tech === 'shortServe' ? 0.8 : 1, lim = n < 1 ? 2.3 : 2.6;
+  const rs = lefty ? -1 : 1, ss = Math.abs(fromZ) > 0.5 ? Math.sign(fromZ) : back ? -rs : rs;
+  const zS = ss * Math.max(1.6, Math.min(2.2, Math.abs(fromZ) + 0.5)) * n, zX = -ss * 2.2 * n, zC = -ss * 0.45 * n;
+  const z = aim >= 0 ? zC + (zX - zC) * aim : zC + (zS - zC) * -aim;
+  return { x: a + (b - a) * k, z: Math.max(-lim, Math.min(lim, z)), side: ss };
+}
+
 // 늦게 친 높은 공(뒤로 물러나 떨어지는 공을 침): 원래 고른 기술(앞 타점 높이로 판정)을 실제 타점 높이 y에 맞게 바꿈.
 //   y ≥ 1.75(머리 높이): 스매시는 되지만 위에서 내리꽂지 못해 느림(1.75m ×0.6 ~ 2.25m 이상 ×1.0, 하프 스매시), 나머지는 그대로
 //   1.2 ≤ y < 1.75(어깨~가슴): 스매시 못 함 → 내리는 스윙은 드롭, 올리는 스윙은 클리어(조금 더 높고 짧게)
@@ -52,4 +76,4 @@ function lateShot(tech, y) {
   return { tech: 'clear', lift: true };
 }
 
-export { techFromSwing, techTarget, dirFromSwing, lateShot, DIR_C, DIR_T };
+export { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTiming, aimLabel, aimTarget, DIR_C, DIR_T, AIM_C0, AIM_C1 };

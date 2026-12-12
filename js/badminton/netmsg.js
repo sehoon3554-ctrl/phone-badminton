@@ -66,7 +66,7 @@ export function cleanSnap(m) {
   return {
     g, n: int(m.n, 0, 1e9), st: oneOf(m.st, ST, 'dead'), run: bool(m.run), pz: bool(m.pz),
     sh: { x: P(s[0]), y: num(s[1], -1, 40, 0), z: P(s[2], -20, 20), vx: num(s[3], -150, 150), vy: num(s[4], -150, 150), vz: num(s[5], -150, 150) },
-    id: numOrNull(m.id, g - 60, g + 60), le: numOrNull(m.le, g - 60, g + 60), rd: bool(m.rd), ls: side(m.ls, 'me'), ss: m.ss === -1 ? -1 : 1,
+    id: numOrNull(m.id, g - 60, g + 60), le: numOrNull(m.le, g - 60, g + 60), ou: numOrNull(m.ou, g - 60, g + 60), rd: bool(m.rd), ls: side(m.ls, 'me'), ss: m.ss === -1 ? -1 : 1,
     me: cleanPose(m.me, g), ai: cleanPose(m.ai, g),
   };
 }
