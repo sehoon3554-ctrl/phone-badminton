@@ -11,10 +11,11 @@ import { G, COURT, HALF_W, NET_X, NET_H, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI
 import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planLate, liftShot } from './badminton/physics.js?v=20261215rm';
 import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTiming, aimFromTimingC, tiltNudge, aimMix, aimSide, aimLabel, aimTarget, AIM_CDEF, AIM_CMIN, AIM_CMAX } from './badminton/shots.js?v=20261216am';
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261215qa';
-import * as NM from './badminton/netmsg.js?v=20261216mg';
-import { makeChat } from './badminton/chat.js?v=20261216ch';
-import { makeDrill } from './badminton/drill.js?v=20261216am';
-import { makeRset } from './badminton/rset.js?v=20261216mg';
+import * as NM from './badminton/netmsg.js?v=20261217tu';
+import { makeChat } from './badminton/chat.js?v=20261217tu';
+import { makeDrill } from './badminton/drill.js?v=20261217tu';
+import { makeTutorial } from './badminton/tutorial.js?v=20261217tu';
+import { makeRset } from './badminton/rset.js?v=20261217tu';
 import { makeAiReact } from './badminton/aireact.js?v=20261215em';
 
 // ---------- 저장소 (localStorage·sessionStorage) ----------
@@ -716,7 +717,8 @@ const FAT_ME = { drain: 0.45, hit: 0.015, hard: 0.04 }, FAT_IDLE = 0.06;
 const TIRED = { full: 0.75, span: 0.5, mv: 0.06, rec: 0.3, react: 0.04, forced: 0.25, forcedAtk: 0.15, scatter: 0.3, short: 0.8, err: 0.05, errOut: 0.4 };
 const AI_TIRED_ERR = 0.8;   // AI 범실 배율 (1 + 0.8·지침) — 이전 0.5
 const stam = { me: 1, ai: 1 }, fatRev = { me: 0, ai: 0 };
-const drillOn = () => !!(drill && drill.on);
+const lab = () => (drill && drill.on ? drill : tut && tut.on ? tut : null);   // 라켓 시험 또는 튜토리얼 (둘 다 공을 기계처럼 보내고 점수는 없음)
+const drillOn = () => !!lab();
 const fatOn = side => !!FATIGUE_SIDES[side] && !COLLECT && !drillOn() && (side === 'me' ? !MP2 : !isHuman(side));
 const tiredMe = () => fatOn('me') ? clamp((TIRED.full - stam.me) / TIRED.span, 0, 1) : 0;   // 0 쌩쌩 ~ 1 녹초
 // 남색 이동 모델: 계획(planHuman), 닿는지 확인(reachFix), 실제 이동 모두 이것 하나 — 지쳐도 AI 공은 늘 원이 뜨고 닿음
@@ -1259,7 +1261,7 @@ function resultTick() {
 function onSwing(s, d, h = 'center', ago = 0, meta = null, side = 'me') {
   if (paused) return 'paused';
   if (!isHuman(side)) return 'ignored';   // 1인 모드: 쉬고 있는 두 번째 폰
-  if (drill && drill.on) { const g = drill.gate(meta); if (g) return g; }   // 라켓 시험: 시작 스윙, 공 사이 스윙은 여기서 끝
+  if (lab()) { const g = lab().gate(meta); if (g) return g; }   // 라켓 시험, 튜토리얼: 시작 스윙, 공 사이 스윙은 여기서 끝
   if (gsT > 0) return 'ignored';   // GAME START 띠가 들어오는 동안은 스윙 무시
   if (gsWait) { if (meta && meta.soft) return 'ignored'; return gsReadySwing(side); }   // '준비되면 휘두르세요' → 이 스윙은 시작 신호(치는 스윙 아님)
   // 스윽 민 약한 스윙(soft): 칠 공이 판정 창 안이거나 내 서브일 때만 받음. 아니면 손이 흔들린 것으로 보고 조용히 무시
@@ -1277,7 +1279,7 @@ function onSwing(s, d, h = 'center', ago = 0, meta = null, side = 'me') {
   const o = P(side), planY = o.hitPt ? +o.hitPt.y.toFixed(2) : null, inTech = sh.state === srvSt(side) ? null : P(other(side)).shotKind || null, inKmh = Math.round(sh.kmh || 0), st0 = sh.state;
   const ltLeft = sh.late && sh.idealT !== null ? +(sh.late.t1 - (gameT - ago)).toFixed(3) : null, inY = o.hitPt ? +o.hitPt.y.toFixed(2) : null;   // 측정용
   const r = swingCore(s, d, h, ago, meta, side);
-  if (drill && drill.on) drill.swing({ s, d, h, meta, r, at: gameT - ago });   // 라켓 시험: 시킨 것과 인식된 것 비교 (판정은 위 그대로)
+  if (lab()) lab().swing({ s, d, h, meta, r, at: gameT - ago });   // 라켓 시험, 튜토리얼: 시킨 것과 인식된 것 비교 (판정은 위 그대로)
   if (SIMH && side === 'me') simLog.push({ e: 'sw', lt: ltLeft, inTech, y: inY, r: r.result, dt: r.dtErr == null ? null : +r.dtErr.toFixed(3), tech: r.tech || null, under: !!r.under, weak: !!r.weak, aim: r.aim ?? null });   // 측정용: 남색 스윙 결과
   glogPush({ ev: 'swing', who: side, st: st0, result: r.result, stm: stmPair(), ...(r.terr ? { terr: r.terr } : {}), tech: r.tech || null, techY: r.techY == null ? null : +r.techY.toFixed(2), planY, late: r.late ? 1 : 0, under: r.under ? 1 : 0, weak: r.weak ? 1 : 0, aim: r.aim ?? null, inTech, inKmh, dtErr: r.dtErr == null ? null : Math.round(r.dtErr * 1000), from: r.from || null, det: { s, d, h }, phone: meta, ...(MP2 ? { vs: '2p' } : {}) });
   if (r.result === 'hit' && st0 !== srvSt(side)) gotRecv = true;
@@ -1460,7 +1462,7 @@ function swingCore(s, d, h, ago, meta = null, side = 'me') {
 }
 
 function resolvePoint() {
-  if (drill && drill.on) { drill.ballEnd(); return; }   // 라켓 시험: 점수 없이 다음 공으로
+  if (lab()) { lab().ballEnd(); return; }   // 라켓 시험, 튜토리얼: 점수 없이 다음 공으로
   const h = sh.lastHitter, other = h === 'me' ? 'ai' : 'me';
   const [lo, hi] = h === 'me' ? [NET_X, COURT] : [0, NET_X];
   let winner, why;
@@ -1755,7 +1757,7 @@ function update(dt) {
   autoPlay();
   updServeHint();
   updDrillTgt();
-  if (drill && drill.tick(dt)) return;   // 라켓 시험: 카드, 공 사이엔 셔틀을 멈춰 둠
+  if ((drill && drill.tick(dt)) || (tut && tut.tick(dt))) return;   // 라켓 시험, 튜토리얼: 카드, 공 사이엔 셔틀을 멈춰 둠
   if (sh.state === 'over') { resultTick(); return; }   // 결과 화면
   if (sh.state === 'dead') { sh.timer -= dt; if (sh.timer <= 0) { if (sh.newGame === 'match') {   // 경기 끝 → 결과 화면, 다시 하기 전까지 멈춤
       sh.newGame = false; sh.state = 'over'; overAt = gameT;
@@ -2517,7 +2519,8 @@ function onData(m, side = 'me') {
   if (m.t === 'pong' && !(fin(m.a) && fin(m.b))) return;
   if (m.t === 'swing') { if (!(LABEL_S[m.s] && LABEL_D[m.d])) return; for (const k of ['peak', 'vz', 'yaw', 'detect', 'lagMs', 'ts']) if (m[k] != null && !fin(m[k])) m[k] = null; }
   if (m.t === 'chat') { if (chat) chat.fromPhone(m, side); return; }   // 라켓에서 보낸 채팅 (온라인·AI 대전은 내 라켓만, 한 화면 2인은 두 라켓. 검사는 chat.js → netmsg.js)
-  if (m.t === 'cfgSet') { if (rset) rset.fromPhone(m, side); return; }   // 라켓 타임 화면의 설정 (검사는 rset.js → netmsg.js)
+  if (m.t === 'cfgSet') { if (rset) rset.fromPhone(m, side); return; }
+  if (m.t === 'tut') { if (tut && side === 'me') tut.fromPhone(m); return; }   // 튜토리얼: 라켓의 건너뛰기, 다음으로 (검사는 netmsg.js cleanTutUp)   // 라켓 타임 화면의 설정 (검사는 rset.js → netmsg.js)
   const now = Date.now(), nt = slots[side].net;
   if (m.t === 'bye') { slots[side].bye = true; nlog('폰에서 라켓 연결을 끊음'); return; }   // 폰의 '연결 끊기': 곧 닫힘 → 끊김 알림 없이 QR 창
   // 새 라켓 준비: 폰이 연결되자마자 'hello'(시작했는지), 시작하기를 누르면 'live'. 보정을 시작하거나 한 번 휘둘러도 준비된 것으로 봄
@@ -3584,7 +3587,8 @@ window.__pb.chat = chat;
 // ---- 라켓 시험 (js/badminton/drill.js): 메뉴 '라켓 시험'. 1인 플레이 + 라켓 연결일 때만. 판정, 물리, AI는 그대로 쓰고 재기만 함 ----
 var drill = null;
 const drillModeOk = () => !COLLECT && !RECORD && !WATCH && !ONL && !MP2 && vsMode === '1p';
-if (!COLLECT && !RECORD) drill = makeDrill({
+var drillG = null;
+if (!COLLECT && !RECORD) drill = makeDrill(drillG = {
   sh, me, ai, get t() { return gameT; }, ME_HOME, OU_Y, solveShot, aimLabel, aimCenter,
   dry: (shot, who) => planIntercept(shot, 'me', who, MOVE_ME, 0),   // planHuman과 같은 첫 계획(홈에서 출발): 원 색을 미리 알려고
   launch: s => launch(s, 'ai'), snd: k => sndHit(k), goTo: (o, x, z) => goTo(o, x, z),
@@ -3601,6 +3605,9 @@ if (!COLLECT && !RECORD) drill = makeDrill({
   env: () => ({ diff: diffKey, spd: SPD, hand: LS.get('pbHand') === 'left' ? 'left' : 'right', cam: camMode }),
 });
 window.__pb.drill = drill;
+// ---- 튜토리얼 (js/badminton/tutorial.js): 라켓 시험과 같은 G에 서브 자리만 더함. 메뉴 '튜토리얼', 끝나거나 건너뛰면 cb ----
+var tut = drill && makeTutorial({ __proto__: drillG, NET_X, get srvSign() { return serveSign; } });
+window.__pb.tut = tut; window.__pb.startTutorial = cb => (tut ? tut.start(cb, cb) : false);
 // 라켓 시험: 노려야 할 곳을 상대 코트 바닥에 빨간 원으로 (12-12 사용자). 카드의 기술, 세기, 방향을 실제 판정(aimTarget)과 같은 식으로 계산
 const drillTgt = new THREE.Group();
 {
@@ -3617,7 +3624,7 @@ const drillTgt = new THREE.Group();
 }
 const DRILL_AIM = { cross: 1, center: 0, straight: -1 };
 function updDrillTgt() {
-  const c = drill && drill.on && (drill.phase === 'card' || drill.phase === 'play') ? drill.cur : null, w = c && c.want;
+  const D = lab(), c = D && (D.phase === 'card' || D.phase === 'play') ? D.cur : null, w = c && c.want;
   if (!w || c.void || !c.feed) { drillTgt.visible = false; return; }
   const fromZ = c.feed.to ? c.feed.to.z : 0;
   const t = aimTarget(w.tech, w.pw, DRILL_AIM[w.dir] ?? 0, fromZ, w.side === 'back', LS.get('pbHand') === 'left');
@@ -3671,7 +3678,7 @@ function showServe(f) {
   return true;
 }
 function srvTick() {   // 방장·혼자: 서브 자리가 잡히면 한 번 (온라인 손님은 방장이 보낸 'srv'로)
-  if (ONL === 'guest' || GS_OFF || (sh.state !== 'serveMe' && sh.state !== 'serveAI') || (drill && drill.on)) return;   // 라켓 시험 중엔 서브가 없음
+  if (ONL === 'guest' || GS_OFF || (sh.state !== 'serveMe' && sh.state !== 'serveAI') || drillOn()) return;   // 라켓 시험, 튜토리얼 중엔 서브 띠가 없음
   const k = srvKey(); if (k === srvSeen) return;
   if (paused || resultShown() || gsPend || gsFlash || gsSet || gsT > 0 || gsWait || (gsEl.classList.contains('on') && gsKind !== 'srv')) return;
   srvSeen = k; showServe({ me: score.me, ai: score.ai, srv: server });

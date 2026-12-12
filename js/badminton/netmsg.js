@@ -187,6 +187,56 @@ export function drillText(c) {
   return { head, how: N.pw[c.pw], tech: N.tech[c.tech], dir: N.dir[c.dir], when: N.when[c.dir], line: `${head}로 ${N.pw[c.pw]}, ${N.dir[c.dir]}(${N.when[c.dir]})` };
 }
 
+// ---- 튜토리얼 (처음 하는 사람, js/badminton/tutorial.js → 라켓 js/phone-tut.js) ----
+//   경기장 → 라켓: { t:'tut', k:'card', l, L, ph, ask, ok, need, n, more } 지금 단계 · { t:'tut', k:'fb', l, L, good, why, ok, need, n, more } 방금 스윙
+//     { t:'tut', k:'end', done, pass } 끝(done: 끝까지 함, pass: 통과한 단계 수) · { t:'tut', k:'off' } 닫기
+//     ph: 'ex' 설명(휘두르면 시작) | 'demo' 보기만 | 'go' 공 받기 | 'pass' 통과. 글은 보내지 않음: 받는 쪽이 아래 정해진 말로 만듦
+//   라켓 → 경기장: { t:'tut', k:'skip' } 건너뛰기(라켓에서 한 번 더 물어본 뒤) · { t:'tut', k:'next' } 다음 단계로(8번 넘게 못 했을 때만 받음)
+export const TUT_K = ['card', 'fb', 'end', 'off'];
+export const TUT_PH = ['ex', 'demo', 'go', 'pass'];
+export const TUT_IDS = ['ready', 'serve', 'clear', 'drop', 'smash', 'hairpin', 'lift', 'dir'];
+//   name: 단계 이름, line: 한 줄 설명, go: 공 받을 때 한 줄
+export const TUT_L = {
+  ready: { name: '준비', line: '손잡이 쪽을 라켓처럼 쥐고 경기장 화면을 보고 서요', go: '가볍게 두 번 휘둘러 보세요' },
+  serve: { name: '서브', line: '살짝 툭 치면 숏 서브, 아래에서 크게 올리면 롱 서브', go: '화면에 뜬 서브를 넣어요' },
+  clear: { name: '클리어', line: '초록 원이면 머리 위에서 크게 휘둘러 멀리 보내요', go: '초록 원에서 크게' },
+  drop: { name: '드롭', line: '초록 원에서 힘을 빼고 살짝 쳐서 네트 앞에 떨어뜨려요', go: '초록 원에서 살짝' },
+  smash: { name: '스매시', line: '초록 원에서 위에서 아래로 세게 내리쳐요', go: '초록 원에서 세게 내리치기' },
+  hairpin: { name: '헤어핀', line: '주황 원이면 아래에서 쳐요. 네트 앞 낮은 공을 살짝 들어 넘겨요', go: '주황 원에서 살짝' },
+  lift: { name: '리프트', line: '주황 원에서 아래에서 위로 크게 퍼 올려 멀리 보내요', go: '주황 원에서 크게 퍼 올리기' },
+  dir: { name: '좌우 방향', line: '일찍 치면 크로스, 늦게 치면 직선이에요. 빨간 원으로 보내요', go: '빨간 원으로' },
+};
+export const TUT_ASK = { short: '숏 서브', long: '롱 서브', cross: '크로스', straight: '직선' };
+export const TUT_ASK_SUB = { short: '살짝 툭', long: '아래에서 크게 올려', cross: '일찍 쳐요', straight: '늦게 쳐요' };
+export const TUT_WHY = {
+  early: '빨랐어요. 원이 더 작아지면 쳐요', late: '늦었어요. 조금 더 일찍 쳐요', none: '공이 지나갔어요. 원이 작아질 때 휘둘러요',
+  needOver: '초록 원이에요. 머리 위에서 아래로 휘둘러요', needUnder: '주황 원이에요. 아래에서 위로 휘둘러요',
+  toSmash: '너무 세서 스매시가 됐어요', hardClear: '너무 세서 클리어가 됐어요', softClear: '조금 약해서 클리어가 됐어요. 더 세게',
+  toDrop: '너무 약해서 드롭이 됐어요', toLift: '너무 세서 리프트가 됐어요. 살짝만', toHairpin: '너무 약해서 헤어핀이 됐어요. 크게 퍼 올려요',
+  other: '다른 기술이 됐어요. 원 색을 보고 다시', srvLong: '너무 세서 롱 서브가 됐어요. 살짝 툭', srvShort: '너무 약해서 숏 서브가 됐어요. 크게 올려요',
+  centerE: '가운데로 갔어요. 조금 더 일찍', centerL: '가운데로 갔어요. 조금 더 늦게', straightE: '직선으로 갔어요. 더 일찍 쳐요', crossL: '크로스로 갔어요. 더 늦게 쳐요',
+};
+const tutNo = (v, lo, hi) => (Number.isInteger(v) && v >= lo && v <= hi ? v : null);
+export function cleanTut(m) {
+  if (!m || typeof m !== 'object' || Array.isArray(m) || m.t !== 'tut') return null;
+  const k = oneOf(m.k, TUT_K);
+  if (!k) return null;
+  if (k === 'off') return { t: 'tut', k };
+  if (k === 'end') { const pass = tutNo(m.pass, 0, TUT_IDS.length); return pass === null ? null : { t: 'tut', k, done: m.done === true, pass }; }
+  const L = tutNo(m.L, 1, TUT_IDS.length), l = L && tutNo(m.l, 1, L), need = tutNo(m.need, 1, 9), ok = need && tutNo(m.ok, 0, need), n = tutNo(m.n, 0, 999);
+  if (!l || ok === null || n === null) return null;
+  const base = { t: 'tut', k, l, L, ok, need, n, more: m.more === true };
+  if (k === 'card') {
+    const ph = oneOf(m.ph, TUT_PH), ask = m.ask === null || m.ask === undefined ? null : Object.keys(TUT_ASK).includes(m.ask) ? m.ask : undefined;
+    return ph && ask !== undefined ? { ...base, ph, ask } : null;
+  }
+  const why = m.why === null || m.why === undefined ? null : Object.keys(TUT_WHY).includes(m.why) ? m.why : undefined;
+  return why !== undefined && typeof m.good === 'boolean' && !(m.good && why) ? { ...base, good: m.good, why } : null;
+}
+export function cleanTutUp(m) {
+  return m && typeof m === 'object' && !Array.isArray(m) && m.t === 'tut' && (m.k === 'skip' || m.k === 'next') ? { t: 'tut', k: m.k } : null;
+}
+
 // ---- 라켓 설정 (라켓 타임 화면의 '설정', 12-16 사용자: 화면 메뉴에 가지 않고 라켓에서 소리, 난이도 등을 바꿈) ----
 //   경기장 → 라켓: { t:'cfg', on, keys:[바꿀 수 있는 것], diff, spd, cam, camOpts, qual, hud, shoe, hit, vib, room, sndAt }
 //     on:false면 이 라켓에는 설정을 보이지 않음 (1인 모드의 쉬는 두 번째 라켓, 수집 모드)

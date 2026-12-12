@@ -2,7 +2,7 @@
 //   속성(오버/언더, 포핸드/백핸드, 치는 시점 = 크로스/가운데/직선, 세기)별로 얼마나 뜻대로 인식되는지 잼. 가장 안 맞는 것부터 고치려고.
 //   재기만 함: 판정, 물리, AI 규칙은 그대로. 게임(js/game3d.js)이 넘겨 준 G로만 경기 상태를 만지고, 매 프레임 tick이 진행을 맡음
 //   라켓 화면에도 같은 카드와 스윙 결과를 보냄 ({t:'drill'}, 모양과 검사는 netmsg.js cleanDrill)
-import { DRILL_NAME as NAME, DRILL_TECH, drillText } from './netmsg.js?v=20261216mg';
+import { DRILL_NAME as NAME, DRILL_TECH, drillText } from './netmsg.js?v=20261217tu';
 
 // ---- 공 순서 (늘 같음: 다시 해도 같은 순서라 전과 비교할 수 있음) ----
 //   [오버/언더, 포/백, 기술, 방향]. 세기는 기술로 정함. 처음 6개는 모두 '가운데(제때)'로 손을 풀고, 뒤로 갈수록 크로스(일찍)·직선(늦게)
@@ -19,7 +19,7 @@ const PW = { smash: 'strong', clear: 'mid', drop: 'weak', lift: 'strong', hairpi
 const OVER_BY_PW = { strong: 'smash', mid: 'clear', weak: 'drop' }, UNDER_BY_PW = { strong: 'lift', mid: 'lift', weak: 'hairpin' };
 // 공 보내기(기계처럼 같은 자리에서): 높은 공 = 뒤에서 높이 띄워 내 코트 뒤쪽으로(앞 타점 2.5m, 초록 0.24초 뒤 주황),
 //   낮은 공 = 네트 앞에서 살짝 넘겨 내 네트 앞으로(타점 0.9~1.0m, 처음부터 주황). 12-16 실측: 둘 다 홈(2.7, 0)에서 제때 닿음
-const FEED = {
+export const FEED = {
   over: { ai: { x: 11.9, z: 0 }, from: { x: 11.5, y: 1.0 }, x: [0.6, 0.75, 0.9], z: [1.0, 1.1, 1.2], ang: [38, 40, 39], clr: 0.15, snd: 'clear' },
   under: { ai: { x: 8.6, z: 0 }, from: { x: 8.2, y: 0.95 }, x: [5.45, 5.55, 5.4], z: [0.9, 1.0, 1.1], ang: [32, 34, 30], clr: 0.12, snd: 'drop' },
 };
@@ -116,12 +116,62 @@ const ATTR = [
 ];
 const MAIN4 = ['ou', 'side', 'dir', 'pw'];
 
+// ---- 공 보내는 기계 (라켓 시험과 튜토리얼(tutorial.js)이 같이 씀): 상대가 공을 들고 기다리기, 제자리로 걷기, 공 고르기, 보내기 ----
+export function makeFeeder(G) {
+  const home = () => ({ x: G.ME_HOME.x, z: G.ME_HOME.z || 0 });
+  const near = (o, x, z) => Math.hypot(o.x - x, o.z - z) < 0.15;
+  const put = (o, x, z) => Object.assign(o, { x, z, tx: x, tz: z, vx: 0, vz: 0, pend: null, arriveAt: null });
+  const sideZ = side => (side === 'fore' ? 1 : -1) * (G.lefty() ? -1 : 1);   // 오른손잡이 포핸드 = 내 오른쪽(+z)
+  // 공을 기계(상대) 손에 들고 있게: 다음 공까지 경기 시계만 돌고 셔틀은 멈춤
+  function hold() {
+    const { sh, ai, me } = G;
+    Object.assign(sh, { state: 'serveAI', ready: true, x: ai.x - 0.45, y: 1.05, z: ai.z - 0.05, vx: 0, vy: 0, vz: 0, idealT: null, late: null, lateEnd: null, ouT: null, trail: [], hist: [], netted: false, frozen: false, weak: false, loose: false, isServe: false });
+    Object.assign(ai, { hitAt: null, willHit: false, diveAt: null, saveDive: false });
+    Object.assign(me, { diveAt: null, saveDive: false, forced: false });
+  }
+  function walkHome(aiAt) { const h = home(); G.goTo(G.me, h.x, h.z); G.goTo(G.ai, aiAt.x, aiAt.z); }
+  const atHome = fo => { const h = home(), F = FEED[fo] || FEED.over; return near(G.me, h.x, h.z) && near(G.ai, F.ai.x, F.ai.z); };
+  // 공 고르기: 정한 자리에서 보낸 공이 홈에서 제때 닿고, 앞 타점 높이가 지시(초록 = 1.5m 이상, 주황 = 아래)와 맞는 것. 못 찾으면 반대 종류로, 그래도 없으면 null
+  function pick(ou0, side, i) {
+    const h = home(), at = { x: h.x, z: h.z, vx: 0, vz: 0 }, zs = sideZ(side);
+    for (const fo of [ou0, ou0 === 'over' ? 'under' : 'over']) {
+      const F = FEED[fo];
+      for (let k = 0; k < 3; k++) {
+        const j = (i + k) % 3, from = { x: F.from.x, y: F.from.y, z: F.ai.z }, to = { x: F.x[j], z: zs * F.z[j] };
+        const shot = G.solveShot(from, to, F.ang[j], F.clr), p = G.dry(shot, at);
+        if (p && p.reachable && (fo === 'over') === (p.y >= G.OU_Y)) return { fo, from, to, ang: F.ang[j], clr: F.clr, y: fx(p.y, 2), t: fx(p.t) };
+      }
+    }
+    return null;
+  }
+  // 보내기: 실제로 뜬 원(게임이 정한 값) g 끝까지 초록 / go 초록 → 주황 / o 처음부터 주황 / none 원 없음
+  function launch(pk) {
+    const { sh, me, ai } = G, F = FEED[pk.fo], h = home();
+    if (!near(me, h.x, h.z)) put(me, h.x, h.z);
+    if (!near(ai, F.ai.x, F.ai.z)) put(ai, F.ai.x, F.ai.z);
+    Object.assign(ai, { shotKind: 'feed', contactAt: G.t, hitPt: { ...pk.from }, hitKind: 'serve', swingT: 0, swingDir: 'up', lateShot: false, weakShot: false });
+    G.launch(G.solveShot(pk.from, pk.to, pk.ang, pk.clr));
+    G.snd(F.snd);
+    return sh.idealT == null ? 'none' : sh.ouT == null ? 'g' : sh.ouT <= sh.idealT ? 'o' : 'go';
+  }
+  // 자리: 포핸드는 게임이 정한 그대로(공이 라켓 쪽), 백핸드는 공 반대쪽에 서서 백핸드로 치는 모습 (판정과는 상관없음)
+  function stance(side) {
+    const { me } = G;
+    if (!me.hitPt) return;
+    const rs = G.lefty() ? -1 : 1, back = side === 'back', d = back ? (me.hitPt.y >= 1.6 ? 0.75 : 0.45) : 0.45;
+    const z = me.hitPt.z - rs * d * (back ? -1 : 1);
+    if (me.pend) me.pend.z = z; else me.tz = z;
+  }
+  return { home, near, put, hold, walkHome, atHome, pick, launch, stance };
+}
+
 export function makeDrill(G) {
   if (!document.getElementById('drillCss')) { const st = document.createElement('style'); st.id = 'drillCss'; st.textContent = CSS; document.head.append(st); }
   const root = el('div', 'hidden'); root.id = 'drill'; root.setAttribute('role', 'region'); root.setAttribute('aria-label', '라켓 시험');
   document.body.append(root);
   const S = { on: false, phase: null, t: 0, i: -1, balls: [], cur: null, fbUntil: 0, startedAt: null, endedAt: null, saved: false };
   let cardEl = null, fbEl = null;
+  const K = makeFeeder(G), { hold, walkHome, near } = K;
 
   // ---------- 메뉴 입구: '대전 모드' 바로 아래. 1인 플레이 + 라켓 연결일 때만 ----------
   const menuBtn = el('button', null, null, [el('b', null, '라켓 시험'), el('small')]); menuBtn.type = 'button'; menuBtn.id = 'drillGo';
@@ -199,22 +249,10 @@ export function makeDrill(G) {
     G.send({ t: 'drill', k: 'off' });
     if (toMatch) G.finish();
   }
-  const sideZ = side => (side === 'fore' ? 1 : -1) * (G.lefty() ? -1 : 1);   // 오른손잡이 포핸드 = 내 오른쪽(+z)
   function plan(i) {
     const [ou0, side, tech0, dir0] = SEQ[i], adj = [];
     let want = { side, ou: ou0, tech: tech0, pw: PW[tech0], dir: dir0 };
-    // 공 고르기: 정한 자리에서 보낸 공이 홈에서 제때 닿고, 앞 타점 높이가 지시(초록 = 1.5m 이상, 주황 = 아래)와 맞는 것
-    const home = { x: G.ME_HOME.x, z: G.ME_HOME.z || 0, vx: 0, vz: 0 }, zs = sideZ(side);
-    let pick = null;
-    for (const fo of [ou0, ou0 === 'over' ? 'under' : 'over']) {
-      const F = FEED[fo];
-      for (let k = 0; k < 3 && !pick; k++) {
-        const j = (i + k) % 3, from = { x: F.from.x, y: F.from.y, z: F.ai.z }, to = { x: F.x[j], z: zs * F.z[j] };
-        const shot = G.solveShot(from, to, F.ang[j], F.clr), p = G.dry(shot, home);
-        if (p && p.reachable && (fo === 'over') === (p.y >= G.OU_Y)) pick = { fo, from, to, ang: F.ang[j], clr: F.clr, y: fx(p.y, 2), t: fx(p.t) };
-      }
-      if (pick) break;
-    }
+    const pick = K.pick(ou0, side, i);
     if (pick && pick.fo !== want.ou) { want = flipOu(want); adj.push('ou'); }
     return { n: i + 1, want, asked: { ou: ou0, tech: tech0, dir: dir0 }, adj, feed: pick, void: !pick, swings: [], done: false, t0: null, hitAt: null, ring: null, win: null };
   }
@@ -227,40 +265,18 @@ export function makeDrill(G) {
     hold(); walkHome(S.cur.feed ? FEED[S.cur.feed.fo].ai : FEED.over.ai);
     render(); sendCard();
   }
-  function walkHome(aiAt) { G.goTo(G.me, G.ME_HOME.x, G.ME_HOME.z || 0); G.goTo(G.ai, aiAt.x, aiAt.z); }
-  const near = (o, x, z) => Math.hypot(o.x - x, o.z - z) < 0.15;
-  const put = (o, x, z) => Object.assign(o, { x, z, tx: x, tz: z, vx: 0, vz: 0, pend: null, arriveAt: null });
-  // 공을 기계(상대) 손에 들고 있게: 다음 공까지 경기 시계만 돌고 셔틀은 멈춤
-  function hold() {
-    const { sh, ai, me } = G;
-    Object.assign(sh, { state: 'serveAI', ready: true, x: ai.x - 0.45, y: 1.05, z: ai.z - 0.05, vx: 0, vy: 0, vz: 0, idealT: null, late: null, lateEnd: null, ouT: null, trail: [], hist: [], netted: false, frozen: false, weak: false, loose: false, isServe: false });
-    Object.assign(ai, { hitAt: null, willHit: false, diveAt: null, saveDive: false });
-    Object.assign(me, { diveAt: null, saveDive: false, forced: false });
-  }
   function feed() {
-    const c = S.cur, { sh, me, ai } = G;
+    const c = S.cur, { sh, me } = G;
     if (c.void) { c.done = true; S.phase = 'gap'; S.t = 0; return; }
-    const F = FEED[c.feed.fo];
-    if (!near(me, G.ME_HOME.x, G.ME_HOME.z || 0)) put(me, G.ME_HOME.x, G.ME_HOME.z || 0);
-    if (!near(ai, F.ai.x, F.ai.z)) put(ai, F.ai.x, F.ai.z);
-    Object.assign(ai, { shotKind: 'feed', contactAt: G.t, hitPt: { ...c.feed.from }, hitKind: 'serve', swingT: 0, swingDir: 'up', lateShot: false, weakShot: false });
-    G.launch(G.solveShot(c.feed.from, c.feed.to, c.feed.ang, c.feed.clr));
-    G.snd(F.snd);
+    const act = K.launch(c.feed);
     c.t0 = G.t;
-    // 실제로 뜬 원(게임이 정한 값): g 끝까지 초록 / go 초록 → 주황 / o 처음부터 주황 / none 원 없음
-    const act = sh.idealT == null ? 'none' : sh.ouT == null ? 'g' : sh.ouT <= sh.idealT ? 'o' : 'go';
     c.ring = act;
     c.win = { ideal: fx(sh.idealT == null ? null : sh.idealT - c.t0), ou: fx(sh.ouT == null || sh.ouT < c.t0 ? null : sh.ouT - c.t0), end: fx(sh.late ? sh.late.t1 - c.t0 : null), y: me.hitPt ? fx(me.hitPt.y, 2) : null };
     let changed = false;
     if (act === 'none') { c.void = true; changed = true; }
     else if ((c.want.ou === 'over') !== (act !== 'o')) { c.want = flipOu(c.want); c.adj.push('ou'); changed = true; }   // 원 색과 다른 지시는 절대 안 냄
     if (!c.void && c.want.ou === 'over' && c.want.dir === 'straight' && act === 'go' && sh.ouT - sh.idealT < OVER_LATE_MIN) { c.want = { ...c.want, dir: 'cross' }; c.adj.push('dir'); changed = true; }
-    // 자리: 포핸드는 게임이 정한 그대로(공이 라켓 쪽), 백핸드는 공 반대쪽에 서서 백핸드로 치는 모습 (판정과는 상관없음)
-    if (!c.void && me.hitPt) {
-      const rs = G.lefty() ? -1 : 1, back = c.want.side === 'back', d = back ? (me.hitPt.y >= 1.6 ? 0.75 : 0.45) : 0.45;
-      const z = me.hitPt.z - rs * d * (back ? -1 : 1);
-      if (me.pend) me.pend.z = z; else me.tz = z;
-    }
+    if (!c.void) K.stance(c.want.side);
     S.phase = 'play'; S.t = 0;
     if (changed) { render(false); sendCard(); }
   }
