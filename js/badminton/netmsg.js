@@ -94,7 +94,8 @@ export function cleanToast(a) {
   return [str(a[0], 40), null, typeof a[2] === 'string' ? a[2].slice(0, 60) : undefined, num(a[3], 0.2, 5, 1.6), opt];
 }
 export const cleanSet = r => (r && typeof r === 'object' ? { winner: side(r.winner, 'me'), me: int(r.me, 0, 99), ai: int(r.ai, 0, 99), gme: int(r.gme, 0, 3), gai: int(r.gai, 0, 3), n: int(r.n, 1, 3, 1) } : null);
-export const cleanFlash = f => (f && typeof f === 'object' ? { me: int(f.me, 0, 99), ai: int(f.ai, 0, 99), gold: bool(f.gold), pt: oneOf(f.pt, ['gp', 'mp'], null), who: oneOf(f.who, ['me', 'ai'], 'me') } : null);
+// srv: 다음 서브를 넣는 선수 (점수 알림 띠 안의 'P1 서브' 줄, 서브 띠 {t:'ui', f:'srv'}에도 같은 검사를 씀)
+export const cleanFlash = f => (f && typeof f === 'object' ? { me: int(f.me, 0, 99), ai: int(f.ai, 0, 99), gold: bool(f.gold), pt: oneOf(f.pt, ['gp', 'mp'], null), who: oneOf(f.who, ['me', 'ai'], 'me'), srv: oneOf(f.srv, ['me', 'ai'], null) } : null);
 
 // 결과 화면: 이름·기술 이름·난이도 목록은 손님 쪽 것을 씀. 숫자만 받음
 export function cleanResult(d, techKeys) {
@@ -115,6 +116,11 @@ export function cleanResult(d, techKeys) {
 export const CHAT_MAX = 40;
 export const CHAT_EMO = ['👍', '👎', '😄', '😢', '😠', '😮'];   // 굿, 배드, 웃음, 슬픔, 화남, 놀람
 export const CHAT_EMO_NAME = ['좋아요', '별로예요', '웃음', '슬픔', '화남', '놀람'];
+// 빠른 말: 라켓 화면 버튼과 같은 목록 (js/phone.js CHAT_QUICK). AI 대전·한 화면 2인에서는 글 입력 없이 이 말과 이모지만 받음
+export const CHAT_QUICK = ['나이스!', '한 판 더?', '잠깐만', '좋은 경기!', 'ㅋㅋㅋ', '아깝다'];
+// 경기장 화면 → 라켓 채팅 켬/끔 {t:'chatOn', on, mode}: mode = 'onl' 온라인 | 'ai' 컴퓨터와 | '2p' 한 화면 2인 (각 라켓에)
+export const CHAT_MODES = ['onl', 'ai', '2p'];
+export const chatMode = v => oneOf(v, CHAT_MODES, 'onl');   // 받는 쪽 검사: 모르는 값이면 온라인으로
 export function chatText(v) {
   if (typeof v !== 'string') return '';
   const s = v.slice(0, 400).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff\ufff9-\ufffb]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -125,6 +131,11 @@ export function cleanChat(m) {
   if (m.k === 'emo') { const i = m.v; return Number.isInteger(i) && i >= 0 && i < CHAT_EMO.length ? { k: 'emo', v: i } : null; }
   if (m.k === 'text') { const v = chatText(m.v); return v ? { k: 'text', v } : null; }
   return null;
+}
+// 글 입력이 없는 채팅(AI 대전, 한 화면 2인): 이모지 또는 빠른 말 목록에 있는 글만
+export function cleanQuick(m) {
+  const c = cleanChat(m);
+  return c && (c.k === 'emo' || CHAT_QUICK.includes(c.v)) ? c : null;
 }
 // 보내는 빈도 제한: 사이가 gap(ms) 넘게, win(ms) 동안 n개까지. ok()가 true면 하나 쓴 것으로 셈
 export function makeLimiter(gap = 1000, n = 5, win = 10000) {

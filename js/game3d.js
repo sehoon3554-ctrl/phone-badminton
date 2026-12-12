@@ -11,8 +11,9 @@ import { G, COURT, HALF_W, NET_X, NET_H, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI
 import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planLate, liftShot } from './badminton/physics.js?v=20261215rc';
 import { techFromSwing, techTarget, dirFromSwing, lateShot } from './badminton/shots.js?v=20261214lt';
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261215qa';
-import * as NM from './badminton/netmsg.js?v=20261215mp';
-import { makeChat } from './badminton/chat.js?v=20261215mp';
+import * as NM from './badminton/netmsg.js?v=20261215em';
+import { makeChat } from './badminton/chat.js?v=20261215em';
+import { makeAiReact } from './badminton/aireact.js?v=20261215em';
 
 // ---------- 저장소 (localStorage·sessionStorage) ----------
 // 쿠키 차단·사생활 보호 모드·용량 초과면 저장소에 손대기만 해도 오류가 나서 페이지가 아예 안 떴음 → 실패하면 이 탭 메모리에만 둠
@@ -314,15 +315,16 @@ function showSetEnd(r) {
 let deuceTold = false;   // 첫 듀스 설명을 이미 보여 줬는지 (페이지마다 한 번)
 const RULE_LINE = '11점 내기, 10:10이면 2점 차까지, 3게임 중 2게임 먼저';   // 경기 규칙 한 줄: 첫 GAME START 띠와 메뉴 (12-12 사용자)
 function showFlash(f) {
+  if (ONL !== 'guest' && !f.srv) f.srv = server; srvSeen = srvKey();   // 다음 서브를 띠 안에 같이 (따로 서브 띠를 띄우지 않음)
   emitUi('flash', f);
   // 설명 줄은 뺌 (12-12 사용자). 단, 이 화면에서 처음 맞는 10:10 듀스에만 띠 안에 작게 '2점 앞서면 이겨요' (12-12 사용자: 21점인 줄 알던 분이 규칙을 몰라 당황)
   const why = !f.gold && !deuceTold ? '<em class="why">2점 앞서면 이겨요</em>' : ''; if (!f.gold) deuceTold = true;
   if (f.pt) {   // 게임 포인트·매치 포인트: 빨간 띠, 작은 줄에 점수와 포인트를 쥔 사람
-    gsEl.innerHTML = `<div class="band"><small>${f.me} : ${f.ai}<i class="sep"></i>${PNAME[f.who] || ''}</small><b>${f.pt === 'mp' ? 'MATCH POINT' : 'GAME POINT'}</b><i class="sw"></i></div>`;
+    gsEl.innerHTML = `<div class="band"><small>${f.me} : ${f.ai}<i class="sep"></i>${PNAME[f.who] || ''}</small><b>${f.pt === 'mp' ? 'MATCH POINT' : 'GAME POINT'}</b>${srvLine(f)}<i class="sw"></i></div>`;
     gsEl.classList.remove('on', 'wait', 'out', 'lose', 'gold', 'deu', 'p2w', 'gpt'); void gsEl.offsetWidth; gsEl.classList.add('on', 'fl', 'wait', 'gpt');
     gsKind = 'flash'; gsT = 1.5; gsWait = false; clearTimeout(gsEl._t); return;
   }
-  gsEl.innerHTML = `<div class="band"><small>${f.me} : ${f.ai}</small><b>${f.gold ? 'GOLDEN POINT' : 'DEUCE'}</b>${why}<i class="sw"></i></div>`;
+  gsEl.innerHTML = `<div class="band"><small>${f.me} : ${f.ai}</small><b>${f.gold ? 'GOLDEN POINT' : 'DEUCE'}</b>${why}${srvLine(f)}<i class="sw"></i></div>`;
   gsEl.classList.remove('on', 'wait', 'out', 'lose', 'gold', 'deu', 'p2w', 'gpt'); void gsEl.offsetWidth; gsEl.classList.add('on', 'fl', 'wait'); gsEl.classList.toggle('gold', !!f.gold); gsEl.classList.toggle('deu', !f.gold);   // 듀스는 주황   // 골든 포인트는 금색 (12-12 사용자)
   gsKind = 'flash'; gsT = 1.7; gsWait = false; clearTimeout(gsEl._t);
 }
@@ -2303,7 +2305,7 @@ function onData(m, side = 'me') {
   if (m.t === 'calib') { m = cleanCalib(m); if (!m) return; }
   if (m.t === 'pong' && !(fin(m.a) && fin(m.b))) return;
   if (m.t === 'swing') { if (!(LABEL_S[m.s] && LABEL_D[m.d])) return; for (const k of ['peak', 'vz', 'yaw', 'detect', 'lagMs', 'ts']) if (m[k] != null && !fin(m[k])) m[k] = null; }
-  if (m.t === 'chat') { if (chat && ONL && side === 'me') chat.fromPhone(m); return; }   // 라켓에서 보낸 채팅 (온라인 대전만)
+  if (m.t === 'chat') { if (chat) chat.fromPhone(m, side); return; }   // 라켓에서 보낸 채팅 (온라인·AI 대전은 내 라켓만, 한 화면 2인은 두 라켓. 검사는 chat.js → netmsg.js)
   const now = Date.now(), nt = slots[side].net;
   if (m.t === 'bye') { slots[side].bye = true; nlog('폰에서 라켓 연결을 끊음'); return; }   // 폰의 '연결 끊기': 곧 닫힘 → 끊김 알림 없이 QR 창
   // 새 라켓 준비: 폰이 연결되자마자 'hello'(시작했는지), 시작하기를 누르면 'live'. 보정을 시작하거나 한 번 휘둘러도 준비된 것으로 봄
@@ -3132,6 +3134,7 @@ function guestUi(f, a) {
     case 'toast': { const x = NM.cleanToast(a); if (x) { const w = { me: 'P1', ai: 'P2' }; x[0] = nameSwap(x[0], w, PNAME); x[2] = nameSwap(x[2], w, PNAME); showToast(...x); } break; }
     case 'set': { const r = NM.cleanSet(a); if (r) { showSetEnd(r); gsSet = null; } break; }
     case 'flash': { const x = NM.cleanFlash(a); if (x) { showFlash(x); gsFlash = null; } break; }
+    case 'srv': { const x = NM.cleanFlash(a); if (x && x.srv) showServe(x); break; }   // 다음 서브 띠
     case 'gs': gsAuto = !!(a && a.a); gsKind = 'x'; showGameStart(); gsPend = false; break;
     case 'rdy': gsReady = { me: !!(a && a.me), ai: !!(a && a.ai) }; updReady(); break;
     case 'wait': gsT = 0; gsWait = true; gsEl.classList.add('wait'); break;
@@ -3344,18 +3347,85 @@ function kmhOut(side) {
 var chat = null;
 if (!COLLECT && !RECORD) chat = makeChat({
   THREE, camera,
-  active: () => !!ONL && MP2 && room.linkOpen,   // 잠깐 응답이 늦는 것(stale)으로는 닫지 않음. 연결이 닫히면 숨김
+  // 온라인: 잠깐 응답이 늦는 것(stale)으로는 닫지 않음. 연결이 닫히면 숨김. AI 대전·한 화면 2인: 글 입력 없이 이모지와 빠른 말 (12-15 사용자)
+  mode: () => ONL ? (MP2 && room.linkOpen ? 'onl' : null) : WATCH || COLLECT || vsMode === 'on' ? null : MP2 ? '2p' : 'ai',
   mySide: MYSIDE,
+  name: sd => PNAME[sd],
+  lift: who => srvLift(who),
+  onSay: (who, c) => { if (who === 'mine' && aiReact && chat && chat.mode === 'ai') aiReact.reply(c); },   // AI가 가끔 답함
   head: who => { const ob = who === 'mine' ? me : ai; return { x: ob.x, y: 2.02, z: ob.z }; },   // 이 화면에서 내 선수 = me(앞쪽), 상대 = ai
   shuttle: () => (sh.state === 'toMe' || sh.state === 'toAI' || sh.state === 'landing' ? sh : null),
   canKey: () => !gsWait && !resultShown() && sh.state !== 'over' && !modalCur && !swapPend,
   modalOpen: () => !!modalCur,
-  phoneConn: () => slots.me.conn,
+  phoneConn: sd => slots[sd].conn,
   sendPeer: sendL,
   sendPhone: m => send(m, 'me'),
   menuEl: helpPanel,
 });
 window.__pb.chat = chat;
+// ---- 다음 서브 알림 (12-15 사용자 "누구 서브인지 몰라서 계속 헷갈렸어"): 점수가 날 때마다 가운데 큰 띠 + 서브하는 선수 머리 위 '서브' ----
+//   띠는 #gstart를 빌려 쓰지만 경기를 멈추지 않음 (gsT·gsWait 안 씀). 듀스·게임 포인트 띠가 뜨는 점수엔 그 띠 안에 서브 줄(srvLine)
+var srvSeen = '';   // 서브 알림을 이미 보여 준 점수 (게임-점수-서버)
+function srvKey() { return `${games.me}-${games.ai}-${score.me}-${score.ai}-${server}`; }
+function srvName(sd) { return PNAME[sd] === '나' ? '내 서브' : `${PNAME[sd]} 서브`; }
+function srvLine(f) { return f && f.srv ? `<em class="srvl ${f.srv}">${escH(srvName(f.srv))}</em>` : ''; }
+function showServe(f) {
+  if (gsEl.classList.contains('on') && gsKind !== 'srv') return false;   // 다른 띠(GAME START·세트 카드·점수 알림)가 떠 있으면 안 띄움
+  emitUi('srv', { me: f.me, ai: f.ai, srv: f.srv });
+  const col = LOC2() ? `<i class="sep"></i>${f.srv === 'me' ? '남색' : '라임'}` : '';   // 한 화면 2인: P1·P2가 어느 색인지
+  const a = MYSIDE(), o2 = other(a);   // 점수는 이 화면 점수판 순서(내 선수 먼저)로: 온라인 손님은 거꾸로
+  gsEl.innerHTML = `<div class="band srvb ${f.srv}"><small>${f[a]} : ${f[o2]}${col}</small><b>${escH(srvName(f.srv))}</b><i class="sw"></i></div>`;
+  gsEl.classList.remove('on', 'wait', 'out', 'lose', 'gold', 'deu', 'p2w', 'gpt'); void gsEl.offsetWidth; gsEl.classList.add('on', 'fl');
+  gsKind = 'srv'; clearTimeout(gsEl._t);   // 다른 띠가 뜨면 그쪽이 이 타이머를 지움
+  gsEl._t = setTimeout(() => { if (gsKind !== 'srv') return; gsEl.classList.add('out'); gsEl._t = setTimeout(() => { if (gsKind === 'srv') gsEl.classList.remove('on', 'out', 'fl'); }, 450); }, 1100);
+  return true;
+}
+function srvTick() {   // 방장·혼자: 서브 자리가 잡히면 한 번 (온라인 손님은 방장이 보낸 'srv'로)
+  if (ONL === 'guest' || GS_OFF || (sh.state !== 'serveMe' && sh.state !== 'serveAI')) return;
+  const k = srvKey(); if (k === srvSeen) return;
+  if (paused || resultShown() || gsPend || gsFlash || gsSet || gsT > 0 || gsWait || (gsEl.classList.contains('on') && gsKind !== 'srv')) return;
+  srvSeen = k; showServe({ me: score.me, ai: score.ai, srv: server });
+}
+const srvMarkEl = document.createElement('div'); srvMarkEl.id = 'srvMark'; srvMarkEl.setAttribute('aria-hidden', 'true'); srvMarkEl.innerHTML = '<span>서브</span><i></i>'; document.body.append(srvMarkEl);
+const srvV = new THREE.Vector3();
+let srvMk = { on: false, ob: null, h: 0, fb: false };
+function srvMarkTick() {   // 서브 자리가 잡힌 때부터 서브를 칠 때까지 서브하는 선수 머리 위에
+  const st = sh.state, on = !COLLECT && (st === 'serveMe' || st === 'serveAI') && !resultShown();
+  if (!on) { if (srvMk.on) { srvMk.on = false; srvMarkEl.classList.remove('on'); } return; }
+  const ob = st === 'serveMe' ? me : ai, sd = st === 'serveMe' ? MYSIDE() : other(MYSIDE());   // 온라인 손님 장면도 'serveMe' = 이 화면 앞쪽 선수
+  if (!srvMk.on || srvMarkEl.dataset.sd !== sd) { srvMarkEl.dataset.sd = sd; srvMarkEl.className = 'on ' + sd; }
+  srvMk.on = true; srvMk.ob = ob;
+  const W = innerWidth, H = innerHeight, w = srvMarkEl.offsetWidth || 80, h = srvMarkEl.offsetHeight || 50; srvMk.h = h;
+  srvV.set(ob.x, 1.98, ob.z).applyMatrix4(camera.matrixWorldInverse);
+  let x, y; srvMk.fb = -srvV.z < 0.4;
+  if (srvMk.fb) { x = W * 0.2; y = H - 112; }   // 1인칭 내 머리처럼 카메라 뒤: 왼쪽 아래 (가운데 라켓과 셔틀, 채팅 말풍선 자리를 비킴)
+  else { srvV.applyMatrix4(camera.projectionMatrix); x = (srvV.x + 1) / 2 * W; y = (1 - srvV.y) / 2 * H; }
+  x = Math.min(W - 8 - w / 2, Math.max(8 + w / 2, x)); y = Math.min(H - 8, Math.max(8 + h, y));
+  srvMarkEl.style.transform = `translate(${Math.round(x - w / 2)}px, ${Math.round(y - h)}px)`;
+}
+function srvLift(who) { return srvMk.on && !srvMk.fb && (who === 'mine' ? me : ai) === srvMk.ob ? srvMk.h + 6 : 0; }   // 채팅 말풍선을 '서브' 위로
+// ---- AI 대전: 컴퓨터가 가끔 반응 (js/badminton/aireact.js) ----
+var aiReact = chat ? makeAiReact({ say: c => chat.say('op', c), canShow: () => !paused && !['toMe', 'toAI', 'landing'].includes(sh.state) }) : null;
+let aiPrev = null;
+function aiReactTick() {
+  if (!aiReact) return;
+  const cur = { me: score.me, ai: score.ai, gm: games.me, ga: games.ai };
+  if (chat.mode !== 'ai') { aiPrev = cur; aiReact.reset(); return; }
+  if (aiPrev) {
+    const w = cur.me === aiPrev.me + 1 && cur.ai === aiPrev.ai ? 'me' : cur.ai === aiPrev.ai + 1 && cur.me === aiPrev.me ? 'ai' : null;
+    if (w) {   // 방금 점수 (점수 초기화·새 게임 0:0은 건너뜀)
+      const lp = glog[glog.length - 1], pt = lp && lp.ev === 'point' && lp.winner === w ? lp : null;
+      const setEnd = cur.gm + cur.ga > aiPrev.gm + aiPrev.ga ? w : null;
+      const fl = gsFlash || (gsKind === 'flash' && gsEl.classList.contains('on') ? { pt: null } : null);
+      aiReact.point({ winner: w, why: pt ? pt.why : mstat.lastWhy, rally: pt ? pt.rally : 0, aiTech: pt && pt.by === 'ai' ? pt.last : null, meTech: pt && pt.by === 'me' ? pt.last : null, kmh: sh.kmh || 0,
+        flash: fl, setEnd, matchEnd: setEnd && games[w] >= GAMES_WIN ? w : null });
+    }
+  }
+  aiPrev = cur;
+  aiReact.tick();
+}
+window.__pb.aiReact = aiReact;
+if (!RECORD) requestAnimationFrame(function fxLoop() { try { srvTick(); srvMarkTick(); aiReactTick(); } catch (e) { console.warn(e); } requestAnimationFrame(fxLoop); });
 uiReady = true; applyVs(); if (LOC2() && !bothOpen() && !RECORD) pairEl.classList.remove('hidden');
 if (PRE.adopt) { const [pp, H] = PRE.adopt; PRE.adopt = null; adoptPeer(pp, H); }   // 모델을 받는 동안 들어온 연결·메시지
 onlBoot();
