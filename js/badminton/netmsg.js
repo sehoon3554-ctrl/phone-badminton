@@ -185,6 +185,7 @@ export function cleanDrill(m) {
 export function drillText(c) {
   const N = DRILL_NAME, head = `${N.side[c.side]} ${N.ou[c.ou]}`;
   return { head, how: N.pw[c.pw], tech: N.tech[c.tech], dir: N.dir[c.dir], when: N.when[c.dir], line: `${head}로 ${N.pw[c.pw]}, ${N.dir[c.dir]}(${N.when[c.dir]})` };
+}
 
 // ---- 라켓 설정 (라켓 타임 화면의 '설정', 12-16 사용자: 화면 메뉴에 가지 않고 라켓에서 소리, 난이도 등을 바꿈) ----
 //   경기장 → 라켓: { t:'cfg', on, keys:[바꿀 수 있는 것], diff, spd, cam, camOpts, qual, hud, shoe, hit, vib, room, sndAt }
