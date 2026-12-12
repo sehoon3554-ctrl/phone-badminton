@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>폰민턴 라켓</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,600;1,700;1,800;1,900&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
@@ -398,8 +399,8 @@
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="js/swing-v2.js?v=20261212dr"></script>
-<script src="js/hitsound.js?v=20261212kp"></script>
-<script src="js/phone.js?v=20261214p3"></script>
+<script src="js/hitsound.js?v=20261215qa"></script>
+<script src="js/phone.js?v=20261215qa"></script>
 <!-- 음성 피드백: 개발용. 주소에 ?dev가 있을 때만 버튼을 보이고 js/voice.js를 불러옴 (12-12 사용자: 일반 사용자에게 마이크 권한 요청이 뜨지 않게) -->
 <script>(() => { const dev = /[?&]dev\b/.test(location.search) || /[?&]dev\b/.test(location.hash); if (!dev) return;
   document.getElementById('voiceRow').classList.remove('hidden'); const s = document.createElement('script'); s.src = 'js/voice.js?v=20261211v1'; s.async = false; document.body.appendChild(s); })();</script>
