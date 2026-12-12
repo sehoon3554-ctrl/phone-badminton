@@ -54,7 +54,7 @@ const REACH_LEN = 1.0, REACH_SHIFT = 0.3, REACH_TILT = 0.4;   // 어깨→라켓
 // ---- Blender로 만든 선수 모델 (blender/player.py → assets/models/player.glb)
 // 한 덩어리 스킨 메시 + 뼈대. 관절 계산은 그대로 두고, 매 프레임 뼈를 관절 선분 위에 놓는다.
 const MODEL_URL = new URL('../assets/models/player.glb?v=20261214h2', import.meta.url).href;
-// 사진 기반 텍스처 선수 (blender/player_scan.py → assets/models/player_<kit>.glb): 같은 뼈대, 텍스처 1장
+// 텍스처 선수 (blender/player_scan.py → assets/models/player_<kit>.glb, 텍스처는 tools/paint_navy_kit.py 로 직접 칠함): 같은 뼈대, 텍스처 1장
 const KIT_URL = k => new URL(`../assets/models/player_${k}.glb?v=20261214h2`, import.meta.url).href;
 const modelPs = new Map();
 function loadModel(url = MODEL_URL) {

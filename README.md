@@ -16,3 +16,7 @@
 ## 로컬 개발
 `python3 -m http.server` 후 `http://localhost:8000` — 노트북 화면은 키보드(↑/↓, 1·2·3)로 확인 가능.
 폰 센서 테스트는 HTTPS(배포 주소)에서.
+
+## 모델·소리 출처
+- 3D 모델(`assets/models/*.glb`): 경기장·장비·관중·선수 모두 `blender/*.py` 스크립트로 직접 만듦. 남색 선수(`player_navy.glb`)는 이미지→3D로 만든 형상을 `blender/player_scan.py`로 뼈대에 맞춘 것이고, 텍스처는 사진 없이 `tools/paint_navy_kit.py`로 직접 칠함(처음엔 사진 기반 텍스처였으나 교체함).
+- 소리: `assets/sounds/CREDITS.txt`

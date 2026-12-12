@@ -1,4 +1,6 @@
-# 사진 기반(이미지→3D) 선수 스캔을 게임용 스킨 메시로 정리 — bpy
+# 이미지→3D 선수 스캔을 게임용 스킨 메시로 정리 — bpy
+# ※ 처음엔 사진 기반 스캔(텍스처 포함)이었으나 텍스처는 교체함: 지금 player_navy.glb 텍스처는 사진 없이
+#    tools/paint_navy_kit.py 로 새로 칠한 것 (KITTEX 로 그 결과를 넣거나, 내보낸 뒤 그 스크립트를 GLB 에 돌리면 됨)
 # 실행: <bpy python> blender/player_scan.py -- scan.glb out.glb [render_prefix]
 #  1) 스캔(TRELLIS 등에서 받은 텍스처 GLB)을 불러와 Z 위 / 앞 -Y 로 맞추고 키 1.80 m로 맞춤
 #  2) 스캔에서 관절 위치(어깨·팔꿈치·손목·엉덩이·무릎·발목)를 찾아 같은 이름의 뼈대를 만들고 자동 가중치
@@ -370,7 +372,7 @@ np.save(OUT + '.weights.npy', W)
 for p in me.polygons: p.material_index = 0
 while len(me.materials) > 1: me.materials.pop()
 mat0.name = 'kit'
-# 텍스처 다시 칠하기용 자료: 휴식 자세 정점·삼각형·UV + 원본 텍스처 (blender/player_kit_tex.py 가 읽음)
+# 텍스처 다시 칠하기용 자료: 휴식 자세 정점·삼각형·UV + 원본 텍스처 (예전 blender/player_kit_tex.py 가 읽음 — 지금은 안 씀)
 me.calc_loop_triangles()
 tri = np.array([[lt.loops[k] for k in range(3)] for lt in me.loop_triangles])
 lv = np.zeros(len(me.loops), dtype=np.int64); me.loops.foreach_get('vertex_index', lv)

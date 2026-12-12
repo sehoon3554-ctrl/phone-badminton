@@ -1,8 +1,10 @@
 # 스캔 텍스처를 유니폼별로 다시 칠하기 (일반 python: numpy + scipy + pillow)
-# 실행: python blender/player_kit_tex.py <scan.glb.mesh.npz> <base.png> <kit: navy|lime> <out.png> [size] [face_ref.png]
+# ※ 예전 방식 기록용. 처음엔 사진 기반 스캔 텍스처(base.png)의 옷 부분만 다시 칠했으나, 사진 속 얼굴·피부가 남아서 교체함.
+#    지금 player_navy.glb 텍스처는 사진 입력 없이 tools/paint_navy_kit.py 로 전부 새로 칠한 것 (이 스크립트는 쓰지 않음)
+# 실행: python blender/player_kit_tex.py <scan.glb.mesh.npz> <base.png> <kit: navy|lime> <out.png> [size]
 #  - player_scan.py 가 남긴 휴식 자세 메시(정점·삼각형·UV)로 텍스처 각 텍셀의 3D 위치/법선을 구함
 #  - 옷 텍셀(원래 색이 남색/민트 계열)을 3D 위치로 영역 분류: 셔츠 몸판 / 옆판 / 소매 / 칼라 / 반바지
-#    옆판 경계는 앞면(사진에서 보인 쪽)의 실제 색 경계를 높이별로 재서 등·옆에도 똑같이 적용 (단일 사진이라 등은 추측값이었음)
+#    옆판 경계는 앞면(스캔에서 보인 쪽)의 실제 색 경계를 높이별로 재서 등·옆에도 똑같이 적용 (처음엔 사진 기반이라 등은 추측값이었음)
 #  - 각 영역을 유니폼 색으로 바꾸되 원래 밝기 변화(주름·그늘)는 유지
 #  - UV 섬 바깥은 가장 가까운 칠해진 텍셀로 채워 이음매 번짐 방지
 import sys
@@ -12,9 +14,8 @@ from scipy import ndimage
 
 npz, base_png, kit, out_png = sys.argv[1:5]
 SIZE = int(sys.argv[5]) if len(sys.argv) > 5 else 2048
-FACE = sys.argv[6] if len(sys.argv) > 6 else None
 
-# 참고 사진에서 잰 색 (조명 포함 평균) — 영역 중앙값이 이 색이 되게 맞춤
+# 유니폼 색 (처음엔 사진 기반으로 잰 값, 지금 tools/paint_navy_kit.py 도 같은 값 사용) — 영역 중앙값이 이 색이 되게 맞춤
 KITS = {
     'navy': {'main': (33, 41, 80), 'panel': (110, 186, 166), 'shorts': (114, 196, 175), 'collar': (35, 44, 82)},
     'lime': {'main': (194, 238, 40), 'panel': (32, 32, 31), 'shorts': (32, 32, 32), 'collar': (34, 34, 33)},
