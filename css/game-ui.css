@@ -762,3 +762,17 @@ body:has(#result) #srvMark { visibility: hidden; }
 #chatBar .quick button:hover, #chatBar .quick button:focus-visible { background: rgba(61,111,214,.6); outline: none; }
 #chat.loc #chatBar { width: auto; max-width: min(560px, calc(100vw - 44px)); }
 @media (pointer: coarse) { #chatBar .quick button { height: 44px; } }
+/* 12-16 체력 막대: 점수판 이름 아래 가는 막대. 0.5 아래는 천천히 숨 쉬듯 깜빡이고 주황, 0.3 아래는 빨강 */
+#score .nm { position: relative; }
+#score .stm { position: absolute; left: 2px; bottom: 4px; width: 68px; height: 3px; background: rgba(255,255,255,.14); overflow: hidden; transform: skewX(-18deg); }
+#score .stm b { display: block; height: 100%; width: calc(var(--s, 1) * 100%); background: rgba(255,255,255,.78); transition: width .25s linear, background-color .4s; }
+#score .stm.low b { background: #f5a524; animation: stmBreath 1.6s ease-in-out infinite; }
+#score .stm.vlow b { background: var(--hot); animation: stmBreath 1.1s ease-in-out infinite; }
+@keyframes stmBreath { 50% { opacity: .45; } }
+/* 12-16 '빈 곳!': AI가 넘어져 있는 동안 상대 코트의 빈 곳 */
+#openMark { position: fixed; left: 0; top: 0; z-index: 2; display: none; flex-direction: column; align-items: center; pointer-events: none; will-change: transform; filter: drop-shadow(0 6px 14px rgba(0,0,0,.5)); }
+#openMark.on { display: flex; }
+#openMark span { padding: 5px 14px 6px; background: var(--hot); color: #fff; font: italic 900 24px/1 var(--bc-kr); letter-spacing: -.02em; border: 3px solid #fff; animation: srvBob .8s ease-in-out infinite; }
+#openMark i { width: 0; height: 0; margin-top: -1px; border-left: 10px solid transparent; border-right: 10px solid transparent; border-top: 12px solid #fff; }
+body:has(#result) #openMark { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { #score .stm b, #openMark span { animation: none !important; } }
