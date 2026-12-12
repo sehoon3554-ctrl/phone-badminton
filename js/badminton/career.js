@@ -89,8 +89,6 @@ div.car .tut { display: flex; align-items: center; gap: 14px 18px; flex-wrap: wr
 div.car .tut .tx { flex: 1 1 260px; } div.car .tut .tx b { display: block; font: italic 900 22px var(--bc-kr); letter-spacing: -.03em; color: #fff; } div.car .tut .tx small { font: 700 15px var(--bc-kr); color: var(--dim); }
 div.car .grp { display: grid; grid-template-columns: 3fr 4fr 3fr; gap: 14px; }
 div.car .grp > div { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-div.car .st { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 14px 0 10px; align-self: flex-start; background: #fff; color: #0a0e18; font: 900 13px var(--bc-kr); clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
-div.car .st i { font: italic 800 12px var(--bc-num); color: #4a5266; letter-spacing: .04em; }
 div.car .row { display: grid; gap: 8px; }
 div.car .cd { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 0 0 10px; border: 0; background: rgba(16,21,36,.9); color: #fff; text-align: left; font-family: var(--bc-kr); cursor: pointer; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%); transition: transform .15s, background .15s; }
 div.car .cd::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--me); z-index: 2; }
@@ -153,7 +151,7 @@ export function makeCareer(G) {
         <span class="no">${p.n}</span>${b ? faceHtml(p, false).replace(/<\/span>$/, '<span class="ok">✓ 이김</span></span>') : faceHtml(p, !open)}
         <span class="nm">${open ? esc(p.name) : '??'}</span><span class="rl">${open ? esc(p.role) : '잠김'}</span></button>`;
     };
-    const grp = (s, a, b) => `<div><div class="st">${s}<i>${a}–${b}</i></div><div class="row" style="grid-template-columns:repeat(${b - a + 1},minmax(0,1fr))">${PERSONAS.slice(a - 1, b).map(card).join('')}</div></div>`;
+    const grp = (s, a, b) => `<div role="group" aria-label="${s}"><div class="row" style="grid-template-columns:repeat(${b - a + 1},minmax(0,1fr))">${PERSONAS.slice(a - 1, b).map(card).join('')}</div></div>`;
     ladder.innerHTML = `<div class="sl a"></div><div class="sl b"></div><div class="in">
       <div class="hd"><div><h2>스토리 모드</h2>
         <p>가상 선수 10명을 차례로 이겨요. 상대마다 11점 1게임이에요.</p>
