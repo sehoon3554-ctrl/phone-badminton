@@ -1130,7 +1130,7 @@ function setVs(v, say = true) {
   newMatch();
   if (LOC2() && !bothOpen()) { pairKey = ''; renderPair(); pairEl.classList.remove('hidden'); }
   if (vsMode === 'on') { pairEl.classList.add('hidden'); openRoom(); }
-  if (say) notice(vsMode === 'on' ? '온라인 대전' : MP2 ? '친구와 한 화면' : '컴퓨터와 대결', vsMode === 'on' ? '방을 만들거나 코드로 들어가요' : '0 : 0부터 새 경기');
+  if (say) notice(vsMode === 'on' ? '온라인 대전' : MP2 ? '2인 플레이' : '1인 플레이', vsMode === 'on' ? '방을 만들거나 코드로 들어가요' : MP2 ? '한 화면에서 0 : 0부터' : '컴퓨터와 0 : 0부터');
 }
 const pick = a => a[Math.random() * a.length | 0];
 let simSwAt = -9, simSwSrv = false, simRally = 0, simAlt = 0;
@@ -1956,7 +1956,7 @@ document.querySelectorAll('#helpPanel button[data-key]').forEach(b => b.addEvent
 function toggleHud(on = hud.classList.contains('hidden'), quiet = false) { hud.classList.toggle('hidden', !on); localStorage.setItem('pbHud', on ? 'on' : 'off'); if (!quiet) notice(`상태 정보 ${on ? '켜짐' : '꺼짐'}`, '연결, 화면 속도'); }   // 내용은 0.1초마다 updateHud()가 채움
 toggleHud(localStorage.getItem('pbHud') === 'on', true);
 // 체육관 울림(E): 타격음·발소리 잔향 켜고 끄기(js/hitsound.js), 폰도 config로 따라감
-function roomRow() { const b = document.querySelector('#helpPanel [data-key="e"] span'); if (b && window.PBHitSound) b.textContent = PBHitSound.roomOn ? '켜짐 (타격음 잔향)' : '꺼짐'; }
+function roomRow() { const b = document.querySelector('#helpPanel [data-key="e"] span'); if (b && window.PBHitSound) b.textContent = PBHitSound.roomOn ? '켬' : '끔'; }
 function toggleRoom() {
   if (!window.PBHitSound) return;
   PBHitSound.roomOn = !PBHitSound.roomOn; roomRow();
@@ -1965,7 +1965,7 @@ function toggleRoom() {
 }
 roomRow();
 // 소리·진동 크기 (12-12 사용자: 신발 소리·폰 진동을 싫어하는 사람도 있으니): 신발 소리·타격음 0 끔·1 작게·2 보통·3 크게, 폰 진동 0 끔·1 약하게·2 보통. 기억하고 폰에도 알림
-const LV_VOL = [0, 0.5, 1, 1.5], LV_NAME = { shoe: ['끔', '작게', '보통', '크게'], hit: ['끔', '작게', '보통', '크게'], vib: ['끔', '약하게', '보통'] };
+const LV_VOL = [0, 0.5, 1, 1.5], LV_NAME = { shoe: ['끔', '작게', '보통', '크게'], hit: ['끔', '작게', '보통', '크게'], vib: ['끔', '약하게', '보통', '강하게'] };
 const LV_TITLE = { shoe: '신발 소리', hit: '타격음', vib: '폰 진동' }, LV_KEY = { shoe: 'pbVolShoe', hit: 'pbVolHit', vib: 'pbVib' };
 const lv = {}; for (const k in LV_KEY) lv[k] = Math.min(LV_NAME[k].length - 1, +(localStorage.getItem(LV_KEY[k]) ?? 2));
 function lvConfig() { return { hitVol: LV_VOL[lv.hit], vib: lv.vib }; }
@@ -1981,7 +1981,7 @@ document.querySelectorAll('#helpPanel .lv').forEach(row => row.addEventListener(
 // 전체화면(F·메뉴): 켜 두면(기본) 첫 클릭·키 입력 때 자동으로 전체화면. 브라우저는 사용자 입력 없이는 전체화면을 허락하지 않음.
 //   전체화면 중에도 Esc가 메뉴를 열도록 Esc를 잡아 둠(크롬 Keyboard Lock: Esc를 길게 누르면 빠져나감)
 const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
-function fullRow() { const b = document.querySelector('#helpPanel [data-key="f"] span'); if (b) b.textContent = localStorage.getItem('pbFull') === 'off' ? '꺼짐' : '켜짐 (클릭하면 자동)'; }
+function fullRow() { const b = document.querySelector('#helpPanel [data-key="f"] span'); if (b) b.textContent = localStorage.getItem('pbFull') === 'off' ? '끔' : '켬'; }
 function enterFull() {
   const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
   if (!req || isFull()) return;
@@ -2002,6 +2002,16 @@ function autoFull(e) {
 addEventListener('pointerdown', autoFull, true); addEventListener('keydown', autoFull, true);
 fullRow();
 const helpPanel = document.getElementById('helpPanel'), helpBtn = document.getElementById('helpBtn');
+// 메뉴 단축키 줄 오른쪽 글 = 지금 상태 (12-12 사용자: 눌러 보지 않아도 지금 상태를 알 수 있게). 메뉴가 열린 동안 0.3초마다 맞춤
+function updMenuState() {
+  if (!helpPanel || helpPanel.classList.contains('hidden')) return;
+  const set = (k, t) => { const e = helpPanel.querySelector(`[data-key="${k}"] span`); if (e && e.textContent !== t) e.textContent = t; };
+  set('v', WATCH ? '켬' : '끔');
+  set('g', quality.mode === 'auto' ? `자동 (지금 ${QL[quality.level] ? QL[quality.level].name : '-'})` : Q_MODE_NAME[quality.mode]);
+  set('h', hud.classList.contains('hidden') ? '끔' : '켬');
+  set('q', vsMode === 'on' ? (ONL ? `방 ${room.code || '…'}` : '방 없음') : LOC2() ? `라켓 ${['me', 'ai'].filter(slotOpen).length} / 2 연결됨` : slotOpen('me') ? '라켓 연결됨' : '연결 안 됨');
+}
+setInterval(updMenuState, 300);
 function toggleHelp(on = helpPanel && helpPanel.classList.contains('hidden')) {
   if (!helpPanel) return;
   helpPanel.classList.toggle('hidden', !on); if (helpBtn) { helpBtn.classList.toggle('on', !!on); const t = helpBtn.querySelector('span'); if (t) t.textContent = on ? (COLLECT ? '메뉴 닫기' : '닫고 계속하기') : '메뉴'; }

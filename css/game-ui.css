@@ -492,3 +492,5 @@ body:has(#helpPanel:not(.hidden)) #dock > #event { display: none; }
 #score .tt .t + .ev { margin-left: -6px; }
 #pair.linked #pairStatus, #pair.swap #pairStatus { display: none; }   /* 연결된 동안엔 '기다리는 중' 문구 숨김 */
 .sep { display: inline-block; width: 1px; height: .85em; margin: 0 .65em; background: currentColor; opacity: .35; vertical-align: -.08em; }   /* 가운데 점(·) 대신 쓰는 얇은 구분선 (12-12 사용자: 가운데 점은 AI 티가 남) */
+#helpPanel #vsSeg button { height: auto; min-height: 52px; padding: 6px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; line-height: 1.15; }
+#helpPanel #vsSeg button small { display: block; font: 600 11.5px var(--bc-kr); opacity: .7; }   /* 대전 모드 버튼: 큰 이름 + 누구와 하는지 (12-12 사용자) */

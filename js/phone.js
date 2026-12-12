@@ -155,8 +155,8 @@
     }
     try { hapLbl.click(); } catch (e) {}
   };
-  const hapPat = pat => { let t = 0; (Array.isArray(pat) ? pat : [pat]).forEach((x, k) => { if (k % 2 === 0) { const n = vibLv > 1 && x >= 150 ? 2 : 1; for (let m = 0; m < n; m++) setTimeout(hapTick, t + m * 80); } t += x; }); };   // 켜짐 구간마다 톡, 긴 진동(센 기술)은 톡톡
-  const buzz = pat => { if (!vibLv) return; if (!navigator.vibrate) { if (IOS_HAP) hapPat(pat); return; } navigator.vibrate(vibLv === 1 ? (Array.isArray(pat) ? pat.map((x, i) => i % 2 ? x : Math.max(5, Math.round(x / 2))) : Math.max(5, Math.round(pat / 2))) : pat); };
+  const hapPat = pat => { let t = 0; (Array.isArray(pat) ? pat : [pat]).forEach((x, k) => { if (k % 2 === 0) { const n = vibLv > 2 ? (x >= 150 ? 3 : 2) : vibLv > 1 && x >= 150 ? 2 : 1; for (let m = 0; m < n; m++) setTimeout(hapTick, t + m * 80); } t += x; }); };   // 켜짐 구간마다 톡, 긴 진동(센 기술)은 톡톡
+  const buzz = pat => { if (!vibLv) return; if (!navigator.vibrate) { if (IOS_HAP) hapPat(pat); return; } const f = [0, 0.5, 1, 1.6][vibLv] || 1; navigator.vibrate(f === 1 ? pat : Array.isArray(pat) ? pat.map((x, i) => i % 2 ? x : Math.max(5, Math.round(x * f))) : Math.max(5, Math.round(pat * f))); };   // 진동 세기 4단계 (12-12 사용자): 끔·약하게·보통·강하게
   fetch('assets/sounds/manifest.json?v=20261210x3').then(r => r.json()).then(m => { VIB = m.vib || {}; }).catch(() => {});
   function vib(p, tech) {
     if ((!navigator.vibrate && !IOS_HAP) || !vibLv) return;
