@@ -10,7 +10,7 @@ import { loadEquipment } from './assets/equipment.js?v=20261210k';
 import { G, COURT, HALF_W, NET_X, NET_H, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261212g5d';
 import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planLate } from './badminton/physics.js?v=20261214lt';
 import { techFromSwing, techTarget, dirFromSwing, lateShot } from './badminton/shots.js?v=20261214lt';
-import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261214cap';
+import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261214p3';
 import * as NM from './badminton/netmsg.js?v=20261214lt';
 
 // ---------- 규칙·물리 상수 ----------
@@ -2134,7 +2134,7 @@ addEventListener('keydown', e => {
   if (!COLLECT && (keyOf(e) === 'l' || keyOf(e) === 'L')) saveGameLog();
   if (COLLECT && (keyOf(e) === 't' || keyOf(e) === 'T')) pauseKey();   // 일반 게임은 Esc가 타임(메뉴)
   if (e.key === '?' || e.key === '/') toggleHelp();
-  if (swapPend && !pairEl.classList.contains('hidden') && (e.key === 'Enter' || e.key === 'Escape')) { answerSwap(e.key === 'Enter'); return; }   // 새 라켓: Enter 바꾸기 · Esc 그대로
+  if (swapPend && !pairEl.classList.contains('hidden') && (e.key === 'Enter' || e.key === 'Escape')) { e.preventDefault(); answerSwap(e.key === 'Enter'); return; }   // 새 라켓: Enter 바꾸기 · Esc 그대로
   if (e.key === 'Escape' && !roomEl.classList.contains('hidden')) { roomEl.classList.add('hidden'); return; }   // 온라인 방 창 닫기
   if (e.key === 'Escape' && !resultShown()) { if (!pairEl.classList.contains('hidden')) pairEl.classList.add('hidden'); else toggleHelp(); }   // Esc: QR 창이 떠 있으면 닫기, 아니면 메뉴(열면 멈춤, 닫으면 계속)
 });
@@ -2309,6 +2309,57 @@ function pauseKey() {
 for (const el of [helpPanel, pairEl, calibEl, roomEl]) if (el) new MutationObserver(syncOverlayPause).observe(el, { attributes: true, attributeFilter: ['class'] });
 // 바꿀지 묻는 중에 QR 창이 닫히면(닫기·바깥 누르기·Q) '그대로'로 처리 (이전: 창만 사라지고 새 폰은 '묻는 중'에 갇힘)
 new MutationObserver(() => { if (swapPend && pairEl.classList.contains('hidden')) answerSwap(false); }).observe(pairEl, { attributes: true, attributeFilter: ['class'] });
+// ---- 창 접근성 (디자이너 3순위 #12): QR 창, 온라인 방 창, 메뉴, 방장 끊김 카드, 폰 안내 ----
+//   열면 '닫기'(또는 첫 버튼)에 포커스, 뒤(경기장, 점수판, 자막…)는 inert, Tab은 창 안(과 위에 떠 있는 연결, 메뉴 버튼)에서만 돎, 닫으면 원래 포커스로
+//   #dock(연결, 메뉴 버튼)은 QR, 방 창 위(z 8)에서 눌려야 해서 inert에서 뺌 (12-12 창 겹침 고침을 지킴)
+const dockEl = document.getElementById('dock'), needEl = document.getElementById('needScreen');
+for (const [el, lb] of [[pairEl, 'pair'], [roomEl, 'room']]) { const t = el && el.querySelector('.ttl'); if (!t) continue; t.id ||= lb + 'T'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.removeAttribute('aria-label'); el.setAttribute('aria-labelledby', t.id); }
+if (helpPanel) { helpPanel.setAttribute('role', 'dialog'); helpPanel.setAttribute('aria-modal', 'true'); helpPanel.setAttribute('aria-label', '메뉴'); }
+if (goneEl) goneEl.setAttribute('aria-modal', 'true');
+const shownEl = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+const focusables = root => root ? [...root.querySelectorAll('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter(e => !e.disabled && shownEl(e)) : [];
+const MODALS = [   // 위에 뜨는 것부터
+  { el: goneEl, dock: false, first: () => goneEl.querySelector('.pri') },
+  { el: needEl, dock: false, first: () => document.getElementById('nsCopy') },
+  { el: roomEl, dock: true, first: () => [roomEl.querySelector('#roomIn'), roomEl.querySelector('[data-r="copy"]'), roomEl.querySelector('[data-r="close"]')].find(shownEl) },
+  { el: pairEl, dock: true, first: () => [pairEl.querySelector('#pairSwap:not(.hidden) [data-a="yes"]'), document.getElementById('pairClose')].find(shownEl) || focusables(pairEl)[0] },
+  { el: helpPanel, dock: true, first: () => helpBtn, keep: a => a === helpBtn },   // 메뉴: '닫고 계속하기' 버튼이 닫기
+].filter(m => m.el);
+let modalCur = null, modalRet = null, modalAuto = null, modalSwap = false;
+const modalInert = new Set();
+function syncModal() {
+  const m = resultShown() ? null : MODALS.find(x => !x.el.classList.contains('hidden')) || null;
+  const a = document.activeElement, lost = !a || a === document.body;
+  if (m !== modalCur) {
+    const prev = modalCur; modalCur = m;
+    for (const c of modalInert) c.inert = false; modalInert.clear();
+    if (m) for (const c of document.body.children) {
+      if (c === m.el || (m.dock && c === dockEl) || /^(SCRIPT|STYLE|LINK)$/.test(c.tagName) || c.id === 'result' || c.matches('[role="status"], [role="alert"], [aria-live]')) continue;
+      if (!c.inert) { c.inert = true; modalInert.add(c); }
+    }
+    if (m && !lost && !m.el.contains(a) && !(prev && prev.el.contains(a))) modalRet = a; else if (m && !prev) modalRet = null;   // 연 버튼(연결, 메뉴)을 기억
+    if (m) modalAuto = null;
+    if (m && !m.el.contains(a) && !(m.keep && m.keep(a))) { const f = m.first(); if (f) { f.focus({ preventScroll: true }); modalAuto = f; } }
+    if (!m && prev) {   // 닫힘: 포커스가 사라졌거나 우리가 옮겨 둔 곳에 그대로면 원래 자리로
+      const b = document.activeElement;
+      if (!b || b === document.body || b === modalAuto || prev.el.contains(b)) { if (modalRet && modalRet.isConnected && shownEl(modalRet) && !modalRet.closest('[inert]')) modalRet.focus({ preventScroll: true }); else if (b && b !== document.body) b.blur(); }
+      modalRet = modalAuto = null;
+    }
+  } else if (m) {
+    const sw = m.el === pairEl && !!swapPend;   // 새 라켓 묻는 창이 뜨면 '바꾸기'로, 끝나면 '닫기'로
+    if (sw !== modalSwap || lost) { const f = m.first(); if (f && f !== a) { f.focus({ preventScroll: true }); modalAuto = f; } }
+  }
+  modalSwap = !!(m && m.el === pairEl && swapPend);
+}
+for (const el of [...MODALS.map(m => m.el), pairSwapEl]) if (el) new MutationObserver(syncModal).observe(el, { attributes: true, attributeFilter: ['class'] });
+new MutationObserver(syncModal).observe(document.body, { childList: true });   // 결과 화면이 뜨고 사라질 때
+setTimeout(syncModal);
+document.addEventListener('keydown', e => {   // Tab 가두기
+  if (e.key !== 'Tab' || !modalCur || resultShown()) return;
+  const f = [...focusables(modalCur.el), ...(modalCur.dock ? focusables(dockEl) : [])]; if (!f.length) return;
+  const i = f.indexOf(document.activeElement), n = e.shiftKey ? (i <= 0 ? f.length - 1 : i - 1) : (i < 0 || i === f.length - 1 ? 0 : i + 1);
+  e.preventDefault(); f[n].focus();
+}, true);
 setTimeout(syncOverlayPause);
 document.addEventListener('visibilitychange', () => { if (document.hidden && !paused && !COLLECT && !RECORD && sh.state !== 'over') toggleHelp(true); });   // 탭을 벗어나면 메뉴를 열어 멈춤
 // 처음 하는 사람용 안내(화면 위 가운데): 내 서브 차례인데 아무도 알려 주지 않아 멈춰 있는 것처럼 보였음 → 칠 때까지 띄워 둠.
@@ -2590,7 +2641,7 @@ roomEl.addEventListener('click', e => {
     (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { say('복사했어요'); notice('초대 링크를 복사했어요', '친구에게 보내 주세요'); }, () => { const sel = getSelection(), rg = document.createRange(); rg.selectNodeContents(roomEl.querySelector('.lnk')); sel.removeAllRanges(); sel.addRange(rg); say('링크를 골라 뒀어요'); notice('링크를 골라 두었어요', 'Ctrl+C로 복사하세요'); });
   }
 });
-roomEl.querySelector('#roomIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); joinFromInput(); } e.stopPropagation(); });
+roomEl.querySelector('#roomIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); joinFromInput(); } if (e.key === 'Escape') { e.preventDefault(); roomEl.classList.add('hidden'); } e.stopPropagation(); });   // Esc: 입력칸에서도 창 닫기
 function joinFromInput() {
   const code = NM.normCode(roomEl.querySelector('#roomIn').value);
   if (!code) {   // 글자 수가 맞는데 방 코드에 안 쓰는 글자가 섞였으면 그것을 알려 줌 (12-12 사용자: 오류 문구가 한 가지뿐)

@@ -17,12 +17,12 @@ const CSS = `
 #result .kick { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 800; color: rgba(220,228,245,.62); letter-spacing: .06em; }
 #result .kick span + span { padding-left: 10px; border-left: 1px solid rgba(220,228,245,.28); }
 #result .kick i { width: 40px; height: 5px; background: #ff4d2e; transform: skewX(-30deg); flex: none; }
-#result .win { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 6px 22px; margin-top: 10px; }
+#result .win { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 22px; margin-top: 10px; }   /* '3게임 접전'을 제목 글자 기준선에 맞춤 */
 #result h1 { margin: 0; font: italic 900 clamp(64px, 10vw, 128px)/.95 var(--bc-kr); letter-spacing: -.07em; transform: skewX(-7deg); padding: .06em .3em 4px 4px; margin-right: -.2em;   /* 글자색이 그라데이션(background-clip)이라 박스 밖으로 기운 획은 안 그려짐 → 오른쪽 여백을 넉넉히 (이전: '배'의 오른쪽 위가 잘림) */ background: linear-gradient(180deg, #fff 45%, #9fb7f0); -webkit-background-clip: text; background-clip: text; color: transparent; }
 #result.lose h1 { background-image: linear-gradient(180deg, #e9edf5 40%, #7d869a); }
-#result .who { display: flex; flex-direction: column; gap: 6px; padding-bottom: 12px; }
+#result .who { display: flex; flex-direction: column; gap: 6px; }
 #result .who .tg { align-self: flex-start; padding: 3px 16px 3px 10px; font-weight: 900; font-size: 14px; clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
-#result .who span:last-child { font-size: 13px; font-weight: 700; color: rgba(220,228,245,.62); }
+#result .who span:last-child { font-size: 18px; font-weight: 800; color: rgba(220,228,245,.72); }   /* 13px → 18px (디자이너 3순위 #11) */
 #result .big { display: flex; align-items: center; flex: none; }
 #result .big .side { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 #result .big .num { font-size: clamp(84px, 11.5vw, 150px); font-weight: 900; padding-right: .06em; }
@@ -121,11 +121,12 @@ export function showResult(data, onRestart, onDiff) {
   const ps = mp2 && stats.p ? stats.p : null, kmh = v => Math.round(v || 0);
   const winSide = winner === 'me' ? 'me' : 'ai';
   root = document.createElement('div'); root.id = 'result'; if (!youWin) root.classList.add('lose');
+  root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-labelledby', 'resT');   // 결과 화면은 창: 화면 읽기 프로그램이 제목부터 읽고, 뒤는 건너뜀
   root.innerHTML = `<div class="sl a"></div><div class="sl b"></div><div class="sl c"></div>
   <div class="res">
     <div class="top">
       <div><div class="kick"><i></i><span>2026 폰민턴 오픈</span><span>단식${mp2 ? ' 2인 대전' : ''}</span><span>경기 종료</span></div>
-        <div class="win"><h1${mp2 ? ` style="color:${COL[winSide]}"` : ''}>${mp2 ? `${wName} 승리` : youWin ? '승리' : '패배'}</h1><div class="who"><span>${sub}</span></div></div></div>
+        <div class="win"><h1 id="resT"${mp2 ? ` style="color:${COL[winSide]}"` : ''}>${mp2 ? `${wName} 승리` : youWin ? '승리' : '패배'}</h1><div class="who"><span>${sub}</span></div></div></div>
       <div class="big"><div class="side"><span class="num" style="color:${(mp2 ? winner === 'me' : youWin) ? '#fff' : 'rgba(255,255,255,.4)'}">${won.me}</span><span class="nm"><i style="background:${COL.me}"></i>${esc(names.me)}</span></div><div class="dash"></div>
         <div class="side"><span class="num" style="color:${(mp2 ? winner === 'me' : youWin) ? 'rgba(255,255,255,.4)' : '#fff'}">${won.ai}</span><span class="nm"><i style="background:${COL.ai}"></i>${esc(names.ai)}</span></div></div>
     </div>
@@ -153,6 +154,14 @@ export function showResult(data, onRestart, onDiff) {
   document.body.append(root);
   const btn = root.querySelector('.go'); btn.addEventListener('click', () => onRestart());
   root.querySelectorAll('.dif [data-d]').forEach(b => b.addEventListener('click', () => onDiff && onDiff(b.dataset.d)));
+  // 띄우자마자 '다시 하기'에 포커스 (Enter, 스페이스로 바로 누름). Tab은 결과 화면 안에서만 돎
+  btn.focus({ preventScroll: true });
+  root.addEventListener('keydown', e => {
+    if (e.key !== 'Tab') return;
+    const f = [...root.querySelectorAll('button')].filter(b => b.offsetParent); if (!f.length) return;
+    const i = f.indexOf(document.activeElement), n = e.shiftKey ? (i <= 0 ? f.length - 1 : i - 1) : (i < 0 || i === f.length - 1 ? 0 : i + 1);
+    e.preventDefault(); f[n].focus();
+  });
   requestAnimationFrame(() => requestAnimationFrame(() => root && root.classList.add('on')));
 }
 export function hideResult() { if (root) { root.remove(); root = null; } }

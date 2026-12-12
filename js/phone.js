@@ -118,7 +118,8 @@
     setConn('off'); gate(why || 'self'); pillMenu(false);
   }
   const pillEl = $('pill');
-  function pillMenu(on) { $('pillMenu').classList.toggle('hidden', !on); pillEl.setAttribute('aria-expanded', on); }
+  function pillMenu(on) { const was = !$('pillMenu').classList.contains('hidden'); $('pillMenu').classList.toggle('hidden', !on); pillEl.setAttribute('aria-expanded', on); if (on && !was) $('dropBtn').focus({ preventScroll: true }); }   // 열면 '라켓 연결 끊기'에 포커스
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('pillMenu').classList.contains('hidden')) { pillMenu(false); pillEl.focus(); } });   // Esc로 닫고 알약으로
   pillEl.addEventListener('click', e => { e.stopPropagation(); pillMenu(isOpen() && !pendingSwap && $('pillMenu').classList.contains('hidden')); });
   document.addEventListener('click', e => { if (!e.target.closest('#pillMenu, #pill')) pillMenu(false); });
   $('dropBtn').addEventListener('click', () => { send({ t: 'bye' }); stopLink('self'); });
