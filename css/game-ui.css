@@ -494,3 +494,17 @@ body:has(#helpPanel:not(.hidden)) #dock > #event { display: none; }
 .sep { display: inline-block; width: 1px; height: .85em; margin: 0 .65em; background: currentColor; opacity: .35; vertical-align: -.08em; }   /* 가운데 점(·) 대신 쓰는 얇은 구분선 (12-12 사용자: 가운데 점은 AI 티가 남) */
 #helpPanel #vsSeg button { height: auto; min-height: 52px; padding: 6px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; line-height: 1.15; }
 #helpPanel #vsSeg button small { display: block; font: 600 11.5px var(--bc-kr); opacity: .7; }   /* 대전 모드 버튼: 큰 이름 + 누구와 하는지 (12-12 사용자) */
+
+/* 폰 하나로만 들어온 경우 안내 (12-12 사용자: 화면 하나 + 폰 라켓 하나가 기본) */
+#needScreen { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 40%, rgba(18,34,80,.6), rgba(3,5,10,.94) 70%); }
+#needScreen.hidden { display: none; }
+#needScreen .card { width: min(380px, calc(100vw - 32px)); max-height: calc(100vh - 24px); overflow-y: auto; box-sizing: border-box; padding: 0 24px 22px; background: linear-gradient(160deg, rgba(14,19,34,.97), rgba(6,8,15,.98)); border-top: 5px solid var(--me); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%); font-family: var(--bc-kr); color: var(--ink); }
+#needScreen .card::before { content: '폰민턴'; display: inline-block; margin: 0 0 14px -24px; padding: 5px 22px 5px 24px; background: #fff; color: #0a0e18; font: 900 13px var(--bc-kr); clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+#needScreen .ttl { font: italic 900 25px/1.2 var(--bc-kr); letter-spacing: -.04em; }
+#needScreen p { margin: 10px 0 0; font: 600 15px/1.6 var(--bc-kr); color: #c9d2e6; }
+#needScreen .url { margin-top: 14px; padding: 12px; background: rgba(255,255,255,.07); border-left: 3px solid var(--me-hi); font: 600 14px ui-monospace, monospace; color: #fff; word-break: break-all; -webkit-user-select: all; user-select: all; }
+#needScreen button { min-height: 48px; border: 0; cursor: pointer; font-family: var(--bc-kr); }
+#nsCopy { margin-top: 12px; width: 100%; background: #fff; color: #0a0e18; font: italic 900 17px var(--bc-kr); clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
+#needScreen .alt { display: flex; gap: 8px; margin-top: 10px; }
+#needScreen .alt button { flex: 1; background: rgba(255,255,255,.08); color: #dfe6f5; font: 700 14px var(--bc-kr); }
+#needScreen button:focus-visible { outline: 2px solid var(--me-hi); outline-offset: -2px; }

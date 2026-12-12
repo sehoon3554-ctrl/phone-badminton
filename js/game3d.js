@@ -204,7 +204,7 @@ function showSetEnd(r) {
   emitUi('set', r);
   const win = r.winner === 'me', n = r.n;
   // 2인: WIN/LOSE 대신 'P1 승' / 'P2 승' (이긴 선수 색), 둘 중 아무나 휘두르면 다음 게임
-  gsEl.innerHTML = `<div class="band"><small>GAME ${n} / 3<i class="sep"></i>게임 ${r.gme} – ${r.gai}</small><b>${MP2 ? `${PNAME[r.winner]} 승` : win ? 'WIN' : 'LOSE'}</b><div class="sc"><span class="me">${r.me}</span><i>:</i><span class="ai">${r.ai}</span></div><i class="sw"></i></div><div class="rdy"><i></i>${MP2 ? '둘 중 한 사람이 라켓을 휘두르면 다음 게임' : '라켓을 한 번 휘두르면 다음 게임'}<kbd class="keyonly">Space</kbd></div>`;
+  gsEl.innerHTML = `<div class="band"><small>GAME ${n} / 3<i class="sep"></i>게임 ${r.gme} – ${r.gai}</small><b>${MP2 ? `${PNAME[r.winner]} 승` : win ? 'WIN' : 'LOSE'}</b><div class="sc"><span class="me">${r.me}</span><i>:</i><span class="ai">${r.ai}</span></div><i class="sw"></i></div><div class="rdy"><i></i>${MP2 ? '둘 중 한 사람이 라켓을 휘두르면 다음 게임' : '라켓을 한 번 휘두르면 다음 게임'}</div>`;
   gsEl.classList.remove('on', 'wait', 'out', 'lose', 'fl', 'gold', 'deu', 'p2w'); void gsEl.offsetWidth; gsEl.classList.add('on'); gsEl.classList.toggle('lose', !win && !MP2); gsEl.classList.toggle('p2w', MP2 && !win);
   gsReady = { me: false, ai: false };
   for (const t of TOASTS) if (t.t > 0) { t.t = 0; t.el.style.opacity = 0; }   // POINT 자막이 카드 밑에 남지 않게
@@ -221,8 +221,8 @@ function showGameStart() {
   const n = Math.min(mstat.games.length + 1, 3);
   if (gsKind !== 'set') gsReady = { me: false, ai: false };   // 2인: 세트 카드에서 휘두른 사람은 이미 준비됨
   // 2인: 두 사람 모두 한 번씩 휘둘러야 시작. 누가 준비됐는지 칩으로 보여 줌
-  const rdy = MP2 ? `<div class="rdy two"><span>두 사람 모두 라켓을 한 번 휘두르면 시작</span><span class="pr me"></span><span class="pr ai"></span><kbd class="keyonly">Space</kbd></div>`
-    : '<div class="rdy"><i></i>준비되면 라켓을 한 번 휘두르세요<kbd class="keyonly">Space</kbd></div>';
+  const rdy = MP2 ? `<div class="rdy two"><span>두 사람 모두 라켓을 한 번 휘두르면 시작</span><span class="pr me"></span><span class="pr ai"></span></div>`
+    : '<div class="rdy"><i></i>준비되면 라켓을 한 번 휘두르세요</div>';
   gsEl.innerHTML = `<div class="band"><small>GAME ${n} / 3${MP2 ? (ONL ? '<i class="sep"></i>온라인 대전' : '<i class="sep"></i>2인 대전') : ''}</small><b>GAME START</b><i class="sw"></i></div>${rdy}`;
   gsEl.classList.remove('on', 'wait', 'out', 'lose', 'fl', 'gold', 'deu', 'p2w'); void gsEl.offsetWidth; gsEl.classList.add('on');
   updReady();
@@ -1798,7 +1798,7 @@ function renderPair() {
   const ttl = pairEl.querySelector('.ttl'), sub = pairEl.querySelector('.sub'), foot = pairEl.querySelector('.foot');
   if (ONL) { if (ttl) ttl.textContent = `내 라켓(${SLOT_NAME[MYSIDE()]}) — 폰으로 QR 코드를 찍으세요`; if (sub) sub.textContent = '온라인 대전: 이 노트북에는 내 라켓 한 대만 연결해요'; if (foot && PAIR_TXT.foot != null) foot.innerHTML = PAIR_TXT.foot; return; }
   if (!MP2) { const on = slotOpen('me'); if (ttl) ttl.textContent = on ? '라켓 연결됨' : PAIR_TXT.ttl; if (sub) sub.textContent = on ? '다른 폰으로 바꾸려면 그 폰으로 QR을 찍어요' : PAIR_TXT.sub; if (foot && PAIR_TXT.foot != null) foot.innerHTML = PAIR_TXT.foot; return; }
-  if (foot) foot.innerHTML = '라켓 없이 키보드로도 칠 수 있어요: P1은 <kbd>↑</kbd><kbd>↓</kbd>, P2는 <kbd>W</kbd><kbd>S</kbd>. <kbd>Esc</kbd>로 닫고, 오른쪽 위 연결 버튼이나 <kbd>Q</kbd>로 다시 열어요. 이 창이 떠 있는 동안 경기는 멈춰 있어요.';
+  if (foot) foot.innerHTML = '두 사람이 각자 폰 카메라로 자기 QR을 찍어요. 이 창이 떠 있는 동안 경기는 멈춰 있어요.<span class="keyonly"> <kbd>Esc</kbd>로 닫고 <kbd>Q</kbd>로 다시 열어요.</span>';
   if (ttl) ttl.textContent = pairLost ? `${SLOT_NAME[pairLost]} 라켓 연결이 끊겼어요` : '각자 라켓(폰)으로 자기 QR을 찍으세요';
   if (sub) sub.textContent = pairLost ? '라켓 화면을 다시 켜면 저절로 붙어요. 안 되면 아래 자기 QR을 다시 찍으세요. 그동안 경기는 멈춰요.' : '2인 대전: P1은 앞쪽 남색, P2는 먼 쪽 노랑 선수예요. 둘 다 연결되면 창이 닫혀요.';
   for (const side of ['me', 'ai']) {
@@ -2074,14 +2074,13 @@ function updServeHint() {
   if (ovPause || gsT > 0 || gsWait) t = '';   // GAME START 동안도 없앰 ('준비되면 휘두르세요'와 겹침)
   else if (ONL && !paused && sh.ready && (sh.state === 'serveMe' || sh.state === 'serveAI')) {   // 온라인: 내 서브면 안내, 친구 서브면 기다림 (손님 화면도 장면이 돌려져 있어 'serveMe' = 내 서브)
     const sd = sh.state === 'serveMe' ? MYSIDE() : other(MYSIDE());
-    t = sd === MYSIDE() ? `<b class="${sd}">${PNAME[sd]} 서브</b> ${slotOpen('me') ? '라켓을 휘둘러요' : '<kbd>↑</kbd> <kbd>↓</kbd> 키'}` : `<b class="${sd}">${PNAME[sd]} 서브</b> 친구 차례예요`;
+    t = sd === MYSIDE() ? `<b class="${sd}">${PNAME[sd]} 서브</b> ${slotOpen('me') ? '라켓을 휘둘러요' : '라켓을 연결해요'}` : `<b class="${sd}">${PNAME[sd]} 서브</b> 친구 차례예요`;
   }
   else if (MP2 && !paused && sh.ready && (sh.state === 'serveMe' || sh.state === 'serveAI')) {   // 2인: 누구 서브인지
     const sd = sh.state === 'serveMe' ? 'me' : 'ai';
-    t = `<b class="${sd}">${PNAME[sd]} 서브</b> ${slotOpen(sd) ? '라켓을 휘둘러요' : sd === 'me' ? '<kbd>↑</kbd> <kbd>↓</kbd> 키' : '<kbd>W</kbd> <kbd>S</kbd> 키'}`;
+    t = `<b class="${sd}">${PNAME[sd]} 서브</b> ${slotOpen(sd) ? '라켓을 휘둘러요' : '라켓을 연결해요'}`;
   }
-  else if (!COLLECT && !WATCH && !paused && sh.state === 'serveMe' && sh.ready) t = conn ? '<b>내 서브</b> 라켓을 휘둘러요' : '<b>내 서브</b> <kbd>↑</kbd> <kbd>↓</kbd> 키';
-  else if (!COLLECT && !WATCH && !MP2 && !conn && !gotRecv && sh.state === 'toMe') t = '셔틀이 가까이 오면 <kbd>↑</kbd> 언더핸드<i class="sep"></i><kbd>↓</kbd> 오버헤드 스윙';
+  else if (!COLLECT && !WATCH && !paused && sh.state === 'serveMe' && sh.ready) t = conn ? '<b>내 서브</b> 라켓을 휘둘러요' : '<b>내 서브</b> 라켓을 연결해요';
   if (t !== serveHintTxt) { serveHintTxt = t; if (t) serveHintEl.innerHTML = t; serveHintEl.classList.toggle('on', !!t); }
 }
 const connEl = document.getElementById('conn');
