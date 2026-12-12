@@ -11,9 +11,10 @@ import { G, COURT, HALF_W, NET_X, NET_H, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI
 import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planLate, liftShot } from './badminton/physics.js?v=20261215rm';
 import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTiming, aimLabel, aimTarget } from './badminton/shots.js?v=20261215rm';
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261215qa';
-import * as NM from './badminton/netmsg.js?v=20261216dr';
-import { makeChat } from './badminton/chat.js?v=20261216dr';
-import { makeDrill } from './badminton/drill.js?v=20261216dr';
+import * as NM from './badminton/netmsg.js?v=20261216mg';
+import { makeChat } from './badminton/chat.js?v=20261216mg';
+import { makeDrill } from './badminton/drill.js?v=20261216mg';
+import { makeRset } from './badminton/rset.js?v=20261216mg';
 import { makeAiReact } from './badminton/aireact.js?v=20261215em';
 
 // ---------- 저장소 (localStorage·sessionStorage) ----------
@@ -899,9 +900,10 @@ if (window.PBSqueak) PBSqueak.route = (g, pan) => {
 };
 function sndConfig() { return { sndAt: sndAt(), sndHere: sndAt() !== 'screen', shoeVol: LV_VOL[lv.shoe] }; }   // 라켓에 알리는 값 (config에 같이)
 function sndAtRow() { const b = document.querySelector('#helpPanel [data-key="o"] span'); if (b) b.textContent = SND_AT_NAME[sndAt()]; }
-function cycleSndAt() {
-  if (COLLECT) return;
-  sndAtSet = SND_AT[(SND_AT.indexOf(sndAtSet) + 1) % SND_AT.length]; LS.set('pbSndAt', sndAtSet); sndAtRow(); updSndOff();
+function cycleSndAt() { setSndAt(SND_AT[(SND_AT.indexOf(sndAtSet) + 1) % SND_AT.length]); }
+function setSndAt(v) {   // O 키·메뉴는 다음 것으로, 라켓 설정은 고른 것으로
+  if (COLLECT || !SND_AT.includes(v)) return;
+  sndAtSet = v; LS.set('pbSndAt', sndAtSet); sndAtRow(); updSndOff();
   send(Object.assign({ t: 'config', game: 'badminton', raw: COLLECT, room: !window.PBHitSound || PBHitSound.roomOn }, lvConfig()));
   notice(SND_AT_SUB[sndAtSet], '소리 나는 곳', 2);
 }
@@ -1871,10 +1873,15 @@ addEventListener('keydown', e => {
   if (keyOf(e) === 'v' && !COLLECT && ONL) { notice('온라인 대전 중', '관전 모드는 방을 나간 뒤에 쓸 수 있어요'); return; }
   if (keyOf(e) === 'v' && !COLLECT) { setWatch(!WATCH); notice(WATCH ? '관전 모드' : '직접 치기', WATCH ? '두 선수 모두 자동' : '내가 남색 선수'); return; }
   if ((keyOf(e) === 'c' || keyOf(e) === 'C') && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
-    if (LOC2()) { cam2p = CAM_2P[(CAM_2P.indexOf(cam2p) + 1) % CAM_2P.length]; LS.set('pbCam2p', cam2p); applyCamMode(); notice(CAM_NAME[cam2p], '카메라 (2인 대전은 중계 화면만)'); return; }
-    camMode = CAM_MODES[(CAM_MODES.indexOf(camMode) + 1) % CAM_MODES.length]; LS.set('pbCam2', camMode); applyCamMode(); notice(CAM_NAME[camMode], '카메라');
+    setCam(LOC2() ? CAM_2P[(CAM_2P.indexOf(cam2p) + 1) % CAM_2P.length] : CAM_MODES[(CAM_MODES.indexOf(camMode) + 1) % CAM_MODES.length]);
   }
 });
+// 카메라 정하기 (C 키·메뉴는 다음 것으로, 라켓 설정은 고른 것으로). 2인 대전은 중계 화면 둘 중에서만
+function setCam(v) {
+  if (LOC2()) { if (!CAM_2P.includes(v)) return; cam2p = v; LS.set('pbCam2p', cam2p); applyCamMode(); notice(CAM_NAME[cam2p], '카메라 (2인 대전은 중계 화면만)'); return; }
+  if (!CAM_MODES.includes(v)) return;
+  camMode = v; LS.set('pbCam2', camMode); applyCamMode(); notice(CAM_NAME[camMode], '카메라');
+}
 const tmpV = new THREE.Vector3();
 
 // ---------- 1인칭 카메라 ----------
@@ -2375,6 +2382,7 @@ function onData(m, side = 'me') {
   if (m.t === 'pong' && !(fin(m.a) && fin(m.b))) return;
   if (m.t === 'swing') { if (!(LABEL_S[m.s] && LABEL_D[m.d])) return; for (const k of ['peak', 'vz', 'yaw', 'detect', 'lagMs', 'ts']) if (m[k] != null && !fin(m[k])) m[k] = null; }
   if (m.t === 'chat') { if (chat) chat.fromPhone(m, side); return; }   // 라켓에서 보낸 채팅 (온라인·AI 대전은 내 라켓만, 한 화면 2인은 두 라켓. 검사는 chat.js → netmsg.js)
+  if (m.t === 'cfgSet') { if (rset) rset.fromPhone(m, side); return; }   // 라켓 타임 화면의 설정 (검사는 rset.js → netmsg.js)
   const now = Date.now(), nt = slots[side].net;
   if (m.t === 'bye') { slots[side].bye = true; nlog('폰에서 라켓 연결을 끊음'); return; }   // 폰의 '연결 끊기': 곧 닫힘 → 끊김 알림 없이 QR 창
   // 새 라켓 준비: 폰이 연결되자마자 'hello'(시작했는지), 시작하기를 누르면 'live'. 보정을 시작하거나 한 번 휘둘러도 준비된 것으로 봄
@@ -2461,7 +2469,7 @@ addEventListener('keydown', e => {
     notice(`공 속도 ×${SPD.toFixed(1)}`, SPD === 1 ? '실제 프로 경기 속도' : SPD < 1 ? '실제보다 느리게' : '실제보다 빠르게');
   }
   if ((keyOf(e) === 'r' || keyOf(e) === 'R') && ONL === 'guest') guestOnly();
-  else if ((keyOf(e) === 'r' || keyOf(e) === 'R') && !resultShown() && resetArm()) { hideResult(); score.me = score.ai = 0; games.me = games.ai = 0; mstat = newStats(); sh.newGame = false; server = 'me'; sh.state = 'dead'; sh.timer = 0.3; updateScoreEl(); showToast('점수 초기화', null, '0 : 0부터 다시 해요', 1.8, { k: 'R' }); notice('0 : 0부터 다시 해요', '점수 초기화', 1.8); gameStart(); }   // 가운데 띠도 바꿈 (이전: '한 번 더 누르면 초기화'가 3초 동안 남음)
+  else if ((keyOf(e) === 'r' || keyOf(e) === 'R') && !resultShown() && resetArm()) resetScore();
   if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
   if (keyOf(e) === 'h' || keyOf(e) === 'H') toggleHud();
   if (keyOf(e) === 'e' || keyOf(e) === 'E') toggleRoom();
@@ -2478,6 +2486,7 @@ addEventListener('keydown', e => {
 // 점수 초기화(R·메뉴 줄)는 한 번 더 눌러야: 첫 번째는 3초 동안 '한 번 더 누르면…' 안내, 다른 키·다른 곳을 누르면 취소 (실수로 경기가 날아가던 것)
 let rArmT = 0;
 const rRow = () => document.querySelector('#helpPanel [data-key="r"]');
+function resetScore() { hideResult(); score.me = score.ai = 0; games.me = games.ai = 0; mstat = newStats(); sh.newGame = false; server = 'me'; sh.state = 'dead'; sh.timer = 0.3; updateScoreEl(); showToast('점수 초기화', null, '0 : 0부터 다시 해요', 1.8, { k: 'R' }); notice('0 : 0부터 다시 해요', '점수 초기화', 1.8); gameStart(); }   // 가운데 띠도 바꿈 (이전: '한 번 더 누르면 초기화'가 3초 동안 남음)
 function resetCancel() {
   if (!rArmT) return; clearTimeout(rArmT); rArmT = 0;
   const b = rRow(); if (b) { b.classList.remove('arm'); const sp = b.querySelector('span.cf'); if (sp) sp.remove(); }
@@ -3374,11 +3383,16 @@ if (!RECORD && quality.soft) setTimeout(function warn() { if (!pairEl.classList.
 addEventListener('keydown', e => {
   if (e.target && e.target.closest && e.target.closest('input, textarea, select')) return;   // 메모 입력 중엔 단축키 안 씀
   if ((keyOf(e) === 'g' || keyOf(e) === 'G') && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
-    quality.mode = Q_MODES[(Q_MODES.indexOf(quality.mode) + 1) % Q_MODES.length]; LS.set('pbQual', quality.mode); quality.bad.clear();
-    if (quality.mode !== 'auto') setQuality(quality.mode);
-    notice(Q_MODE_NAME[quality.mode], '화질');
+    setQualMode(Q_MODES[(Q_MODES.indexOf(quality.mode) + 1) % Q_MODES.length]);
   }
 });
+// 화질 정하기 (G 키·메뉴는 다음 것으로, 라켓 설정은 고른 것으로)
+function setQualMode(m) {
+  if (!Q_MODES.includes(m)) return;
+  quality.mode = m; LS.set('pbQual', quality.mode); quality.bad.clear();
+  if (quality.mode !== 'auto') setQuality(quality.mode);
+  notice(Q_MODE_NAME[quality.mode], '화질');
+}
 function adaptQuality(curFps) {
   if (quality.mode !== 'auto') return;
   if (curFps < 45) { quality.lowFor++; quality.goodFor = 0; } else if (curFps >= 58) { quality.goodFor++; quality.lowFor = 0; } else quality.lowFor = quality.goodFor = 0;
@@ -3452,6 +3466,35 @@ if (!COLLECT && !RECORD) drill = makeDrill({
   env: () => ({ diff: diffKey, spd: SPD, hand: LS.get('pbHand') === 'left' ? 'left' : 'right', cam: camMode }),
 });
 window.__pb.drill = drill;
+
+// ---- 라켓 설정 (js/badminton/rset.js, 12-16 사용자): 라켓 타임 화면에서 메뉴의 설정 대부분을 바꿈. 메뉴 버튼과 같은 함수를 부름 ----
+//   QR 코드, 대전 모드, 관전 모드, 전체화면, 경기 기록 저장은 경기장 화면에만. 온라인은 난이도, 공 속도(방장 것), 점수 초기화가 없음
+var rset = null;
+if (!COLLECT && !RECORD) rset = makeRset({
+  sides: () => (LOC2() ? ['me', 'ai'] : ['me']),
+  keys: () => {
+    const k = ['cam', 'qual', 'hud', 'shoe', 'hit', 'vib', 'sndAt'];
+    if (window.PBHitSound) k.push('room');
+    if (!ONL) { k.push('diff', 'spd'); if (!resultShown() && sh.state !== 'over') k.push('reset'); }
+    return k;
+  },
+  state: () => ({ diff: diffKey, spd: SPD, cam: camEff(), camOpts: LOC2() ? CAM_2P : CAM_MODES, qual: quality.mode, hud: !hud.classList.contains('hidden'),
+    shoe: lv.shoe, hit: lv.hit, vib: lv.vib, room: !window.PBHitSound || PBHitSound.roomOn, sndAt: sndAt() }),
+  apply: (k, v) => {
+    if (k === 'diff') setDiff(v);
+    else if (k === 'spd') setSpeed(v);   // 메뉴의 공 속도 막대와 같음
+    else if (k === 'cam') setCam(v);
+    else if (k === 'qual') setQualMode(v);
+    else if (k === 'hud') toggleHud(v);
+    else if (k === 'shoe' || k === 'hit' || k === 'vib') applyLv(k, v, true);
+    else if (k === 'room') { if (PBHitSound.roomOn !== v) toggleRoom(); }
+    else if (k === 'sndAt') setSndAt(v);
+    else if (k === 'reset' && !resultShown()) { resetCancel(); resetScore(); }   // 라켓에서 '다시하기'를 한 번 더 눌러 확인한 뒤에만 옴
+  },
+  conn: side => (slotOpen(side) ? slots[side].conn : null),
+  send: (m, side) => send(m, side),
+});
+window.__pb.rset = rset;
 // ---- 다음 서브 알림 (12-15 사용자 "누구 서브인지 몰라서 계속 헷갈렸어"): 점수가 날 때마다 가운데 큰 띠 + 서브하는 선수 머리 위 '서브' ----
 //   띠는 #gstart를 빌려 쓰지만 경기를 멈추지 않음 (gsT·gsWait 안 씀). 듀스·게임 포인트 띠가 뜨는 점수엔 그 띠 안에 서브 줄(srvLine)
 var srvSeen = '';   // 서브 알림을 이미 보여 준 점수 (게임-점수-서버)

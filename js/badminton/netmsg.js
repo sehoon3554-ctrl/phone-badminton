@@ -185,4 +185,49 @@ export function cleanDrill(m) {
 export function drillText(c) {
   const N = DRILL_NAME, head = `${N.side[c.side]} ${N.ou[c.ou]}`;
   return { head, how: N.pw[c.pw], tech: N.tech[c.tech], dir: N.dir[c.dir], when: N.when[c.dir], line: `${head}로 ${N.pw[c.pw]}, ${N.dir[c.dir]}(${N.when[c.dir]})` };
+
+// ---- 라켓 설정 (라켓 타임 화면의 '설정', 12-16 사용자: 화면 메뉴에 가지 않고 라켓에서 소리, 난이도 등을 바꿈) ----
+//   경기장 → 라켓: { t:'cfg', on, keys:[바꿀 수 있는 것], diff, spd, cam, camOpts, qual, hud, shoe, hit, vib, room, sndAt }
+//     on:false면 이 라켓에는 설정을 보이지 않음 (1인 모드의 쉬는 두 번째 라켓, 수집 모드)
+//   라켓 → 경기장: { t:'cfgSet', k, v } 한 번에 하나. reset은 v:true (라켓에서 한 번 더 물어본 뒤에만 보냄)
+//   QR 코드, 대전 모드, 관전 모드, 전체화면, 경기 기록 저장은 경기장 화면에만 있음 (라켓에서 못 바꿈)
+export const CFG_KEYS = ['diff', 'spd', 'cam', 'qual', 'hud', 'shoe', 'hit', 'vib', 'room', 'sndAt', 'reset'];
+export const CFG_DIFF = ['easy', 'normal', 'hard'];
+export const CFG_CAM = ['tv', 'zoom', 'fp', 'behind'];
+export const CFG_QUAL = ['auto', 1, 2, 3, 4];
+export const CFG_SND_AT = ['split', 'racket', 'screen'];
+export const CFG_SPD = [0.5, 1.5];
+const lv03 = v => (Number.isInteger(v) && v >= 0 && v <= 3 ? v : null);
+const spdOk = v => (typeof v === 'number' && isFinite(v) && v >= CFG_SPD[0] - 1e-9 && v <= CFG_SPD[1] + 1e-9 ? Math.round(v * 10) / 10 : null);
+// 값 하나 검사: 맞으면 다듬은 값, 아니면 undefined (값이 null일 수는 없음)
+function cfgVal(k, v) {
+  let r = null;
+  switch (k) {
+    case 'diff': r = oneOf(v, CFG_DIFF); break;
+    case 'spd': r = spdOk(v); break;
+    case 'cam': r = oneOf(v, CFG_CAM); break;
+    case 'qual': r = oneOf(v, CFG_QUAL); break;
+    case 'hud': case 'room': r = typeof v === 'boolean' ? v : null; break;
+    case 'shoe': case 'hit': case 'vib': r = lv03(v); break;
+    case 'sndAt': r = oneOf(v, CFG_SND_AT); break;
+    case 'reset': r = v === true ? true : null; break;
+    default: r = null;
+  }
+  return r === null ? undefined : r;
+}
+// 라켓 → 경기장: 모르는 키·범위 밖 값은 통째로 버림(null). 걸러 주지 않고 거절
+export function cleanCfgSet(m) {
+  if (!m || typeof m !== 'object' || Array.isArray(m) || m.t !== 'cfgSet' || typeof m.k !== 'string' || !CFG_KEYS.includes(m.k)) return null;
+  const v = cfgVal(m.k, m.v);
+  return v === undefined ? null : { k: m.k, v };
+}
+// 경기장 → 라켓: 알려 준 값 중 맞는 것만. keys·camOpts는 정해진 목록 안에서만
+export function cleanCfg(m) {
+  if (!m || typeof m !== 'object' || Array.isArray(m) || m.t !== 'cfg') return null;
+  if (m.on !== true) return { on: false, keys: [] };
+  const o = { on: true, keys: Array.isArray(m.keys) ? CFG_KEYS.filter(k => m.keys.includes(k)) : [] };
+  for (const k of CFG_KEYS) { if (k === 'reset') continue; const v = cfgVal(k, m[k]); if (v !== undefined) o[k] = v; else o.keys = o.keys.filter(x => x !== k); }
+  o.camOpts = Array.isArray(m.camOpts) ? CFG_CAM.filter(c => m.camOpts.includes(c)) : [];
+  if (!o.camOpts.length) o.keys = o.keys.filter(x => x !== 'cam');
+  return o;
 }

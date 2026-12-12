@@ -2,7 +2,7 @@
 //   속성(오버/언더, 포핸드/백핸드, 치는 시점 = 크로스/가운데/직선, 세기)별로 얼마나 뜻대로 인식되는지 잼. 가장 안 맞는 것부터 고치려고.
 //   재기만 함: 판정, 물리, AI 규칙은 그대로. 게임(js/game3d.js)이 넘겨 준 G로만 경기 상태를 만지고, 매 프레임 tick이 진행을 맡음
 //   라켓 화면에도 같은 카드와 스윙 결과를 보냄 ({t:'drill'}, 모양과 검사는 netmsg.js cleanDrill)
-import { DRILL_NAME as NAME, DRILL_TECH, drillText } from './netmsg.js?v=20261216dr';
+import { DRILL_NAME as NAME, DRILL_TECH, drillText } from './netmsg.js?v=20261216mg';
 
 // ---- 공 순서 (늘 같음: 다시 해도 같은 순서라 전과 비교할 수 있음) ----
 //   [오버/언더, 포/백, 기술, 방향]. 세기는 기술로 정함. 처음 6개는 모두 '가운데(제때)'로 손을 풀고, 뒤로 갈수록 크로스(일찍)·직선(늦게)

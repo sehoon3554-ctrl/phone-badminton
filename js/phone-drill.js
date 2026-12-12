@@ -4,7 +4,7 @@
   'use strict';
   let NM = null;
   const wait = [];
-  import(new URL('js/badminton/netmsg.js?v=20261216dr', location.href).href).then(m => { NM = m; wait.splice(0).forEach(on); }).catch(() => {});
+  import(new URL('js/badminton/netmsg.js?v=20261216mg', location.href).href).then(m => { NM = m; wait.splice(0).forEach(on); }).catch(() => {});
   const st = document.createElement('style');
   st.textContent = `
   #drillCard { position: relative; align-self: stretch; padding: 10px 18px 12px 16px; background: var(--panel, #121a2e); border-left: 5px solid var(--me, #3d6fd6); }

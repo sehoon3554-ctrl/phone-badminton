@@ -256,6 +256,7 @@
 
   function send(o) { if (conn && conn.open) conn.send(o); }
   window.PBPhoneSend = send;   // 음성 피드백(js/voice.js)이 노트북에 보낼 때
+  window.PBPhoneOpen = () => !!isOpen();   // 라켓 설정(js/racket-settings.js)이 연결됐는지 볼 때
 
   // ---------- 타임(일시정지): 배드민턴만. 노트북이 멈춤/계속을 정하고 {t:'paused', on}으로 알려 줌 ----------
   const pauseBtn = $('pauseBtn');
@@ -799,7 +800,9 @@
       if (pendKmh && now - pendKmh.at < 800) kmhPut(pendKmh.v);   // 속도가 판정보다 먼저 도착한 경우
       pendKmh = null;
     } else if (d.t === 'drill') { if (window.PBDrill) PBDrill.onMsg(d); }   // 라켓 시험 카드 (js/phone-drill.js, 검사는 netmsg.js)
-    else if (d.t === 'kmh') {
+    else if (d.t === 'cfg') {   // 라켓 설정 (타임 화면): 검사와 그리기는 js/racket-settings.js (모듈이라 늦게 뜨면 마지막 것을 맡겨 둠)
+      window.__pbCfg = d; if (window.PBRset) window.PBRset(d);
+    } else if (d.t === 'kmh') {
       const v = kmhOf(d.v); if (v == null) return;
       if (!(now - resHitAt < 800 && kmhPut(v))) pendKmh = { v, at: now };
     }

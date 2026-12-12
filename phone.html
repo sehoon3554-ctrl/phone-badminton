@@ -410,6 +410,34 @@
     #pauseCap .k { font-size: 30px; padding: 10px 36px 10px 22px; } #chatPanel { margin-top: 10px; } #timeTools { margin-top: 8px; }
     body:not(.chat) #live { grid-template-columns: minmax(0, 1fr) auto; }   /* 채팅이 없으면 오른쪽 칸을 비움 */
   }
+  /* ---------- 라켓 설정 (타임 화면, 12-16 사용자): 경기장 화면 메뉴와 같은 설정. 이름 한 줄 + 고르는 버튼 한 줄, 누르는 곳 48px ---------- */
+  #rsetPanel { display: none; align-self: stretch; margin-top: 18px; }
+  body.rset #rsetPanel { display: block; }
+  #rsetPanel h3 { margin: 0 0 8px; font: italic 900 20px var(--kr); letter-spacing: -.04em; }
+  #rsetRows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  #rsetRows .rw { min-width: 0; }
+  #rsetRows .rw > b { display: block; margin-bottom: 5px; font: 800 14px var(--kr); color: var(--dim); }
+  #rsetRows .sg { display: flex; gap: 4px; }
+  #rsetRows .sg button { flex: 1 1 0; min-width: 0; min-height: 48px; padding: 0 2px; background: var(--panel2); color: #fff; font: 800 15px var(--kr); letter-spacing: -.04em;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+  #rsetRows .sg button.on { background: var(--me); box-shadow: inset 0 -3px 0 var(--me-hi); }
+  body.slot2 #rsetRows .sg button.on { background: var(--op); color: #141a05; box-shadow: inset 0 -3px 0 var(--op-hi); }
+  #rsetRows .sg button:active { filter: brightness(1.2); }
+  #rsetRows .spd { display: flex; align-items: stretch; gap: 4px; }
+  #rsetRows .spd button { flex: 0 0 64px; min-height: 48px; background: var(--panel2); color: #fff; font: 900 24px/1 var(--num); clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+  #rsetRows .spd button:disabled { opacity: .35; }
+  #rsetRows .spd output { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: var(--panel); font: italic 800 24px/1 var(--num); letter-spacing: .02em; }
+  #rsetRows .spd output small { font: 700 12px var(--kr); color: var(--dim); letter-spacing: 0; font-style: normal; }
+  #rsetRows .rst > button { width: 100%; min-height: 48px; background: rgba(255,77,46,.14); color: #ffb4a3; font: 800 16px var(--kr); box-shadow: inset 4px 0 0 var(--hot); }
+  #rsetRows .cf { margin-top: 6px; padding: 12px 14px; background: var(--panel); border-left: 4px solid var(--hot); }
+  #rsetRows .cf p { margin: 0 0 10px; font: 800 16px/1.4 var(--kr); color: #fff; word-break: keep-all; }
+  #rsetRows .cf .bt { display: flex; gap: 6px; }
+  #rsetRows .cf .bt button { flex: 1; min-height: 48px; font: 800 16px var(--kr); }
+  #rsetRows .cf .go { background: var(--hot); color: #fff; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+  #rsetNote { min-height: 22px; margin-top: 6px; font: 700 14px var(--kr); color: #ffb35a; }
+  #rsetNote:empty { min-height: 0; }
+  @media (max-width: 340px) { #rsetRows .sg button { font-size: 14px; letter-spacing: -.06em; } }
+  @media (orientation: landscape) and (max-height: 500px) { #rsetRows { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; } #rsetPanel { margin-top: 10px; } }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; }
     .btn::after, .busy #ring::after { display: none; }
@@ -466,6 +494,8 @@
           <div id="chatVox" class="hidden"><p id="chatVoxText"></p><div class="bt"><button id="chatVoxA" type="button"></button><button id="chatVoxB" class="ghost" type="button"></button></div></div>
           <div id="chatNote" role="status"></div>
         </div>
+        <!-- 라켓 설정 (12-16 사용자): 경기장 화면이 {t:'cfg'}로 켜 줄 때만. 내용은 js/racket-settings.js가 채움 -->
+        <div id="rsetPanel" role="group" aria-labelledby="rsetT"><h3 id="rsetT">설정</h3><div id="rsetRows"></div><div id="rsetNote" role="status"></div></div>
         <div id="timeTools"><button id="calBtn" class="ghost" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>정면 보정 다시</button><button id="diagBtn" class="ghost hidden" type="button">진단</button></div>
       </div>
       <div id="lostCap" role="status"><small>NO SIGNAL</small>연결 끊김, 다시 연결 중</div>
@@ -510,8 +540,9 @@
 <script src="js/swing-v2.js?v=20261212dr"></script>
 <script src="js/hitsound.js?v=20261215qa"></script>
 <script src="js/squeak.js?v=20261215sd"></script>
-<script src="js/phone-drill.js?v=20261216dr"></script>
-<script src="js/phone.js?v=20261216dr"></script>
+<script src="js/phone-drill.js?v=20261216mg"></script>
+<script src="js/phone.js?v=20261216mg"></script>
+<script type="module" src="js/racket-settings.js?v=20261216mg"></script>
 <!-- 음성 피드백, 진단: 개발용. 주소에 ?dev가 있을 때만 버튼을 보이고 (진단은 12-15 사용자: 라켓에서 빼기, 연결 기록은 계속 남김) js/voice.js를 불러옴 (12-12 사용자: 일반 사용자에게 마이크 권한 요청이 뜨지 않게) -->
 <script>(() => { const dev = /[?&]dev\b/.test(location.search) || /[?&]dev\b/.test(location.hash); if (!dev) return;
   document.getElementById('voiceRow').classList.remove('hidden'); document.getElementById('diagBtn').classList.remove('hidden'); const s = document.createElement('script'); s.src = 'js/voice.js?v=20261211v1'; s.async = false; document.body.appendChild(s); })();</script>
