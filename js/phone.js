@@ -18,7 +18,7 @@
   //   (보정 카드: 글씨·화면을 크게 키우면 카드가 화면보다 길어짐, 12-12 QA)
   document.addEventListener('gesturestart', e => e.preventDefault());
   document.addEventListener('dblclick', e => e.preventDefault());
-  document.addEventListener('touchmove', e => { if (e.touches.length > 1 || !e.target.closest('#sheet, #cal, #gate, #chatSheet .in')) e.preventDefault(); }, { passive: false });
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1 || !e.target.closest('#sheet, #cal, #gate, #pauseCap, #histList')) e.preventDefault(); }, { passive: false });
 
   // 안내·오류 띠 (예전 #msg). 빈 문자열이면 숨김
   const msg = {
@@ -51,6 +51,7 @@
     else if (state !== 'ok') { startBtn.disabled = true; startBtn.textContent = state === 'noid' ? '시작하기' : '연결 중'; }
     else { startBtn.disabled = false; startBtn.textContent = '시작하기'; }
     // 경기 중 끊김: 큰 글씨 대신 '연결 끊김, 다시 연결 중' + 경고 띠 (body.lost.live, CSS)
+    try { updLock(); } catch (e) {}   // 끊기면 터치 잠금을 바로 풂 (아래 터치 잠금)
     if ((state === 'lost' || state === 'nohost' || state === 'neterr') && started) msg.textContent = state === 'nohost' ? '경기장 화면을 못 찾았어요. 노트북의 게임 화면이 켜져 있는지 확인해 주세요.' : state === 'neterr' ? '연결 서버에 닿지 못했어요. 인터넷 연결을 확인해 주세요. 계속 다시 시도하고 있어요.' : '경기장 화면과 연결이 끊겼어요. 이 화면을 켠 채로 기다리면 저절로 다시 연결돼요.';
   }
 
@@ -128,7 +129,7 @@
   };
   let gateKey = null;
   function gate(k) {
-    const g = $('gate'); gateKey = k || null; g.classList.toggle('hidden', !k); if (!k) return;
+    const g = $('gate'); gateKey = k || null; g.classList.toggle('hidden', !k); try { updLock(); } catch (e) {} if (!k) return;
     const [h, t] = GATE[k] || GATE.self; $('gateHead').textContent = h; $('gateSub').textContent = t;
     g.classList.toggle('wait', k === 'wait'); $('gateBtn').classList.toggle('hidden', k === 'wait');
     $('gateBtn').textContent = k === 'dup' ? '여기서 쓰기' : '다시 연결';
@@ -268,17 +269,22 @@
     document.body.classList.toggle('paused', paused);
     pauseBtn.classList.toggle('on', paused); pauseBtn.setAttribute('aria-pressed', paused);
     pauseBtn.firstElementChild.textContent = paused ? '계속' : '타임';
+    $('resumeBtn').setAttribute('aria-disabled', !!pauseWhy);
+    if (!paused) { voxStop(); vox(null); chatNoteEl.textContent = ''; $('pauseCap').scrollTop = 0; }   // 타임이 끝나면 말로 보내기도 닫음
+    try { updLock(); } catch (e) {}   // 타임 화면은 눌러야 하는 화면 → 터치 잠금을 잠깐 풂
   }
   const calDoneOn = () => !!calDoneAt && performance.now() - calDoneAt < CAL_DONE_MS;
   function showPauseBtn() { pauseBtn.classList.toggle('hidden', !started || game !== 'badminton' || !!cal || calDoneOn()); if (game !== 'badminton') setPaused(false); }   // 보정 중엔 숨김: 눌러도 경기장 화면이 보정 때문에 멈춰 있어 아무 일도 없었음 (12-12 플레이테스트)
   const askPause = () => { send({ t: 'pause' }); buzz(20); };
   pauseBtn.addEventListener('click', askPause);
-  $('pauseCap').addEventListener('click', () => { if (paused && !pauseWhy) askPause(); });
+  // 타임 화면에는 채팅, 정면 보정 다시가 같이 있어서 화면 아무 데나 누르면 계속되던 것을 '계속' 버튼으로만
+  $('resumeBtn').addEventListener('click', () => { if (paused && !pauseWhy) askPause(); });
 
   // 노트북 판정 결과 (맞힘·빠름·늦음·헛스윙): 화면 색 번쩍 + 결과 표시
   const TECH_NAME = { clear: '클리어', drop: '드롭', smash: '스매시', drive: '드라이브', push: '푸시', kill: '네트 킬', hairpin: '헤어핀', lift: '리프트', shortServe: '숏 서브', longServe: '롱 서브' };
   let lastResult = null;   // { r, tech }
-  const hist = [];   // 최근 스윙(판정 받은 것)들, [0]이 방금 것
+  const hist = [], HIST_N = 50;   // 최근 스윙(판정 받은 것)들, [0]이 방금 것. 이번 접속 동안 50개까지 (12-15 사용자: 스크롤해서 더 보기)
+  let histSeq = 0;
   let prevShown = null;
   const flashEl = $('flash');
   // 받은 값은 믿지 않음 (12-12 QA: 판정 이름 m.r이 그대로 스윙 기록 innerHTML에 들어갔음) → 정해진 값·타입·범위만 받음
@@ -334,8 +340,8 @@
       lastResult = { r: m.r, tech };
       // 'none'(헛스윙·결과 화면에서 아직 못 받는 스윙·2인에서 내 차례 아님)은 기록에 쌓지 않음 (12-12 QA: 결과 화면 스윙이 헛스윙으로 쌓였음)
       if (last && !cal && m.r !== 'none') {   // 같은 스윙에 판정이 또 오면 새 줄을 만들지 않고 고침
-        const e = { sw: last, r: m.r, tech, d: last.d, side: last.side, h: last.h, s: last.s };
-        if (hist[0] && hist[0].sw === last) hist[0] = e; else { hist.unshift(e); if (hist.length > 6) hist.pop(); }
+        const e = { id: ++histSeq, sw: last, r: m.r, tech, d: last.d, side: last.side, h: last.h, s: last.s };
+        if (hist[0] && hist[0].sw === last) hist[0] = e; else { hist.unshift(e); if (hist.length > HIST_N) hist.pop(); }
       }
       flashEl.style.background = { hit: document.body.classList.contains('slot2') ? '#a8bd1e' : '#3d6fd6', early: '#b8321c', late: '#b8321c', none: '#2a3350' }[m.r] || '#2a3350';
       flashEl.classList.add('go');
@@ -538,8 +544,14 @@
     const k = JSON.stringify(st); if (k === calSent || !(conn && conn.open)) return;
     calSent = k; send(st);
   }
+  let histShown = null, histTop = 0;
+  // 아래에 더 있으면 목록 끝을 흐리게 (스크롤할 수 있다는 표시)
+  function histMore() { const l = $('histList'); l.classList.toggle('more', l.scrollHeight - l.scrollTop - l.clientHeight > 4); }
+  $('histList').addEventListener('scroll', histMore, { passive: true });
+  addEventListener('resize', () => setTimeout(histMore, 50));
   function draw() {
     sendCal();
+    updLock();
     // 정면 보정 카드: 단계 + 진행 막대
     const calEl = $('cal');
     calEl.classList.toggle('hidden', !cal);
@@ -586,14 +598,23 @@
       if (has(LH, last.h)) chips.push(el('span', LH[last.h]));
     }
     $('chips').replaceChildren(...chips);
-    // 이전 스윙 목록: 방금 것([0])은 위 큰 글씨에 있으니 그 앞의 것들만 (최대 5개)
-    const prev = game === 'pingpong' || cal ? [] : hist.filter(e => e.sw !== last).slice(0, 5);   // 위 큰 글씨에 나온 스윙만 뺌
+    // 이전 스윙 목록: 방금 것([0])은 위 큰 글씨에 있으니 그 앞의 것들만. 목록 칸 안에서 스크롤
+    const prev = game === 'pingpong' || cal ? [] : hist.filter(e => e.sw !== last);   // 위 큰 글씨에 나온 스윙만 뺌
     $('hist').classList.toggle('hidden', !prev.length);
-    $('histList').replaceChildren(...prev.map(e => {
+    // 0.5초마다 다시 그리므로, 바뀐 게 있을 때만 목록을 새로 만듦 (스크롤하는 중에 목록이 갈리면 관성 스크롤이 끊김)
+    const histKey = prev.map(e => e.id + e.r + (e.kmh ?? '')).join(',');
+    if (histKey !== histShown) {
+    const histList = $('histList'), newTop = prev.length && prev[0].id !== histTop;
+    histShown = histKey; histTop = prev.length ? prev[0].id : 0;
+    $('histN').textContent = prev.length > 1 ? prev.length : '';
+    histList.replaceChildren(...prev.map(e => {
       const name = e.r === 'hit' ? (has(TECH_NAME, e.tech) ? TECH_NAME[e.tech] : '맞힘') : has(LR, e.r) ? LR[e.r] : '헛스윙';
       const how = [[LD, e.d], [LSIDE, e.side], [LH, e.h], [LSTR, e.s]].filter(([o, k]) => has(o, k)).map(([o, k]) => o[k].replace(/ ?[↑↓←→] ?/g, '')).join(', ');
       const li = el('li', null, e.r === 'hit' ? 'hit' : 'miss'); li.append(el('b', name)); if (e.kmh != null) li.append(el('em', e.kmh + ' km/h')); li.append(el('span', how)); return li;
     }));
+    if (newTop) histList.scrollTop = 0;   // 새 스윙이 들어오면 맨 위(최신)로
+    histMore();
+    }
     strEls.forEach((el, i) => el.classList.toggle('on', !!last && ['weak', 'mid', 'strong'].indexOf(last.s) >= i));
 
     // 진단 (열려 있을 때만 갱신)
@@ -608,23 +629,83 @@
       `센서 ${hz || '-'}Hz (${samples}개)   방향센서 ${orientCount ? '○ ' + orientSrc : '× (좌우 판정 불가)'}`;
     $('dev').textContent = `경기장 ID  ${hostId}\n내 ID      ${peer && peer.id || '-'}\n연결       ${isOpen() ? '열림' : '닫힘'}\n게임       ${game} · 판정 ${det.o.mode}\n화면       ${screen.width}×${screen.height} @${devicePixelRatio}\n${navigator.userAgent}`;
   }
+  // ---------- 터치 잠금 (12-15 사용자: 치다가 라켓 화면이 눌리지 않게) ----------
+  //   잠그면 화면 터치(버튼, 메뉴, 채팅, 스크롤, 확대, 길게 누르기)를 다 무시함. 센서(스윙 감지)는 그대로.
+  //   풀기: 자물쇠를 1초 길게 누름 (둘레가 차오름). 짧게 누르면 '길게 눌러 풀기' 안내만.
+  //   고른 것은 이 탭(sessionStorage)에 기억 → 다시 연결(새로고침) 뒤 시작하면 다시 잠김.
+  //   경기 중이고 연결돼 있고 보정·안내 화면이 없을 때만 잠김 (끊기거나 눌러야 할 화면이 뜨면 저절로 풀려서 갇히지 않게, 돌아오면 다시 잠김)
+  const lockBtn = $('lockBtn'), lockHint = $('lockHint'), LOCK_KEY = 'pbTouchLock', LOCK_HOLD = 1000;
+  let lockWant = SS.get(LOCK_KEY) === '1', locked = false, lockHoldT = null, lockPress = false;
+  const canLock = () => started && isOpen() && !stopped && !pendingSwap && !gateKey && !cal && !paused;
+  function hint(t, ms = 1800) {
+    lockHint.textContent = t; lockHint.classList.add('on');
+    clearTimeout(lockHint._t); lockHint._t = setTimeout(() => lockHint.classList.remove('on'), ms);
+  }
+  function updLock() {
+    const can = canLock(), on = lockWant && can;
+    lockBtn.classList.toggle('hidden', !can);
+    if (on === locked) return;
+    locked = on; document.body.classList.toggle('tlock', on);
+    lockBtn.setAttribute('aria-pressed', on); lockBtn.setAttribute('aria-label', on ? '터치 잠금 켬, 길게 눌러 풀기' : '터치 잠금');
+    if (on) { pillMenu(false); voxStop(); diagEl.classList.add('hidden'); if (!wakeLock || wakeLock.released) keepAwake(); }
+    else { lockHoldEnd(false); if (lockWant) hint('눌러야 할 화면이라 잠금을 잠깐 풀었어요', 2500); }
+  }
+  function setLock(on) { lockWant = on; SS.set(LOCK_KEY, on ? '1' : '0'); updLock(); }
+  function lockHoldEnd(done) {
+    clearTimeout(lockHoldT); lockHoldT = null; lockBtn.classList.remove('hold');
+    if (done) { setLock(false); buzz([40, 60, 40]); hint('터치 잠금 끔', 1200); }
+  }
+  // 잠긴 동안: 자물쇠를 빼고 모든 터치·클릭을 가장 먼저(window, 캡처 단계) 받아서 버림. 화면이 직접 만든 클릭(아이폰 진동용 hapTick)은 그대로
+  const LOCK_EV = ['touchstart', 'touchmove', 'touchend', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'selectstart', 'gesturestart', 'wheel'];
+  let lockNagAt = 0;
+  LOCK_EV.forEach(t => addEventListener(t, e => {
+    if (!locked || !e.isTrusted) return;
+    const onBtn = e.target && e.target.closest && e.target.closest('#lockBtn');
+    if (e.cancelable && (!onBtn || t.startsWith('touch') || t === 'contextmenu' || t === 'selectstart')) e.preventDefault();   // 자물쇠 위에서도 길게 누르기 메뉴·선택은 막음
+    if (onBtn) return;
+    e.stopPropagation();
+    if (t === 'touchend' || t === 'mouseup') unlockAudio();   // 소리 잠금 풀기는 그대로 (라켓에서만 소리)
+    if (t === 'touchstart' || t === 'mousedown') { const now = performance.now(); if (now - lockNagAt > 2500) { lockNagAt = now; hint('터치 잠김, 스크롤도 막혀요. 자물쇠를 길게 눌러 풀기'); } }
+  }, { capture: true, passive: false }));
+  lockBtn.addEventListener('pointerdown', e => {
+    lockPress = locked; if (!locked) return;   // 잠긴 채 누른 것: 손을 뗄 때 오는 클릭으로 다시 잠그지 않게
+    lockBtn.classList.remove('hold'); void lockBtn.offsetWidth; lockBtn.classList.add('hold');
+    clearTimeout(lockHoldT); lockHoldT = setTimeout(() => lockHoldEnd(true), LOCK_HOLD);
+    try { lockBtn.setPointerCapture(e.pointerId); } catch (er) {}
+  });
+  const lockUp = () => { if (!lockHoldT) return; lockHoldEnd(false); hint('길게 눌러 풀기'); };
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => lockBtn.addEventListener(t, lockUp));
+  lockBtn.addEventListener('click', e => {
+    if (locked || lockPress) { lockPress = false; return; }   // 잠김은 길게 눌러야 풀림
+    setLock(true); buzz(30); hint('터치 잠금 켬. 풀려면 자물쇠를 길게 누르세요', 2200);
+  });
+  lockBtn.addEventListener('keydown', e => { if (locked && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (!e.repeat) hint('길게 눌러 풀기'); } });
+
   setMode(det.o.mode);
   setInterval(draw, 500);
 
   // ---------- 온라인 대전 채팅 (12-12 사용자) ----------
-  //   경기장 화면(노트북)이 {t:'chatOn', on}으로 켬/끔: 온라인 대전일 때만 아래 줄(최근 말 + 채팅 버튼)이 보임
+  //   경기장 화면(노트북)이 {t:'chatOn', on, mode}로 켬/끔. mode: 'onl' 온라인 대전 · 'ai' 컴퓨터와 · '2p' 한 화면 2인 (없으면 'onl', 예전 경기장)
+  //   12-15 사용자: 경기 중(랠리 중)에는 아래 '바로 보내기' 줄(기본 말 3개 + 이모지 6개, 한 번 누르면 감)만,
+  //     나머지 말, 이모지 전부, 말로 보내기(온라인만)는 타임 화면 안에
   //   보내기: {t:'chat', k:'text', v:'글'} · {t:'chat', k:'emo', v: 번호}. 받기: 친구가 보낸 말 {t:'chat', k, v} → 아래 한 줄
   //   말로 보내기: Web Speech API(구글·애플 서버에서 글자로 바꿈). 처음 한 번 동의를 받고 기억함. 녹음 파일은 만들지 않음 (개발용 voice.js와 별개)
   const CHAT_EMO = ['👍', '👎', '😄', '😢', '😠', '😮'], CHAT_EMO_NAME = ['좋아요', '별로예요', '웃음', '슬픔', '화남', '놀람'];
-  const CHAT_QUICK = ['나이스!', '한 판 더?', '잠깐만', '좋은 경기!', 'ㅋㅋㅋ', '아깝다'];
+  const CHAT_QUICK = ['나이스!', '한 판 더?', '잠깐만', '좋은 경기!', 'ㅋㅋㅋ', '아깝다'], CHAT_QUICK_PLAY = 3;   // 앞 3개는 경기 중 줄, 뒤 3개는 타임 화면
+  const CHAT_MODES = ['onl', 'ai', '2p'], CHAT_TITLE = { onl: '친구에게 보내기', ai: '상대에게 보내기', '2p': '친구에게 보내기' };
   // 제어문자·방향 바꾸는 보이지 않는 문자 빼고 40자까지 (경기장 화면 netmsg.js chatText와 같은 규칙)
   const CHAT_BAD = new RegExp('[' + [[0, 31], [127, 159], [0x200b, 0x200f], [0x2028, 0x202e], [0x2060, 0x2069], [0xfeff, 0xfeff], [0xfff9, 0xfffb]].map(([a, b]) => String.fromCharCode(a) + '-' + String.fromCharCode(b)).join('') + ']', 'g');
   const chatClean = v => typeof v === 'string' ? Array.from(v.slice(0, 400).replace(CHAT_BAD, ' ').replace(/\s+/g, ' ').trim()).slice(0, 40).join('').trim() : '';
   const chatAt = [];   // 보낸 시각: 1초에 1개, 10초에 5개까지
   const chatLimOk = () => { const now = Date.now(); while (chatAt.length && now - chatAt[0] > 10000) chatAt.shift(); if ((chatAt.length && now - chatAt[chatAt.length - 1] < 1000) || chatAt.length >= 5) return false; chatAt.push(now); return true; };
-  const chatSheet = $('chatSheet'), chatLine = $('chatLine'), chatNoteEl = $('chatNote'), chatBtn = $('chatBtn');
-  let chatOn = false;
-  function setChatOn(on) { chatOn = !!on; document.body.classList.toggle('chat', chatOn); if (!chatOn) { chatClose(); chatLine.replaceChildren(); } }
+  const chatLine = $('chatLine'), chatNoteEl = $('chatNote');
+  let chatOn = false, chatMode = 'onl';
+  function setChatOn(on, mode = 'onl') {
+    chatOn = !!on; chatMode = mode; document.body.classList.toggle('chat', chatOn);
+    $('chatT').textContent = CHAT_TITLE[chatMode];
+    voxStop(); vox(null);   // 말로 보내기는 온라인일 때만 (vox가 버튼을 숨김)
+    if (!chatOn) chatLine.replaceChildren();
+  }
   function chatShow(who, k, v) {
     const b = document.createElement('b'), s = document.createElement('span');
     b.textContent = who === 'op' ? '친구' : '나'; if (who === 'op') b.className = 'op';
@@ -632,7 +713,9 @@
     chatLine.replaceChildren(b, s); chatLine.classList.remove('dim');
     clearTimeout(chatLine._t); chatLine._t = setTimeout(() => chatLine.classList.add('dim'), 9000);
   }
-  function chatNote(t) { chatNoteEl.textContent = t; clearTimeout(chatNoteEl._t); chatNoteEl._t = setTimeout(() => { chatNoteEl.textContent = ''; }, 2500); }
+  // 안내: 타임 화면이면 채팅 칸 아래, 경기 중이면 위쪽 작은 띠
+  function chatNote(t) { if (!paused) { hint(t); return; } chatNoteEl.textContent = t; clearTimeout(chatNoteEl._t); chatNoteEl._t = setTimeout(() => { chatNoteEl.textContent = ''; }, 2500); }
+  const chatFlash = b => { if (!b) return; b.classList.remove('sent'); void b.offsetWidth; b.classList.add('sent'); clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('sent'), 500); };
   function chatSend(k, v) {
     if (!chatOn || !isOpen()) { chatNote('경기장 화면과 연결돼야 보낼 수 있어요'); return false; }
     if (k === 'text') { v = chatClean(v); if (!v) return false; } else if (!(Number.isInteger(v) && v >= 0 && v < CHAT_EMO.length)) return false;
@@ -640,22 +723,9 @@
     send({ t: 'chat', k, v }); buzz(12); chatShow('me', k, v);
     return true;
   }
-  function chatOpen() {
-    if (!chatOn) return;
-    chatSheet.classList.remove('hidden'); chatBtn.setAttribute('aria-expanded', 'true'); chatNoteEl.textContent = ''; vox(null);
-    $('chatClose').focus({ preventScroll: true });
-  }
-  function chatClose() {
-    voxStop();
-    if (chatSheet.classList.contains('hidden')) return;
-    chatSheet.classList.add('hidden'); chatBtn.setAttribute('aria-expanded', 'false');
-  }
-  CHAT_QUICK.forEach(t => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.addEventListener('click', () => { if (chatSend('text', t)) chatClose(); }); $('chatQuick').append(b); });
-  CHAT_EMO.forEach((g, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = g; b.setAttribute('aria-label', CHAT_EMO_NAME[i] + ' 보내기'); b.addEventListener('click', () => { if (chatSend('emo', i)) chatClose(); }); $('chatEmo').append(b); });
-  chatBtn.addEventListener('click', chatOpen);
-  $('chatClose').addEventListener('click', chatClose);
-  chatSheet.addEventListener('click', e => { if (e.target === chatSheet) chatClose(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !chatSheet.classList.contains('hidden')) { chatClose(); chatBtn.focus({ preventScroll: true }); } });
+  const chatBtnMk = (box, text, label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (label) b.setAttribute('aria-label', label); b.addEventListener('click', () => { if (fn()) chatFlash(b); }); $(box).append(b); };
+  CHAT_QUICK.forEach((t, i) => chatBtnMk(i < CHAT_QUICK_PLAY ? 'chatQuickP' : 'chatQuick', t, null, () => chatSend('text', t)));
+  CHAT_EMO.forEach((g, i) => { for (const box of ['chatEmoP', 'chatEmo']) chatBtnMk(box, g, CHAT_EMO_NAME[i] + ' 보내기', () => chatSend('emo', i)); });
   setInterval(() => { if (chatOn && !conn) setChatOn(false); }, 1000);   // 연결이 닫히면 끔 (다시 연결되면 경기장 화면이 다시 켬)
 
   // 말로 보내기: 누르면 듣고(ko-KR), 글자로 바뀐 것을 보여 준 뒤 '보내기'를 눌러야 보냄 (잘못 알아들은 말이 바로 가지 않게)
@@ -670,7 +740,7 @@
   };
   function vox(state, text) {
     voxState = state;
-    $('chatVox').classList.toggle('hidden', !state); $('chatVoice').classList.toggle('hidden', !!state || !SpeechRec);
+    $('chatVox').classList.toggle('hidden', !state); $('chatVoice').classList.toggle('hidden', !!state || !SpeechRec || chatMode !== 'onl');
     if (!state) return;
     const [t, a, b] = VOX[state];
     $('chatVox').className = state;
@@ -692,15 +762,15 @@
     vox('listen');
     try { r.start(); } catch (e) { rec = null; vox('err', '말로 보내기를 시작하지 못했어요'); }
   }
-  if (SpeechRec) $('chatVoice').classList.remove('hidden');
-  $('chatVoice').addEventListener('click', () => { if (LS.get(STT_OK) === '1') voxStart(); else vox('ask'); });
+  vox(null);
+  $('chatVoice').addEventListener('click', () => { if (chatMode !== 'onl') return; if (LS.get(STT_OK) === '1') voxStart(); else vox('ask'); });
   $('chatVoxA').addEventListener('click', () => {
     if (voxState === 'ask') { LS.set(STT_OK, '1'); voxStart(); }
     else if (voxState === 'listen') { if (rec) try { rec.stop(); } catch (e) {} }   // 지금까지 들은 것으로 끝냄 → 미리 보기
-    else if (voxState === 'preview') { if (chatSend('text', voxText)) chatClose(); }
+    else if (voxState === 'preview') { if (chatSend('text', voxText)) vox(null); }
     else voxStart();
   });
-  $('chatVoxB').addEventListener('click', () => { if (voxState === 'preview') voxStart(); else if (voxState === 'err') chatClose(); else { voxStop(); vox(null); } });
+  $('chatVoxB').addEventListener('click', () => { if (voxState === 'preview') voxStart(); else if (voxState === 'err') vox(null); else { voxStop(); vox(null); } });
 
   // ---------- 타구 속도 (12-12 사용자): 노트북이 판정 바로 뒤에 {t:'kmh', v}를 보냄 → 방금 맞힌 기록에 붙여 '312 km/h' ----------
   let resHitAt = 0, pendKmh = null;
@@ -715,7 +785,10 @@
   function extData(d) {
     if (!d || typeof d !== 'object' || typeof d.t !== 'string') return;
     const now = performance.now();
-    if (d.t === 'chatOn') setChatOn(d.on === true);
+    if (d.t === 'chatOn') {   // mode는 정해진 값만 (없으면 예전 경기장 = 온라인), 모르는 값이면 메시지를 버림
+      const mode = d.mode === undefined ? 'onl' : CHAT_MODES.includes(d.mode) ? d.mode : null;
+      if (mode) setChatOn(d.on === true, mode);
+    }
     else if (d.t === 'chat') {
       if (!chatOn) return;
       if (d.k === 'emo' && Number.isInteger(d.v) && d.v >= 0 && d.v < CHAT_EMO.length) chatShow('op', 'emo', d.v);
