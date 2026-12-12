@@ -387,7 +387,8 @@ export function makeDrill(G) {
       tmBox.append(el('div', 'tm', null, [el('b', null, `${sgn(T.mean)}ms`), el('span', null, T.sd != null ? `평균, 흩어짐 ±${T.sd}ms (맞힌 공 ${T.n}개)` : `평균 (맞힌 공 ${T.n}개)`)]));
       const tl = el('div', 'tl');
       for (const d of ['cross', 'center', 'straight']) { const b = T.byDir[d]; if (b.n) tl.append(el('span', 'ch', null, [el('small', null, `${NAME.when[d]} 치라고 할 때`), document.createTextNode(`${sgn(b.mean)}ms`)])); }
-      tmBox.append(tl, el('div', 'note', '가운데로 가는 범위는 −20ms ~ +90ms예요. 그보다 이르면 크로스, 늦으면 직선이에요.'));
+      const c = G.aimCenter ? Math.round(G.aimCenter('me') * 1000) : 30;
+      tmBox.append(tl, el('div', 'note', `내 정타 시점은 ${sgn(c)}ms예요(최근 스윙으로 자동 맞춤). ${sgn(c - 25)} ~ ${sgn(c + 25)}ms는 가운데, 그보다 이르면 크로스, 늦으면 직선이에요. 애매할 때는 라켓을 내 쪽으로 틀면 직선, 반대로 틀면 크로스로 거들어요.`));
     } else tmBox.append(el('div', 'note', '잰 스윙이 없어요.'));
     right.append(tmBox);
     inn.append(right);

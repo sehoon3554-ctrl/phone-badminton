@@ -9,11 +9,11 @@ import { makeShuttle } from './models.js?v=20261210h';
 import { loadEquipment } from './assets/equipment.js?v=20261210k';
 import { G, COURT, HALF_W, NET_X, NET_H, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261212g5d';
 import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planLate, liftShot } from './badminton/physics.js?v=20261215rm';
-import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTiming, aimLabel, aimTarget } from './badminton/shots.js?v=20261215rm';
+import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTiming, aimFromTimingC, tiltNudge, aimMix, aimSide, aimLabel, aimTarget, AIM_CDEF, AIM_CMIN, AIM_CMAX } from './badminton/shots.js?v=20261216am';
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261215qa';
 import * as NM from './badminton/netmsg.js?v=20261216mg';
 import { makeChat } from './badminton/chat.js?v=20261216mg';
-import { makeDrill } from './badminton/drill.js?v=20261216e2';
+import { makeDrill } from './badminton/drill.js?v=20261216am';
 import { makeRset } from './badminton/rset.js?v=20261216mg';
 import { makeAiReact } from './badminton/aireact.js?v=20261215em';
 
@@ -1099,7 +1099,7 @@ function aiPreKind() {
   const c = copy(sh), n = Math.max(0, Math.round((ai.hitAt - gameT) * 240));
   for (let i = 0; i < n; i++) step(c, 1 / 240);
   ai.pre = aiPickKind({ ...c, isServe: sh.isServe, loose: sh.loose });
-  if (ai.pre.kind === 'kill') { ai.killAt = ai.hitAt; if (!SIMH) showToast('킬!', null, '', 0.9, { k: null, who: 'ai', shot: true }); }
+  if (ai.pre.kind === 'kill') ai.killAt = ai.hitAt;   // 12-12 사용자: '킬!' 미리 알림 자막은 뺌(준비 자세만)
 }
 function aiShot() {
   const kind0 = ai.hitPt ? lockedKind(ai, ai.hitPt, -1) : null;
@@ -1205,7 +1205,7 @@ function aiShot() {
   nextLoose = kind === 'looseBlock' && !err;
   ai.lateShot = lateY !== null;
   launch(shot, 'ai');
-  if (!COLLECT && !SIMH && !(kind === 'kill' && ai.killAt !== null)) { sh.best = false; hitCaption(AI_CAP[kind] || kind, 'ai', ai.lateShot); }   // 상대 기술 자막도 (12-11 사용자): 라임 쪽 오른쪽 아래. 미리 '킬!'을 띄운 킬은 다시 안 띄움
+  if (!COLLECT && !SIMH) { sh.best = false; hitCaption(AI_CAP[kind] || kind, 'ai', ai.lateShot); }   // 상대 기술 자막도 (12-11 사용자): 라임 쪽 오른쪽 아래. 미리 '킬!'을 띄운 킬은 다시 안 띄움
   ai.swingT = 0; ai.swingDir = ang < 0 ? 'down' : 'up'; ai.swingH = 'center';
 }
 
@@ -1305,6 +1305,22 @@ function onSwing(s, d, h = 'center', ago = 0, meta = null, side = 'me') {
   }
   return r.result;
 }
+// 12-12 '내 타이밍에 자동 맞춤': 선수마다 최근 맞힌 스윙(정타 시각 기준 어긋남 e, +가 늦음) 40개의 가운데값을 정타로. 남색(P1)은 저장
+const AIM_N = 40, aimHist = { me: [], ai: [] };
+try { const v = LS.get('pbAimHist'); if (v) aimHist.me = JSON.parse(v).filter(x => typeof x === 'number' && Math.abs(x) < 0.25).slice(-AIM_N); } catch (e) { }
+function aimCenter(side) {
+  const a = aimHist[side] || [];
+  if (a.length < 6) return AIM_CDEF;
+  const b = [...a].sort((x, y) => x - y), m = b.length >> 1, med = b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2;
+  const w = Math.min(1, (a.length - 5) / 15);   // 적을 땐 기본값 쪽으로
+  return clamp(AIM_CDEF + (med - AIM_CDEF) * w, AIM_CMIN, AIM_CMAX);
+}
+function aimLearn(side, e) {
+  if (e == null || Math.abs(e) > 0.2 || !aimHist[side]) return;
+  const a = aimHist[side]; a.push(+e.toFixed(3)); if (a.length > AIM_N) a.splice(0, a.length - AIM_N);
+  if (side === 'me') LS.set('pbAimHist', JSON.stringify(a));
+}
+window.__pb = window.__pb || {}; window.__pb.aimCenter = aimCenter;
 function swingCore(s, d, h, ago, meta = null, side = 'me') {
   const o = P(side), opp = P(other(side)), fs = side === 'me' ? 1 : -1;   // fs: 네트 쪽 방향(x 부호)
   const miss = (col, sub) => showToast('MISS', col, MP2 ? (sub ? `${PNAME[side]} ${sub}` : PNAME[side]) : sub, 1.6, { who: side });
@@ -1374,8 +1390,12 @@ function swingCore(s, d, h, ago, meta = null, side = 'me') {
   const hOver = (!f || (meta && meta.kb)) && h !== 'center' ? h : null;
   //   초록 → 주황으로 바뀐 뒤의 언더 구간은 짧아서(0.1~0.3초) 시간 대신 구간 안 위치로: 앞 40% 크로스 쪽, 뒤 40% 직선 쪽 (앞·뒤 20%는 완전히)
   const uSeg = under && sh.late && sh.ouT > sh.idealT ? Math.max(0.05, sh.late.t1 - sh.ouT) : 0, uFr = uSeg ? (swingT - sh.ouT) / uSeg : 0;
-  const aim = frozenHit || COLLECT ? 0 : uSeg ? (uFr < 0.4 ? Math.min(1, (0.4 - uFr) / 0.2) : uFr > 0.6 ? -Math.min(1, (uFr - 0.6) / 0.2) : 0) : aimFromTiming(swingT - sh.idealT);
   const stroke = planHit ? lockedKind(o, planHit, fs) : strokeKind(o, past, fs), lefty = LS.get('pbHand') === 'left';
+  const eAim = swingT - sh.idealT, aimC = aimCenter(side);
+  //   12-12: 시점(내 정타 기준 ±25ms 밖) + 애매할 때 라켓 기울기로 거듦. 언더 짧은 구간은 그대로 구간 안 위치
+  const aim = frozenHit || COLLECT ? 0 : uSeg ? (uFr < 0.4 ? Math.min(1, (0.4 - uFr) / 0.2) : uFr > 0.6 ? -Math.min(1, (uFr - 0.6) / 0.2) : 0)
+    : aimMix(aimFromTimingC(eAim, aimC), meta && meta.kb ? 0 : tiltNudge(f, aimSide(pastL.z, stroke === 'back', lefty)));
+  if (!frozenHit && !COLLECT && !uSeg && !lateHit && !weakSw) aimLearn(side, eAim);
   const tgtT = lateK && lateK.lift ? 'lift' : tech;   // 리프트성 클리어는 리프트처럼 높고 깊게
   const tgtL = COLLECT && prompt ? { ...prompt.target } : hOver ? techTarget(tgtT, s, hOver, pastL.z) : aimTarget(tgtT, s, aim, pastL.z, stroke === 'back', lefty);
   if (weakSw) { tgtL.x = NET_X + rand(2.9, 3.9); tgtL.z *= 0.5; }   // 약한 공: 상대 코트 가운데쯤
@@ -1433,7 +1453,7 @@ function swingCore(s, d, h, ago, meta = null, side = 'me') {
   const al = hOver || COLLECT ? 'center' : aimLabel(aim);
   hitCaption(tech, side, lateHit && lw >= 0.5 && !under, tiredErr ? (tiredErr === 'net' ? '지쳐서 네트에 걸림' : '지쳐서 길게 나감') : weakSw ? (under ? '오버 스윙이라 약하게' : '언더 스윙이라 약하게') : shortLift ? '바닥 직전이라 짧게' : al === 'cross' ? '크로스' : al === 'straight' ? '직선' : null);
   lastTech = tech; onlHit(side, tech); sndHit(tech, sndOwn(side));
-  return { result: 'hit', dtErr, tech, techY, frozenWait, terr: tiredErr, late: lateHit && lw >= 0.5, under, weak: weakSw, short: shortLift, aim: +aim.toFixed(2), stroke, tgtZ: +tgtL.z.toFixed(2), from: { x: +from.x.toFixed(2), y: +from.y.toFixed(2), z: +from.z.toFixed(2) } };
+  return { result: 'hit', dtErr, tech, techY, frozenWait, terr: tiredErr, late: lateHit && lw >= 0.5, under, weak: weakSw, short: shortLift, aim: +aim.toFixed(2), aimC: Math.round(aimC * 1000), stroke, tgtZ: +tgtL.z.toFixed(2), from: { x: +from.x.toFixed(2), y: +from.y.toFixed(2), z: +from.z.toFixed(2) } };
 }
 
 function resolvePoint() {
@@ -3562,7 +3582,7 @@ window.__pb.chat = chat;
 var drill = null;
 const drillModeOk = () => !COLLECT && !RECORD && !WATCH && !ONL && !MP2 && vsMode === '1p';
 if (!COLLECT && !RECORD) drill = makeDrill({
-  sh, me, ai, get t() { return gameT; }, ME_HOME, OU_Y, solveShot, aimLabel,
+  sh, me, ai, get t() { return gameT; }, ME_HOME, OU_Y, solveShot, aimLabel, aimCenter,
   dry: (shot, who) => planIntercept(shot, 'me', who, MOVE_ME, 0),   // planHuman과 같은 첫 계획(홈에서 출발): 원 색을 미리 알려고
   launch: s => launch(s, 'ai'), snd: k => sndHit(k), goTo: (o, x, z) => goTo(o, x, z),
   send: m => send(m, 'me'), lefty: () => LS.get('pbHand') === 'left',
@@ -3720,7 +3740,7 @@ function aiReactTick() {
   aiReact.tick();
 }
 window.__pb.aiReact = aiReact;
-if (!RECORD) requestAnimationFrame(function fxLoop() { try { srvTick(); srvMarkTick(); aiReactTick(); stamTick(); openMarkTick(); } catch (e) { console.warn(e); } requestAnimationFrame(fxLoop); });
+if (!RECORD) requestAnimationFrame(function fxLoop() { try { srvTick(); aiReactTick(); stamTick();   /* 12-12 사용자: 머리 위 '서브', '빈 곳!' 표시는 끔 (srvMarkTick, openMarkTick) */ } catch (e) { console.warn(e); } requestAnimationFrame(fxLoop); });
 uiReady = true; applyVs(); if (LOC2() && !bothOpen() && !RECORD) pairEl.classList.remove('hidden');
 if (PRE.adopt) { const [pp, H] = PRE.adopt; PRE.adopt = null; adoptPeer(pp, H); }   // 모델을 받는 동안 들어온 연결·메시지
 onlBoot();

@@ -49,6 +49,26 @@ function aimFromTiming(e) {
   if (e > AIM_C1) return -Math.min(1, (e - AIM_C1) / AIM_RAMP);
   return 0;
 }
+// ---- 12-12 사용자 선택: 가운데 범위를 좁히고 '내 타이밍에 자동 맞춤' + '라켓 기울기로 거들기' ----
+//   사람마다 버릇이 달라(앉은 시험 24번: 가운데 +30ms) 고정 범위 대신 최근 맞힌 스윙의 가운데값 c를 정타로 보고 ±AIM_HW만 정타
+//   기울기: 폰 회전량 sc = dh600 + dh100 − DIR_C. 라켓 쪽(ss)으로 돌리면 직선, 반대로 돌리면 크로스 (같은 시험: 크로스·직선 16번 중 13번 부호 맞음)
+//   타이밍이 확실할수록(|aim|→1) 기울기 몫은 줄어듦 → 애매할 때만 거듦
+const AIM_HW = 0.025, AIM_RAMP2 = 0.05, AIM_CDEF = 0.03, AIM_CMIN = -0.03, AIM_CMAX = 0.1, TILT_DEAD = 25, TILT_FULL = 60, TILT_MAX = 0.8;
+function aimFromTimingC(e, c = AIM_CDEF) {
+  const x = e - c;
+  if (x < -AIM_HW) return Math.min(1, (-AIM_HW - x) / AIM_RAMP2);
+  if (x > AIM_HW) return -Math.min(1, (x - AIM_HW) / AIM_RAMP2);
+  return 0;
+}
+function tiltNudge(f, ss) {
+  if (!f || f.dh600 == null || f.dh100 == null || !ss) return 0;
+  const sc = f.dh600 + f.dh100 - DIR_C, m = Math.max(0, Math.min(1, (Math.abs(sc) - TILT_DEAD) / TILT_FULL)) * TILT_MAX;
+  return (sc * ss > 0 ? -1 : 1) * m;
+}
+// 타이밍 aim에 기울기를 (1 − |aim|)만큼 섞음
+const aimMix = (a, t) => Math.max(-1, Math.min(1, a + t * (1 - Math.abs(a))));
+// 치는 사람이 선 쪽: aimTarget과 같은 규칙
+const aimSide = (fromZ, back = false, lefty = false) => { const rs = lefty ? -1 : 1; return Math.abs(fromZ) > 0.5 ? Math.sign(fromZ) : back ? -rs : rs; };
 const aimLabel = a => a >= 0.5 ? 'cross' : a <= -0.5 ? 'straight' : 'center';
 // 시점(aim)으로 떨어질 곳: 치는 사람 기준 좌표(fromZ: + = 오른쪽). 직선 = 내가 선 쪽 옆줄과 나란히, 크로스 = 반대쪽 옆줄.
 //   코트 가운데(±0.5m 안)에서 치면 직선 쪽은 포핸드면 라켓 쪽(오른손 = 오른쪽), 백핸드면 반대쪽. 정타는 가운데에서 약간 크로스
@@ -76,4 +96,4 @@ function lateShot(tech, y) {
   return { tech: 'clear', lift: true };
 }
 
-export { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTiming, aimLabel, aimTarget, DIR_C, DIR_T, AIM_C0, AIM_C1 };
+export { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTiming, aimFromTimingC, tiltNudge, aimMix, aimSide, aimLabel, aimTarget, DIR_C, DIR_T, AIM_C0, AIM_C1, AIM_HW, AIM_CDEF, AIM_CMIN, AIM_CMAX };
