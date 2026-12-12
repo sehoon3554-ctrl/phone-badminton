@@ -104,13 +104,14 @@
   document.getElementById('pairClose').addEventListener('click', close);
   pair.addEventListener('click', e => { if (e.target === pair) close(); });
   document.getElementById('conn').addEventListener('click', () => pair.classList.toggle('hidden'));
-  if (new URLSearchParams(location.search).has('watch') || localStorage.getItem('pbWatch') === '1') close();
+  if (new URLSearchParams(location.search).has('watch')) close();   // 관전은 ?watch 주소일 때만 (저장된 관전 값은 더 안 씀)
 })();
 // 폰 하나로만 들어온 경우: 경기장 화면이 따로 필요하다고 안내 (화면 하나 + 폰 라켓 하나가 기본, 12-12 사용자)
 (() => {
   const q = new URLSearchParams(location.search), gate = document.getElementById('needScreen');
   const phone = matchMedia('(pointer: coarse) and (hover: none)').matches && Math.min(screen.width, screen.height) < 600;
-  if (!phone || q.has('watch') || localStorage.getItem('pbWatch') === '1' || sessionStorage.getItem('pbHere') === '1') return;
+  let here = false; try { here = sessionStorage.getItem('pbHere') === '1'; } catch (e) {}   // 저장소가 막힌 브라우저(쿠키 차단)에서도 오류 없이
+  if (!phone || q.has('watch') || here) return;
   const url = location.origin + location.pathname + (q.get('join') ? '?join=' + encodeURIComponent(q.get('join')) : '');
   document.getElementById('nsUrl').textContent = url;
   gate.classList.remove('hidden');
@@ -120,7 +121,27 @@
     catch { getSelection().selectAllChildren(document.getElementById('nsUrl')); cp.textContent = '주소를 길게 눌러 복사해요'; }
   });
   document.getElementById('nsWatch').addEventListener('click', () => { location.href = location.pathname + '?watch'; });
-  document.getElementById('nsHere').addEventListener('click', () => { sessionStorage.setItem('pbHere', '1'); gate.classList.add('hidden'); });
+  document.getElementById('nsHere').addEventListener('click', () => { try { sessionStorage.setItem('pbHere', '1'); } catch (e) {} gate.classList.add('hidden'); });
+})();
+// 외부 파일(연결 라이브러리, QR, 3D 엔진)을 못 받으면 아무 안내 없이 멈춰 있었음 (회사·학교 망이 CDN을 막는 경우) → 12초 뒤에도 없으면 QR 창에 안내
+//   3D 엔진(three)을 못 받으면 js/game3d.js가 아예 돌지 않아서, 여기(일반 스크립트)에서 확인함. game3d.js는 돌기 시작하면 window.__pbGameReady를 세움
+(() => {
+  const pair = document.getElementById('pair'), ttl = pair.querySelector('.ttl'), sub = pair.querySelector('.sub'), st = document.getElementById('pairStatus');
+  let shown = null;
+  const missing = () => typeof Peer === 'undefined' || typeof qrcode === 'undefined' || !window.__pbGameReady;
+  function check() {
+    if (missing()) {
+      if (!shown) { shown = { ttl: ttl.textContent, sub: sub.textContent, st: st.textContent, hid: pair.classList.contains('hidden') };}
+      ttl.textContent = '필요한 파일을 받지 못했어요'; sub.textContent = '회사나 학교 망이면 휴대폰 핫스팟으로 다시 열어 보세요';
+      st.textContent = '인터넷 연결을 확인하고 새로고침해 주세요'; pair.classList.remove('hidden');
+      setTimeout(check, 2000);   // 늦게라도 받으면 안내를 거둠
+    } else if (shown) {
+      if (ttl.textContent === '필요한 파일을 받지 못했어요') { ttl.textContent = shown.ttl; sub.textContent = shown.sub; }
+      if (st.textContent === '인터넷 연결을 확인하고 새로고침해 주세요') st.textContent = shown.st;
+      if (shown.hid) pair.classList.add('hidden'); shown = null;
+    }
+  }
+  setTimeout(check, 12000);
 })();
 </script>
 <script type="module" src="js/game3d.js?v=20261214hd"></script>

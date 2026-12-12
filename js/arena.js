@@ -119,7 +119,7 @@ export function buildArena(scene, renderer, C, V = null, P = null, camera = null
     stand(COURT / 2, BZ, BX1 - BX0 + 4, 0, 11, 3.0);            // 오른쪽
     stand(BX1, 0, BZ * 2 + 4, Math.PI / 2, 11, 4.0);            // 먼 쪽 끝
   }
-  let people = null, placeCrowd = () => {};
+  let people = null, placeCrowd = () => {}, simpleCrowd = [];   // simpleCrowd: 관중 모델이 오기 전 임시 관중(나중에 setPeople로 바꿈)
   if (P) people = P.makeCrowd(scene, seats, { seatFront: V ? 0.24 : 0, camera, lodDistance: 10, seed: 2026 });
   else {
     const n = seats.length;
@@ -143,13 +143,14 @@ export function buildArena(scene, renderer, C, V = null, P = null, camera = null
       });
       bodyI.instanceMatrix.needsUpdate = headI.instanceMatrix.needsUpdate = true;
     };
-    placeCrowd(0, 0); scene.add(bodyI, headI);
+    placeCrowd(0, 0); scene.add(bodyI, headI); simpleCrowd = [bodyI, headI];
   }
 
   // ---- 심판(주심 높은 의자, 서비스 심판, 선심)
   const blazer = new THREE.MeshStandardMaterial({ color: '#1b2a4a' }), pants = new THREE.MeshStandardMaterial({ color: '#222831' }), skin = new THREE.MeshStandardMaterial({ color: '#e0ac69' });
+  const offs = [];   // 심판 묶음(관중 모델이 늦게 오면 다시 만듦)
   function official(x, y, z, faceX, faceZ, withChair = true) {
-    const g = new THREE.Group();
+    const g = new THREE.Group(); offs.push(g);
     if (P) {
       const umpire = !withChair;
       const o = P.makeOfficial(umpire ? 'umpire' : 'judge', { seed: Math.round(x * 17 + z * 31) });
@@ -176,11 +177,15 @@ export function buildArena(scene, renderer, C, V = null, P = null, camera = null
       const frame = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.55, 1.7, 4), new THREE.MeshStandardMaterial({ color: '#2346a8' }));
       frame.rotation.y = Math.PI / 4; frame.position.set(ux, 0.85, uz); frame.castShadow = true; scene.add(frame);
     }
+  }
+  function officials() {
+    const ux = NET_X, uz = -HALF_W - 1.6;
     official(ux, 1.7, uz, 0, 1, false);
     official(NET_X, 0, HALF_W + 1.4, 0, -1);                               // 서비스 심판
+    for (const [x, z, fx, fz] of [
+      [2.4, -HALF_W - 2.5, 0, 1], [COURT - 2.4, -HALF_W - 2.5, 0, 1], [2.4, HALF_W + 2.5, 0, -1], [COURT - 2.4, HALF_W + 2.5, 0, -1]]) official(x, 0, z, fx, fz);
   }
-  for (const [x, z, fx, fz] of [
-    [2.4, -HALF_W - 2.5, 0, 1], [COURT - 2.4, -HALF_W - 2.5, 0, 1], [2.4, HALF_W + 2.5, 0, -1], [COURT - 2.4, HALF_W + 2.5, 0, -1]]) official(x, 0, z, fx, fz);
+  officials();
 
   // ---- 전광판 (먼 쪽 끝 위)
   const sc = document.createElement('canvas'); sc.width = 512; sc.height = 192;
@@ -202,6 +207,14 @@ export function buildArena(scene, renderer, C, V = null, P = null, camera = null
   let cheer = 0, t = 0, crowdT = 0;
   return {
     setScore,
+    // 관중 모델(people.glb)을 늦게 받았을 때: 임시 관중·심판을 빼고 모델로 바꿔 넣음 (game3d.js가 랠리 중이 아닐 때 부름)
+    setPeople(np) {
+      if (people || !np) return;
+      for (const m of simpleCrowd) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); } simpleCrowd = []; placeCrowd = () => {};
+      for (const g of offs.splice(0)) scene.remove(g);
+      P = np; people = P.makeCrowd(scene, seats, { seatFront: V ? 0.24 : 0, camera, lodDistance: 10, seed: 2026 });
+      officials();
+    },
     cheer(amount = 1) { cheer = Math.max(cheer, amount); if (people) people.cheer(amount); },
     update(dt) {
       t += dt;

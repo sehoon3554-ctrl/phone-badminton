@@ -107,7 +107,7 @@ const PHONE = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" strok
 export function showResult(data, onRestart, onDiff) {
   if (!document.getElementById('resultCss')) { const st = document.createElement('style'); st.id = 'resultCss'; st.textContent = CSS; document.head.append(st); }
   hideResult();
-  const { winner, names, games, stats, techNames, diff, mp2 } = data;   // mp2: 2인 대전 (승리/패배 대신 'P1 승리', 선수별 기록)
+  const { winner, names, games, stats, techNames, diff, mp2, onl } = data;   // onl: 온라인 대전(머리글 '온라인 대전')   // mp2: 2인 대전 (승리/패배 대신 'P1 승리', 선수별 기록)
   const youWin = winner === 'me' || !!mp2;
   const won = { me: games.filter(g => g[0] > g[1]).length, ai: games.filter(g => g[1] > g[0]).length };
   const tot = games.reduce((a, g) => [a[0] + g[0], a[1] + g[1]], [0, 0]);   // 총 득점
@@ -125,7 +125,7 @@ export function showResult(data, onRestart, onDiff) {
   root.innerHTML = `<div class="sl a"></div><div class="sl b"></div><div class="sl c"></div>
   <div class="res">
     <div class="top">
-      <div><div class="kick"><i></i><span>2026 폰민턴 오픈</span><span>단식${mp2 ? ' 2인 대전' : ''}</span><span>경기 종료</span></div>
+      <div><div class="kick"><i></i><span>2026 폰민턴 오픈</span><span>단식${onl ? ' 온라인 대전' : mp2 ? ' 2인 대전' : ''}</span><span>경기 종료</span></div>
         <div class="win"><h1 id="resT"${mp2 ? ` style="color:${COL[winSide]}"` : ''}>${mp2 ? `${wName} 승리` : youWin ? '승리' : '패배'}</h1><div class="who"><span>${sub}</span></div></div></div>
       <div class="big"><div class="side"><span class="num" style="color:${(mp2 ? winner === 'me' : youWin) ? '#fff' : 'rgba(255,255,255,.4)'}">${won.me}</span><span class="nm"><i style="background:${COL.me}"></i>${esc(names.me)}</span></div><div class="dash"></div>
         <div class="side"><span class="num" style="color:${(mp2 ? winner === 'me' : youWin) ? 'rgba(255,255,255,.4)' : '#fff'}">${won.ai}</span><span class="nm"><i style="background:${COL.ai}"></i>${esc(names.ai)}</span></div></div>
