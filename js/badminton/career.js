@@ -157,8 +157,8 @@ export function makeCareer(G) {
     const won = prog.beaten.length;
     const card = p => {
       const open = isOpen(p.n), b = isBeaten(p.n);
-      return `<button type="button" class="cd${b ? ' won' : ''}" data-n="${p.n}"${open ? '' : ' disabled'} aria-label="${open ? `${p.n}번 ${esc(p.name)}${b ? ', 이김' : ''}` : `${p.n}번 잠김`}">
-        <span class="no">${p.n}</span>${b ? faceHtml(p, false).replace(/<\/span>$/, '<span class="ok">✓ 이김</span></span>') : faceHtml(p, !open)}
+      return `<button type="button" class="cd${b ? ' won' : ''}" data-n="${p.n}"${open ? '' : ' disabled'} aria-label="${open ? `${p.n}번 ${esc(p.name)}${b ? ', 완료' : ''}` : `${p.n}번 잠김`}">
+        <span class="no">${p.n}</span>${b ? faceHtml(p, false).replace(/<\/span>$/, '<span class="ok">✓ 완료</span></span>') : faceHtml(p, !open)}
         <span class="nm">${open ? esc(p.name) : '??'}</span><span class="rl">${open ? esc(p.role) : '잠김'}</span></button>`;
     };
     const grp = (s, a, b) => `<div role="group" aria-label="${s}"><div class="row" style="grid-template-columns:repeat(${b - a + 1},minmax(0,1fr))">${PERSONAS.slice(a - 1, b).map(card).join('')}</div></div>`;
