@@ -19,8 +19,10 @@
 <script type="module">
 // 선수 모델(스킨 메시) 미리보기: 두 유니폼으로 같은 동작을 재생
 //  ?old=1  → 예전 원시 도형 몸 (비교용) ; ?m=lunge → 동작 선택 ; ?cam=side|front|back|close
+//  ?look=1..10 → 두 번째 선수(정점 색 모델)에 커리어 상대 겉모습 (js/badminton/looks.js)
 import * as THREE from 'three';
-import { makeAthlete } from './js/athlete.js?v=20261215qa';
+import { makeAthlete } from './js/athlete.js?v=20261216lk';
+import { LOOKS } from './js/badminton/looks.js?v=20261216lk';
 
 const q = new URLSearchParams(location.search);
 const OLD = q.has('old');
@@ -46,6 +48,7 @@ if (q.has('dbg')) { KITS[1].trim = '#ff0000'; KITS[1].shorts = '#0000ff'; }
 // ?basic → 예전 정점 색 player.glb, 기본은 유니폼별 텍스처 모델 (navy / lime)
 const ath = KITS.map((k, i) => makeAthlete(scene, { ...k, model: OLD ? false : q.has('basic') ? true : ['navy', true][i] }));
 const Z0 = [-1.1, 1.1];
+if (q.get('look')) ath[1].setLook(LOOKS[+q.get('look') - 1]);
 
 // 동작 정의: (T: 시작부터 초) → inp
 const base = (i, T) => ({ x: 0, z: Z0[i], facing: 1, t: T, swing: null, jump: 0, dive: null, split: 0, stance: null });
@@ -123,6 +126,7 @@ window.__pv = {
   goto(m, t, cam) { if (cam) setCam(cam); restart(m); for (let k = 0; k < 60; k++) { const f = M[m].f; for (let i = 0; i < 2; i++) ath[i].update(1 / 120, f(i, 0)); } T = 0; while (T < t - 1e-9) step(Math.min(1 / 120, t - T)); follow(); renderer.render(scene, camera); },
   ready() { return ath.every(a => a.parts.length && a.parts[0].isSkinnedMesh) || OLD; },
   info() { return renderer.info.render; },
+  LOOKS, setLook(i, n) { ath[i].setLook(n ? LOOKS[n - 1] : null); },
 };
 </script>
 </body>

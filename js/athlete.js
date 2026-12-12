@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { MODEL_H, SKIN_TONES, deformBody, capColor, lookParts } from './athlete-look.js?v=20261216lk';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
@@ -453,6 +454,21 @@ export function makeAthlete(scene, o = {}) {
     sole: '#c3c7cc', eyes: '#24170f', eye_white: '#e6e0da',
   };
   let skin = null, curOpacity = op, lastD = null;
+  // 정점 색 모델: 부위(재질 이름)별 색. look 이 있으면 유니폼·피부·머리 색과 머리카락 손질(capColor)을 덮어씀
+  function paintKit(geo, base, look) {
+    const K = look ? { ...kit, shirt: look.shirt || kit.shirt, shirt_trim: look.trim || look.shorts || kit.shirt_trim, shorts: look.shorts || kit.shorts,
+      skin: SKIN_TONES[look.skin] || look.skin || kit.skin, hair: look.hairColor || kit.hair } : kit;
+    const col = geo.attributes.color.array, pos = base.geo.attributes.position, c = new THREE.Color(), hc = new THREE.Color(K.hair), sc = new THREE.Color(K.skin);
+    for (const rg of base.ranges) {
+      c.set(K[rg.name] || '#ff00ff');
+      for (let i = rg.start; i < rg.start + rg.count; i++) {
+        if (look && rg.name === 'hair') capColor(look.hair, pos.getX(i), pos.getY(i), pos.getZ(i), hc, sc, c);
+        col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+      }
+    }
+    geo.attributes.color.needsUpdate = true;
+    return K;
+  }
   const skinMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0, transparent: tr, opacity: op });
   const depthMat = new THREE.MeshBasicMaterial({ colorWrite: false });   // 반투명일 때 앞면만 보이게 깊이 먼저 기록
   depthMat.visible = tr;
@@ -474,12 +490,8 @@ export function makeAthlete(scene, o = {}) {
       geo.setAttribute('uv', base.geo.getAttribute('uv'));
       texMat.map = base.map; texMat.needsUpdate = true; mat = texMat;
     } else {
-      const col = new Float32Array(base.geo.attributes.position.count * 3), c = new THREE.Color();
-      for (const rg of base.ranges) {
-        c.set(kit[rg.name] || '#ff00ff');
-        for (let i = rg.start; i < rg.start + rg.count; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
-      }
-      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(base.geo.attributes.position.count * 3), 3));
+      paintKit(geo, base, null);
     }
     const mesh = new THREE.SkinnedMesh(geo, mat), dmesh = new THREE.SkinnedMesh(geo, depthMat);
     for (const m of [mesh, dmesh]) { m.bind(sk0.skeleton, sk0.bindMatrix); m.frustumCulled = false; sk0.parent.add(m); }
@@ -531,15 +543,81 @@ export function makeAthlete(scene, o = {}) {
     });
     // 뿌리(뼈대 노드)의 월드 변환 — 고정
     const rootP = by.hips.p, rootWP = rootP.getWorldPosition(V()), rootWQ = rootP.getWorldQuaternion(new THREE.Quaternion());
-    skin = { root, mesh, dmesh, bones, by, rest, rootWP, rootWQ };
+    skin = { root, mesh, dmesh, bones, by, rest, rootWP, rootWQ, base, sk: sk0.skeleton, bindM: sk0.bindMatrix };
     // 원시 도형 몸 제거, 보이기 상태는 그대로 이어받음
     const vis = parts.length ? parts[0].visible : true;
     for (const m of parts) m.removeFromParent();
     parts.length = 0; parts.push(mesh, dmesh);
     mesh.visible = dmesh.visible = vis;
+    if (look) applyLook();
     api.setOpacity(curOpacity);
     if (lastD) placeBody(handT[1], handT[0], lastD);
   }).catch(e => console.warn('player.glb 불러오기 실패 — 원시 도형 몸 유지', e));
+
+  // ---- 겉모습(setLook): 키 = 뼈대 전체 크기 lookS(바닥 기준), 체격 = 휴식 자세 정점, 머리 모양·소품 = 뼈에 붙는 스킨 메시
+  //   그리기 전용: 관절(joints)·라켓 위치는 그대로라 경기 판정과 무관. 라켓 손은 라켓 손잡이를 그대로 쥐게 팔을 다시 맞춤(scaleSkin)
+  let look = null, lookS = 1, lookObjs = [], lookLift = 0, lookMiss = 0;
+  const lookMats = [];
+  function applyLook() {
+    const S = skin, base = S.base, geo = S.mesh.geometry;
+    for (const m of lookObjs) { m.removeFromParent(); m.geometry.dispose(); }
+    lookObjs = []; for (const m of lookMats) m.dispose(); lookMats.length = 0;
+    lookS = look && look.height ? clamp(look.height, 1.5, 2.0) / MODEL_H : 1;
+    const pos = look ? deformBody(base, S.sk, look.build) : null;
+    geo.setAttribute('position', pos ? new THREE.BufferAttribute(pos, 3) : base.geo.getAttribute('position'));
+    let K = kit;
+    if (!base.map) K = paintKit(geo, base, look);
+    if (!look) return;
+    const hair = new THREE.Color(look.hairColor || K.hair), sk = new THREE.Color(SKIN_TONES[look.skin] || look.skin || K.skin);
+    for (const p of lookParts(base, S.sk, look, pos, hair, sk)) {
+      const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: p.kind === 'gold' ? 0.35 : p.kind === 'hair' ? 0.8 : 0.7, metalness: p.kind === 'gold' ? 0.75 : 0,
+        side: p.kind === 'hair' ? THREE.DoubleSide : THREE.FrontSide, flatShading: false });
+      const sm = new THREE.SkinnedMesh(p.geo, m);
+      sm.bind(S.sk, S.bindM); sm.frustumCulled = false; sm.castShadow = true;
+      S.mesh.add(sm);   // 몸 메시의 자식: 보이기(visible)를 같이 따름
+      lookObjs.push(sm); lookMats.push(m);
+    }
+    api.setOpacity(curOpacity);
+  }
+  // 키 크기 lookS 를 뼈 월드 자리에 줌: 두 발목 가운데 바닥 점을 기준으로 늘이고 줄임(발은 바닥에 그대로).
+  //   라켓 손은 원래 자리(라켓 손잡이)를 쥐도록 어깨에서 팔을 다시 IK. 작은 선수가 팔이 모자라면 팔을 원래 길이까지(최대 12%) 늘리고, 그래도 높은 공이면
+  //   몸을 위로 띄움(작은 선수가 더 뜀), 그래도 모자라면 라켓을 손을 따라 옮김(보이는 라켓만)
+  const _lk = { piv: V(), sh0: V(), el0: V(), hd0: V(), want: V(), d: V(), el: V(), hd: V(), pole: V(), q: new THREE.Quaternion() };
+  function scaleSkin() {
+    const S = skin, s = lookS, by = S.by, L = _lk;
+    const ua = by.upperarm_R, fa = by.forearm_R, tw = by.forearmtw_R, hd = by.hand_R;
+    L.sh0.copy(ua.wp); L.el0.copy(fa.wp); L.hd0.copy(hd.wp);
+    _q.copy(hd.wq).multiply(_qi.copy(hd.rq).invert());
+    L.want.copy(S.rest.gripC).applyQuaternion(_q).multiplyScalar(1 - s).add(L.hd0);   // 주먹 중심(라켓 손잡이)은 그대로
+    const lu = L.sh0.distanceTo(L.el0) * s, lf = L.el0.distanceTo(L.hd0) * s;
+    L.piv.set((ankle[0].x + ankle[1].x) / 2, 0, (ankle[0].z + ankle[1].z) / 2);
+    for (const x of S.bones) x.wp.sub(L.piv).multiplyScalar(s).add(L.piv);
+    const maxL = (lu + lf) * (s < 1 ? Math.min(1 / s, 1.12) : 1) * 0.998;
+    L.d.copy(L.want).sub(ua.wp);
+    let dist = L.d.length(), lift = 0; lookLift = 0;
+    if (dist > maxL && useLegPole) {   // 다이빙(바닥에 엎드림): 띄우지 않고 몸을 바닥에서 셔틀 쪽으로 조금 밀어 줌
+      const ex = L.d.x * (1 - maxL / dist), ez = L.d.z * (1 - maxL / dist), el = Math.hypot(ex, ez), k = el > 0.2 ? 0.2 / el : 1;
+      for (const x of S.bones) { x.wp.x += ex * k; x.wp.z += ez * k; }
+      L.d.x -= ex * k; L.d.z -= ez * k; dist = L.d.length();
+    } else if (dist > maxL && L.d.y > 0.3 * dist) {   // 머리 위 공: 몸을 띄움(더 뜀). 공이 낮아질수록 덜(끊기지 않게)
+      const disc = L.d.y * L.d.y - dist * dist + maxL * maxL;
+      lift = Math.min(0.3, disc >= 0 ? L.d.y - Math.sqrt(disc) : L.d.y) * sstep((L.d.y / dist - 0.3) / 0.3);
+      for (const x of S.bones) x.wp.y += lift;
+      lookLift = lift;
+      L.d.y -= lift; dist = L.d.length();
+    }
+    const k = dist > lu + lf ? Math.min(dist, maxL) / (lu + lf) : 1;
+    L.pole.copy(L.sh0).add(L.hd0).multiplyScalar(-0.5).add(L.el0);   // 원래 팔꿈치가 굽은 쪽
+    ik(ua.wp, L.want, lu * k, lf * k, L.pole, L.el, L.hd, (lu + lf) * k - 1e-4);
+    // 위팔·아래팔 뼈를 새 방향으로 (손 회전은 그대로 = 라켓을 쥔 그대로)
+    L.q.setFromUnitVectors(_t.copy(L.el0).sub(L.sh0).normalize(), sv.c.copy(L.el).sub(ua.wp).normalize());
+    ua.wq.premultiply(L.q);
+    L.q.setFromUnitVectors(_t.copy(L.hd0).sub(L.el0).normalize(), sv.c.copy(L.hd).sub(L.el).normalize());
+    fa.wq.premultiply(L.q); tw.wq.premultiply(L.q);
+    fa.wp.copy(L.el); tw.wp.copy(L.el).lerp(L.hd, 0.5); hd.wp.copy(L.hd);
+    racket.position.add(L.d.copy(L.hd).sub(L.want));   // 손이 닿지 못한 만큼만 (보통 0)
+    lookMiss = L.d.length();
+  }
 
   // 매 프레임: 계산된 관절에 뼈를 맞춤 (월드 회전 = 목표 기준틀 × K, K = 휴식 기준틀⁻¹ × 휴식 회전)
   const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _qi = new THREE.Quaternion(), _qf = new THREE.Quaternion(), _qh = new THREE.Quaternion();
@@ -685,10 +763,11 @@ export function makeAthlete(scene, o = {}) {
       }
       setBone(`foot_${s}`, ankle[i], sv.fd, sv.ref);
     }
-    // 월드 → 부모 기준 로컬
+    if (lookS !== 1) scaleSkin();
+    // 월드 → 부모 기준 로컬 (키 크기: 뿌리 뼈만 lookS 배, 나머지 뼈 자리는 부모 크기만큼 나눔)
     for (const x of S.bones) {
-      if (x.n === 'hips') { _qi.copy(S.rootWQ).invert(); x.b.position.copy(x.wp).sub(S.rootWP).applyQuaternion(_qi); }
-      else { const px = S.by[x.p.name]; _qi.copy(px.wq).invert(); x.b.position.copy(x.wp).sub(px.wp).applyQuaternion(_qi); }
+      if (x.n === 'hips') { _qi.copy(S.rootWQ).invert(); x.b.position.copy(x.wp).sub(S.rootWP).applyQuaternion(_qi); x.b.scale.setScalar(lookS); }
+      else { const px = S.by[x.p.name]; _qi.copy(px.wq).invert(); x.b.position.copy(x.wp).sub(px.wp).applyQuaternion(_qi); if (lookS !== 1) x.b.position.divideScalar(lookS); }
       x.b.quaternion.copy(_qi).multiply(x.wq);
     }
   }
@@ -1345,8 +1424,13 @@ export function makeAthlete(scene, o = {}) {
     parts, racket,
     setOpacity(v) {
       curOpacity = v;
-      for (const m of [mShirt, mShorts, mSkin, mHair, mShoe, mSock, skinMat, texMat]) { m.transparent = v < 1; m.opacity = v; m.needsUpdate = true; }
+      for (const m of [mShirt, mShorts, mSkin, mHair, mShoe, mSock, skinMat, texMat, ...lookMats]) { m.transparent = v < 1; m.opacity = v; m.needsUpdate = true; }
       depthMat.visible = v < 1;
+    },
+    // 겉모습 바꾸기 (커리어 상대 등, js/badminton/looks.js 의 LOOKS 형식). null = 기본 모습. 모델을 불러오기 전에 불러도 됨
+    setLook(l) {
+      look = l || null;
+      if (skin) { applyLook(); if (lastD) placeBody(handT[1], handT[0], lastD); }
     },
     // inp: { x, z, facing(+1/-1), swing: {u, kind, hit}|null, dive: {t, sx, sz, dx, dz, dist}|null, jump(0~1), t }
     update(dt, inp) {
@@ -1737,7 +1821,7 @@ export function makeAthlete(scene, o = {}) {
     const S = skin; if (!S || !S.rest.pinch) return null;
     const x = S.by.hand_L, a = sv.a.copy(axis).normalize();
     _qh.copy(x.wq).multiply(_qi.copy(x.rq).invert());
-    const pin = sv.b.copy(S.rest.pinch.p).applyQuaternion(_qh).add(x.wp);
+    const pin = sv.b.copy(S.rest.pinch.p).multiplyScalar(lookS).applyQuaternion(_qh).add(x.wp);
     // 셔틀 몸통은 손가락 끝에서 앞·바깥(몸 반대쪽)으로: 손 쪽으로 두면 내린 손 옆 허벅지에 깃털이 파묻혔음
     const u = sv.c.copy(Ft).multiplyScalar(0.8).addScaledVector(Rt, -0.6);
     u.addScaledVector(a, -u.dot(a)); if (u.lengthSq() < 1e-8) u.copy(Ft); u.normalize();
@@ -1749,7 +1833,7 @@ export function makeAthlete(scene, o = {}) {
     const c = a => a.map(v => v.toArray());
     return { P: P.toArray(), U: U.toArray(), chest: chest.toArray(), sh: c(sh), hip: c(hipJ), knee: c(knee), ankle: c(ankle), elbow: c(elbow), wrist: c(wrist), lunge: lungeAmt, air: airY, ft: [feet[0].t, feet[1].t],
       tw: twPrev[1] === null ? null : [twPrev[1] - TW_N[1], twShown[1] - TW_N[1], wbLast],
-      Ft: Ft.toArray(), Rt: Rt.toArray(), Rh: Rh.toArray(), legN: c(legN), toe: c(toeDir), rd: lastD ? lastD.toArray() : null };   // 라켓 손 아래팔 비틀림(rad, 준비 자세 기준): 한계 전 / 보인 값
+      Ft: Ft.toArray(), Rt: Rt.toArray(), Rh: Rh.toArray(), legN: c(legN), look: [lookS, lookLift, lookMiss], toe: c(toeDir), rd: lastD ? lastD.toArray() : null };   // 라켓 손 아래팔 비틀림(rad, 준비 자세 기준): 한계 전 / 보인 값
   };
   (globalThis.__athletes ||= []).push(api);
   return api;
