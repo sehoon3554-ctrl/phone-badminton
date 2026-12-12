@@ -100,7 +100,6 @@ div.car .cd[disabled] { cursor: default; background: rgba(10,13,22,.8); color: r
 div.car .cd .no { position: absolute; left: 8px; top: 10px; z-index: 2; font: italic 900 22px/1 var(--bc-num); color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
 div.car .cd[disabled]::before { background: rgba(255,255,255,.15); }
 div.car .cd.won::before { background: var(--op); }
-div.car .cd.nx::before { background: var(--hot); }
 div.car .cd .ok { position: absolute; left: 8px; bottom: 8px; z-index: 2; display: flex; align-items: center; gap: 4px; padding: 2px 9px 2px 7px; background: var(--op); color: #0f1b33; font: 900 12px var(--bc-kr); clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
 div.car .face { position: relative; display: block; aspect-ratio: 4 / 5; overflow: hidden; background: linear-gradient(180deg, #24304f, #121828); }
 div.car .face .sil { position: absolute; left: 12%; right: 12%; bottom: 0; width: 76%; fill: rgba(255,255,255,.16); }
@@ -112,7 +111,6 @@ div.car .face.lk .ini { color: rgba(255,255,255,.3); }
 div.car .face img.sh.vis { opacity: .22; }
 div.car .cd .nm { margin: 9px 10px 0; font: 900 clamp(14px, 1.25vw, 18px)/1.15 var(--bc-kr); letter-spacing: -.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 div.car .cd .rl { margin: 3px 10px 0; font: 700 13px/1.3 var(--bc-kr); color: var(--dim); min-height: 2.6em; }
-div.car .cd.nx .rl { color: #ffb3a3; }
 div.car .ft { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: auto; padding-top: 6px; }
 div.car .btn { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 26px; border: 0; background: rgba(255,255,255,.12); color: #fff; font: 800 16px var(--bc-kr); cursor: pointer; clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
 div.car .btn:hover { background: rgba(255,255,255,.18); }
@@ -150,12 +148,10 @@ export function makeCareer(G) {
   function renderLadder() {
     const won = prog.beaten.length;
     const card = p => {
-      const open = isOpen(p.n), b = isBeaten(p.n), next = !open && p.n === prog.unlocked + 1;
-      const prev = persona(p.n - 1);
-      const lockTxt = next ? (prev ? `${esc(prev.name)}${eul(prev.name)} 이기면 열려요` : '튜토리얼을 마치거나 건너뛰면 열려요') : '잠김';
-      return `<button type="button" class="cd${b ? ' won' : ''}${next ? ' nx' : ''}" data-n="${p.n}"${open ? '' : ' disabled'} aria-label="${open ? `${p.n}번 ${esc(p.name)}${b ? ', 이김' : ''}` : `${p.n}번 잠김`}">
+      const open = isOpen(p.n), b = isBeaten(p.n);
+      return `<button type="button" class="cd${b ? ' won' : ''}" data-n="${p.n}"${open ? '' : ' disabled'} aria-label="${open ? `${p.n}번 ${esc(p.name)}${b ? ', 이김' : ''}` : `${p.n}번 잠김`}">
         <span class="no">${p.n}</span>${b ? faceHtml(p, false).replace(/<\/span>$/, '<span class="ok">✓ 이김</span></span>') : faceHtml(p, !open)}
-        <span class="nm">${open ? esc(p.name) : '??'}</span><span class="rl">${open ? esc(p.role) : lockTxt}</span></button>`;
+        <span class="nm">${open ? esc(p.name) : '??'}</span><span class="rl">${open ? esc(p.role) : '잠김'}</span></button>`;
     };
     const grp = (s, a, b) => `<div><div class="st">${s}<i>${a}–${b}</i></div><div class="row" style="grid-template-columns:repeat(${b - a + 1},minmax(0,1fr))">${PERSONAS.slice(a - 1, b).map(card).join('')}</div></div>`;
     ladder.innerHTML = `<div class="sl a"></div><div class="sl b"></div><div class="in">
