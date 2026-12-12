@@ -141,6 +141,9 @@ function planMove(b0, side, who, P, band = null, backhand = false) {
     //   실전 기록 어려움 — 내 리프트 536개 중 38개를 AI가 네트 2.5m 안에서 2.6~2.8m 높이로 끊음(16개 킬). 영상 두 개: 리프트는 모두 미드~뒤 코트 머리 위에서 받음(0.65~1.5초 뒤)
     //   → 셔틀이 올라가는 중이고 RISE_Y보다 높으면, 친 뒤 RISE_T초 안이거나 네트에서 RISE_D 안에선 칠 수 없음(뛰어올라 끊을 준비 시간·각도)
     if (b.vy > 0.3 && b.y > RISE_Y && (t < RISE_T || Math.abs(b.x - NET_X) < RISE_D)) continue;
+    // 12-15 rc 사용자 "내 리프트를 네트 앞에서 끊는 건 완전히 없애": 상대 리프트·클리어(P.lb: 네트에서 떨어진 최소 거리)는
+    //   셔틀이 내려오는 중이고 네트에서 lb 넘게 떨어진 곳에서만 침 (올라가는 중·앞쪽에선 못 끊음)
+    if (P.lb != null && (b.vy > 0 || Math.abs(b.x - NET_X) < P.lb || (P.lbY != null && b.y > P.lbY))) continue;   // lbY: 짧게 떨어지는 리프트는 머리 아래로 내려온 뒤에만
     const pt = { t, x: b.x, y: b.y, z: b.z };
     const tAv = Math.max(0, t - P.react), R = P.reach[b.y < 1.1 ? 0 : b.y < 1.9 ? 1 : 2];
     const lowNet = b.y < 1.1 && Math.abs(b.x - NET_X) < 1.6;
@@ -189,11 +192,22 @@ const moveK = () => 0.5 + 0.5 * phys.spd;   // 공이 빨라진 만큼 선수도
 
 // 리프트: 정해진 각도(TECH.lift.ang)로 치면 타점이 높고 멀수록(미드 코트 허리 높이) 꼭대기가 2.8~3.3m로 납작해져 상대가 네트 근처에서 끊기 쉬웠음.
 //   영상 리프트 꼭대기 3.3~4.3m → 꼭대기가 LIFT_TOP 이상이 될 때까지 각도를 올림(같은 목표 지점)
-const LIFT_TOP = 3.5;
+const LIFT_TOP = 3.5, LIFT_MIN_D = 3.8, LIFT_TOP_MAX = 8.5;
 function liftShot(from, target, ang, clear = 0.15) {
   let s = solveShot(from, target, ang, clear);
   for (let a = ang + 6; a <= 62 && predictLand(s).top < LIFT_TOP; a += 6) { const q = solveShot(from, target, a, clear), p = predictLand(q); if (!p.net && p.top <= 5.2) s = q; }
-  return s;
+  // 12-15 rc: 네트에 바짝 붙어 낮게 친 리프트는 꼭대기 5.2m 안으로는 깊이 못 가 상대 앞쪽(네트 3m 안)에 떨어졌고, 상대가 그걸 앞에서 내리꽂았음
+  //   → 상대 코트 하프 라인 너머(네트에서 LIFT_MIN_D)까지는 가게 더 높이 띄움(꼭대기 LIFT_TOP_MAX까지, 가장 낮게 뜨는 공)
+  const sx = target.x > NET_X ? 1 : -1, p0 = predictLand(s);
+  if (!p0.net && (p0.x - NET_X) * sx >= LIFT_MIN_D) return s;
+  const dx = target.x - from.x, dz = target.z - from.z, d = Math.hypot(dx, dz) || 1, hx = dx / d, hz = dz / d;
+  let best = null, bt = Infinity;
+  for (let a = 40; a <= 80; a += 2) for (let sp = 8; sp <= 36; sp += 0.5) {
+    const r = a * Math.PI / 180, q = { x: from.x, y: from.y, z: from.z, vx: sp * Math.cos(r) * hx, vy: sp * Math.sin(r), vz: sp * Math.cos(r) * hz }, p = predictLand(q);
+    if (p.net || !(p.crossY >= NET_H + 0.1) || (p.x - NET_X) * sx < LIFT_MIN_D || (p.x - NET_X) * sx > COURT / 2 - 0.3 || Math.abs(p.z) > HALF_W - 0.2 || p.top > LIFT_TOP_MAX) continue;
+    if (p.top < bt) { bt = p.top; best = q; }
+  }
+  return best || s;
 }
 
 // ---- 늦게 치기: 머리 위로 넘어가는 높은 공을 앞에서 끊지 않고, 뒤로 물러나 떨어지는 공을 낮은 타점에서 침 (12-12 사용자) ----
