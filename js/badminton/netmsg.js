@@ -150,3 +150,39 @@ export function makeLimiter(gap = 1000, n = 5, win = 10000) {
 }
 // 타구 속도(km/h): 정수 0~500만
 export const kmhOf = v => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 500 ? Math.round(v) : null);
+
+// ---- 라켓 시험 (경기장 화면 → 라켓): 공마다 할 일 카드와 스윙마다 맞았는지 ----
+//   { t:'drill', k:'intro' } 시작 안내 · { t:'drill', k:'card', n, N, side, ou, pw, tech, dir } 이번 공 · { t:'drill', k:'fb', n, N, r, ok:{ hit, ou, side, dir, pw } } 방금 스윙
+//   { t:'drill', k:'end' } 끝(결과는 경기장 화면) · { t:'drill', k:'off' } 닫기. 글은 보내지 않음: 받는 쪽이 아래 정해진 말(drillText)로 만듦
+export const DRILL_K = ['intro', 'card', 'fb', 'end', 'off'];
+export const DRILL_SIDE = ['fore', 'back'], DRILL_OU = ['over', 'under'], DRILL_PW = ['weak', 'mid', 'strong'], DRILL_DIR = ['cross', 'center', 'straight'];
+export const DRILL_TECH = { over: ['smash', 'clear', 'drop'], under: ['lift', 'hairpin'] };   // 오버 공엔 오버 기술만, 언더 공엔 언더 기술만
+export const DRILL_R = ['hit', 'early', 'late', 'miss'];
+export const DRILL_NAME = {
+  side: { fore: '포핸드', back: '백핸드' }, ou: { over: '오버', under: '언더' }, pw: { weak: '약하게', mid: '중간 세기', strong: '강하게' },
+  pwS: { weak: '약', mid: '중', strong: '강' }, tech: { smash: '스매시', clear: '클리어', drop: '드롭', lift: '리프트', hairpin: '헤어핀' },
+  dir: { cross: '크로스', center: '가운데', straight: '직선' }, when: { cross: '일찍', center: '제때', straight: '늦게' },
+};
+const drillNo = (v, hi) => (Number.isInteger(v) && v >= 1 && v <= hi ? v : null);
+const tri = v => (v === true ? true : v === false ? false : null);
+export function cleanDrill(m) {
+  if (!m || typeof m !== 'object' || Array.isArray(m) || m.t !== 'drill') return null;
+  const k = oneOf(m.k, DRILL_K);
+  if (!k) return null;
+  if (k === 'intro' || k === 'end' || k === 'off') return { t: 'drill', k };
+  const N = drillNo(m.N, 99), n = N && drillNo(m.n, N);
+  if (!n) return null;
+  if (k === 'card') {
+    const side = oneOf(m.side, DRILL_SIDE), ou = oneOf(m.ou, DRILL_OU), pw = oneOf(m.pw, DRILL_PW), dir = oneOf(m.dir, DRILL_DIR);
+    const tech = ou ? oneOf(m.tech, DRILL_TECH[ou]) : null;
+    return side && ou && pw && dir && tech ? { t: 'drill', k, n, N, side, ou, pw, tech, dir } : null;
+  }
+  const r = oneOf(m.r, DRILL_R), o = m.ok && typeof m.ok === 'object' && !Array.isArray(m.ok) ? m.ok : null;
+  if (!r || !o) return null;
+  return { t: 'drill', k, n, N, r, ok: { hit: r === 'hit', ou: tri(o.ou), side: tri(o.side), dir: r === 'hit' ? tri(o.dir) : null, pw: tri(o.pw) } };
+}
+// 카드 글: head '포핸드 오버', how '강하게', tech '스매시', dir '크로스', when '일찍', line '포핸드 오버로 강하게, 크로스(일찍)'
+export function drillText(c) {
+  const N = DRILL_NAME, head = `${N.side[c.side]} ${N.ou[c.ou]}`;
+  return { head, how: N.pw[c.pw], tech: N.tech[c.tech], dir: N.dir[c.dir], when: N.when[c.dir], line: `${head}로 ${N.pw[c.pw]}, ${N.dir[c.dir]}(${N.when[c.dir]})` };
+}

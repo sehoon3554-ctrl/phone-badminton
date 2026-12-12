@@ -11,8 +11,9 @@ import { G, COURT, HALF_W, NET_X, NET_H, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI
 import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planLate, liftShot } from './badminton/physics.js?v=20261215rm';
 import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTiming, aimLabel, aimTarget } from './badminton/shots.js?v=20261215rm';
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261215qa';
-import * as NM from './badminton/netmsg.js?v=20261215rm';
-import { makeChat } from './badminton/chat.js?v=20261215rm';
+import * as NM from './badminton/netmsg.js?v=20261216dr';
+import { makeChat } from './badminton/chat.js?v=20261216dr';
+import { makeDrill } from './badminton/drill.js?v=20261216dr';
 import { makeAiReact } from './badminton/aireact.js?v=20261215em';
 
 // ---------- 저장소 (localStorage·sessionStorage) ----------
@@ -1156,6 +1157,7 @@ function resultTick() {
 function onSwing(s, d, h = 'center', ago = 0, meta = null, side = 'me') {
   if (paused) return 'paused';
   if (!isHuman(side)) return 'ignored';   // 1인 모드: 쉬고 있는 두 번째 폰
+  if (drill && drill.on) { const g = drill.gate(meta); if (g) return g; }   // 라켓 시험: 시작 스윙, 공 사이 스윙은 여기서 끝
   if (gsT > 0) return 'ignored';   // GAME START 띠가 들어오는 동안은 스윙 무시
   if (gsWait) { if (meta && meta.soft) return 'ignored'; return gsReadySwing(side); }   // '준비되면 휘두르세요' → 이 스윙은 시작 신호(치는 스윙 아님)
   // 스윽 민 약한 스윙(soft): 칠 공이 판정 창 안이거나 내 서브일 때만 받음. 아니면 손이 흔들린 것으로 보고 조용히 무시
@@ -1173,6 +1175,7 @@ function onSwing(s, d, h = 'center', ago = 0, meta = null, side = 'me') {
   const o = P(side), planY = o.hitPt ? +o.hitPt.y.toFixed(2) : null, inTech = sh.state === srvSt(side) ? null : P(other(side)).shotKind || null, inKmh = Math.round(sh.kmh || 0), st0 = sh.state;
   const ltLeft = sh.late && sh.idealT !== null ? +(sh.late.t1 - (gameT - ago)).toFixed(3) : null, inY = o.hitPt ? +o.hitPt.y.toFixed(2) : null;   // 측정용
   const r = swingCore(s, d, h, ago, meta, side);
+  if (drill && drill.on) drill.swing({ s, d, h, meta, r, at: gameT - ago });   // 라켓 시험: 시킨 것과 인식된 것 비교 (판정은 위 그대로)
   if (SIMH && side === 'me') simLog.push({ e: 'sw', lt: ltLeft, inTech, y: inY, r: r.result, dt: r.dtErr == null ? null : +r.dtErr.toFixed(3), tech: r.tech || null, under: !!r.under, weak: !!r.weak, aim: r.aim ?? null });   // 측정용: 남색 스윙 결과
   glogPush({ ev: 'swing', who: side, st: st0, result: r.result, tech: r.tech || null, techY: r.techY == null ? null : +r.techY.toFixed(2), planY, late: r.late ? 1 : 0, under: r.under ? 1 : 0, weak: r.weak ? 1 : 0, aim: r.aim ?? null, inTech, inKmh, dtErr: r.dtErr == null ? null : Math.round(r.dtErr * 1000), from: r.from || null, det: { s, d, h }, phone: meta, ...(MP2 ? { vs: '2p' } : {}) });
   if (r.result === 'hit' && st0 !== srvSt(side)) gotRecv = true;
@@ -1325,6 +1328,7 @@ function swingCore(s, d, h, ago, meta = null, side = 'me') {
 }
 
 function resolvePoint() {
+  if (drill && drill.on) { drill.ballEnd(); return; }   // 라켓 시험: 점수 없이 다음 공으로
   const h = sh.lastHitter, other = h === 'me' ? 'ai' : 'me';
   const [lo, hi] = h === 'me' ? [NET_X, COURT] : [0, NET_X];
   let winner, why;
@@ -1450,10 +1454,14 @@ function saveGameLog() {
   if (!glog.length) { notice('경기 기록이 아직 없어요', '경기 기록 저장'); return; }
   const d = new Date(), pad = n => String(n).padStart(2, '0');
   const name = `phonminton-game-log-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`;
-  const blob = new Blob([JSON.stringify({ kind: 'phonminton-game-log', v: 1, savedAt: d.toISOString(), n: glog.length, entries: glog })], { type: 'application/json' });
+  saveJson(name, { kind: 'phonminton-game-log', v: 1, savedAt: d.toISOString(), n: glog.length, entries: glog }, '경기 기록 저장');
+}
+// JSON 파일로 내려받기 (경기 기록, 라켓 시험 결과): 이 브라우저에서 바로 파일로, 어디에도 보내지 않음
+function saveJson(name, obj, title) {
+  const blob = new Blob([JSON.stringify(obj)], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  notice('경기 기록 저장', name, 2.2);
+  notice(title, name, 2.2);
 }
 // 관전을 끄면 주소의 ?watch도 지움: 새로 고침해도 다시 관전으로 열리지 않게
 function unWatchUrl() { try { if (!WATCH_URL || !new URLSearchParams(location.search).has('watch')) return; const q = location.search.slice(1).split('&').filter(x => x && decodeURIComponent(x.split('=')[0]) !== 'watch').join('&'); history.replaceState(history.state, '', location.pathname + (q ? '?' + q : '') + location.hash); } catch (e) {} }
@@ -1613,6 +1621,7 @@ function update(dt) {
   }
   autoPlay();
   updServeHint();
+  if (drill && drill.tick(dt)) return;   // 라켓 시험: 카드, 공 사이엔 셔틀을 멈춰 둠
   if (sh.state === 'over') { resultTick(); return; }   // 결과 화면
   if (sh.state === 'dead') { sh.timer -= dt; if (sh.timer <= 0) { if (sh.newGame === 'match') {   // 경기 끝 → 결과 화면, 다시 하기 전까지 멈춤
       sh.newGame = false; sh.state = 'over'; overAt = gameT;
@@ -3423,6 +3432,26 @@ if (!COLLECT && !RECORD) chat = makeChat({
   menuEl: helpPanel,
 });
 window.__pb.chat = chat;
+// ---- 라켓 시험 (js/badminton/drill.js): 메뉴 '라켓 시험'. 1인 플레이 + 라켓 연결일 때만. 판정, 물리, AI는 그대로 쓰고 재기만 함 ----
+var drill = null;
+const drillModeOk = () => !COLLECT && !RECORD && !WATCH && !ONL && !MP2 && vsMode === '1p';
+if (!COLLECT && !RECORD) drill = makeDrill({
+  sh, me, ai, get t() { return gameT; }, ME_HOME, OU_Y, solveShot, aimLabel,
+  dry: (shot, who) => planIntercept(shot, 'me', who, MOVE_ME, 0),   // planHuman과 같은 첫 계획(홈에서 출발): 원 색을 미리 알려고
+  launch: s => launch(s, 'ai'), snd: k => sndHit(k), goTo: (o, x, z) => goTo(o, x, z),
+  send: m => send(m, 'me'), lefty: () => LS.get('pbHand') === 'left',
+  modeOk: drillModeOk,
+  why: () => !drillModeOk() ? '1인 플레이에서 할 수 있어요' : !slotOpen('me') ? '라켓을 연결하면 할 수 있어요' : '',
+  prep: () => {   // GAME START, 세트 카드, 결과 화면을 거둠
+    hideResult(); gsPend = false; gsT = 0; gsWait = false; gsSet = null; gsSetShown = null; gsFlash = null; sh.newGame = false;
+    clearTimeout(gsEl._t); gsEl.classList.remove('on', 'wait', 'out', 'fl', 'gold', 'deu', 'gpt');
+  },
+  finish: () => newMatch(),   // 끝내기: 보통 1인 경기 0 : 0부터
+  closeMenu: () => toggleHelp(false),
+  log: e => glogPush(e), saveJson,
+  env: () => ({ diff: diffKey, spd: SPD, hand: LS.get('pbHand') === 'left' ? 'left' : 'right', cam: camMode }),
+});
+window.__pb.drill = drill;
 // ---- 다음 서브 알림 (12-15 사용자 "누구 서브인지 몰라서 계속 헷갈렸어"): 점수가 날 때마다 가운데 큰 띠 + 서브하는 선수 머리 위 '서브' ----
 //   띠는 #gstart를 빌려 쓰지만 경기를 멈추지 않음 (gsT·gsWait 안 씀). 듀스·게임 포인트 띠가 뜨는 점수엔 그 띠 안에 서브 줄(srvLine)
 var srvSeen = '';   // 서브 알림을 이미 보여 준 점수 (게임-점수-서버)
@@ -3441,7 +3470,7 @@ function showServe(f) {
   return true;
 }
 function srvTick() {   // 방장·혼자: 서브 자리가 잡히면 한 번 (온라인 손님은 방장이 보낸 'srv'로)
-  if (ONL === 'guest' || GS_OFF || (sh.state !== 'serveMe' && sh.state !== 'serveAI')) return;
+  if (ONL === 'guest' || GS_OFF || (sh.state !== 'serveMe' && sh.state !== 'serveAI') || (drill && drill.on)) return;   // 라켓 시험 중엔 서브가 없음
   const k = srvKey(); if (k === srvSeen) return;
   if (paused || resultShown() || gsPend || gsFlash || gsSet || gsT > 0 || gsWait || (gsEl.classList.contains('on') && gsKind !== 'srv')) return;
   srvSeen = k; showServe({ me: score.me, ai: score.ai, srv: server });

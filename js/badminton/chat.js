@@ -3,7 +3,7 @@
 //   - 위쪽 채팅창: 점수판 아래 최근 3줄, 몇 초 뒤 사라짐. 메뉴를 열면 최근 대화 30개
 //   - 키보드: Enter로 입력칸 열기(경기는 계속), Enter 보내기, Esc 닫기. 입력칸에 있는 동안 게임 단축키는 먹지 않음
 //   - 받은 글은 textContent로만 씀. 글·이모지 검사와 빈도 제한은 netmsg.js
-import { CHAT_EMO, CHAT_EMO_NAME, CHAT_MAX, CHAT_QUICK, cleanChat, cleanQuick, chatText, makeLimiter } from './netmsg.js?v=20261215rm';
+import { CHAT_EMO, CHAT_EMO_NAME, CHAT_MAX, CHAT_QUICK, cleanChat, cleanQuick, chatText, makeLimiter } from './netmsg.js?v=20261216dr';
 
 const TEXT_MS = 3800, EMO_MS = 2600, LOG_SHOW_MS = 7000, HIST_MAX = 30;
 

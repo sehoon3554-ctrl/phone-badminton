@@ -798,7 +798,8 @@
       resHitAt = now;
       if (pendKmh && now - pendKmh.at < 800) kmhPut(pendKmh.v);   // 속도가 판정보다 먼저 도착한 경우
       pendKmh = null;
-    } else if (d.t === 'kmh') {
+    } else if (d.t === 'drill') { if (window.PBDrill) PBDrill.onMsg(d); }   // 라켓 시험 카드 (js/phone-drill.js, 검사는 netmsg.js)
+    else if (d.t === 'kmh') {
       const v = kmhOf(d.v); if (v == null) return;
       if (!(now - resHitAt < 800 && kmhPut(v))) pendKmh = { v, at: now };
     }

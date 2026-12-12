@@ -510,7 +510,8 @@
 <script src="js/swing-v2.js?v=20261212dr"></script>
 <script src="js/hitsound.js?v=20261215qa"></script>
 <script src="js/squeak.js?v=20261215sd"></script>
-<script src="js/phone.js?v=20261215lk"></script>
+<script src="js/phone-drill.js?v=20261216dr"></script>
+<script src="js/phone.js?v=20261216dr"></script>
 <!-- 음성 피드백, 진단: 개발용. 주소에 ?dev가 있을 때만 버튼을 보이고 (진단은 12-15 사용자: 라켓에서 빼기, 연결 기록은 계속 남김) js/voice.js를 불러옴 (12-12 사용자: 일반 사용자에게 마이크 권한 요청이 뜨지 않게) -->
 <script>(() => { const dev = /[?&]dev\b/.test(location.search) || /[?&]dev\b/.test(location.hash); if (!dev) return;
   document.getElementById('voiceRow').classList.remove('hidden'); document.getElementById('diagBtn').classList.remove('hidden'); const s = document.createElement('script'); s.src = 'js/voice.js?v=20261211v1'; s.async = false; document.body.appendChild(s); })();</script>
