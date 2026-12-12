@@ -5,11 +5,20 @@
   const statusEl = $('status'), startBtn = $('start'), live = $('live'), big = $('big'), bar = $('bar'), info = $('info');
   const hero = $('hero'), headline = $('headline'), sub = $('sub'), warnEl = $('warn');
 
+  // 저장소: 사생활 보호 모드·차단 설정에서는 localStorage·sessionStorage에 손대기만 해도 오류가 나서 페이지 전체가 멈췄음 (12-12 QA) → 실패하면 조용히 넘어감
+  const store = kind => ({
+    get(k) { try { return window[kind].getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { window[kind].setItem(k, v); } catch (e) {} },
+    json(k, d) { try { const v = JSON.parse(window[kind].getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
+  });
+  const LS = store('localStorage'), SS = store('sessionStorage');
+
   // ---------- 화면: 확대·스크롤 막기 ----------
-  // iOS는 user-scalable=no를 무시하므로 핀치·두 번 탭 확대를 직접 막음. 진단 패널 안에서만 스크롤 허용
+  // iOS는 user-scalable=no를 무시하므로 핀치·두 번 탭 확대를 직접 막음. 진단 패널·보정 카드·안내 화면 안에서만 스크롤 허용
+  //   (보정 카드: 글씨·화면을 크게 키우면 카드가 화면보다 길어짐, 12-12 QA)
   document.addEventListener('gesturestart', e => e.preventDefault());
   document.addEventListener('dblclick', e => e.preventDefault());
-  document.addEventListener('touchmove', e => { if (e.touches.length > 1 || !e.target.closest('#sheet')) e.preventDefault(); }, { passive: false });
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1 || !e.target.closest('#sheet, #cal, #gate')) e.preventDefault(); }, { passive: false });
 
   // 안내·오류 띠 (예전 #msg). 빈 문자열이면 숨김
   const msg = {
@@ -27,22 +36,28 @@
       noid: { cls: 'lost', tag: 'NO LINK', pill: '연결 안 됨', head: 'QR 코드로 접속하세요', sub: '경기장 화면의 QR 코드를 폰 카메라로 찍어 주세요' },
       // 경기장 화면을 못 찾음 (12-12 사용자: 제목은 '연결 중…', 버튼은 회색 '시작하기'로 어긋났음)
       nohost: { cls: 'lost', tag: 'NO SIGNAL', pill: '못 찾음', head: '경기장 화면을 못 찾았어요', sub: '노트북의 경기장 화면이 켜져 있는지 확인하고 다시 연결을 눌러 주세요. 그동안 계속 찾고 있어요.' },
+      // 연결 서버(PeerJS)에 못 닿음 (12-12 QA: '연결 오류: network'처럼 영어 오류 이름이 그대로 보였음)
+      neterr: { cls: 'lost', tag: 'NO SIGNAL', pill: '연결 안 됨', head: '연결 서버에 닿지 못했어요', sub: '인터넷 연결을 확인하고 다시 연결을 눌러 주세요. 그동안 계속 시도하고 있어요.' },
+      // 연결에 필요한 파일(peerjs)을 못 받음: 다시 시도해도 소용없으니 새로고침
+      nofile: { cls: 'lost', tag: 'NO LINK', pill: '연결 안 됨', head: '필요한 파일을 받지 못했어요', sub: '인터넷 연결을 확인하고 새로고침을 눌러 주세요.' },
     }[state];
     // 연결 상태 클래스만 바꿈 (live·paused 같은 다른 상태는 그대로)
     document.body.classList.remove('busy', 'ok', 'lost'); document.body.classList.add(...S.cls.split(' '));
     statusEl.textContent = S.pill + (state === 'ok' && slotName ? ' ' + slotName : ''); headline.textContent = S.head + (state === 'ok' && slotName ? ' ' + slotName : ''); sub.textContent = S.sub; $('heroTag').textContent = S.tag;
     // 시작 전 버튼: 못 찾으면 '다시 연결'(누를 수 있음), 찾는 중이면 회색 '연결 중', 연결되면 '시작하기'
-    if (state === 'nohost') { startBtn.disabled = false; startBtn.dataset.retry = '1'; startBtn.textContent = '다시 연결'; }
-    else if (state !== 'ok') { delete startBtn.dataset.retry; startBtn.disabled = true; startBtn.textContent = state === 'noid' ? '시작하기' : '연결 중'; }
-    else { delete startBtn.dataset.retry; startBtn.disabled = false; startBtn.textContent = '시작하기'; }
-    // 경기 중 끊김: 큰 글씨 대신 '연결 끊김, 다시 붙는 중' + 경고 띠 (body.lost.live, CSS)
-    if ((state === 'lost' || state === 'nohost') && started) msg.textContent = state === 'nohost' ? '경기장 화면을 못 찾았어요. 노트북의 게임 화면이 켜져 있는지 확인해 주세요.' : '경기장 화면과 연결이 끊겼어요. 폰 화면을 켠 채로 기다리면 저절로 다시 연결돼요.';
+    delete startBtn.dataset.retry; delete startBtn.dataset.reload;
+    if (state === 'nohost' || state === 'neterr') { startBtn.disabled = false; startBtn.dataset.retry = '1'; startBtn.textContent = '다시 연결'; }
+    else if (state === 'nofile') { startBtn.disabled = false; startBtn.dataset.reload = '1'; startBtn.textContent = '새로고침'; }
+    else if (state !== 'ok') { startBtn.disabled = true; startBtn.textContent = state === 'noid' ? '시작하기' : '연결 중'; }
+    else { startBtn.disabled = false; startBtn.textContent = '시작하기'; }
+    // 경기 중 끊김: 큰 글씨 대신 '연결 끊김, 다시 연결 중' + 경고 띠 (body.lost.live, CSS)
+    if ((state === 'lost' || state === 'nohost' || state === 'neterr') && started) msg.textContent = state === 'nohost' ? '경기장 화면을 못 찾았어요. 노트북의 게임 화면이 켜져 있는지 확인해 주세요.' : state === 'neterr' ? '연결 서버에 닿지 못했어요. 인터넷 연결을 확인해 주세요. 계속 다시 시도하고 있어요.' : '경기장 화면과 연결이 끊겼어요. 이 화면을 켠 채로 기다리면 저절로 다시 연결돼요.';
   }
 
-  const hostId = location.hash.slice(1);
+  const hostId = location.hash.slice(1).split(/[?&]/)[0];   // 해시 뒤에 개발용 표시(#ID?dev·#ID&dev)가 붙어도 경기장 ID만
   if (!hostId) { setConn('noid'); startBtn.classList.add('hidden'); return; }
   // 2인 대전: 폰마다 고유 id(이 폰 localStorage)를 연결할 때 보냄 → 끊겼다 다시 붙어도 같은 자리(P1/P2). ?p=1·2는 QR로 고른 자리
-  let pid = null; try { pid = localStorage.getItem('pbPid'); if (!pid) { pid = 'ph-' + Math.random().toString(36).slice(2, 10); localStorage.setItem('pbPid', pid); } } catch (e) {}
+  let pid = LS.get('pbPid'); if (!pid) { pid = 'ph-' + Math.random().toString(36).slice(2, 10); LS.set('pbPid', pid); }
   const wantSlot = +(new URLSearchParams(location.search).get('p') || 0);
   let slotName = '';   // 'P1 남색' / 'P2 라임' (2인), '쉬는 중'(1인 모드의 두 번째 폰)
 
@@ -56,7 +71,8 @@
   let stopped = false, pendingSwap = false;   // stopped: 끊김·바뀜 → 다시 붙지 않음, pendingSwap: 경기장 화면이 바꿀지 묻는 중
   const isOpen = () => conn && conn.open;
   function connect() {
-    if (isOpen()) return;                       // 이미 연결돼 있으면 새로 만들지 않음 (예전: 오류마다 새 연결 → 노트북이 옛 연결을 끊어서 깜빡임)
+    if (isOpen() || stopped) return;            // 이미 연결돼 있으면 새로 만들지 않음 (예전: 오류마다 새 연결 → 노트북이 옛 연결을 끊어서 깜빡임)
+    if (typeof Peer === 'undefined') { nlog('peerjs 못 받음'); setConn('nofile'); if (started) msg.textContent = '연결에 필요한 파일을 받지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.'; return; }
     if (!peer || peer.destroyed) {
       peer = new Peer({ debug: 1 });
       peer.on('open', () => { nlog('중계 서버 접속'); openConn(); });
@@ -64,7 +80,8 @@
         nlog('오류: ' + err.type);
         if (!isOpen() && !stopped) {
           if (err.type === 'peer-unavailable') { setConn('nohost'); if (!started) msg.textContent = ''; }
-          else msg.textContent = '연결 오류: ' + err.type;
+          else if (err.type === 'browser-incompatible') msg.textContent = '이 브라우저로는 라켓을 연결할 수 없어요. 크롬이나 사파리로 QR 코드를 다시 열어 주세요.';
+          else { setConn('neterr'); if (!started) msg.textContent = ''; }
           retry();
         }
       });
@@ -106,13 +123,25 @@
     drop: ['경기장 화면에서 연결을 끊었어요', '다시 쓰려면 다시 연결을 누르세요.'],
     self: ['라켓 연결을 끊었어요', '다시 쓰려면 다시 연결을 누르세요.'],
     full: ['라켓 자리가 다 찼어요', '경기장에 라켓 2개가 이미 연결돼 있어요. 한 사람이 연결을 끊은 뒤 다시 연결을 누르세요.'],
+    // 같은 폰에서 라켓 화면을 두 탭에 열면 경기장이 옛 연결을 닫고({t:'bye', why:'dup'}), 닫힌 탭이 다시 연결하면 또 다른 탭을 밀어내 끝없이 주고받았음 (12-12 QA)
+    dup: ['다른 탭에서 이 라켓을 쓰고 있어요', '이 탭에서 쓰려면 아래 버튼을 누르세요. 다른 탭은 연결이 끊겨요.'],
   };
+  let gateKey = null;
   function gate(k) {
-    const g = $('gate'); g.classList.toggle('hidden', !k); if (!k) return;
+    const g = $('gate'); gateKey = k || null; g.classList.toggle('hidden', !k); if (!k) return;
     const [h, t] = GATE[k] || GATE.self; $('gateHead').textContent = h; $('gateSub').textContent = t;
     g.classList.toggle('wait', k === 'wait'); $('gateBtn').classList.toggle('hidden', k === 'wait');
+    $('gateBtn').textContent = k === 'dup' ? '여기서 쓰기' : '다시 연결';
   }
-  function stopLink(why) {   // 다시 붙지 않음 (이전: 끊기면 1초 뒤 다시 붙어 다른 폰과 자리를 뺏고 뺏겼음)
+  // 같은 브라우저의 다른 라켓 탭: 연결을 시작하는 탭이 알리면 나머지 탭은 물러남 (뒤에 열었거나 '여기서 쓰기'를 누른 탭만 씀)
+  const tabId = Math.random().toString(36).slice(2, 10);
+  let bc = null; try { bc = new BroadcastChannel('pb-racket'); } catch (e) {}
+  const claim = () => { try { bc && bc.postMessage({ t: 'claim', tab: tabId, host: hostId, pid }); } catch (e) {} };
+  if (bc) bc.onmessage = e => { const m = e.data; if (m && m.t === 'claim' && m.tab !== tabId && m.host === hostId && m.pid === pid && !(stopped && gateKey === 'dup')) { nlog('다른 탭이 이 라켓을 씀'); stopLink('dup'); } };
+  function useHere() {   // '여기서 쓰기': 이 탭에서 다시 연결 (보정·시작 상태는 그대로)
+    nlog('여기서 쓰기 누름'); claim(); stopped = false; gate(null); clearTimeout(retryTimer); tries = 0; setConn(started ? 'lost' : 'wait'); connect();
+  }
+  function stopLink(why) {   // 다시 연결하지 않음 (이전: 끊기면 1초 뒤 다시 연결해 다른 폰과 자리를 뺏고 뺏겼음)
     stopped = true; pendingSwap = false; clearTimeout(retryTimer); nlog('연결 끝: ' + (why || 'self'));
     const c = conn; conn = null; setTimeout(() => { try { c && c.close(); } catch (e) {} }, 300);
     setConn('off'); gate(why || 'self'); pillMenu(false);
@@ -123,8 +152,9 @@
   pillEl.addEventListener('click', e => { e.stopPropagation(); pillMenu(isOpen() && !pendingSwap && $('pillMenu').classList.contains('hidden')); });
   document.addEventListener('click', e => { if (!e.target.closest('#pillMenu, #pill')) pillMenu(false); });
   $('dropBtn').addEventListener('click', () => { send({ t: 'bye' }); stopLink('self'); });
-  $('gateBtn').addEventListener('click', () => location.reload());
+  $('gateBtn').addEventListener('click', () => { if (gateKey === 'dup') useHere(); else location.reload(); });
   setConn('wait');
+  claim();
   connect();
 
   // ---- 손맛: 기술별 진동 + 타구음 ----
@@ -162,7 +192,8 @@
   // 폰 진동은 세기(진폭)를 못 바꿔서 길이(최대 260ms)로 세기를 냄. 타구는 항상 한 번만 울림. 값이 없으면 기술 세기로 기본값
   let VIB = {};
   // 진동 세기 (경기장 화면 메뉴 '진동'을 따라감): 0 끔 · 1 약하게(시간 절반) · 2 보통. 브라우저는 세기를 못 바꿔서 길이로 조절
-  let vibLv = +(localStorage.getItem('pbVib') ?? 2);
+  const vibOf = v => { v = Math.round(+v); return Number.isFinite(v) ? Math.max(0, Math.min(3, v)) : 2; };
+  let vibLv = vibOf(LS.get('pbVib') ?? 2);
   // 아이폰: Safari는 진동 API(navigator.vibrate)가 없음 → iOS 18부터 생긴 스위치 체크박스(<input switch>)를 누를 때 나는 '톡' 햅틱을 대신 씀
   //   (실험적: 화면을 직접 누르지 않은 때에도 나는지는 iOS 버전마다 다를 수 있음. 길게는 못 울리고 짧은 톡을 1~2번)
   const IOS_HAP = !navigator.vibrate && /iP(hone|od|ad)/.test(navigator.userAgent);
@@ -233,31 +264,41 @@
   const hist = [];   // 최근 스윙(판정 받은 것)들, [0]이 방금 것
   let prevShown = null;
   const flashEl = $('flash');
+  // 받은 값은 믿지 않음 (12-12 QA: 판정 이름 m.r이 그대로 스윙 기록 innerHTML에 들어갔음) → 정해진 값·타입·범위만 받음
+  const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+  const RESULTS = ['hit', 'early', 'late', 'none', 'ignored', 'arm', 'restart', 'ready', 'wait', 'paused'];
+  const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : null;
+  let overHint = null;   // 경기 끝 결과 화면 안내 { text, until }
   function onData(m) {
+    if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
     if (m.t === 'config') {
       if (pendingSwap) { pendingSwap = false; gate(null); }   // 경기장 화면에서 '바꾸기' → 이 폰이 라켓
-      if (m.game && m.game !== game) setGame(m.game);
-      rawOn = !!m.raw;
-      if (window.PBHitSound && m.room !== undefined) PBHitSound.roomOn = m.room;
-      if (window.PBHitSound && m.hitVol !== undefined) PBHitSound.vol = m.hitVol;   // 타격음 크기: 경기장 화면 메뉴를 따라감
-      if (m.vib !== undefined) { vibLv = m.vib; localStorage.setItem('pbVib', vibLv); }   // 체육관 울림: 경기장 화면 메뉴(E)를 따라감
+      if (has(GAMES, m.game) && m.game !== game) setGame(m.game);
+      rawOn = m.raw === true;
+      if (window.PBHitSound && typeof m.room === 'boolean') PBHitSound.roomOn = m.room;
+      const hv = num(m.hitVol, 0, 2); if (window.PBHitSound && hv != null) PBHitSound.vol = hv;   // 타격음 크기: 경기장 화면 메뉴를 따라감 (0~1.5)
+      if (num(m.vib, 0, 3) != null) { vibLv = vibOf(m.vib); LS.set('pbVib', vibLv); }   // 진동 세기: 경기장 화면 메뉴를 따라감 (0 끔 ~ 3 강하게)
       if (rawOn) send({ t: 'info', ua: navigator.userAgent, game, mode: det.o.mode, calib: det.calib, hz, orientSrc, screen: [screen.width, screen.height] });
     }
-    else if (m.t === 'paused') setPaused(m.on, typeof m.why === 'string' ? m.why.slice(0, 40) : '');
+    else if (m.t === 'paused') setPaused(m.on === true, typeof m.why === 'string' ? m.why.slice(0, 40) : '');
     else if (m.t === 'calSkip') { if (cal) endCal('skip'); }   // 경기장 화면에서 '건너뛰고 경기하기'
     else if (m.t === 'slot') {   // 경기장 화면이 정해 준 자리: 2인이면 P1 남색 / P2 라임
-      slotName = m.name || ''; document.body.classList.toggle('slot2', m.p === 2); document.body.classList.toggle('slot1', m.p === 1 && !!m.mp2);
+      slotName = typeof m.name === 'string' ? m.name.slice(0, 16) : ''; document.body.classList.toggle('slot2', m.p === 2); document.body.classList.toggle('slot1', m.p === 1 && m.mp2 === true);
       if (isOpen()) setConn('ok');
     }
     else if (m.t === 'pending') { pendingSwap = true; gate('wait'); }
-    else if (m.t === 'bye') stopLink(m.why);
+    else if (m.t === 'bye') stopLink(has(GATE, m.why) && m.why !== 'wait' ? m.why : 'drop');   // why: swap·no·drop·dup (모르는 값이면 '경기장 화면에서 끊었어요')
     else if (m.t === 'full') stopLink('full');   // 거절: 연결됨·시작하기를 감추고 이유와 다음 할 일만 (이전: 'READY 연결됨'과 '이미 2개'가 같이 떴음)
-    else if (m.t === 'ping') send({ t: 'pong', a: m.a, b: Date.now(), hz });
-    else if (m.t === 'result' && (m.r === 'arm' || m.r === 'restart' || m.r === 'ready')) {   // ready: GAME START 준비 스윙
+    else if (m.t === 'ping') send({ t: 'pong', a: num(m.a, -1e15, 1e15), b: Date.now(), hz });
+    else if (m.t !== 'result') return;
+    else if (!RESULTS.includes(m.r)) return;
+    else if (m.r === 'arm' || m.r === 'restart' || m.r === 'ready') {   // ready: GAME START 준비 스윙
       // 결과 화면에서 다시 시작하려고 휘두름: 두 번 다 '휙' + 길게 진동 (두 번째는 두 번 울려 다시 시작을 알림). 스윙 기록에는 안 넣음
       whoosh(); buzz(m.r === 'restart' ? [160, 70, 220] : 140);
       if (prevShown) { last = prevShown.last; lastResult = prevShown.lastResult; }
-      draw();
+      // 경기장이 따로 '결과 화면' 상태를 보내지 않아서, 결과 화면 스윙 판정(arm·restart)을 받았을 때만 안내 (arm은 5초 안에 한 번 더 휘둘러야 다시 시작)
+      overHint = m.r === 'arm' ? { text: '경기 끝! 한 번 더 휘두르면 다시 시작해요', until: performance.now() + 5000 } : m.r === 'restart' ? { text: '새 경기 시작!', until: performance.now() + 2500 } : null;
+      draw(); if (overHint) setTimeout(draw, overHint.until - performance.now() + 50);
     }
     else if (m.t === 'result' && m.r === 'ignored') {
       // 경기장 화면이 무시한 스윙(손 흔들림·치고 난 뒤 따라 나온 약한 동작): 화면을 그 전 스윙으로 되돌림
@@ -265,11 +306,14 @@
       if (prevShown) { last = prevShown.last; lastResult = prevShown.lastResult; }
       draw();
     }
-    else if (m.t === 'result') {
-      hitFeedback(m.r, m.tech);
-      lastResult = { r: m.r, tech: m.tech };
-      if (last && !cal) {   // 같은 스윙에 판정이 또 오면 새 줄을 만들지 않고 고침
-        const e = { sw: last, r: m.r, tech: m.tech, d: last.d, side: last.side, h: last.h, s: last.s };
+    else {
+      const tech = m.r === 'hit' && has(TECH_NAME, m.tech) ? m.tech : null;
+      overHint = null;
+      hitFeedback(m.r, tech);
+      lastResult = { r: m.r, tech };
+      // 'none'(헛스윙·결과 화면에서 아직 못 받는 스윙·2인에서 내 차례 아님)은 기록에 쌓지 않음 (12-12 QA: 결과 화면 스윙이 헛스윙으로 쌓였음)
+      if (last && !cal && m.r !== 'none') {   // 같은 스윙에 판정이 또 오면 새 줄을 만들지 않고 고침
+        const e = { sw: last, r: m.r, tech, d: last.d, side: last.side, h: last.h, s: last.s };
         if (hist[0] && hist[0].sw === last) hist[0] = e; else { hist.unshift(e); if (hist.length > 6) hist.pop(); }
       }
       flashEl.style.background = { hit: document.body.classList.contains('slot2') ? '#a8bd1e' : '#3d6fd6', early: '#b8321c', late: '#b8321c', none: '#2a3350' }[m.r] || '#2a3350';
@@ -290,13 +334,19 @@
   }
   addEventListener('pointerdown', () => { if (started) goFull(); }, { passive: true });
   startBtn.addEventListener('click', async () => {
-    if (startBtn.dataset.retry) { nlog('다시 연결 누름'); clearTimeout(retryTimer); tries = 0; setConn('wait'); connect(); return; }   // 경기장 화면을 못 찾았을 때
+    if (startBtn.dataset.reload) { location.reload(); return; }   // 필요한 파일을 못 받았을 때
+    if (startBtn.dataset.retry) { nlog('다시 연결 누름'); clearTimeout(retryTimer); tries = 0; setConn('wait'); claim(); connect(); return; }   // 경기장 화면·연결 서버를 못 찾았을 때
     goFull();
     try {
       if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
         const r = await DeviceMotionEvent.requestPermission();
         // iOS는 'granted'/'denied'. 최신 크롬은 이 함수가 있지만 'prompt' 등을 돌려줄 수 있어 'denied'만 실패로 봄
-        if (r === 'denied') { msg.textContent = '동작 센서 권한이 거부됐어요. Safari 설정에서 허용한 뒤 새로고침하세요.'; return; }
+        if (r === 'denied') {   // 브라우저마다 다시 허용하는 곳이 다름 (12-12 QA: 안드로이드에도 Safari 설정이라고 나왔음)
+          msg.textContent = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+            ? '동작 센서 권한이 거부됐어요. 이 탭을 닫고 QR 코드로 다시 열어 허용을 눌러 주세요. 다시 묻지 않으면 설정 앱 > Safari > 고급 > 웹 사이트 데이터에서 이 사이트를 지워 주세요.'
+            : '동작 센서 권한이 거부됐어요. 주소창 옆 사이트 설정에서 동작 센서를 허용한 뒤 새로고침해 주세요.';
+          return;
+        }
       }
       if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') { try { await DeviceOrientationEvent.requestPermission(); } catch (e) {} }
     } catch (e) { console.warn('requestPermission', e); /* 실패해도 일단 진행 — 값이 안 들어오면 아래에서 안내 */ }
@@ -317,7 +367,7 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && started) keepAwake(); });
 
   // ---------- 스윙 감지 (v2: js/swing-v2.js) ----------
-  const det = new SwingV2({ mode: localStorage.getItem('pbMode') === 'fast' ? 'fast' : 'accurate' });
+  const det = new SwingV2({ mode: LS.get('pbMode') === 'fast' ? 'fast' : 'accurate' });
   // 실전 데이터 수집: 노트북이 raw를 켜면 센서 원본을 0.1초마다 묶어서 보냄. 시각은 폰 Date.now() 기준 ms
   let rawOn = false, rawM = [], rawO = [], rawOA = [];
   const epoch = t => Math.round(performance.timeOrigin + t);
@@ -366,15 +416,15 @@
   let game = 'badminton', G = GAMES[game];
   let cal = null;   // { i: 단계번호, got: { 키: [] } } — 보정 중일 때만
   function loadCalib() {
-    const saved = JSON.parse(sessionStorage.getItem(G.key) || 'null');
+    const saved = SS.json(G.key, null);
     det.calib = Object.assign({ up: null, down: null, fore: null, back: null }, saved || {});
   }
   loadCalib();
   function calibrated() { return G.steps.every(k => det.calib[k] != null); }
   function setGame(g) {
-    if (!GAMES[g]) return;
+    if (!has(GAMES, g)) return;
     game = g; G = GAMES[g]; det.o.game = g; loadCalib();
-    document.title = g === 'pingpong' ? '폰 탁구 — 라켓' : '폰 배드민턴 — 라켓';
+    document.title = g === 'pingpong' ? '폰 탁구 라켓' : '폰민턴 라켓';
     showPauseBtn();   // 탁구 게임에는 타임이 없음
     if (started && !calibrated()) startCalib(); else draw();
   }
@@ -393,7 +443,7 @@
   //   힘센 사람은 그대로(키우기만, 줄이지 않음). 최대 1/0.6배. 처음 몇 번은 조금만 적용(표본 12개에서 전부).
   //   폰마다 저장(localStorage) → 다음에 같은 폰으로 하면 바로 맞음. 탁구는 해당 없음
   const POW_REF = 195, POW_MIN = 0.6, POW_N = 80;
-  let powHist = []; try { powHist = JSON.parse(localStorage.getItem('pbPow') || '[]').filter(Number.isFinite).slice(-POW_N); } catch (e) {}
+  let powHist = []; { const v = LS.json('pbPow', []); if (Array.isArray(v)) powHist = v.filter(Number.isFinite).slice(-POW_N); }
   const powK = () => {
     if (powHist.length < 4) return 1;
     const a = powHist.slice().sort((x, y) => x - y), p85 = a[Math.min(a.length - 1, Math.floor(0.85 * (a.length - 1) + 0.5))];
@@ -402,7 +452,7 @@
   };
   function powAdapt(d) {
     if (game === 'pingpong' || d.peak == null) return;
-    if (!d.soft && d.peak >= 40) { powHist.push(d.peak); if (powHist.length > POW_N) powHist.shift(); try { localStorage.setItem('pbPow', JSON.stringify(powHist.map(v => Math.round(v)))); } catch (e) {} }
+    if (!d.soft && d.peak >= 40) { powHist.push(d.peak); if (powHist.length > POW_N) powHist.shift(); LS.set('pbPow', JSON.stringify(powHist.map(v => Math.round(v)))); }
     const k = powK();
     d.peakRaw = d.peak; d.powK = +k.toFixed(3);
     if (k >= 0.999) return;
@@ -426,9 +476,10 @@
           const c = {};
           for (const k of G.steps) c[k] = SwingV2.circMean(cal.got[k]);
           Object.assign(det.calib, c);
-          sessionStorage.setItem(G.key, JSON.stringify(c));
-          endCal('done');
+          SS.set(G.key, JSON.stringify(c));
+          endCal('done');   // 마지막 보정 스윙은 큰 글씨에 남기지 않음 (12-12 QA: endCal이 비운 뒤 아래에서 다시 last = d로 채웠음)
           if (rawOn) send({ t: 'info', ua: navigator.userAgent, game, mode: det.o.mode, calib: det.calib, hz, orientSrc, screen: [screen.width, screen.height] });
+          return;
         }
       }
       last = d; draw(); return;
@@ -442,7 +493,7 @@
 
   // 모드: 정확(250ms 기다려 가장 큰 꼭짓점) / 빠름 — 진단 패널 안
   function setMode(m) {
-    det.o.mode = m; localStorage.setItem('pbMode', m);
+    det.o.mode = m; LS.set('pbMode', m);
     document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
     draw();
   }
@@ -455,7 +506,7 @@
   diagEl.addEventListener('click', e => { if (e.target === diagEl) diagEl.classList.add('hidden'); });
 
   const LSIDE = { fore: '포핸드', back: '백핸드' };
-  const LS = { weak: '약', mid: '중', strong: '강' }, LD = { up: '언더핸드 ↑', down: '오버헤드 ↓' }, LH = { left: '← 왼쪽', center: '가운데', right: '오른쪽 →' };
+  const LSTR = { weak: '약', mid: '중', strong: '강' }, LD = { up: '언더핸드 ↑', down: '오버헤드 ↓' }, LH = { left: '← 왼쪽', center: '가운데', right: '오른쪽 →' };
   const LR = { paused: '타임 중 (멈춤)', wait: '제자리로 가는 중', early: '빨랐어요', late: '늦었어요', none: '헛스윙' };
   const strEls = [...document.querySelectorAll('#str > div')];
   // 보정 상태를 경기장 화면에도 알림 → 경기장 화면에 '라켓 보정 중' 카드가 뜨고 경기가 멈춤 (바뀔 때만 보냄)
@@ -495,29 +546,32 @@
     if (!cal && last && lastResult) {
       const r = lastResult.r;
       res.className = r === 'hit' ? 'hit' : r === 'none' ? 'none' : 'miss';
-      res.textContent = r === 'hit' ? (game === 'pingpong' && TECH_NAME[lastResult.tech] ? '맞힘 ' + TECH_NAME[lastResult.tech] : '맞힘') : LR[r] || r;   // 배드민턴은 기술 이름을 아래 큰 글씨로
+      res.textContent = r === 'hit' ? (game === 'pingpong' && has(TECH_NAME, lastResult.tech) ? '맞힘 ' + TECH_NAME[lastResult.tech] : '맞힘') : has(LR, r) ? LR[r] : '헛스윙';   // 배드민턴은 기술 이름을 아래 큰 글씨로
       if (r === 'hit' && /[?&]dev\b/.test(location.search) && window.PBHitSound && PBHitSound.last) res.textContent += ' · 🔊' + PBHitSound.last + (PBHitSound.failed.length ? ` · 실패 ${PBHitSound.failed.length}` : '');
     } else res.className = 'wait';
+    if (overHint && performance.now() < overHint.until && !cal) { res.className = 'none'; res.textContent = overHint.text; }   // 경기 끝 결과 화면
     big.className = last ? '' : 'idle';
     // 12-11 사용자: '방금 뭘로 인식됐는지 라켓(폰)에서도 보고 싶다' → 맞히면 큰 글씨가 기술 이름(스매시·헤어핀…), 스윙 방향은 아래 칩으로
-    const hitTech = game !== 'pingpong' && !cal && last && lastResult && lastResult.r === 'hit' && TECH_NAME[lastResult.tech];
+    const hitTech = game !== 'pingpong' && !cal && last && lastResult && lastResult.r === 'hit' && has(TECH_NAME, lastResult.tech) && TECH_NAME[lastResult.tech];
     big.textContent = !last ? '휘둘러 보세요' : hitTech ? hitTech : game === 'pingpong' ? LSIDE[last.side] || '-' : LD[last.d] || '-';
+    // 칩·기록은 DOM으로 만들고 글자는 textContent로만 넣음 (innerHTML에 값을 넣지 않음)
+    const el = (tag, text, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
     const chips = [];
     if (last) {
-      if (game === 'pingpong') chips.push(`<span>${last.d === 'up' ? '드라이브 ↑' : '커트 ↓'}</span>`);
-      else { if (hitTech && LD[last.d]) chips.push(`<span>${LD[last.d]}</span>`); }
-      if (game !== 'pingpong' && LSIDE[last.side]) chips.push(`<span class="${last.side}">${LSIDE[last.side]}</span>`);
-      if (LH[last.h]) chips.push(`<span>${LH[last.h]}</span>`);
+      if (game === 'pingpong') chips.push(el('span', last.d === 'up' ? '드라이브 ↑' : '커트 ↓'));
+      else { if (hitTech && has(LD, last.d)) chips.push(el('span', LD[last.d])); }
+      if (game !== 'pingpong' && has(LSIDE, last.side)) chips.push(el('span', LSIDE[last.side], last.side));
+      if (has(LH, last.h)) chips.push(el('span', LH[last.h]));
     }
-    $('chips').innerHTML = chips.join('');
+    $('chips').replaceChildren(...chips);
     // 이전 스윙 목록: 방금 것([0])은 위 큰 글씨에 있으니 그 앞의 것들만 (최대 5개)
     const prev = game === 'pingpong' || cal ? [] : hist.filter(e => e.sw !== last).slice(0, 5);   // 위 큰 글씨에 나온 스윙만 뺌
     $('hist').classList.toggle('hidden', !prev.length);
-    $('histList').innerHTML = prev.map(e => {
-      const name = e.r === 'hit' ? (TECH_NAME[e.tech] || '맞힘') : (LR[e.r] || e.r);
-      const det = [LD[e.d], LSIDE[e.side], LH[e.h], LS[e.s]].filter(Boolean).map(x => x.replace(/ ?[↑↓←→] ?/g, '')).join(', ');
-      return `<li class="${e.r === 'hit' ? 'hit' : 'miss'}"><b>${name}</b><span>${det}</span></li>`;
-    }).join('');
+    $('histList').replaceChildren(...prev.map(e => {
+      const name = e.r === 'hit' ? (has(TECH_NAME, e.tech) ? TECH_NAME[e.tech] : '맞힘') : has(LR, e.r) ? LR[e.r] : '헛스윙';
+      const how = [[LD, e.d], [LSIDE, e.side], [LH, e.h], [LSTR, e.s]].filter(([o, k]) => has(o, k)).map(([o, k]) => o[k].replace(/ ?[↑↓←→] ?/g, '')).join(', ');
+      const li = el('li', null, e.r === 'hit' ? 'hit' : 'miss'); li.append(el('b', name), el('span', how)); return li;
+    }));
     strEls.forEach((el, i) => el.classList.toggle('on', !!last && ['weak', 'mid', 'strong'].indexOf(last.s) >= i));
 
     // 진단 (열려 있을 때만 갱신)
@@ -526,7 +580,7 @@
     $('calState').textContent = !calibrated() ? '보정 안 됨 → 좌우는 항상 가운데' :
       `보정됨: ${G.steps.map(k => G.name[k] + ' ' + c[k].toFixed(0) + '°').join(', ')}`;
     info.textContent = (!last || last.peak == null ? '아직 스윙 없음\n' :
-      `세기 ${LS[last.s] || '-'} · 세기값 ${last.peak.toFixed(0)}${last.powK && last.powK < 0.999 ? ` (실제 ${last.peakRaw.toFixed(0)} × 힘 보정 ${(1 / last.powK).toFixed(2)})` : ''}  (기준 ${det.o.strength[0]} / ${det.o.strength[1]})\n` +
+      `세기 ${LSTR[last.s] || '-'} · 세기값 ${last.peak.toFixed(0)}${last.powK && last.powK < 0.999 ? ` (실제 ${last.peakRaw.toFixed(0)} × 힘 보정 ${(1 / last.powK).toFixed(2)})` : ''}  (기준 ${det.o.strength[0]} / ${det.o.strength[1]})\n` +
       `수직속도 ${last.vUp.toFixed(2)} m/s   회전z ${last.side === 'fore' ? '+' : '−'}   좌우각 ${last.lat == null ? '-' : last.lat.toFixed(0) + '°'}\n` +
       `꼭짓점→전송 ${last.lagMs}ms\n`) +
       `센서 ${hz || '-'}Hz (${samples}개)   방향센서 ${orientCount ? '○ ' + orientSrc : '× (좌우 판정 불가)'}`;
