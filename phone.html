@@ -376,8 +376,28 @@
   #chatEmo { display: flex; gap: 6px; margin-top: 8px; }
   #chatEmo button { flex: 1; min-width: 0; min-height: 52px; padding: 0; background: rgba(255,255,255,.07); font: 26px/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
   #chatQuick button:active, #chatEmo button:active { background: var(--me); }
-  #chatVoice { width: 100%; margin-top: 8px; }
-  #chatVox { margin-top: 8px; padding: 12px 14px; background: var(--panel); border-left: 4px solid var(--me); }
+  /* 글로 보내기: 칸(글자 17px, iOS 확대 막기) + 칸 끝 마이크 + 보내기. 누르는 곳은 모두 48px */
+  #chatType { display: flex; gap: 6px; margin-bottom: 8px; }
+  #chatType .box { position: relative; flex: 1; min-width: 0; }
+  #chatIn { box-sizing: border-box; width: 100%; height: 52px; margin: 0; padding: 0 56px 0 14px; border: 0; border-radius: 0; background: #fff; color: var(--navy); font: 700 17px var(--kr); letter-spacing: -.02em; outline: none; -webkit-appearance: none; appearance: none;
+    box-shadow: inset 4px 0 0 var(--me); }
+  #chatIn::placeholder { color: #6b7390; font-weight: 600; }
+  #chatIn:focus { box-shadow: inset 4px 0 0 var(--me), inset 0 0 0 2px var(--me-hi); }
+  #chatIn.heard { animation: chatHeard .9s ease-out; }
+  @keyframes chatHeard { 0% { background: #dbe6ff; } 100% { } }
+  #chatType.nomic #chatIn { padding-right: 14px; }
+  #chatMic { position: absolute; right: 2px; top: 2px; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; background: transparent; color: var(--me); }
+  #chatMic svg { width: 24px; height: 24px; }
+  #chatMic:active { background: rgba(10,14,24,.08); }
+  #chatMic[aria-pressed="true"] { background: var(--hot); color: #fff; animation: blink 1s infinite; }
+  #chatSend { flex: none; min-width: 84px; min-height: 52px; padding: 0 14px; border: 0; background: var(--me); color: #fff; font: 800 16px var(--kr); clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+  #chatSend:active { filter: brightness(.88); }
+  #chatSend[aria-disabled="true"] { background: var(--panel2); color: var(--dim); }
+  body.slot2 #chatSend:not([aria-disabled="true"]) { color: #141a05; }
+  /* 적는 중(자판이 올라옴): 아래 바로 보내기 줄을 빼서 타임 화면이 화면 전체를 씀 (안드로이드는 자판만큼 화면이 낮아져 가로 배치가 됐음) */
+  body.typing #chatRow { display: none !important; }
+  body.typing #live > #swing { grid-column: 1 / -1; }
+  #chatVox { margin-bottom: 8px; padding: 12px 14px; background: var(--panel); border-left: 4px solid var(--me); }
   #chatVox p { margin: 0 0 10px; font: 700 15px/1.5 var(--kr); word-break: keep-all; overflow-wrap: anywhere; }
   #chatVox.listen p::after { content: ''; display: inline-block; width: 8px; height: 8px; margin-left: 8px; background: var(--hot); vertical-align: middle; animation: blink 1s infinite; }
   #chatVox.preview p { font-size: 19px; color: #fff; }
@@ -385,7 +405,7 @@
   #chatVox .bt button { flex: 1; min-height: 48px; padding: 0 10px; font: 800 16px var(--kr); word-break: keep-all; }
   #chatVoxA { background: var(--me); color: #fff; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
   body.slot2 #chatVoxA, body.slot2 #chatQuick button:active, body.slot2 #chatEmo button:active, body.slot2 #chatQuickP button:active { color: #141a05; }
-  #chatNote { min-height: 22px; margin-top: 6px; font: 700 14px var(--kr); color: #ffb35a; }
+  #chatNote { min-height: 20px; margin: -2px 0 4px; font: 700 14px var(--kr); color: #ffb35a; }
   /* 타구 속도: 맞힘 태그 옆, 스윙 기록 줄 */
   #result .kmh { position: relative; z-index: 1; margin-left: 12px; font: italic 800 24px/1 var(--num); letter-spacing: .01em; }
   #result .kmh em { margin-left: 4px; font: italic 700 14px var(--num); letter-spacing: .04em; opacity: .85; }
@@ -483,11 +503,12 @@
         <button id="resumeBtn" class="v" type="button">계속하기</button>
         <div id="chatPanel" role="group" aria-labelledby="chatT">
           <h3 id="chatT">친구에게 보내기</h3>
-          <div id="chatQuick"></div>
-          <div id="chatEmo"></div>
-          <button id="chatVoice" class="ghost hidden" type="button">말로 보내기</button>
+          <!-- 글로 보내기 (12-19 사용자): 타임 화면에서만 (경기 중 라켓 화면을 보며 치지 않게). 마이크는 칸 끝: 들은 말을 칸에 넣고, 보내기는 직접 -->
+          <form id="chatType" action="#" autocomplete="off" novalidate><div class="box"><input id="chatIn" type="text" maxlength="40" placeholder="글로 보내기" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" aria-label="보낼 말"><button id="chatMic" class="hidden" type="button" aria-label="말로 입력" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div><button id="chatSend" type="button">보내기</button></form>
           <div id="chatVox" class="hidden"><p id="chatVoxText"></p><div class="bt"><button id="chatVoxA" type="button"></button><button id="chatVoxB" class="ghost" type="button"></button></div></div>
           <div id="chatNote" role="status"></div>
+          <div id="chatQuick"></div>
+          <div id="chatEmo"></div>
         </div>
         <!-- 라켓 설정 (12-16 사용자): 경기장 화면이 {t:'cfg'}로 켜 줄 때만. 내용은 js/racket-settings.js가 채움 -->
         <div id="rsetPanel" role="group" aria-labelledby="rsetT"><h3 id="rsetT">설정</h3><div id="rsetRows"></div><div id="rsetNote" role="status"></div></div>
@@ -536,7 +557,7 @@
 <script src="js/hitsound.js?v=20261215qa"></script>
 <script src="js/squeak.js?v=20261215sd"></script>
 <script src="js/phone-drill.js?v=20261218u"></script>
-<script src="js/phone.js?v=20261218u"></script>
+<script src="js/phone.js?v=20261219c2"></script>
 <script type="module" src="js/racket-settings.js?v=20261218u"></script>
 <script type="module" src="js/phone-tut.js?v=20261219t"></script>
 <!-- 음성 피드백, 진단: 개발용. 주소에 ?dev가 있을 때만 버튼을 보이고 (진단은 12-15 사용자: 라켓에서 빼기, 연결 기록은 계속 남김) js/voice.js를 불러옴 (12-12 사용자: 일반 사용자에게 마이크 권한 요청이 뜨지 않게) -->

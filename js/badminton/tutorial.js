@@ -190,7 +190,7 @@ export function makeTutorial(G) {
     LESSONS.forEach((l, i) => ol.append(el('li', S.res[i] === 'pass' ? '' : 's', `${i + 1}. ${TUT_L[l.id].name}`, [el('small', null, S.res[i] === 'pass' ? '통과' : '넘어감')])));
     inn.append(el('div', 'kk', null, [el('b', null, '튜토리얼')]), el('h1', null, '튜토리얼 끝!'),
       el('div', 'sb', null, [document.createTextNode(pass === LESSONS.length ? '8단계를 모두 통과했어요. 이제 경기해요' : `${LESSONS.length}단계 중 ${pass}단계를 통과했어요. 이제 경기해요`)]),
-      ol, el('div', 'bt', null, [btn('경기하러 가기', null, () => close())]), el('div', 'hint', '라켓을 휘둘러도 넘어가요'));
+      ol, el('div', 'bt', null, [btn((G.doneLabel && G.doneLabel()) || '경기하러 가기', null, () => close())]), el('div', 'hint', '라켓을 휘둘러도 넘어가요'));
     wrap.append(inn);
     setTimeout(() => { const b = wrap.querySelector('button'); if (b) b.focus(); }, 50);
     return wrap;
@@ -290,7 +290,7 @@ export function makeTutorial(G) {
     if (toMatch) G.finish();
   }
   const summary = () => ({ done: S.res.length === LESSONS.length && S.res.every(Boolean), pass: S.res.filter(r => r === 'pass').length, res: LESSONS.map((l, i) => [l.id, S.res[i] || null]) });
-  function close() {   // 끝 화면에서 '경기하러 가기' (또는 스윙)
+  function close() {   // 끝 화면에서 '경기하러 가기' (홈 연습 화면에서 시작했으면 '연습으로', G.doneLabel) (또는 스윙)
     if (!S.on || S.phase !== 'done') return;
     const cb = S.cbDone, r = summary(); stop(); if (cb) cb({ ...r, skipped: false });
   }

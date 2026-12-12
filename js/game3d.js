@@ -10,17 +10,18 @@ import { loadEquipment } from './assets/equipment.js?v=20261210k';
 import { G, COURT, HALF_W, NET_X, NET_H, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261212g5d';
 import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planLate, liftShot } from './badminton/physics.js?v=20261215rm';
 import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTiming, aimFromTimingC, tiltNudge, aimMix, aimSide, aimLabel, aimTarget, AIM_CDEF, AIM_CMIN, AIM_CMAX } from './badminton/shots.js?v=20261216am';
-import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261219hm';
+import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261219hm2';
 import * as NM from './badminton/netmsg.js?v=20261217st';
 import { makeChat } from './badminton/chat.js?v=20261218u';
 import { makeDrill } from './badminton/drill.js?v=20261219r';
 import { makeRset } from './badminton/rset.js?v=20261217st';
-import { makeCareer, CAREER_N, persona, portrait } from './badminton/career.js?v=20261219hm';
-import { makeHome } from './badminton/home.js?v=20261219hm';
+import { makeCareer, CAREER_N, persona, portrait } from './badminton/career.js?v=20261219hm2';
+import { makeHome } from './badminton/home.js?v=20261219hm2';
 import { makeStory } from './badminton/story.js?v=20261219me';
-import { STORY_INTRO, STORY } from './badminton/story-lines.js?v=20261217st';
-import { makeTutorial } from './badminton/tutorial.js?v=20261219r';
+import { STORY_INTRO, STORY } from './badminton/story-lines.js?v=20261219sl';
+import { makeTutorial } from './badminton/tutorial.js?v=20261219hm2';
 import { makeAiReact } from './badminton/aireact.js?v=20261215em';
+import { makeOcclude } from './badminton/occlude.js?v=20261219c2';
 
 // ---------- 저장소 (localStorage·sessionStorage) ----------
 // 쿠키 차단·사생활 보호 모드·용량 초과면 저장소에 손대기만 해도 오류가 나서 페이지가 아예 안 떴음 → 실패하면 이 탭 메모리에만 둠
@@ -3633,6 +3634,8 @@ if (!COLLECT && !RECORD) chat = makeChat({
   menuEl: helpPanel,
 });
 window.__pb.chat = chat;
+// ---- 공이 화면 위 카드(튜토리얼, 라켓 시험, 자막, 채팅, 점수판)에 가리지 않게: 겹친 카드만 흐리게 (js/badminton/occlude.js) ----
+if (!COLLECT && !RECORD) window.__pb.occ = makeOcclude({ THREE, camera, shuttle: () => (shMesh.visible && sh.state !== 'dead' && sh.state !== 'over' ? shMesh.position : null), ringR: () => (ring.visible ? ring.scale.x : 0) });
 // ---- 라켓 시험 (js/badminton/drill.js): 메뉴 '라켓 시험'. 1인 플레이 + 라켓 연결일 때만. 판정, 물리, AI는 그대로 쓰고 재기만 함 ----
 var drill = null;
 const drillModeOk = () => !COLLECT && !RECORD && !WATCH && !ONL && !MP2 && vsMode === '1p' && !car.on;   // 메뉴 '연습'에서만
@@ -3659,7 +3662,7 @@ window.__pb.drill = drill;
 // 튜토리얼은 스토리 모드에서도 (처음 한 번 필수): 라켓 시험과 달리 car.on을 따지지 않음. 시작하면 고른 상대를 비움
 const tutMode = () => !(COLLECT || RECORD || WATCH || ONL || MP2 || vsMode !== '1p');
 const tutWhy = () => !tutMode() ? '1인 경기에서 할 수 있어요' : !slotOpen('me') ? '라켓을 연결하면 할 수 있어요' : '';
-var tut = drill && makeTutorial({ __proto__: drillG, NET_X, get srvSign() { return serveSign; }, why: tutWhy, modeOk: tutMode });
+var tut = drill && makeTutorial({ __proto__: drillG, NET_X, get srvSign() { return serveSign; }, why: tutWhy, modeOk: tutMode, doneLabel: () => (labHome && !car.on ? '연습으로' : null) });   // 끝 화면 버튼: 홈 연습 화면에서 시작했으면 그리로
 window.__pb.tut = tut; window.__pb.startTutorial = cb => (tut ? tut.start(cb, cb) : false);
 // ---- 라켓 먼저 (12-19 사용자: 라켓 없이 QR 창을 닫았더니 스토리 모드가 대사, 경기로 넘어가 갇힘) ----
 //   대사, 경기, 튜토리얼, 라켓 시험을 시작하는 길은 rkNeed(할 일)를 거침: 라켓이 없으면 QR 창을 띄우고 true, 연결되면 그 일을 이어서 함
