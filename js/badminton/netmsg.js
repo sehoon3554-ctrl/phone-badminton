@@ -153,11 +153,6 @@ export function cleanChat(m) {
   if (m.k === 'text') { const v = chatText(m.v); return v ? { k: 'text', v } : null; }
   return null;
 }
-// 글 입력이 없는 채팅(AI 대전, 한 화면 2인): 이모지 또는 빠른 말 목록에 있는 글만
-export function cleanQuick(m) {
-  const c = cleanChat(m);
-  return c && (c.k === 'emo' || CHAT_QUICK.includes(c.v)) ? c : null;
-}
 // 보내는 빈도 제한: 사이가 gap(ms) 넘게, win(ms) 동안 n개까지. ok()가 true면 하나 쓴 것으로 셈
 export function makeLimiter(gap = 1000, n = 5, win = 10000) {
   const at = [];

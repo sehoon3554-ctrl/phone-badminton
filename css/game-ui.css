@@ -765,17 +765,6 @@ body:has(#helpPanel:not(.hidden)) #dock { filter: none; }
 /* 듀스, 게임 포인트 띠 안의 서브 줄 */
 #gstart em.srvl { margin-top: 4px; padding: 4px 18px; font: italic 900 clamp(20px, 2.4vw, 32px)/1.1 var(--bc-kr); color: #fff; background: var(--me); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
 #gstart em.srvl.ai { background: var(--op); color: #0f1b33; }
-/* 서브하는 선수 머리 위 '서브' (서브를 칠 때까지) */
-#srvMark { position: fixed; left: 0; top: 0; z-index: 2; display: none; flex-direction: column; align-items: center; pointer-events: none; will-change: transform; filter: drop-shadow(0 6px 14px rgba(0,0,0,.5)); }
-#srvMark.on { display: flex; }
-#srvMark span { padding: 6px 20px 7px; background: var(--me); color: #fff; font: 900 30px/1 var(--bc-kr); letter-spacing: -.02em; border: 3px solid #fff; animation: srvBob 1.1s ease-in-out infinite; }
-#srvMark i { width: 0; height: 0; margin-top: -1px; border-left: 11px solid transparent; border-right: 11px solid transparent; border-top: 13px solid #fff; }
-#srvMark.ai span { background: var(--op); color: #0f1b33; border-color: #0f1b33; }
-#srvMark.ai i { border-top-color: #0f1b33; }
-@keyframes srvBob { 50% { transform: translateY(-5px); } }
-@media (min-width: 1600px) { #srvMark span { font-size: 38px; padding: 7px 24px 8px; } }
-body:has(#result) #srvMark { visibility: hidden; }
-@media (prefers-reduced-motion: reduce) { #srvMark span { animation: none; } }
 /* AI 대전, 한 화면 2인 채팅: 글 입력칸 대신 빠른 말 줄 */
 #chatBar .quick { display: flex; flex-wrap: wrap; gap: 3px; }
 #chatBar .quick button { height: 40px; padding: 0 14px; border: 0; background: rgba(8,11,20,.85); color: #fff; font: 800 14px var(--bc-kr); cursor: pointer; }
@@ -789,10 +778,4 @@ body:has(#result) #srvMark { visibility: hidden; }
 #score .stm.low b { background: #f5a524; animation: stmBreath 1.6s ease-in-out infinite; }
 #score .stm.vlow b { background: var(--hot); animation: stmBreath 1.1s ease-in-out infinite; }
 @keyframes stmBreath { 50% { opacity: .45; } }
-/* 12-16 '빈 곳!': AI가 넘어져 있는 동안 상대 코트의 빈 곳 */
-#openMark { position: fixed; left: 0; top: 0; z-index: 2; display: none; flex-direction: column; align-items: center; pointer-events: none; will-change: transform; filter: drop-shadow(0 6px 14px rgba(0,0,0,.5)); }
-#openMark.on { display: flex; }
-#openMark span { padding: 5px 14px 6px; background: var(--hot); color: #fff; font: italic 900 24px/1 var(--bc-kr); letter-spacing: -.02em; border: 3px solid #fff; animation: srvBob .8s ease-in-out infinite; }
-#openMark i { width: 0; height: 0; margin-top: -1px; border-left: 10px solid transparent; border-right: 10px solid transparent; border-top: 12px solid #fff; }
-body:has(#result) #openMark { visibility: hidden; }
-@media (prefers-reduced-motion: reduce) { #score .stm b, #openMark span { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { #score .stm b { animation: none !important; } }

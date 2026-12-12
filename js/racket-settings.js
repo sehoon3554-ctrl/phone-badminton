@@ -1,10 +1,10 @@
 // 라켓 설정 (12-16 사용자: "핸드폰으로도 화면 메뉴의 설정을 할 수 있으면"). 라켓(phone.html) 타임 화면 안의 '설정'
 //   경기장 화면이 {t:'cfg'}로 지금 값과 이 라켓이 바꿀 수 있는 것(keys)을 알려 주면 그림. 누르면 {t:'cfgSet', k, v}를 보내고, 경기장이 적용한 값을 다시 보내 줌
 //   QR 코드, 대전 모드, 관전 모드, 전체화면, 경기 기록 저장은 경기장 화면에만 있음. 받은 값 검사는 netmsg.js (경기장과 같은 규칙)
-import { cleanCfg, CFG_SPD, cleanOpp, oppText, cleanLine } from './badminton/netmsg.js?v=20261217st';
+import { cleanCfg, CFG_SPD, cleanOpp, oppText, cleanLine } from './badminton/netmsg.js?v=20261219cl';
 
 const $ = id => document.getElementById(id);
-const panel = $('rsetPanel'), rows = $('rsetRows'), note = $('rsetNote');
+const rows = $('rsetRows'), note = $('rsetNote');
 const send = m => { if (window.PBPhoneOpen && window.PBPhoneOpen() && window.PBPhoneSend) { window.PBPhoneSend(m); return true; } return false; };
 
 // [키, 제목, [값, 이름]...] : 경기장 화면 메뉴와 같은 이름 (진동은 '라켓 진동')

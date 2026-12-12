@@ -7,7 +7,7 @@
 //     fav 주무기 [구질, 확률]: 그 구질을 칠 수 있는 상황이면 고른 구질을 이 확률로 주무기로 바꿈 (game3d.js pmFav, 12-19 사용자 "상대들이 주무기를 더 자주")
 //       clear 머리 위 공은 클리어, 낮은 공은 리프트 / drop 머리 위 공은 드롭, 네트 앞 낮은 공은 헤어핀 / smash 머리 위 공은 스매시, 네트 위로 뜬 공은 킬
 //       net 네트 앞 낮은 공은 헤어핀, 머리 위 공은 드롭 / drive 가슴 높이 공과 미드 코트 어깨 위 공은 드라이브, 네트 앞 공은 푸시 / lift 낮은 공은 리프트, 머리 위 공은 클리어
-export const CAREER_N = 10, CAREER_PTS = 11;
+export const CAREER_N = 10;
 const STAGE = ['동네', '전국', '세계'];
 const P = (n, name, age, stage, role, quote, style, diff, mod, look) => ({ n, id: n, name, age, stage: STAGE[stage], role, quote, style, diff, mod, look });
 export const PERSONAS = [
@@ -43,8 +43,6 @@ export const PERSONAS = [
     { height: 1.88, build: 'big', hair: 'undercut', hairColor: '#ece3c8', skin: 'light', shirt: '#15161c', trim: '#d4a63a', shorts: '#15161c', acc: ['gold_wristband'] }),
 ];
 export const persona = n => PERSONAS[n - 1] || null;
-// 받침이 있으면 '을', 없으면 '를' (한글이 아닌 끝 글자는 '을(를)')
-export const eul = name => { const c = String(name).charCodeAt(String(name).length - 1) - 0xAC00; return c >= 0 && c < 11172 ? (c % 28 ? '을' : '를') : '을(를)'; };
 export const portrait = n => `assets/img/opp/${String(n).padStart(2, '0')}.webp`;
 // 잠긴 카드: 초상화와 같은 자세의 실루엣 (흰색 투명 그림, CSS에서 흐리게)
 export const meImg = look => look === 'm' || look === 'f' ? `assets/img/me/${look}.webp` : null;   // 스토리 모드 내 그림 (이름 정할 때 고름)

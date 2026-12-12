@@ -4,7 +4,7 @@
 //   메뉴(#helpPanel)의 나가기 버튼(#menuExit)과 '지금 경기' 설정 묶음(#matchSet)도 여기서 맞춤
 // G: { LS, prog() 스토리 진행|null, diff(), setDiff(k), DIFF, DIFF_ORDER, spd(), setSpd(v), SPD_MIN, SPD_MAX,
 //      go(k) k = car | 1p | tut | drill | 2p | on, where() 'car'|'prac'|'duel'|'ladder', exit() 메뉴 나가기, menuState() { car, guest, mp2 }, onlCode() }
-import { CAREER_N, persona, portrait, meImg } from './career.js?v=20261219hm2';
+import { CAREER_N, persona, portrait, meImg } from './career.js?v=20261219cl';
 
 const CSS = `
 #home { position: fixed; inset: 0; z-index: 4; overflow-y: auto; overflow-x: hidden; font-family: var(--bc-kr); color: var(--ink);
@@ -105,7 +105,7 @@ const CSS = `
 #home .scr.l { left: 12%; } #home .scr.r { right: 12%; box-shadow: inset 0 -6px 0 var(--op); }
 #home .lnk { position: absolute; left: 40%; right: 40%; top: 45%; height: 6px; z-index: 1; background: repeating-linear-gradient(90deg, #fff 0 8px, transparent 8px 14px); opacity: .7; background-size: 28px 100%; animation: eaStripe 1.2s linear infinite; }
 /* 홈이 떠 있는 동안 점수판, 서브 안내, 자막은 감춤 (뒤 경기장만 어둡게) */
-body:has(#home:not(.hidden)) :is(#score, #serveHint, #toast, #toastR, #watchChip, #netMsg, #srvMark, #openMark, #rotate, #chat, #chatOpen, #chatHeads, #gstart) { visibility: hidden; }
+body:has(#home:not(.hidden)) :is(#score, #serveHint, #toast, #toastR, #watchChip, #netMsg, #rotate, #chat, #chatOpen, #chatHeads, #gstart) { visibility: hidden; }
 @media (max-width: 1000px) { #home .cards { grid-template-columns: 1fr 1fr; } #home .mc.story { grid-column: 1 / -1; min-height: 300px; } #home .pr { grid-template-columns: 1fr; } }
 @media (max-width: 600px) {
   #home .in { padding-top: 132px; }

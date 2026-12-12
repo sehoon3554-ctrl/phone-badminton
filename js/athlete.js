@@ -1124,7 +1124,7 @@ export function makeAthlete(scene, o = {}) {
   //   보통 움직임(속도가 한계 아래)은 그대로 통과.
   let swU0 = null, swPrevU = null, swKind = null, swNew = false;   // 이번 스윙이 시작된 u, 직전 u·종류 (늦게 시작한 스윙 압축), 이번 프레임에 새 스윙 시작
   let stepDt = 0, poseDt = 0, exactHit = false;   // poseDt: 이번 placeBody 의 시간 간격(poseSkin 에서 씀), exactHit: 이번 프레임이 타격 순간(라켓 헤드를 셔틀에 정확히)
-  const _bq = new THREE.Quaternion(), _bq2 = new THREE.Quaternion(), _bm2 = new THREE.Matrix4(), _QI = new THREE.Quaternion();
+  const _bq = new THREE.Quaternion(), _bq2 = new THREE.Quaternion(), _bm2 = new THREE.Matrix4();
   const sm = {
     on: false, rH: V(), rL: V(), rD: V(), rB: new THREE.Quaternion(), rHip: 0,   // 직전 프레임 원래 입력
     oH: V(), oL: V(), oD: new THREE.Quaternion(), oB: new THREE.Quaternion(), oHip: 0,   // 오프셋
@@ -1371,7 +1371,7 @@ export function makeAthlete(scene, o = {}) {
       if (i && !useLegPole) for (let it = 0; it < 2; it++) {
         let need = 0, sg = 1, kk = 0;
         for (let k = 0; k < 9; k++) {
-          const q = k < 4 ? _tq.lerpVectors(sh[i], elbow[i], 0.4 + 0.2 * k) : _tq.lerpVectors(elbow[i], wrist[i], 0.25 * (k - 4));
+          if (k < 4) _tq.lerpVectors(sh[i], elbow[i], 0.4 + 0.2 * k); else _tq.lerpVectors(elbow[i], wrist[i], 0.25 * (k - 4));
           _tq.sub(P); const u = _tq.dot(U); if (u < 0.02 || u > 0.55) continue;
           const fq = _tq.dot(Ft), rq = _tq.dot(Rt) / TORSO_E[1]; if (rq * rq >= 1) continue;
           const n = TORSO_E[0] * Math.sqrt(1 - rq * rq) - Math.abs(fq); if (n > need) { need = n; sg = fq >= -0.02 ? 1 : -1; kk = k; }
@@ -1565,7 +1565,7 @@ export function makeAthlete(scene, o = {}) {
 
       // ---- 스윙 자세
       let tw = 0;
-      const base = tmp2.copy(G);
+      tmp2.copy(G);
       // 스윙이 늦게 시작되면(빠른 공: 준비 → 백스윙 앞부분에 쓸 시간 0.8초가 없음) 남은 시간에 맞춰 앞부분을 압축해서 재생.
       //   이전: u=-0.4 처럼 중간에서 시작하면 첫 프레임에 손이 준비 자세에서 백스윙 자리로 0.3~0.5m 건너뛰고 팔꿈치가 따라 튐
       //   (타격 직전 마지막 0.12초는 그대로 → 타격 순간 시각·자세는 같음)

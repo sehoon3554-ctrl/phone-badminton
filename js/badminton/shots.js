@@ -40,15 +40,7 @@ function dirFromSwing(f, y) {
 
 // ---- 좌우는 치는 시점으로 (12-15 rg 사용자 "좌우가 내 맘대로 안 됨" — 폰 회전량 기록: 오버헤드 103번 중 64번이 오른쪽) ----
 // 실제 배드민턴처럼 일찍(몸 앞에서) 맞히면 크로스(대각선), 늦게(몸 옆·뒤에서) 맞히면 직선. e = 스윙 시각 − 그 구간의 이상 타점 시각(초, +가 늦음)
-//   가운데 범위 AIM_C0~AIM_C1: 사람 스윙은 평균 30~40ms 늦음(12-12 실전 2200번: 중앙 +30~41ms, 사분위 −30~+90ms) → 그 둘레를 정타로.
-//   범위 밖으로 AIM_RAMP초 더 어긋나면 완전히 크로스·직선
-const AIM_C0 = -0.02, AIM_C1 = 0.09, AIM_RAMP = 0.06;
 // 돌려줌: +1 크로스 … 0 정타 … −1 직선
-function aimFromTiming(e) {
-  if (e < AIM_C0) return Math.min(1, (AIM_C0 - e) / AIM_RAMP);
-  if (e > AIM_C1) return -Math.min(1, (e - AIM_C1) / AIM_RAMP);
-  return 0;
-}
 // ---- 12-12 사용자 선택: 가운데 범위를 좁히고 '내 타이밍에 자동 맞춤' + '라켓 기울기로 거들기' ----
 //   사람마다 버릇이 달라(앉은 시험 24번: 가운데 +30ms) 고정 범위 대신 최근 맞힌 스윙의 가운데값 c를 정타로 보고 ±AIM_HW만 정타
 //   기울기: 폰 회전량 sc = dh600 + dh100 − DIR_C. 라켓 쪽(ss)으로 돌리면 직선, 반대로 돌리면 크로스 (같은 시험: 크로스·직선 16번 중 13번 부호 맞음)
@@ -96,4 +88,4 @@ function lateShot(tech, y) {
   return { tech: 'clear', lift: true };
 }
 
-export { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTiming, aimFromTimingC, tiltNudge, aimMix, aimSide, aimLabel, aimTarget, DIR_C, DIR_T, AIM_C0, AIM_C1, AIM_HW, AIM_CDEF, AIM_CMIN, AIM_CMAX };
+export { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTimingC, tiltNudge, aimMix, aimSide, aimLabel, aimTarget, DIR_C, DIR_T, AIM_HW, AIM_CDEF, AIM_CMIN, AIM_CMAX };

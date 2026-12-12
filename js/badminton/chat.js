@@ -3,11 +3,11 @@
 //   - 위쪽 채팅창: 점수판 아래 최근 3줄, 몇 초 뒤 사라짐. 메뉴를 열면 최근 대화 30개
 //   - 키보드: Enter로 입력칸 열기(경기는 계속), Enter 보내기, Esc 닫기. 입력칸에 있는 동안 게임 단축키는 먹지 않음
 //   - 받은 글은 textContent로만 씀. 글·이모지 검사와 빈도 제한은 netmsg.js
-import { CHAT_EMO, CHAT_EMO_NAME, CHAT_MAX, CHAT_QUICK, cleanChat, chatText, makeLimiter } from './netmsg.js?v=20261217st';
+import { CHAT_EMO, CHAT_EMO_NAME, CHAT_MAX, CHAT_QUICK, cleanChat, chatText, makeLimiter } from './netmsg.js?v=20261219cl';
 
 const TEXT_MS = 3800, EMO_MS = 2600, LOG_SHOW_MS = 7000, HIST_MAX = 30;
 
-// o: { THREE, camera, mode() 'onl'|'ai'|'2p'|null, mySide() 'me'|'ai', name(side), head(who) {x,y,z}, shuttle() {x,y,z}|null, canKey(), modalOpen(), phoneConn(side), sendPeer(m), sendPhone(m), menuEl, lift(who) px, onSay(who, c) }
+// o: { THREE, camera, mode() 'onl'|'ai'|'2p'|null, mySide() 'me'|'ai', name(side), head(who) {x,y,z}, shuttle() {x,y,z}|null, canKey(), modalOpen(), phoneConn(side), sendPeer(m), sendPhone(m), menuEl, onSay(who, c) }
 //   who: 'mine'(이 노트북 사람, 2인은 P1) | 'op'(상대: 온라인 친구, AI, 2인 P2)
 //   라켓: 온라인·AI 대전은 이 노트북의 내 라켓('me' 자리)만, 한 화면 2인은 두 라켓 모두 ('ai' 자리 라켓 = P2 = 'op')
 export function makeChat(o) {
@@ -33,7 +33,7 @@ export function makeChat(o) {
   CHAT_EMO.forEach((g, i) => {
     const b = el('button', null, g); b.type = 'button'; b.title = CHAT_EMO_NAME[i]; b.setAttribute('aria-label', CHAT_EMO_NAME[i] + ' 보내기');
     b.addEventListener('pointerdown', e => e.preventDefault());   // 입력칸 포커스를 그대로 (누르자마자 입력칸이 닫히지 않게)
-    b.addEventListener('click', () => { const sent = sendMine({ k: 'emo', v: i }, 'key'); if (!barOpen) return; inp.focus({ preventScroll: true }); });
+    b.addEventListener('click', () => { sendMine({ k: 'emo', v: i }, 'key'); if (!barOpen) return; inp.focus({ preventScroll: true }); });
     emoRow.append(b);
   });
   const quickRow = el('div', 'quick');   // 빠른 말 (AI 대전·한 화면 2인: 글 입력칸 대신)
@@ -178,7 +178,7 @@ export function makeChat(o) {
     const W = innerWidth, H = innerHeight, m = 8, w = b._w || 40, h = b._h || 30;
     const p = o.head(who); if (!p) return true;
     proj(p, P);
-    let x = P.x, y = P.y - (o.lift ? o.lift(who) || 0 : 0);   // 머리 위 '서브' 표시가 떠 있으면 그 위로
+    let x = P.x, y = P.y;
     if (P.d < 0.4) {   // 카메라 뒤·바로 앞(1인칭의 내 머리): 화면 아래쪽 끝에
       x = P.len < 1 ? W * 0.36 : P.cx >= 0 ? W * 0.78 : W * 0.22; y = H - 150;   // 1인칭 내 말: 가운데(셔틀·라켓 자리)를 비켜 왼쪽
     }

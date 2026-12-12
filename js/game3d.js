@@ -1,7 +1,7 @@
 // 노트북 쪽 3D 게임 화면 + PeerJS 호스트
 // 좌표(미터): x = 내 코트 끝(0) → AI 코트 끝(13.4), y = 위, z = 옆 (+z가 화면 오른쪽, 내 캐릭터의 오른손 쪽)
 import * as THREE from 'three';
-import { makeAthlete } from './athlete.js?v=20261216lk';
+import { makeAthlete } from './athlete.js?v=20261219cl';
 import { buildArena } from './arena.js?v=20261215qa';
 import { loadPeople } from './assets/people.js?v=20261210m';
 import { loadVenue } from './assets/venue.js?v=20261210j';
@@ -9,17 +9,17 @@ import { makeShuttle } from './models.js?v=20261210h';
 import { loadEquipment } from './assets/equipment.js?v=20261210k';
 import { G, COURT, HALF_W, NET_X, NET_H, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261212g5d';
 import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planLate, liftShot } from './badminton/physics.js?v=20261215rm';
-import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTiming, aimFromTimingC, tiltNudge, aimMix, aimSide, aimLabel, aimTarget, AIM_CDEF, AIM_CMIN, AIM_CMAX } from './badminton/shots.js?v=20261216am';
+import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTimingC, tiltNudge, aimMix, aimSide, aimLabel, aimTarget, AIM_CDEF, AIM_CMIN, AIM_CMAX } from './badminton/shots.js?v=20261219cl';
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261219hm2';
-import * as NM from './badminton/netmsg.js?v=20261217st';
-import { makeChat } from './badminton/chat.js?v=20261218u';
-import { makeDrill } from './badminton/drill.js?v=20261219r';
-import { makeRset } from './badminton/rset.js?v=20261217st';
-import { makeCareer, CAREER_N, persona, portrait } from './badminton/career.js?v=20261219hm2';
-import { makeHome } from './badminton/home.js?v=20261219hm2';
+import * as NM from './badminton/netmsg.js?v=20261219cl';
+import { makeChat } from './badminton/chat.js?v=20261219cl';
+import { makeDrill } from './badminton/drill.js?v=20261219cl';
+import { makeRset } from './badminton/rset.js?v=20261219cl';
+import { makeCareer, CAREER_N, persona, portrait } from './badminton/career.js?v=20261219cl';
+import { makeHome } from './badminton/home.js?v=20261219cl';
 import { makeStory } from './badminton/story.js?v=20261219me';
 import { STORY_INTRO, STORY } from './badminton/story-lines.js?v=20261219sl';
-import { makeTutorial } from './badminton/tutorial.js?v=20261219hm2';
+import { makeTutorial } from './badminton/tutorial.js?v=20261219cl';
 import { makeAiReact } from './badminton/aireact.js?v=20261215em';
 import { makeOcclude } from './badminton/occlude.js?v=20261219c2';
 
@@ -1360,7 +1360,6 @@ function onSwing(s, d, h = 'center', ago = 0, meta = null, side = 'me') {
   if (lab()) lab().swing({ s, d, h, meta, r, at: gameT - ago });   // 라켓 시험, 튜토리얼: 시킨 것과 인식된 것 비교 (판정은 위 그대로)
   if (SIMH && side === 'me') simLog.push({ e: 'sw', lt: ltLeft, inTech, y: inY, r: r.result, dt: r.dtErr == null ? null : +r.dtErr.toFixed(3), tech: r.tech || null, under: !!r.under, weak: !!r.weak, aim: r.aim ?? null });   // 측정용: 남색 스윙 결과
   glogPush({ ev: 'swing', who: side, st: st0, result: r.result, stm: stmPair(), ...(r.terr ? { terr: r.terr } : {}), tech: r.tech || null, techY: r.techY == null ? null : +r.techY.toFixed(2), planY, late: r.late ? 1 : 0, under: r.under ? 1 : 0, weak: r.weak ? 1 : 0, aim: r.aim ?? null, inTech, inKmh, dtErr: r.dtErr == null ? null : Math.round(r.dtErr * 1000), from: r.from || null, det: { s, d, h }, phone: meta, ...(MP2 ? { vs: '2p' } : {}) });
-  if (r.result === 'hit' && st0 !== srvSt(side)) gotRecv = true;
   if (r.result === 'hit') { mstat.hits++; mstat.p[side].hits++; if (r.tech) mstat.techs[r.tech] = (mstat.techs[r.tech] || 0) + 1; }
   else if (r.result === 'early' || r.result === 'late') { mstat.misses++; mstat.p[side].misses++; }
   if (COLLECT) {
@@ -2960,7 +2959,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && !pa
 // 처음 하는 사람용 안내(화면 위 가운데): 내 서브 차례인데 아무도 알려 주지 않아 멈춰 있는 것처럼 보였음 → 칠 때까지 띄워 둠.
 //   폰이 없으면 첫 공을 맞힐 때까지 받는 법도 알려 줌
 const serveHintEl = document.createElement('div'); serveHintEl.id = 'serveHint'; document.body.append(serveHintEl);
-let serveHintTxt = '', gotRecv = false;   // gotRecv: 서브 말고 날아온 공을 한 번이라도 맞혔는지
+let serveHintTxt = '';
 function updServeHint() {
   let t = '';
   // 메뉴가 열린 동안 '일시정지' 자막은 없앰(12-11 사용자): 경기장 화면이 어두워지는 것으로 멈춤을 보여 줌
@@ -3686,7 +3685,6 @@ if (!COLLECT && !RECORD) chat = makeChat({
   mode: () => ONL ? (MP2 && room.linkOpen ? 'onl' : null) : WATCH || COLLECT || vsMode === 'on' ? null : MP2 ? '2p' : 'ai',
   mySide: MYSIDE,
   name: sd => PNAME[sd],
-  lift: who => srvLift(who),
   onSay: (who, c) => { if (who === 'mine' && aiReact && chat && chat.mode === 'ai') aiReact.reply(c); },   // AI가 가끔 답함
   head: who => { const ob = who === 'mine' ? me : ai; return { x: ob.x, y: 2.02, z: ob.z }; },   // 이 화면에서 내 선수 = me(앞쪽), 상대 = ai
   shuttle: () => (sh.state === 'toMe' || sh.state === 'toAI' || sh.state === 'landing' ? sh : null),
@@ -3861,23 +3859,6 @@ function srvTick() {   // 방장·혼자: 서브 자리가 잡히면 한 번 (�
   if (paused || resultShown() || gsPend || gsFlash || gsSet || gsT > 0 || gsWait || (gsEl.classList.contains('on') && gsKind !== 'srv')) return;
   srvSeen = k; showServe({ me: score.me, ai: score.ai, srv: server });
 }
-const srvMarkEl = document.createElement('div'); srvMarkEl.id = 'srvMark'; srvMarkEl.setAttribute('aria-hidden', 'true'); srvMarkEl.innerHTML = '<span>서브</span><i></i>'; document.body.append(srvMarkEl);
-const srvV = new THREE.Vector3();
-let srvMk = { on: false, ob: null, h: 0, fb: false };
-function srvMarkTick() {   // 서브 자리가 잡힌 때부터 서브를 칠 때까지 서브하는 선수 머리 위에
-  const st = sh.state, on = !COLLECT && (st === 'serveMe' || st === 'serveAI') && !resultShown();
-  if (!on) { if (srvMk.on) { srvMk.on = false; srvMarkEl.classList.remove('on'); } return; }
-  const ob = st === 'serveMe' ? me : ai, sd = st === 'serveMe' ? MYSIDE() : other(MYSIDE());   // 온라인 손님 장면도 'serveMe' = 이 화면 앞쪽 선수
-  if (!srvMk.on || srvMarkEl.dataset.sd !== sd) { srvMarkEl.dataset.sd = sd; srvMarkEl.className = 'on ' + sd; }
-  srvMk.on = true; srvMk.ob = ob;
-  const W = innerWidth, H = innerHeight, w = srvMarkEl.offsetWidth || 80, h = srvMarkEl.offsetHeight || 50; srvMk.h = h;
-  srvV.set(ob.x, 1.98, ob.z).applyMatrix4(camera.matrixWorldInverse);
-  let x, y; srvMk.fb = -srvV.z < 0.4;
-  if (srvMk.fb) { x = W * 0.2; y = H - 112; }   // 1인칭 내 머리처럼 카메라 뒤: 왼쪽 아래 (가운데 라켓과 셔틀, 채팅 말풍선 자리를 비킴)
-  else { srvV.applyMatrix4(camera.projectionMatrix); x = (srvV.x + 1) / 2 * W; y = (1 - srvV.y) / 2 * H; }
-  x = Math.min(W - 8 - w / 2, Math.max(8 + w / 2, x)); y = Math.min(H - 8, Math.max(8 + h, y));
-  srvMarkEl.style.transform = `translate(${Math.round(x - w / 2)}px, ${Math.round(y - h)}px)`;
-}
 // 12-16 체력 막대 갱신 (값이 바뀔 때만 DOM을 건드림. 보이고 숨는 것만 점수판을 다시 그림)
 function stamTick() {
   for (const w of ['me', 'ai']) {
@@ -3889,24 +3870,6 @@ function stamTick() {
     el.style.setProperty('--s', v); el.className = 'stm' + stmCls(v); el.setAttribute('aria-label', `체력 ${Math.round(v * 100)}`);
   }
 }
-// 12-16 D3 '빈 곳!': AI가 몸을 던져 넘어져 있는 동안 AI 코트에서 AI와 가장 먼 곳을 가리킴 (넘어진 틈에 빈 곳으로 득점하는 재미)
-const openEl = document.createElement('div'); openEl.id = 'openMark'; openEl.setAttribute('aria-hidden', 'true'); openEl.innerHTML = '<span>빈 곳!</span><i></i>'; document.body.append(openEl);
-const openV = new THREE.Vector3();
-let openOn = false;
-function openMarkTick() {
-  const on = !COLLECT && !MP2 && !drillOn() && !resultShown() && downLeft(ai) > 0.2 && (sh.state === 'toAI' || sh.state === 'toMe');
-  if (on !== openOn) { openOn = on; openEl.classList.toggle('on', on); }
-  if (!on) return;
-  let best = null, bd = -1;
-  for (const x of [NET_X + 1.6, NET_X + 4.9]) for (const z of [-2.0, 2.0]) { const d = Math.hypot(x - ai.x, z - ai.z); if (d > bd) { bd = d; best = { x, z }; } }
-  openV.set(best.x, 0.05, best.z).applyMatrix4(camera.matrixWorldInverse);
-  if (-openV.z < 0.4) { openEl.classList.remove('on'); openOn = false; return; }
-  openV.applyMatrix4(camera.projectionMatrix);
-  const W = innerWidth, H = innerHeight, w = openEl.offsetWidth || 90, h = openEl.offsetHeight || 50;
-  const x = Math.min(W - 8 - w / 2, Math.max(8 + w / 2, (openV.x + 1) / 2 * W)), y = Math.min(H - 8, Math.max(8 + h, (1 - openV.y) / 2 * H));
-  openEl.style.transform = `translate(${Math.round(x - w / 2)}px, ${Math.round(y - h)}px)`;
-}
-function srvLift(who) { return srvMk.on && !srvMk.fb && (who === 'mine' ? me : ai) === srvMk.ob ? srvMk.h + 6 : 0; }   // 채팅 말풍선을 '서브' 위로
 // ---- AI 대전: 컴퓨터가 가끔 반응 (js/badminton/aireact.js) ----
 var aiReact = chat ? makeAiReact({ say: c => chat.say('op', c), canShow: () => !paused && !['toMe', 'toAI', 'landing'].includes(sh.state) }) : null;
 let aiPrev = null;
@@ -3928,7 +3891,7 @@ function aiReactTick() {
   aiReact.tick();
 }
 window.__pb.aiReact = aiReact;
-if (!RECORD) requestAnimationFrame(function fxLoop() { try { srvTick(); aiReactTick(); stamTick();   /* 12-12 사용자: 머리 위 '서브', '빈 곳!' 표시는 끔 (srvMarkTick, openMarkTick) */ } catch (e) { console.warn(e); } requestAnimationFrame(fxLoop); });
+if (!RECORD) requestAnimationFrame(function fxLoop() { try { srvTick(); aiReactTick(); stamTick(); } catch (e) { console.warn(e); } requestAnimationFrame(fxLoop); });
 uiReady = true; applyVs();
 // ---- 홈 화면 (js/badminton/home.js, 12-19 사용자): 처음 열면 늘 홈. 관전, 수집, 기록, 초대 링크(?join), 온라인 방 새로 고침(같은 탭)은 건너뜀 ----
 //   계층: 홈 → 모드 화면(스토리 사다리, 연습, 대전) → 경기. 나가기(메뉴 맨 위, 결과 화면)는 한 단계 위로

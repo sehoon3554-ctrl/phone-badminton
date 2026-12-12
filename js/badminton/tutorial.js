@@ -2,8 +2,8 @@
 //   단계마다 설명 카드(휘두르면 시작) → 원 색 보여 주기(필요한 단계만) → 공 받기. 3번 성공하면 통과, 8번 해도 못 하면 '다음으로'를 띄움
 //   공 보내기, 원 색, 판정은 라켓 시험(drill.js)과 같은 것을 씀 (makeFeeder). 게임(js/game3d.js)이 넘겨 준 G로만 경기 상태를 만짐
 //   라켓 화면에도 같은 카드와 결과를 보냄 ({t:'tut'}, 모양과 검사는 netmsg.js cleanTut). 라켓의 건너뛰기, 다음으로는 cleanTutUp
-import { TUT_IDS, TUT_L, TUT_ASK, TUT_ASK_SUB, TUT_WHY, cleanTutUp } from './netmsg.js?v=20261217st';
-import { makeFeeder, FEED } from './drill.js?v=20261219r';
+import { TUT_IDS, TUT_L, TUT_ASK, TUT_ASK_SUB, TUT_WHY, cleanTutUp } from './netmsg.js?v=20261219cl';
+import { makeFeeder, FEED } from './drill.js?v=20261219cl';
 
 // fo: 보내는 공(over 높은 공 = 초록, under 네트 앞 낮은 공 = 주황), tech: 성공으로 치는 기술, asks: 성공할 때마다 바뀌는 지시
 const LESSONS = [
@@ -26,7 +26,7 @@ const WHY_TECH = {
 const TECH_NM = { clear: '클리어', drop: '드롭', smash: '스매시', hairpin: '헤어핀', lift: '리프트', shortServe: '숏 서브', longServe: '롱 서브' };
 
 const CSS = `
-body.tut #score, body.tut #serveHint, body.tut #srvMark { visibility: hidden; }
+body.tut #score, body.tut #serveHint { visibility: hidden; }
 #tut { position: fixed; inset: 0; z-index: 7; pointer-events: none; word-break: keep-all; font-family: var(--bc-kr, system-ui, sans-serif); color: #f3f5fa; }
 #tut .cd { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); box-sizing: border-box; width: min(660px, 66vw); padding: 14px 44px 18px 36px;
   background: linear-gradient(100deg, rgba(8,11,20,.95), rgba(14,22,46,.94)); box-shadow: inset 7px 0 0 #2ad07c, 0 14px 40px rgba(0,0,0,.45); clip-path: polygon(22px 0, 100% 0, calc(100% - 22px) 100%, 0 100%); }
