@@ -2,8 +2,8 @@
 //   단계마다 설명 카드(휘두르면 시작) → 원 색 보여 주기(필요한 단계만) → 공 받기. 3번 성공하면 통과, 8번 해도 못 하면 '다음으로'를 띄움
 //   공 보내기, 원 색, 판정은 라켓 시험(drill.js)과 같은 것을 씀 (makeFeeder). 게임(js/game3d.js)이 넘겨 준 G로만 경기 상태를 만짐
 //   라켓 화면에도 같은 카드와 결과를 보냄 ({t:'tut'}, 모양과 검사는 netmsg.js cleanTut). 라켓의 건너뛰기, 다음으로는 cleanTutUp
-import { TUT_IDS, TUT_L, TUT_ASK, TUT_ASK_SUB, TUT_WHY, cleanTutUp } from './netmsg.js?v=20261217tu';
-import { makeFeeder, FEED } from './drill.js?v=20261217tu';
+import { TUT_IDS, TUT_L, TUT_ASK, TUT_ASK_SUB, TUT_WHY, cleanTutUp } from './netmsg.js?v=20261217st';
+import { makeFeeder, FEED } from './drill.js?v=20261217st';
 
 // fo: 보내는 공(over 높은 공 = 초록, under 네트 앞 낮은 공 = 주황), tech: 성공으로 치는 기술, asks: 성공할 때마다 바뀌는 지시
 const LESSONS = [
@@ -109,6 +109,7 @@ export function makeTutorial(G) {
   const ask = () => { const l = L(); return l.asks ? l.asks[Math.min(S.ok, l.asks.length - 1)] : null; };
 
   // ---------- 메뉴 입구: '라켓 시험' 바로 아래 (다시 해 볼 수 있게) ----------
+  if (!document.getElementById('tutGo')) {   // 메뉴 '연습'에 이미 튜토리얼 버튼이 있으면(스토리 모드, game3d.js) 따로 만들지 않음
   const menuBtn = el('button', null, null, [el('b', null, '튜토리얼'), el('small')]); menuBtn.type = 'button'; menuBtn.id = 'tutGo';
   { const dg = document.getElementById('drillGo'), seg = document.getElementById('vsSeg'), hp = document.getElementById('helpPanel'); if (dg) dg.after(menuBtn); else if (seg) seg.after(menuBtn); else if (hp) hp.prepend(menuBtn); }
   const updMenu = () => {
@@ -119,6 +120,7 @@ export function makeTutorial(G) {
   };
   updMenu(); setInterval(updMenu, 500);
   menuBtn.addEventListener('click', () => { if (G.why()) return; G.closeMenu(); start(); });
+  }
 
   // ---------- 라켓에 보내기 ----------
   const base = () => ({ t: 'tut', l: S.li + 1, L: LESSONS.length, ok: S.ok, need: L().need, n: S.n, more: S.more });

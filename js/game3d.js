@@ -10,12 +10,15 @@ import { loadEquipment } from './assets/equipment.js?v=20261210k';
 import { G, COURT, HALF_W, NET_X, NET_H, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261212g5d';
 import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planLate, liftShot } from './badminton/physics.js?v=20261215rm';
 import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTiming, aimFromTimingC, tiltNudge, aimMix, aimSide, aimLabel, aimTarget, AIM_CDEF, AIM_CMIN, AIM_CMAX } from './badminton/shots.js?v=20261216am';
-import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261215qa';
-import * as NM from './badminton/netmsg.js?v=20261217tu';
-import { makeChat } from './badminton/chat.js?v=20261217tu';
-import { makeDrill } from './badminton/drill.js?v=20261217tu';
-import { makeTutorial } from './badminton/tutorial.js?v=20261217tu';
-import { makeRset } from './badminton/rset.js?v=20261217tu';
+import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261217st';
+import * as NM from './badminton/netmsg.js?v=20261217st';
+import { makeChat } from './badminton/chat.js?v=20261217st';
+import { makeDrill } from './badminton/drill.js?v=20261217st';
+import { makeRset } from './badminton/rset.js?v=20261217st';
+import { makeCareer, CAREER_N, persona, portrait } from './badminton/career.js?v=20261217st';
+import { makeStory } from './badminton/story.js?v=20261217st';
+import { STORY_INTRO, STORY } from './badminton/story-lines.js?v=20261217st';
+import { makeTutorial } from './badminton/tutorial.js?v=20261217st';
 import { makeAiReact } from './badminton/aireact.js?v=20261215em';
 
 // ---------- 저장소 (localStorage·sessionStorage) ----------
@@ -144,6 +147,11 @@ function feedShot(from) {
 //   온라인 대전(vsMode 'on'): 노트북 두 대가 PeerJS로 이어짐. 방장(host) = P1 남색, 시뮬레이션 전부(물리·점수·규칙·두 선수 이동·판정)를 돌리고
 //   손님(guest) = P2 라임, 라임 쪽 조종자는 'remote' — 손님 노트북이 폰 스윙을 방장에게 넘기고, 방장이 보낸 장면을 그리기만 함
 let vsMode = ['2p', 'on'].includes(LS.get('pbVs')) ? LS.get('pbVs') : '1p';
+// 스토리 모드 (js/badminton/career.js, 메인 모드): 1인 모드 위에 얹음. car.on = 스토리 모드를 골랐나(저장 pbCar, 처음 온 사람은 스토리 모드), car.p = 지금 상대(null = 아직 안 고름)
+//   CAR(): 지금 경기가 스토리 모드 상대와의 경기인가. PM(): 상대 성향(career.js mod) — AI 몇 곳(범실, 이동, 구질 배합, 수비, 빠른 공)에 곱함. 2인, 온라인은 늘 null
+const car = { on: LS.get('pbCar') === '1' || (LS.get('pbCar') === null && LS.get('pbVs') === null), p: null };
+const CAR = () => !!car.p && !MP2 && !COLLECT && vsMode === '1p';
+const PM = () => (CAR() ? car.p.mod : null);
 let MP2 = false;   // 사람 두 명이 하는 대전인가 (2인 모드·온라인 방 + 관전·수집 아님) — applyVs()가 정함
 let ONL = null;    // 온라인 방 역할: null / 'host'(방장, P1) / 'guest'(손님, P2) — 방을 만들거나 들어가면 정해짐
 const LOC2 = () => MP2 && !ONL;   // 한 화면 2인 대전 (폰 두 대가 이 노트북에)
@@ -300,15 +308,18 @@ function hitCaption(tech, who = 'me', late = false, note = null) {
   if (fast) showToast(String(Math.round(sh.kmh)), null, sub, SHOT_CAP_T, { k: T.en, en: T.en, unit: 'KM/H', who, shot: true, hot: best, prev: best && sh.prevBest > 0 && Math.round(sh.prevBest) < Math.round(sh.kmh) ? Math.round(sh.prevBest) : 0 });
   else showToast(T.en, null, sub, SHOT_CAP_T * 0.6, { k: null, who, shot: true });   // 기술 이름은 영어로 (12-11 사용자)   // 누가 쳤는지는 자막 자리(왼쪽/오른쪽)와 색으로 보여 줌 — 이름 줄은 뺌 (12-11 사용자)
 }
-const GAME_PTS = 11, GAME_CAP = 15, GAMES_WIN = 2;   // 한 판 점수, 듀스 상한, 이기는 판 수(3판 2선승)
+const GAME_PTS = 11, GAME_CAP = 15;   // 한 판 점수, 듀스 상한
+let GAMES_WIN = 2;   // 이기는 판 수: 3판 2선승, 스토리 모드는 1게임 (새 경기를 시작할 때 matchFmt가 정함)
+const matchFmt = () => { GAMES_WIN = CAR() ? 1 : 2; };
+const GAMES_N = () => GAMES_WIN * 2 - 1;   // 점수판 'GAME 1 / 3'의 3
 // 듀스(12-11 사용자): 10:10부터는 2점 차로 이겨야 함. 14:14면 다음 1점(15점)을 낸 쪽이 이김 (실제 21점·30점 상한을 11점에 맞춤)
 const wonGame = (a, b) => a >= GAME_CAP || (a >= GAME_PTS && a - b >= 2);
 const score = { me: 0, ai: 0 }, games = { me: 0, ai: 0 };   // games: 이긴 판 수
 // 경기 기록(결과 화면용): 판별 점수, 맞힌 샷·헛스윙, 최장 랠리(타 수), 내 최고 타구 속도, 기술별 횟수
 const newStats = () => ({ games: [], hits: 0, misses: 0, rally: 0, longest: 0, maxSpeed: 0, techs: {}, p: { me: { hits: 0, misses: 0, maxSpeed: 0 }, ai: { hits: 0, misses: 0, maxSpeed: 0 } } });   // p: 2인 대전 선수별
-let mstat = newStats(), overAt = 0, resArm = -1;
+let mstat = newStats(), overAt = 0, resArm = -1, resMain = null;   // resMain: 결과 화면 큰 버튼(두 번 휘두르기)이 할 일 — 스토리 모드는 다음 상대·다시 도전 (null = 다시 하기)
 function restartMatch() {
-  resArm = -1; hideResult(); emitUi('hres'); room.rm = { me: false, ai: false }; games.me = games.ai = 0; score.me = score.ai = 0; mstat = newStats(); resetRally(); updateScoreEl(); gameStart();   // 점수판은 resetRally 뒤에: 그 전엔 sh.state가 아직 'over'라 머리글이 '경기 종료'로 남았음
+  resArm = -1; resMain = null; matchFmt(); hideResult(); emitUi('hres'); room.rm = { me: false, ai: false }; games.me = games.ai = 0; score.me = score.ai = 0; mstat = newStats(); resetRally(); updateScoreEl(); gameStart();   // 점수판은 resetRally 뒤에: 그 전엔 sh.state가 아직 'over'라 머리글이 '경기 종료'로 남았음
   syncOverlayPause();   // 결과 화면 동안 열린 QR 창·라켓 보정·메뉴(결과 화면 땐 안 멈춤)가 있으면 이제 멈추고 GAME START는 닫힌 뒤에
 }
 // GAME START (12-11 사용자): 0:0에서 시작할 때마다(첫 경기, 다시 하기, 다음 게임, 점수 초기화) 화면을 살짝 어둡게 하고
@@ -324,14 +335,15 @@ function showSetEnd(r) {
   emitUi('set', r);
   const win = r.winner === 'me', n = r.n;
   // 2인: WIN/LOSE 대신 'P1 승' / 'P2 승' (이긴 선수 색), 둘 중 아무나 휘두르면 다음 게임
-  gsEl.innerHTML = `<div class="band"><small>GAME ${n} / 3<i class="sep"></i>게임 ${r.gme} – ${r.gai}</small><b>${MP2 ? `${PNAME[r.winner]} 승` : win ? 'WIN' : 'LOSE'}</b><div class="sc"><span class="me">${r.me}</span><i>:</i><span class="ai">${r.ai}</span></div><i class="sw"></i></div><div class="rdy"><i></i>${MP2 ? '둘 중 한 사람이 라켓을 휘두르면 다음 게임' : '라켓을 한 번 휘두르면 다음 게임'}</div>`;
+  gsEl.innerHTML = `<div class="band"><small>GAME ${n} / ${GAMES_N()}<i class="sep"></i>게임 ${r.gme} – ${r.gai}</small><b>${MP2 ? `${PNAME[r.winner]} 승` : win ? 'WIN' : 'LOSE'}</b><div class="sc"><span class="me">${r.me}</span><i>:</i><span class="ai">${r.ai}</span></div><i class="sw"></i></div><div class="rdy"><i></i>${MP2 ? '둘 중 한 사람이 라켓을 휘두르면 다음 게임' : '라켓을 한 번 휘두르면 다음 게임'}</div>`;
   gsEl.classList.remove('on', 'wait', 'out', 'lose', 'fl', 'gold', 'deu', 'p2w', 'gpt'); void gsEl.offsetWidth; gsEl.classList.add('on'); gsEl.classList.toggle('lose', !win && !MP2); gsEl.classList.toggle('p2w', MP2 && !win);
   gsReady = { me: false, ai: false };
   for (const t of TOASTS) if (t.t > 0) { t.t = 0; t.el.style.opacity = 0; }   // POINT 자막이 카드 밑에 남지 않게
   gsKind = 'set'; gsSetShown = r; gsT = 1.0; gsWait = false; clearTimeout(gsEl._t);
 }
 let deuceTold = false;   // 첫 듀스 설명을 이미 보여 줬는지 (페이지마다 한 번)
-const RULE_LINE = '11점 내기, 10:10이면 2점 차까지, 3게임 중 2게임 먼저';   // 경기 규칙 한 줄: 첫 GAME START 띠와 메뉴 (12-12 사용자)
+const RULE_LINE = '11점 내기, 10:10이면 2점 차까지, 3게임 중 2게임 먼저', RULE_CAR = '11점 1게임, 10:10이면 2점 차까지';
+const ruleLine = () => (CAR() ? RULE_CAR : RULE_LINE);   // 경기 규칙 한 줄: 첫 GAME START 띠와 메뉴 (12-12 사용자)
 function showFlash(f) {
   if (ONL !== 'guest' && !f.srv) f.srv = server; srvSeen = srvKey();   // 다음 서브를 띠 안에 같이 (따로 서브 띠를 띄우지 않음)
   emitUi('flash', f);
@@ -348,12 +360,12 @@ function showFlash(f) {
 }
 function showGameStart() {
   emitUi('gs', { a: gsAuto });
-  const n = Math.min(mstat.games.length + 1, 3);
+  const n = Math.min(mstat.games.length + 1, GAMES_N());
   if (gsKind !== 'set') gsReady = { me: false, ai: false };   // 2인: 세트 카드에서 휘두른 사람은 이미 준비됨
   // 2인: 두 사람 모두 한 번씩 휘둘러야 시작. 누가 준비됐는지 칩으로 보여 줌
   const rdy = MP2 ? `<div class="rdy two"><span>두 사람 모두 라켓을 한 번 휘두르면 시작</span><span class="pr me"></span><span class="pr ai"></span></div>`
     : `<div class="rdy"><i></i><span class="t">${gsRdyTxt()}</span></div>`;
-  gsEl.innerHTML = `<div class="band"><small>GAME ${n} / 3${MP2 ? (ONL ? '<i class="sep"></i>온라인 대전' : '<i class="sep"></i>2인 대전') : ''}</small><b>GAME START</b>${n === 1 && !mstat.games.length ? `<em class="rule">${RULE_LINE}</em>` : ''}<i class="sw"></i></div>${rdy}`;   // 첫 게임에만 규칙 한 줄
+  gsEl.innerHTML = `<div class="band"><small>${CAR() ? `${escH(car.p.name)}<i class="sep"></i>` : ''}GAME ${n} / ${GAMES_N()}${MP2 ? (ONL ? '<i class="sep"></i>온라인 대전' : '<i class="sep"></i>2인 대전') : ''}</small><b>GAME START</b>${n === 1 && !mstat.games.length ? `<em class="rule">${ruleLine()}</em>` : ''}<i class="sw"></i></div>${rdy}`;   // 첫 게임에만 규칙 한 줄
   gsEl.classList.remove('on', 'wait', 'out', 'lose', 'fl', 'gold', 'deu', 'p2w', 'gpt'); void gsEl.offsetWidth; gsEl.classList.add('on');
   updReady();
   gsKind = 'start'; gsT = gsAuto ? 1.4 : 1.0; gsWait = false; clearTimeout(gsEl._t);
@@ -462,8 +474,8 @@ function updateScoreEl() {
   const over = ended || sh.newGame === 'match';
   const deuce = !COLLECT && !over && !sh.newGame && score.me === score.ai && score.me >= GAME_PTS - 1;   // 10:10 이후 동점: 2점 차가 나야 끝남
   const head = COLLECT ? '<div class="tt"><span class="t">폰민턴 실전 데이터 수집</span></div>'
-    : `<div class="tt"><span class="t">2026 폰민턴 오픈</span><span class="ev">단식</span><span class="g">${over ? '경기 종료' : `GAME <b>${Math.min(gIdx + 1, 3)}</b> / 3`}</span></div>`;
-  const foot = COLLECT ? '' : `<div class="ft"><div class="bt">랠리 <b class="rl">${mstat.rally}</b><i></i>${MP2 ? `${ONL ? '온라인' : '2인 대전'}<i></i>판정 ${DIFF[diffKey].name}` : `난이도 ${DIFF[diffKey].name}`}${deuce ? `<i></i><b class="du${score.me === GAME_CAP - 1 ? ' gd' : ''}">${score.me === GAME_CAP - 1 ? 'GOLDEN POINT' : 'DEUCE'}</b>` : ''}</div></div>`;
+    : `<div class="tt"><span class="t">${CAR() ? '스토리 모드' : '2026 폰민턴 오픈'}</span><span class="ev">${CAR() ? `${car.p.n} / ${CAREER_N}` : '단식'}</span><span class="g">${over ? '경기 종료' : `GAME <b>${Math.min(gIdx + 1, GAMES_N())}</b> / ${GAMES_N()}`}</span></div>`;
+  const foot = COLLECT ? '' : `<div class="ft"><div class="bt">랠리 <b class="rl">${mstat.rally}</b><i></i>${MP2 ? `${ONL ? '온라인' : '2인 대전'}<i></i>판정 ${DIFF[diffKey].name}` : CAR() ? `${escH(car.p.stage)} 상대` : `난이도 ${DIFF[diffKey].name}`}${deuce ? `<i></i><b class="du${score.me === GAME_CAP - 1 ? ' gd' : ''}">${score.me === GAME_CAP - 1 ? 'GOLDEN POINT' : 'DEUCE'}</b>` : ''}</div></div>`;
   document.getElementById('score').innerHTML = `${head}<div class="tbl">${ONL === 'guest' ? row('ai') + row('me') : row('me') + row('ai')}</div>${foot}`;   // 손님: 내 줄(라임)이 위
   lastPts = { ...score }; lastTag = tag;
   document.querySelectorAll('#diffSeg button').forEach(b => b.classList.toggle('on', b.dataset.d === diffKey));
@@ -657,7 +669,16 @@ function homeFor(who) {
 
 // 12-12 hd: 못 받는 공(원 없음)·사람이 반응 못 할 빠른 공을 줄인 대신, 어려울수록 코스를 더 정확하고 넓게(구석으로)·범실을 조금 덜 (config DIFF 덮어씀)
 const AIM_HD = { easy: {}, normal: { aimErr: 0.1, spread: 1.05 }, hard: { aimErr: 0.05, spread: 1.12, miss: 0.002 } };   // 12-15 rc: 어려움 헛스윙 0.004 → 0.002 (AI가 더 많이 받아 냄)
-const aiDiff = () => ({ ...DIFF[diffKey], ...AIM_HD[diffKey] });
+const aiDiff = () => pmDiff({ ...DIFF[diffKey], ...AIM_HD[diffKey] });
+// 스토리 모드 상대 성향(PM): 이동 속도·첫발·팔 길이·코스 흩어짐 (mv는 새 객체로, config 표는 그대로)
+function pmDiff(d) {
+  const m = PM(); if (!m) return d;
+  const k = m.spd || 1, mv = d.mv;
+  if (mv) d.mv = { ...mv, vF: mv.vF * k, vB: mv.vB * k, vS: mv.vS * k, acc: mv.acc * k, dec: mv.dec * k, vMin: mv.vMin * k, vRec: mv.vRec * k, react: Math.max(0.02, mv.react + (m.rt || 0)), reach: mv.reach.map(r => r + (m.reach || 0)) };
+  if (m.aim) { d.aimErr = (d.aimErr || 0) * m.aim + (m.aim > 1 ? 0.25 * (m.aim - 1) : 0); d.spread = d.spread * Math.min(1, 1 / m.aim + 0.1); }
+  return d;
+}
+const pmDef = () => (PM() && PM().def) || 1;   // 못 받을 확률 배율 (내 스매시·헤어핀·드롭)
 const NET_EXTRA = { easy: 0.6, normal: 0.5, hard: 0.55 };   // 12-15 rc: 어려움 0.35 → 0.55 (AI가 더 많이 받아 냄 — 랠리를 길게)   // 12-12 hd: 보통 0.4 → 0.5   // g4: 보통 0.25 → 0.4   // 내 헤어핀을 받을 때 AI가 더 뻗는 거리(m, 낮은 공 reach·런지)
 // 내 스매시를 AI가 못 받는 확률: 난이도 기본값 × 타이밍(어긋날수록 낮음) × 방향(옆줄 쪽·몸 쪽) × 가파름(네트 가까이서 칠수록)
 //   목표(12-12 사용자): 잘 친 스매시가 어려움에서 25~35% 점수(바로 위너 + 받아도 범실), 쉬울수록 더
@@ -667,7 +688,7 @@ function smashBeat(q) {
   const tq = clamp(1 - (Math.abs(q.dt) - 0.05) / 0.12, 0.25, 1);
   const place = Math.abs(q.z) >= 1.8 ? 1.2 : Math.abs(q.z - q.aiZ) < 0.5 ? 1.1 : 0.8;
   const steep = q.x >= 3.5 ? 1.15 : q.x < 1.8 ? 0.75 : 1;
-  return SMASH_BEAT[diffKey] * tq * place * steep * (q.vK || 1) ** 2;   // 늦은(느린) 스매시는 덜 뚫음
+  return SMASH_BEAT[diffKey] * pmDef() * tq * place * steep * (q.vK || 1) ** 2;   // 늦은(느린) 스매시는 덜 뚫음
 }
 // ---- 받는 쪽 형편(12-12 사용자 "헤어핀·드롭 성공률은 상대 위치와 자세에 따라 달라야"): 남는 시간 = 떨어지기 직전까지 − (반응 + 런지 자리까지 이동 + 자세 회복)
 //   자세: 다이빙 뒤 일어나는 중이면 그 시간, 방금 스매시·킬을 쳤으면 0.15초(점프 스매시 0.25초) 더 걸림. 뒤로 달리던 중이면 travelTime이 멈추는 시간을 더함
@@ -733,7 +754,7 @@ function fatMv(side, mv) {   // 체력만큼 이동 능력: 1 → ×1.06(갓 시
   const st = stam[side], k = 0.88 + 0.18 * st;
   return { ...mv, vF: mv.vF * k, vB: mv.vB * k, vS: mv.vS * k, acc: mv.acc * k, dec: mv.dec * k, vMin: mv.vMin * k, vRec: mv.vRec * (0.7 + 0.35 * st), react: mv.react + (1 - st) * 0.06 };
 }
-function fatDrain(side, amt) { if (fatOn(side)) stam[side] = Math.max(0.1, stam[side] - amt * (side === 'me' ? FAT_ME.drain : FAT[diffKey].drain)); }
+function fatDrain(side, amt) { if (fatOn(side)) stam[side] = Math.max(0.1, stam[side] - amt * (side === 'me' ? FAT_ME.drain : FAT[diffKey].drain * ((PM() && PM().fat) || 1))); }
 function fatTick(dt) {
   for (const side of ['me', 'ai']) {
     if (!fatOn(side)) { stam[side] = 1; continue; }
@@ -846,7 +867,7 @@ function planAI(elapsed = 0) {
   // 내 헤어핀·드롭: AI 형편(남는 시간·자세)에 따라 못 받거나, 겨우 받아 공격 못 함(ai.late → 리프트·네트로 버팀)
   if (!COLLECT && !srvRecv && ai.willHit && (lastTech === 'hairpin' || lastTech === 'drop')) {
     const sl = recvSlack(ai, d.mv, -1, land, ai.shotKind, ownAt, ownJump);
-    const tb = touchBeatAt(sl, TOUCH_BEAT[diffKey], ai, land) * (1 - 0.9 * (ai.read ? ai.read.front : 0)) * fatTouch('ai');   // g5: 읽은 앞 공은 잘 받음, 체력
+    const tb = touchBeatAt(sl, TOUCH_BEAT[diffKey] * pmDef(), ai, land) * (1 - 0.9 * (ai.read ? ai.read.front : 0)) * fatTouch('ai');   // g5: 읽은 앞 공은 잘 받음, 체력
     if (SIMH) simLog.push({ e: 'touch', tech: lastTech, rd: ai.read ? +ai.read.front.toFixed(2) : 0, sl: +sl.toFixed(2), k: recvStateK(ai, land), tb: +tb.toFixed(2), ax: +ai.x.toFixed(2), lx: +land.x.toFixed(2), lt: +land.t.toFixed(2) });   // 측정용(g5)
     if (Math.random() < tb) { if (Math.random() < AI_DIVE.beat[aiLv()]) aiDiveSave(p); else { ai.willHit = false; ai.whyNo = 'tb'; } }
     else if (sl < 0.2) ai.late = true;
@@ -865,7 +886,7 @@ function planAI(elapsed = 0) {
   if (ai.willHit) { me.splitFrom = ai.hitAt - 0.25; me.splitTo = ai.hitAt; }
   if (SIMH) simLog.push({ e: 'ain', tech: lastTech, ft: +(ai.hitAt - gameT).toFixed(2), x: +hp.x.toFixed(2), y: +hp.y.toFixed(2), will: !!ai.willHit, why: ai.whyNo });   // 측정용: AI가 받을 때까지 시간·타점
   ai.hitPt = { x: hp.x, y: hp.y, z: hp.z };
-  ai.jumpy = !ai.lateHit && (p.y > 2.55 || (diffKey !== 'easy' && p.y > 2.1 && Math.random() < (diffKey === 'hard' ? 0.6 : 0.3)));   // 점프 스매시 — 영상: 오버헤드 57개 중 36개가 뒤코트 포함 점프 (이전: 미드 코트에서만)
+  ai.jumpy = !ai.lateHit && (p.y > 2.55 || ((diffKey !== 'easy' || PM()?.jump) && p.y > 2.1 && Math.random() < (PM()?.jump ?? (diffKey === 'hard' ? 0.6 : 0.3))));   // 점프 스매시 — 영상: 오버헤드 57개 중 36개가 뒤코트 포함 점프 (이전: 미드 코트에서만)
   if (!ai.willHit) { ai.leap = null; planDive(land); }
 }
 // 12-16 D3: 닿는 공을 몸을 던져 겨우 받음 (공격 못 하고 올리거나 네트로 버팀, 1.3초 넘어져 있음). 셔틀 1.9m 앞에서 치기 0.34초 전에 던짐
@@ -1064,7 +1085,9 @@ function reachFix(shot, kind, from, tx, tz, ang, clr, vel) {
 }
 // AI 구질 고르기. c = 칠 때의 셔틀 (지금 셔틀, 또는 aiPreKind가 칠 시각까지 미리 움직여 본 셔틀) → { kind, openAim }
 //   실제 경기 영상(랠리 33개, 주석 타구 ≈330개 + 트래킹 위치) 분석으로 정한 상황별 구질 배합 (어려움 = 프로)
-const mixPick = opts => { let r = Math.random() * opts.reduce((t, o) => t + o[0], 0); for (const o of opts) { r -= o[0]; if (r <= 0) return o[1]; } return opts[opts.length - 1][1]; };
+const mixPick = opts => { const w = PM()?.w; if (w) opts = opts.map(o => [o[0] * (w[o[1]] ?? 1), o[1]]); let r = Math.random() * opts.reduce((t, o) => t + o[0], 0); for (const o of opts) { r -= o[0]; if (r <= 0) return o[1]; } return opts[opts.length - 1][1]; };
+// 스토리 모드: 머리 위 공 배합을 상대 성향(oh: [스매시, 드롭, 클리어])으로 (점프 중이면 스매시 조금 더). 구질 무게 w는 mixPick이 곱함
+const pmOH = (o, jump = false) => { const h = PM()?.oh; return h ? [[h[0] * (jump ? 1.3 : 1), 'smash'], [h[1], 'drop'], [h[2], 'clear']] : o; };
 function aiPickKind(c) {
   const mix = mixPick, lv = aiLv();
   // 물러나 늦게 친 높은 공(planAI): 타점 높이로 — 머리 높이면 느린 스매시·드롭·클리어, 어깨~가슴이면 드롭·클리어, 허리 아래면 리프트성 클리어 (shots.js lateShot과 같은 기준)
@@ -1078,11 +1101,11 @@ function aiPickKind(c) {
   // g5: 롱 서브를 뒤 끝에서 받음 — 실제 단식처럼 대개 클리어·드롭으로 받고 스매시는 가끔(이전: 뒤쪽 높은 공과 같아 보통·어려움 절반이 스매시 →
   //   뒤 끝에 남은 채 다음 공을 기다려 롱 서브 + 드롭이 거의 늘 이김)
   else if (c.isServe && c.x > 11.8 && c.y > 1.8) kind = mix([[[0, 20, 25][lv], 'smash'], [[35, 35, 35][lv], 'drop'], [[65, 45, 40][lv], 'clear']]);
-  else if (c.x > 10.2 && c.y > 1.8) kind = mix([[OH_BACK.smash[lv] + (ai.jumpy ? OH_BACK.jumpy[lv] : 0), 'smash'], [OH_BACK.drop[lv], 'drop'], [OH_BACK.clear[lv], 'clear']]);
+  else if (c.x > 10.2 && c.y > 1.8) kind = mix(pmOH([[OH_BACK.smash[lv] + (ai.jumpy ? OH_BACK.jumpy[lv] : 0), 'smash'], [OH_BACK.drop[lv], 'drop'], [OH_BACK.clear[lv], 'clear']], ai.jumpy));
   else if (!forced && (lastTech === 'push' || lastTech === 'drive' || lastTech === 'kill') && c.y >= 0.9 && c.y < 2.1) kind = mix([[[20, 45, 45][lv], 'push'], [[8, 35, 40][lv], 'drive'], [[45, 14, 13][lv], 'lift'], [[27, 8, 7][lv], 'net']]);   // 납작한 공을 받음: 납작하게 되받아 빠른 주고받기 (12-11 사용자: 푸시로 빠르게 오가는 재미가 없음)
   else if (lastTech === 'drop') kind = mix([[[60, 60, 50][lv], 'shortLift'], [[30, 30, 38][lv], 'net'], [[10, 10, 12][lv], 'push']]);   // 내 드롭에 끌려 나옴: 대개 짧게 띄워 줌 → 빈 뒤·옆 공간에 스매시로 마무리할 기회
   else if (lastTech === 'smash' || (spd > 14 && c.vy < 0)) kind = mix([[[40, 60, 66][lv], 'block'], [[50, 25, 22][lv], 'lift'], [[10, 15, 20][lv], 'drive']]);   // 내 스매시를 받음
-  else if (c.x >= 8.9 && c.y > 1.9) kind = mix([[OH_MID.smash[lv], 'smash'], [OH_MID.drop[lv], 'drop'], [OH_MID.clear[lv], 'clear']]);   // 미드 높은 공 끊어 치기
+  else if (c.x >= 8.9 && c.y > 1.9) kind = mix(pmOH([[OH_MID.smash[lv], 'smash'], [OH_MID.drop[lv], 'drop'], [OH_MID.clear[lv], 'clear']]));   // 미드 높은 공 끊어 치기
   // 네트 앞 높은 공만 내리꽂음: 이전 기준(네트 높이 −5cm = 1.5m)은 보통 헤어핀의 꼭대기 근처라 어려움에서 내 헤어핀 80%를 킬 (12-12 실전 "헤어핀을 이렇게 스매시 때리는 게 흔치 않은데")
   else if (c.x < 8.9 && c.y >= Math.max(NET_H + 0.25, KILL_BAND[0])) kind = mix([[[20, 60, 80][lv], lv ? 'kill' : 'push'], [[80, 40, 20][lv], 'net']]);
   else if (c.x < 8.9 && c.y >= NET_H - 0.05) kind = mix([[NETH_PUSH[lv], 'push'], [NETH_NET[lv], 'net'], [[30, 25, 20][lv], 'lift']]);
@@ -1128,11 +1151,11 @@ function aiShot() {
     net:   () => { ang = lv === 2 && sh.y > 1.2 ? 22 : lv === 2 && sh.y > 0.8 ? 28 : lv === 1 && sh.y > 1.2 ? 30 : 40; clr = 0.04; tx = rand(5.6, 6.4); tz = rand(-2.2, 2.2); },   // 어려움: 타점이 높으면 낮고 빠르게 (영상 네트샷 → 받아치기 0.3~0.6초)
     lift:  () => { ang = lv === 2 ? rand(27, 31) : lv === 1 ? rand(31, 35) : rand(34, 38); tx = rand(0.2, 1.2); },   // 어려움: 영상 리프트는 0.8~1.1초 만에 뒤코트 도착(꼭대기 ≈3m)
     shortLift: () => { ang = rand(36, 42); tx = rand(2.2, 3.6); },   // 몰려서 짧게 올린 공: 미드 코트에 높게 떠 스매시하기 좋음
-    push:  () => { vel = [28, 27, 27][lv]; ang = 10; clr = 0.04; tx = rand(1.2, 2.6); },   // 12-12 hd: 30 → 27~28 (빠른 랠리 조금 느리게)
+    push:  () => { vel = [28, 27, 27][lv] * (PM()?.fast || 1); ang = 10; clr = 0.04; tx = rand(1.2, 2.6); },   // 12-12 hd: 30 → 27~28 (빠른 랠리 조금 느리게)
     // 킬·드라이브는 사람이 받을 수 있게 조금 느리게(12-12 실전 어려움: 드라이브 중앙 134km/h·0.33초에 42%만 받음, 킬 0.2초에 1/7) — 목표 0.35초·0.45초 이상
     // 12-16: 18·17·17 → KILL_V, 1.0~2.4m → 깊게 (네트 바로 위에서 친 공은 짧게 보낼수록 네트를 넘기려고 느려짐: 2.4m면 60km/h)
-    kill:  () => { vel = KILL_V[lv]; ang = -5; clr = 0.06; tx = rand(KILL_TX[0], KILL_TX[1]); },
-    drive: () => { vel = [34, 32, 29][lv]; ang = 10; clr = 0.08; tx = rand(0.2, 1.5); },   // 12-12 hd: [40, 38, 32] → 조금 느리게
+    kill:  () => { vel = KILL_V[lv] * (PM()?.fast || 1); ang = -5; clr = 0.06; tx = rand(KILL_TX[0], KILL_TX[1]); },
+    drive: () => { vel = [34, 32, 29][lv] * (PM()?.fast || 1); ang = 10; clr = 0.08; tx = rand(0.2, 1.5); },   // 12-12 hd: [40, 38, 32] → 조금 느리게
     block: () => { ang = 10; clr = 0.05; tx = rand(4.6, 5.4); tz = rand(-2.0, 2.0); },
     looseBlock: () => { ang = rand(22, 28); clr = rand(0.3, 0.45); tx = rand(5.3, 5.9); tz = rand(-1.8, 1.8); },   // 압박받아 네트 위로 뜬 블록·네트 리턴
   };
@@ -1152,7 +1175,7 @@ function aiShot() {
   }
   const tired = fatOn('ai') ? 1 - stam.ai : 0;   // g5 체력: 지치면 몰린 리턴이 더 뜨고 범실이 늘어남
   if (!COLLECT && pressed && (kind === 'block' || kind === 'net') && Math.random() < LOOSE_P * (1 + tired)) kind = 'looseBlock';
-  const err = COLLECT ? null : errPick(kind, pressed, ERR_K[diffKey] * (1 + AI_TIRED_ERR * tired));
+  const err = COLLECT ? null : errPick(kind, pressed, ERR_K[diffKey] * ((PM() && PM().err) || 1) * (1 + AI_TIRED_ERR * tired));
   ai.shotKind = kind;
   glogPush({ ev: 'hit', who: 'ai', tech: kind, err, x: +sh.x.toFixed(2), y: +sh.y.toFixed(2), z: +sh.z.toFixed(2), forced: !!forced, inTech: lastTech, inKmh: Math.round(sh.kmh || 0) });
   sndHit(kind);   // 컴퓨터 타구음: 나눠서면 노트북(화면)에서 (내 타구음은 폰(라켓)에서)
@@ -1246,7 +1269,7 @@ function keyOf(e) { return e.code && /^Key[A-Z]$/.test(e.code) ? (e.shiftKey ? e
 function resultSwing(side = 'me') {
   if (ONL) { if (gameT - overAt < 3) return 'ignored'; rematchVote(side); return 'arm'; }   // 결과 직후 3초 안 스윙은 'ignored'(이전: 'none'을 보내 폰이 헛스윙으로 기록)   // 온라인: 두 사람 다 '다시 하기'를 골라야 새 경기   // 폰에 알려 줄 결과: 'arm'(첫 스윙: 버튼 색 바뀜) / 'restart'(두 번째: 다시 시작) / 'none'(아직 못 받음)
   if (gameT - overAt < 3) return 'ignored';
-  if (resArm >= 0 && gameT - resArm > 0.8 && gameT - resArm < 5) { restartMatch(); return 'restart'; }
+  if (resArm >= 0 && gameT - resArm > 0.8 && gameT - resArm < 5) { const f = resMain; if (f) f(); else restartMatch(); return 'restart'; }
   if (resArm < 0) { resArm = gameT; setResultHint('한 번 더 휘두르면 다시 시작해요'); return 'arm'; }
   return 'ignored';
 }
@@ -1259,6 +1282,7 @@ function resultTick() {
 }
 // side: 휘두른 선수 ('me' = 남색 P1, 'ai' = 노랑 P2 — 2인 대전에서만)
 function onSwing(s, d, h = 'center', ago = 0, meta = null, side = 'me') {
+  if (side === 'me' && story && story.on() && !modalOver()) { if (!(meta && meta.soft)) story.gate(); return 'ready'; }   // 스토리 대사: 휘두르면 다음 줄 (랠리, GAME START로 안 넘어감)
   if (paused) return 'paused';
   if (!isHuman(side)) return 'ignored';   // 1인 모드: 쉬고 있는 두 번째 폰
   if (lab()) { const g = lab().gate(meta); if (g) return g; }   // 라켓 시험, 튜토리얼: 시작 스윙, 공 사이 스윙은 여기서 끝
@@ -1549,6 +1573,8 @@ LS.remove('pbWatch');   // 예전 버전이 남긴 값 정리
 //   스윙은 평균 late초 늦게(기본 0.05: 실전 기록 타이밍 중앙 보통 -66ms·어려움 -46ms) ± 표준편차 약 0.07초. 일반 관전·게임에는 영향 없음
 const SIMH = WATCH && new URLSearchParams(location.search).has('simhuman'), SIMH_LATE = +(new URLSearchParams(location.search).get('late') ?? 0.05), SIMH_SD = +(new URLSearchParams(location.search).get('sd') ?? 0.07), SIMH_REC = +(new URLSearchParams(location.search).get('rec') ?? 0);   // sd: 스윙 타이밍 흔들림(초, 대략 표준편차), rec: 내 스윙 사이 최소 간격(초, 실전: 내 서브 → 다음 스윙 1.3~1.5초)
 const SIMH_LATEP = +(new URLSearchParams(location.search).get('latep') ?? 0);
+// 측정용(?watch&car=번호): 관전 모드에서 스토리 모드 상대 성향으로 (화면 없이 PM만)
+{ const n = +new URLSearchParams(location.search).get('car'); if (WATCH && persona(n)) { car.p = persona(n); diffKey = car.p.diff; } }
 // 측정용(12-15 rg): underp = 초록 → 주황으로 바뀌는 공을 일부러 늦게(주황 구간에서) 언더로 칠 확률, mis = 원 색과 반대 방향으로 휘두를 확률 (둘 다 기본 0)
 const SIMH_UNDERP = +(new URLSearchParams(location.search).get('underp') ?? 0), SIMH_MIS = +(new URLSearchParams(location.search).get('mis') ?? 0);
 // 측정용(?simhuman&rt): 사람 반응 한계 — 상대가 친 뒤 칠 때까지 시간(ft)이 짧으면 못 휘두름. 12-12 실전 기록(어려움): 0.35초 안 드라이브 44%·푸시 8%·킬 11%, 0.35~0.45초 80~90%, 0.45초 넘으면 거의 다 (스매시는 미리 대비해 0.35초 안도 80%)
@@ -1614,10 +1640,11 @@ function applyVs() {
   MP2 = (vsMode === '2p' || (vsMode === 'on' && !!ONL)) && !WATCH && !COLLECT;
   // 온라인: 각자 화면에서 내 선수 = '나', 상대 = '친구' (12-12 사용자: P1·P2로는 누가 나인지 모름). 한 화면 2인은 P1·P2(색), 관전은 선수 색 이름
   if (MP2 && ONL) { PNAME[MYSIDE()] = '나'; PNAME[other(MYSIDE())] = '친구'; }
-  else { PNAME.me = MP2 ? 'P1' : WATCH ? '남색' : '나'; PNAME.ai = MP2 ? 'P2' : WATCH ? '라임' : '상대'; }
-  document.body.classList.toggle('mp2', MP2);
+  else { PNAME.me = MP2 ? 'P1' : WATCH ? '남색' : CAR() && careerUi ? careerUi.myName() : '나'; PNAME.ai = MP2 ? 'P2' : CAR() ? car.p.name : WATCH ? '라임' : '상대'; }
+  document.body.classList.toggle('mp2', MP2); document.body.classList.toggle('car', vsShown() === 'car');
+  { const r = document.querySelector('#helpPanel p.rule'); if (r) r.innerHTML = `<b>경기 규칙</b>${vsShown() === 'car' ? RULE_CAR : RULE_LINE}`; }
   document.body.classList.toggle('onl', !!ONL); document.body.classList.toggle('guest', ONL === 'guest');
-  document.querySelectorAll('#vsSeg button').forEach(b => b.classList.toggle('on', b.dataset.vs === vsShown()));
+  document.querySelectorAll('#helpPanel [data-vs]').forEach(b => b.classList.toggle('on', b.dataset.vs === vsShown()));
   { const h = document.getElementById('diffHd'); if (h) h.firstChild.textContent = ONL === 'guest' ? '판정 난이도 (방장이 정해요) ' : MP2 ? '판정 난이도 (두 사람 같음) ' : '난이도 '; }
   { const sl = document.getElementById('spd'); if (sl) sl.disabled = ONL === 'guest'; }   // 공 속도도 방장 것
   updateScoreEl();
@@ -1625,9 +1652,9 @@ function applyVs() {
   applyCamMode(); renderPair(); updServeHint(); tintRackets();
   if (was !== MP2 || ONL) for (const s of ['me', 'ai']) send(slotMsg(s), s);
 }
-function vsShown() { return WATCH || COLLECT ? '1p' : vsMode; }
+function vsShown() { return WATCH || COLLECT ? '1p' : vsMode === '1p' && car.on ? 'car' : vsMode; }
 function newMatch() {   // 0:0 새 경기 (대전 모드를 바꿀 때·온라인 친구가 처음 들어왔을 때)
-  hideResult(); emitUi('hres'); score.me = score.ai = 0; games.me = games.ai = 0; mstat = newStats(); sh.newGame = false; server = 'me'; sh.state = 'dead'; sh.timer = 0.3; pairLost = null;
+  resMain = null; matchFmt(); hideResult(); emitUi('hres'); score.me = score.ai = 0; games.me = games.ai = 0; mstat = newStats(); sh.newGame = false; server = 'me'; sh.state = 'dead'; sh.timer = 0.3; pairLost = null;
   room.rm = { me: false, ai: false };
   for (const s of ['me', 'ai']) { calibBy[s] = null; calibDone[s] = 0; } showCalib(null, 'me');
   updateScoreEl(); gameStart();
@@ -1635,6 +1662,8 @@ function newMatch() {   // 0:0 새 경기 (대전 모드를 바꿀 때·온라�
 // 대전 모드 바꾸기: 0:0 새 경기. 2인인데 라켓이 다 안 붙었으면 QR 창(자리 두 개)을 띄움
 function setVs(v, say = true) {
   if (COLLECT) return;
+  if (v === 'car' || v === '1p') carMode(v === 'car');   // 스토리 모드 ↔ 1인 자유 경기 (둘 다 1인 모드)
+  else { carMode(false, true); }
   vsMode = ['2p', 'on'].includes(v) ? v : '1p'; LS.set('pbVs', vsMode);
   if (vsMode !== '1p' && WATCH) { WATCH = false; watchEl.style.display = 'none'; autoPlan = null; unWatchUrl(); }
   if (vsMode !== 'on' && ONL) onlLeave(false);   // 온라인 방에서 나감
@@ -1642,7 +1671,15 @@ function setVs(v, say = true) {
   newMatch();
   if (LOC2() && !bothOpen()) { pairKey = ''; renderPair(); pairEl.classList.remove('hidden'); }
   if (vsMode === 'on') { pairEl.classList.add('hidden'); openRoom(); }
-  if (say) notice(vsMode === 'on' ? '온라인 대전' : MP2 ? '2인 플레이' : '1인 플레이', vsMode === 'on' ? '방을 만들거나 코드로 들어가요' : MP2 ? '한 화면에서 0 : 0부터' : '컴퓨터와 0 : 0부터');
+  if (car.on && vsMode === '1p' && !WATCH) { if (careerUi) careerUi.enter(); return; }   // 스토리 모드: (처음이면 이름, 첫 이야기) 사다리에서 상대를 고름
+  if (say) notice(vsMode === 'on' ? '온라인 대전' : MP2 ? '한 화면 대전' : '연습', vsMode === 'on' ? '방을 만들거나 코드로 들어가요' : MP2 ? '한 화면에서 0 : 0부터' : '컴퓨터와 0 : 0부터');
+}
+// 스토리 모드 켜고 끄기: 끄면 상대 성향, 이름, 모습, 난이도를 1인 자유 경기 것으로 (keepPick: 2인, 온라인으로 갈 때 저장 값은 그대로 둠)
+function carMode(on, keepPick = false) {
+  if (!keepPick) { car.on = on; LS.set('pbCar', on ? '1' : '0'); }
+  if (car.p) { car.p = null; diffKey = DIFF[LS.get('pbDiff')] ? LS.get('pbDiff') : 'easy'; carLook(); carSend(); }
+  if (!on && careerUi) { careerUi.hideAll(); carHid = null; }
+  if (story) story.cancel();   // 대사 중에 모드를 바꾸면 대사는 그냥 닫음
 }
 const pick = a => a[Math.random() * a.length | 0];
 let simSwAt = -9, simSwSrv = false, simRally = 0, simAlt = 0;
@@ -1762,7 +1799,10 @@ function update(dt) {
   if (sh.state === 'dead') { sh.timer -= dt; if (sh.timer <= 0) { if (sh.newGame === 'match') {   // 경기 끝 → 결과 화면, 다시 하기 전까지 멈춤
       sh.newGame = false; sh.state = 'over'; overAt = gameT;
       updateScoreEl(); room.lastRes = { winner: sh.matchWinner, games: mstat.games, stats: mstat }; emitUi('res', room.lastRes); room.rm = { me: false, ai: false };
-      showResult({ winner: sh.matchWinner, names: { ...PNAME }, mp2: MP2, onl: !!ONL, games: mstat.games, stats: mstat, techNames: Object.fromEntries(Object.entries(TECH).map(([k, v]) => [k, v.name])), diff: { cur: diffKey, list: DIFF_ORDER.map(k => [k, DIFF[k].name]) } }, () => ONL ? rematchVote('me') : restartMatch(), k => setDiff(k));   // 결과 화면에서 다음 경기 난이도를 고름
+      const cr = CAR() && careerUi ? careerUi.finish(car.p.n, sh.matchWinner === 'me') : null;   // 스토리 모드: 이기면 다음 상대가 열림 (저장)
+      if (cr) resMain = cr.next ? () => carPick(persona(cr.next.n)) : cr.win ? () => { hideResult(); careerUi.showLadder(); } : () => carPick(car.p);   // 다음 상대, 다시 도전 = 대사부터
+      const showR = () => showResult({ winner: sh.matchWinner, names: { ...PNAME }, mp2: MP2, onl: !!ONL, games: mstat.games, stats: mstat, techNames: Object.fromEntries(Object.entries(TECH).map(([k, v]) => [k, v.name])), car: cr, diff: cr ? null : { cur: diffKey, list: DIFF_ORDER.map(k => [k, DIFF[k].name]) } }, () => ONL ? rematchVote('me') : resMain ? resMain() : restartMatch(), k => setDiff(k), () => { hideResult(); careerUi.showLadder(); });   // 결과 화면에서 다음 경기 난이도를 고름 (스토리 모드: 다음 상대·다시 도전 / 사다리로)
+      if (cr && story) carLines(car.p, cr.win ? 'win' : 'lose', showR); else showR();   // 스토리 모드: 경기 뒤 대사 → 결과 화면
       return;
     }
     if (sh.newGame) { sh.newGame = false; score.me = score.ai = 0; updateScoreEl(); gameStart(); } resetRally(); } return; }
@@ -2005,7 +2045,7 @@ applyCamMode();
 addEventListener('keydown', e => {
   if (e.target && e.target.closest && e.target.closest('input, textarea, select')) return;   // 메모 입력 중엔 단축키 안 씀
   if ((e.key === 'Enter' || e.key === ' ') && gsWait && !paused) { e.preventDefault(); if (ONL === 'guest') sendL({ t: 'rdy' }); else if (ONL === 'host') gsReadySwing('me'); else gsGo(); return; }
-  if ((e.key === 'Enter' || e.key === ' ') && sh.state === 'over') { if (document.activeElement && document.activeElement.closest('#result .dif')) return; e.preventDefault(); if (ONL) onlRematchKey(); else if (gameT - overAt > 1) restartMatch(); return; }   // 난이도 버튼에 포커스면 그 버튼만 누름
+  if ((e.key === 'Enter' || e.key === ' ') && sh.state === 'over') { if (document.activeElement && document.activeElement.closest('#result .dif, #result .alt')) return; e.preventDefault(); if (ONL) onlRematchKey(); else if (gameT - overAt > 1 && resultShown()) (resMain || restartMatch)(); return; }   // 스토리 모드: 다음 상대·다시 도전, 사다리 화면에선 안 함   // 난이도 버튼에 포커스면 그 버튼만 누름
   if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && sh.state === 'over' && resultShown()) { const i = DIFF_ORDER.indexOf(diffKey) + (e.key === 'ArrowRight' ? 1 : -1); if (i >= 0 && i < DIFF_ORDER.length) setDiff(DIFF_ORDER[i]); return; }
   if (keyOf(e) === 'v' && !COLLECT && ONL) { notice('온라인 대전 중', '관전 모드는 방을 나간 뒤에 쓸 수 있어요'); return; }
   if (keyOf(e) === 'v' && !COLLECT) { setWatch(!WATCH); notice(WATCH ? '관전 모드' : '직접 치기', WATCH ? '두 선수 모두 자동' : '내가 남색 선수'); return; }
@@ -2321,6 +2361,8 @@ function attachRacket(c, side, pid) {
       sl.net = newNet(); if (side === 'me') net = sl.net;
       send(Object.assign({ t: 'config', game: 'badminton', raw: COLLECT && side === 'me', room: !window.PBHitSound || PBHitSound.roomOn }, lvConfig()), side);   // 수집 모드면 폰이 센서 원본을 실시간으로 보냄
       send(slotMsg(side), side);   // 폰 화면에 'P1 남색' / 'P2 라임' 표시
+      if (side === 'me' && CAR()) send(carMsg(), side);   // 스토리 모드: 라켓 위쪽에 'vs 박만석 1/10'
+      if (side === 'me' && story) story.resend();   // 대사 중이면 라켓에도 지금 줄
       if (overSent) send({ t: 'over', on: true }, side);   // 결과 화면 중에 연결된 라켓
       pzSent[side] = null; sendPaused();   // 다시 붙은 폰에 타임 상태(와 멈춘 이유) 알려 줌
       setTimeout(() => readIceType(side), 1500);
@@ -2519,8 +2561,9 @@ function onData(m, side = 'me') {
   if (m.t === 'pong' && !(fin(m.a) && fin(m.b))) return;
   if (m.t === 'swing') { if (!(LABEL_S[m.s] && LABEL_D[m.d])) return; for (const k of ['peak', 'vz', 'yaw', 'detect', 'lagMs', 'ts']) if (m[k] != null && !fin(m[k])) m[k] = null; }
   if (m.t === 'chat') { if (chat) chat.fromPhone(m, side); return; }   // 라켓에서 보낸 채팅 (온라인·AI 대전은 내 라켓만, 한 화면 2인은 두 라켓. 검사는 chat.js → netmsg.js)
-  if (m.t === 'cfgSet') { if (rset) rset.fromPhone(m, side); return; }
   if (m.t === 'tut') { if (tut && side === 'me') tut.fromPhone(m); return; }   // 튜토리얼: 라켓의 건너뛰기, 다음으로 (검사는 netmsg.js cleanTutUp)   // 라켓 타임 화면의 설정 (검사는 rset.js → netmsg.js)
+  if (m.t === 'lineSkip') { if (side === 'me' && story && NM.cleanLineSkip(m)) story.skip(); return; }   // 라켓의 대사 '건너뛰기'
+  if (m.t === 'cfgSet') { if (rset) rset.fromPhone(m, side); return; }   // 라켓 타임 화면의 설정 (검사는 rset.js → netmsg.js)
   const now = Date.now(), nt = slots[side].net;
   if (m.t === 'bye') { slots[side].bye = true; nlog('폰에서 라켓 연결을 끊음'); return; }   // 폰의 '연결 끊기': 곧 닫힘 → 끊김 알림 없이 QR 창
   // 새 라켓 준비: 폰이 연결되자마자 'hello'(시작했는지), 시작하기를 누르면 'live'. 보정을 시작하거나 한 번 휘둘러도 준비된 것으로 봄
@@ -2640,11 +2683,12 @@ addEventListener('keydown', e => { if (rArmT && keyOf(e) !== 'r' && keyOf(e) !==
 addEventListener('pointerdown', e => { if (rArmT && !(e.target.closest && e.target.closest('#helpPanel [data-key="r"]'))) resetCancel(); }, true);
 function setDiff(k) {
   if (ONL === 'guest') { guestOnly(); return; }
+  if (CAR()) { notice('상대마다 정해져 있어요', '스토리 모드 난이도'); return; }   // 스토리 모드: 난이도는 상대가 정함
   diffKey = k; LS.set('pbDiff', diffKey); updateScoreEl(); setResultDiff(diffKey);
   notice(DIFF[diffKey].name, '난이도');
 }
 document.querySelectorAll('#diffSeg button').forEach(b => b.addEventListener('click', () => setDiff(b.dataset.d)));
-document.querySelectorAll('#vsSeg button').forEach(b => b.addEventListener('click', () => { if (b.dataset.vs === 'on' && vsShown() === 'on') { toggleHelp(false); openRoom(); } else if (b.dataset.vs !== vsShown()) { if (b.dataset.vs !== '1p') toggleHelp(false); setVs(b.dataset.vs); } }));   // 2인·온라인: 메뉴를 닫고 QR·방 창을 엶 (이전: QR 창이 메뉴 위에 떠서 Esc 한 번에 QR만 닫히고 메뉴가 남음)
+document.querySelectorAll('#helpPanel [data-vs]').forEach(b => b.addEventListener('click', () => { if (b.dataset.vs === 'car' && vsShown() === 'car') { carHid = null; toggleHelp(false); if (careerUi) careerUi.showLadder(); } else if (b.dataset.vs === 'car') { toggleHelp(false); setVs('car'); } else if (b.dataset.vs === 'on' && vsShown() === 'on') { toggleHelp(false); openRoom(); } else if (b.dataset.vs !== vsShown()) { if (b.dataset.vs !== '1p') toggleHelp(false); setVs(b.dataset.vs); } }));   // 2인·온라인: 메뉴를 닫고 QR·방 창을 엶 (이전: QR 창이 메뉴 위에 떠서 Esc 한 번에 QR만 닫히고 메뉴가 남음)
 // 메뉴의 설정 줄: 누르면 그 단축키를 누른 것과 같음 (터치 기기에서도 카메라·관전 모드 등을 바꿀 수 있게)
 updLogRow();
 document.querySelectorAll('#helpPanel button[data-key]').forEach(b => b.addEventListener('click', () => {
@@ -2714,6 +2758,7 @@ setInterval(updMenuState, 300);
 function toggleHelp(on = helpPanel && helpPanel.classList.contains('hidden')) {
   if (!helpPanel) return;
   if (on && swapPend && !pairEl.classList.contains('hidden')) return;   // 새 라켓으로 바꿀지 묻는 중이면 그 답이 먼저
+  if (careerUi) { if (on) { const k = careerUi.ladderOn() ? 'l' : careerUi.nameOn() ? 'n' : null; if (k) carHid = k; careerUi.hideAll(); } else if (carHid) { const k = carHid; carHid = null; if (car.on && vsMode === '1p') { if (k === 'n') careerUi.enter(); else careerUi.showLadder(); } } }   // 스토리 모드 창은 메뉴 동안 감췄다가 닫으면 다시 (대사 창은 메뉴 밑에 그대로)
   if (on) { pairEl.classList.add('hidden'); roomEl.classList.add('hidden'); }   // 메뉴와 QR·방 창은 하나만 (이전: QR 창 위에서 메뉴 버튼을 누르면 QR만 닫히거나 메뉴가 QR 밑에 열림)
   helpPanel.classList.toggle('hidden', !on); if (helpBtn) { helpBtn.classList.toggle('on', !!on); const t = helpBtn.querySelector('span'); if (t) t.textContent = on ? (COLLECT ? '메뉴 닫기' : '닫고 계속하기') : '메뉴'; }
 }
@@ -2995,6 +3040,7 @@ function localHold() {
   if (!pairEl.classList.contains('hidden') || rkWait.me || rkWait.ai || lostWait || quietSides().length) w.push('q');   // QR 창, 새 라켓이 준비되길 기다림, 라켓 응답 없음·다시 연결 기다림
   if (calibEl && !calibEl.classList.contains('hidden')) w.push('c');
   if (!roomEl.classList.contains('hidden')) w.push('r');
+  if (careerUi && (careerUi.ladderOn() || careerUi.nameOn() || (story && story.on()))) w.push('k');   // 스토리 모드 사다리, 이름, 대사
   return w;
 }
 const onlLinkOk = () => !!ONL && room.linkOpen && !room.stale;
@@ -3586,7 +3632,7 @@ if (!COLLECT && !RECORD) chat = makeChat({
 window.__pb.chat = chat;
 // ---- 라켓 시험 (js/badminton/drill.js): 메뉴 '라켓 시험'. 1인 플레이 + 라켓 연결일 때만. 판정, 물리, AI는 그대로 쓰고 재기만 함 ----
 var drill = null;
-const drillModeOk = () => !COLLECT && !RECORD && !WATCH && !ONL && !MP2 && vsMode === '1p';
+const drillModeOk = () => !COLLECT && !RECORD && !WATCH && !ONL && !MP2 && vsMode === '1p' && !car.on;   // 메뉴 '연습'에서만
 var drillG = null;
 if (!COLLECT && !RECORD) drill = makeDrill(drillG = {
   sh, me, ai, get t() { return gameT; }, ME_HOME, OU_Y, solveShot, aimLabel, aimCenter,
@@ -3594,7 +3640,7 @@ if (!COLLECT && !RECORD) drill = makeDrill(drillG = {
   launch: s => launch(s, 'ai'), snd: k => sndHit(k), goTo: (o, x, z) => goTo(o, x, z),
   send: m => send(m, 'me'), lefty: () => LS.get('pbHand') === 'left',
   modeOk: drillModeOk,
-  why: () => !drillModeOk() ? '1인 플레이에서 할 수 있어요' : !slotOpen('me') ? '라켓을 연결하면 할 수 있어요' : '',
+  why: () => !drillModeOk() ? '연습에서 할 수 있어요' : !slotOpen('me') ? '라켓을 연결하면 할 수 있어요' : '',
   prep: () => {   // GAME START, 세트 카드, 결과 화면을 거둠
     hideResult(); gsPend = false; gsT = 0; gsWait = false; gsSet = null; gsSetShown = null; gsFlash = null; sh.newGame = false;
     clearTimeout(gsEl._t); gsEl.classList.remove('on', 'wait', 'out', 'fl', 'gold', 'deu', 'gpt');
@@ -3608,6 +3654,43 @@ window.__pb.drill = drill;
 // ---- 튜토리얼 (js/badminton/tutorial.js): 라켓 시험과 같은 G에 서브 자리만 더함. 메뉴 '튜토리얼', 끝나거나 건너뛰면 cb ----
 var tut = drill && makeTutorial({ __proto__: drillG, NET_X, get srvSign() { return serveSign; } });
 window.__pb.tut = tut; window.__pb.startTutorial = cb => (tut ? tut.start(cb, cb) : false);
+// ---- 스토리 모드 (js/badminton/career.js): 사다리 화면, 경기 전 상대 소개, 결과 → 다음 상대. 1인 모드에서만 (2인, 온라인, 관전, 수집, 라켓 시험엔 없음) ----
+var careerUi = null, carHid = null, story = null;   // carHid: 메뉴를 여느라 감춘 스토리 모드 창 ('l' 사다리 / 'n' 이름). story: 대사 창 (js/badminton/story.js)
+function carLook() { if (aiAth.setLook) aiAth.setLook(CAR() ? car.p.look : null); }   // 상대 모습 (athlete.js setLook, null = 기본 라임 선수)
+function carMsg() { return CAR() ? { t: 'opp', on: true, n: car.p.n, of: CAREER_N, name: car.p.name } : { t: 'opp', on: false }; }
+function carSend() { if (slotOpen('me')) send(carMsg(), 'me'); }
+const modalOver = () => !pairEl.classList.contains('hidden') || (helpPanel && !helpPanel.classList.contains('hidden'));
+// 대사 한 장면 (k: pre / again / win / lose) → done
+function carLines(p, k, done) {
+  const L = STORY[p.n - 1] && STORY[p.n - 1][k];
+  if (!story || !L) { done(); return; }
+  story.play(L, { name: p.name, img: portrait(p.n), sub: p.stage }, careerUi.myName(), done);
+}
+function carPick(p) {   // 상대를 고름 → 0 : 0 새 경기를 준비하고 경기 전 대사(처음 pre / 진 적 있으면 again) → GAME START
+  if (!p) return;
+  if (drill && drill.on) return;
+  car.on = true; car.p = p; diffKey = p.diff; readMem.clear(); stam.me = stam.ai = 1;
+  carLook(); applyVs(); carSend();
+  resMain = null; matchFmt(); hideResult(); resArm = -1; gsSet = null; gsFlash = null;
+  score.me = score.ai = 0; games.me = games.ai = 0; mstat = newStats(); sh.newGame = false; server = 'me'; sh.state = 'dead'; sh.timer = 0.3;
+  updateScoreEl();
+  carLines(p, careerUi && careerUi.lostTo(p.n) ? 'again' : 'pre', () => { if (CAR() && car.p === p) gameStart(); });
+}
+if (!COLLECT && !RECORD) {
+  story = makeStory({ send: m => { if (slotOpen('me')) send(m, 'me'); }, now: () => performance.now() / 1000 });
+  careerUi = makeCareer({ LS, onPick: carPick, onFree: () => setVs('1p'), clean: v => NM.chatText(v) || '',
+    onName: () => applyVs(),
+    playIntro: done => story.play(STORY_INTRO, { name: '' }, careerUi.myName(), done),
+    startTutorial: (done, skip) => { const f = window.__pb && window.__pb.startTutorial; if (typeof f !== 'function') return false; f(done, skip); return true; } });   // 튜토리얼(js/badminton/tutorial.js)이 붙으면 __pb.startTutorial
+}
+if (careerUi) for (const el of [careerUi.ladderEl, careerUi.nameEl, story.el]) { new MutationObserver(syncOverlayPause).observe(el, { attributes: true, attributeFilter: ['class'] }); MODALS.splice(MODALS.length - 1, 0, { el, dock: true, first: () => el.querySelector('input, .btn.pri, .cd:not([disabled]), .sk') }); new MutationObserver(syncModal).observe(el, { attributes: true, attributeFilter: ['class'] }); }
+if (CAR()) carLook();   // 측정용 ?watch&car=번호
+window.__pb.career = { get car() { return car; }, ui: careerUi, persona, story };
+// 메뉴 '연습'의 튜토리얼 (js/badminton/tutorial.js가 붙으면 __pb.startTutorial). 마치거나 건너뛰면 스토리 모드 1번이 열림
+{ const b = document.getElementById('tutGo');
+  const tutOk = () => typeof (window.__pb && window.__pb.startTutorial) === 'function' && !COLLECT && !WATCH && !ONL && !MP2;
+  const upd = () => { if (!b) return; b.disabled = !tutOk(); const sm = b.querySelector('small'), t = typeof (window.__pb && window.__pb.startTutorial) !== 'function' ? '준비 중이에요' : tutOk() ? '라켓 휘두르는 법을 짧게 익혀요' : '연습에서 할 수 있어요'; if (sm && sm.textContent !== t) sm.textContent = t; };
+  if (b && careerUi) { upd(); setInterval(upd, 500); b.addEventListener('click', () => { if (!tutOk()) return; carHid = null; toggleHelp(false); careerUi.hideAll(); const d = () => careerUi.tutMark(); window.__pb.startTutorial(d, d); }); } }
 // 라켓 시험: 노려야 할 곳을 상대 코트 바닥에 빨간 원으로 (12-12 사용자). 카드의 기술, 세기, 방향을 실제 판정(aimTarget)과 같은 식으로 계산
 const drillTgt = new THREE.Group();
 {
@@ -3640,7 +3723,7 @@ if (!COLLECT && !RECORD) rset = makeRset({
   keys: () => {
     const k = ['cam', 'qual', 'hud', 'shoe', 'hit', 'vib', 'sndAt'];
     if (window.PBHitSound) k.push('room');
-    if (!ONL) { k.push('diff', 'spd'); if (!resultShown() && sh.state !== 'over') k.push('reset'); }
+    if (!ONL) { if (!CAR()) k.push('diff'); k.push('spd'); if (!resultShown() && sh.state !== 'over') k.push('reset'); }
     return k;
   },
   state: () => ({ diff: diffKey, spd: SPD, cam: camEff(), camOpts: LOC2() ? CAM_2P : CAM_MODES, qual: quality.mode, hud: !hud.classList.contains('hidden'),
@@ -3752,6 +3835,7 @@ function aiReactTick() {
 window.__pb.aiReact = aiReact;
 if (!RECORD) requestAnimationFrame(function fxLoop() { try { srvTick(); aiReactTick(); stamTick();   /* 12-12 사용자: 머리 위 '서브', '빈 곳!' 표시는 끔 (srvMarkTick, openMarkTick) */ } catch (e) { console.warn(e); } requestAnimationFrame(fxLoop); });
 uiReady = true; applyVs(); if (LOC2() && !bothOpen() && !RECORD) pairEl.classList.remove('hidden');
+if (careerUi && car.on && vsMode === '1p' && !WATCH && !ONL) careerUi.enter();   // 스토리 모드: 처음엔 이름, 첫 이야기, 사다리 (QR 창이 떠 있으면 그 밑에)
 if (PRE.adopt) { const [pp, H] = PRE.adopt; PRE.adopt = null; adoptPeer(pp, H); }   // 모델을 받는 동안 들어온 연결·메시지
 onlBoot();
 requestAnimationFrame(frame);

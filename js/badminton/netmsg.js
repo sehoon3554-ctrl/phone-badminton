@@ -80,6 +80,27 @@ export function cleanScore(m, diffKeys) {
   };
 }
 
+// 스토리 모드 상대 (경기장 → 라켓): { t:'opp', on, n, of, name } → 라켓 위쪽에 'vs 박만석 (1/10)'. 이름은 짧은 글로만 (textContent)
+export const cleanOpp = m => {
+  if (!m || typeof m !== 'object' || m.t !== 'opp') return null;
+  if (m.on !== true) return { on: false };
+  const name = str(m.name, 12).replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim();
+  const of = int(m.of, 1, 20, 10);
+  return name ? { on: true, n: int(m.n, 1, of, 1), of, name } : { on: false };
+};
+export const oppText = o => (o && o.on ? `vs ${o.name} (${o.n}/${o.of})` : '');
+// 스토리 모드 대사 (경기장 → 라켓): { t:'line', on, who: 'op'|'me'|'nar', name, t: 대사, i, n } → 라켓에 지금 대사를 크게 (textContent로만)
+//   라켓 → 경기장: { t:'lineSkip' } 장면 건너뛰기 (넘기기는 보통 스윙)
+const LINE_CUT = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g;
+export const cleanLine = m => {
+  if (!m || typeof m !== 'object' || m.t !== 'line') return null;
+  if (m.on !== true) return { on: false };
+  const t = str(m.text, 160).replace(LINE_CUT, ' ').trim(); if (!t) return { on: false };
+  const n = int(m.n, 1, 99, 1);
+  return { on: true, who: oneOf(m.who, ['op', 'me', 'nar'], 'nar'), name: str(m.name, 12).replace(LINE_CUT, '').trim(), text: t, i: int(m.i, 1, n, 1), n };
+};
+export const cleanLineSkip = m => !!(m && typeof m === 'object' && m.t === 'lineSkip');
+
 // 자막(showToast) 인자
 export function cleanToast(a) {
   if (!Array.isArray(a)) return null;

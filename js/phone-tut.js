@@ -1,7 +1,7 @@
 // 튜토리얼 (라켓 화면): 경기장 화면이 보낸 {t:'tut'} 카드를 라켓에도 (지금 단계, 한 줄 설명, 진행, 방금 스윙이 좋았는지와 이유)
 //   받은 값은 netmsg.js의 cleanTut로 검사하고, 글은 정해진 말(TUT_L, TUT_WHY)로만 만들어 textContent로 씀. js/phone.js가 PBTut로 넘겨 줌
 //   라켓에서 '건너뛰기'(한 번 더 물어봄), '다음으로'(8번 넘게 못 했을 때만 보임)를 누르면 {t:'tut', k:'skip'|'next'}를 보냄
-import { cleanTut, TUT_IDS, TUT_L, TUT_ASK, TUT_ASK_SUB, TUT_WHY } from './badminton/netmsg.js?v=20261217tu';
+import { cleanTut, TUT_IDS, TUT_L, TUT_ASK, TUT_ASK_SUB, TUT_WHY } from './badminton/netmsg.js?v=20261217st';
 
 const st = document.createElement('style');
 st.textContent = `
