@@ -3,7 +3,7 @@
 //   공 보내기, 원 색, 판정은 라켓 시험(drill.js)과 같은 것을 씀 (makeFeeder). 게임(js/game3d.js)이 넘겨 준 G로만 경기 상태를 만짐
 //   라켓 화면에도 같은 카드와 결과를 보냄 ({t:'tut'}, 모양과 검사는 netmsg.js cleanTut). 라켓의 건너뛰기, 다음으로는 cleanTutUp
 import { TUT_IDS, TUT_L, TUT_ASK, TUT_ASK_SUB, TUT_WHY, cleanTutUp } from './netmsg.js?v=20261217st';
-import { makeFeeder, FEED } from './drill.js?v=20261218u';
+import { makeFeeder, FEED } from './drill.js?v=20261219d';
 
 // fo: 보내는 공(over 높은 공 = 초록, under 네트 앞 낮은 공 = 주황), tech: 성공으로 치는 기술, asks: 성공할 때마다 바뀌는 지시
 const LESSONS = [
@@ -60,6 +60,7 @@ body.tut #score, body.tut #serveHint, body.tut #srvMark { visibility: hidden; }
 #tut .fb.on { animation: tuIn2 .25s ease both; }
 @keyframes tuIn2 { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 #tut .go { margin-top: 14px; font: 800 22px var(--bc-kr); color: #ffd166; }
+#tut .go::before { content: ''; display: inline-block; width: 28px; height: 7px; margin-right: 12px; vertical-align: middle; background: #2ad07c; transform: skewX(-30deg); }
 #tut .nx { display: flex; align-items: center; gap: 14px; margin-top: 14px; }
 #tut .nx span { font: 700 17px var(--bc-kr); color: rgba(220,228,245,.8); }
 #tut button { pointer-events: auto; border: 0; cursor: pointer; font-family: var(--bc-kr); }

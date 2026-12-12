@@ -46,6 +46,7 @@ body.drill #score, body.drill #serveHint, body.drill #srvMark { visibility: hidd
 #drill .ch.adj { box-shadow: inset 0 -3px 0 #ffd166; }
 #drill .sub { margin-top: 8px; font: 700 15px/1.45 var(--bc-kr); color: rgba(220,228,245,.82); max-width: 600px; }
 #drill .go { margin-top: 10px; font: 800 20px var(--bc-kr); color: #ffd166; }
+#drill .go::before { content: ''; display: inline-block; width: 26px; height: 6px; margin-right: 10px; vertical-align: middle; background: #ff4d2e; transform: skewX(-30deg); }
 #drill .pg { display: flex; gap: 3px; margin-top: 12px; height: 5px; }
 #drill .pg i { flex: 1; background: rgba(255,255,255,.14); transform: skewX(-30deg); }
 #drill .pg i.d { background: #6f97ff; } #drill .pg i.c { background: #fff; }

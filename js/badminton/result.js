@@ -3,18 +3,23 @@
 //   car: 스토리 모드 (career.js finish) { win, n, of, name, next: { n, name, stage, role, quote, img } | null, last } → 큰 버튼 '다음 상대' / '다시 도전', 옆에 '사다리로'(onLadder)
 const CSS = `
 #result { position: fixed; inset: 0; z-index: 20; opacity: 0; transition: opacity .35s; font-family: var(--bc-kr, system-ui, sans-serif); color: #f3f5fa; overflow-y: auto; overflow-x: hidden;
-  background: rgba(4,6,12,.93); }
+  background: radial-gradient(ellipse at 28% 38%, rgba(18,34,80,.55), rgba(3,5,10,.92) 70%), linear-gradient(0deg, rgba(3,5,10,.9), rgba(3,5,10,.3)); }
 #result.on { opacity: 1; }
+#result .sl { position: fixed; top: -10%; bottom: -10%; transform: skewX(-18deg); pointer-events: none; }
+#result .sl.a { left: 54%; width: 9%; background: rgba(61,111,214,.16); }
+#result .sl.b { left: 65%; width: 1.2%; background: rgba(61,111,214,.35); }
+#result .sl.c { left: 67.4%; width: 3%; opacity: .35; background: repeating-linear-gradient(-60deg, transparent 0 6px, rgba(255,255,255,.22) 6px 8px); }
 #result .res { position: relative; box-sizing: border-box; max-width: 1240px; min-height: 100%; margin: 0 auto; padding: clamp(18px, 5vh, 54px) clamp(18px, 4.6vw, 60px) clamp(18px, 4vh, 44px); display: flex; flex-direction: column; gap: clamp(14px, 3.2vh, 30px); }
 #result .res > * { transform: translateX(-30px); opacity: 0; transition: transform .55s cubic-bezier(.2,.8,.2,1), opacity .55s; }
 #result.on .res > * { transform: none; opacity: 1; }
 #result.on .res > :nth-child(2) { transition-delay: .08s; } #result.on .res > :nth-child(3) { transition-delay: .16s; } #result.on .res > :nth-child(4) { transition-delay: .24s; } #result.on .res > :nth-child(5) { transition-delay: .32s; }
 #result .num { font-family: var(--bc-num); font-style: italic; font-weight: 800; line-height: 1; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 #result .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
-#result .kick { font-size: 15px; font-weight: 800; color: rgba(220,228,245,.7); }
+#result .kick { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 800; color: rgba(220,228,245,.7); }
+#result .kick i { width: 40px; height: 5px; background: #ff4d2e; transform: skewX(-30deg); flex: none; }
 #result .win { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 22px; margin-top: 10px; }   /* '3게임 접전'을 제목 글자 기준선에 맞춤 */
-#result h1 { margin: 0; font: italic 900 clamp(64px, 10vw, 128px)/.95 var(--bc-kr); letter-spacing: -.07em; transform: skewX(-7deg); padding: .06em .3em 4px 4px; margin-right: -.2em;   /* 글자색이 그라데이션(background-clip)이라 박스 밖으로 기운 획은 안 그려짐 → 오른쪽 여백을 넉넉히 (이전: '배'의 오른쪽 위가 잘림) */ color: #fff; }
-#result.lose h1 { color: #c9ced9; }
+#result h1 { margin: 0; font: italic 900 clamp(64px, 10vw, 128px)/.95 var(--bc-kr); letter-spacing: -.07em; transform: skewX(-7deg); padding: .06em .3em 4px 4px; margin-right: -.2em;   /* 글자색이 그라데이션(background-clip)이라 박스 밖으로 기운 획은 안 그려짐 → 오른쪽 여백을 넉넉히 (이전: '배'의 오른쪽 위가 잘림) */ background: linear-gradient(180deg, #fff 45%, #9fb7f0); -webkit-background-clip: text; background-clip: text; color: transparent; }
+#result.lose h1 { background-image: linear-gradient(180deg, #e9edf5 40%, #7d869a); }
 #result .who { display: flex; flex-direction: column; gap: 6px; }
 #result .who .tg { align-self: flex-start; padding: 3px 16px 3px 10px; font-weight: 900; font-size: 14px; clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
 #result .who span:last-child { font-size: 18px; font-weight: 800; color: rgba(220,228,245,.72); }   /* 13px → 18px (디자이너 3순위 #11) */
@@ -37,6 +42,8 @@ const CSS = `
 #result .gtab .r2 { border-top: 1px solid rgba(255,255,255,.08); }
 #result .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 #result .st { position: relative; min-height: 132px; box-sizing: border-box; padding: 16px 30px 16px 20px; background: rgba(16,21,36,.86); clip-path: polygon(0 0, 100% 0, calc(100% - 20px) 100%, 0 100%); }
+#result .st::before { content: ''; position: absolute; left: 0; top: 0; width: 100%; height: 4px; background: #3d6fd6; }
+#result .st.hot::before { background: #ff4d2e; }
 #result .st .l { font-size: 15px; font-weight: 800; color: rgba(220,228,245,.7); }
 #result .st .v { display: flex; align-items: baseline; gap: 6px; margin-top: 8px; }
 #result .st .v .num { font-size: clamp(44px, 5vw, 62px); font-weight: 900; padding-right: 4px; }
@@ -56,13 +63,17 @@ const CSS = `
 #result .go.armed small { color: #fff; }
 #result .go.armed .ph { background: #fff; }
 #result .go.armed .ph svg { color: #e0412a; stroke: #e0412a; }
+#result .go.armed .fill { background: repeating-linear-gradient(-60deg, #fff 0 6px, #ffb3a3 6px 9px); background-size: 18px 100%; animation-duration: .4s; }
 @keyframes resArm { 0% { transform: scale(1); } 40% { transform: scale(1.035); } 100% { transform: scale(1); } }
 #result .go:focus-visible { outline: 3px solid #6f97ff; outline-offset: -3px; clip-path: none; }
 #result .go .ph { width: 46px; height: 46px; flex: none; display: grid; place-items: center; background: #3d6fd6; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
 #result .go .tx { display: flex; flex-direction: column; gap: 3px; line-height: 1.15; }
 #result .go b { font: italic 900 26px var(--bc-kr); letter-spacing: -.04em; }
 #result .go small { font-size: 14px; font-weight: 700; color: #4a5266; }
-#result .go { box-shadow: inset 0 -5px 0 #3d6fd6; }
+#result .go .fill { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: repeating-linear-gradient(-60deg, #3d6fd6 0 6px, #6f97ff 6px 9px); background-size: 18px 100%; animation: resStripe 1.2s linear infinite; }
+@keyframes resStripe { to { background-position: 18px 0; } }
+#result .go::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 70px; background: linear-gradient(90deg, transparent, rgba(61,111,214,.16), transparent); animation: resSweep 3.4s ease-in-out infinite; }
+@keyframes resSweep { 0% { transform: translateX(-120%) skewX(-20deg); } 60%, 100% { transform: translateX(800%) skewX(-20deg); } }
 #result .dif { display: flex; flex-direction: column; gap: 7px; flex: none; }
 #result .dif .dl { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 800; color: rgba(220,228,245,.7); }
 #result .dif .dl em { font-style: normal; font-weight: 700; padding: 1px 8px; background: rgba(255,255,255,.08); }
@@ -70,6 +81,9 @@ const CSS = `
 #result .ds button { height: 46px; min-width: 86px; padding: 0 16px; border: 0; background: rgba(255,255,255,.08); color: rgba(255,255,255,.75); font: 800 16px var(--bc-kr); cursor: pointer; clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
 #result .ds button:hover { background: rgba(255,255,255,.16); }
 #result .ds button.on { background: #3d6fd6; color: #fff; }
+#result .ds button::after { content: ''; display: inline-block; width: 13px; height: 10px; margin-left: 7px; background: repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 5px); opacity: .4; transform: skewX(-20deg); }   /* 난이도 막대 1·2·3 */
+#result .ds button[data-d="easy"]::after { width: 3px; } #result .ds button[data-d="normal"]::after { width: 8px; }
+#result .ds button.on::after { background: repeating-linear-gradient(90deg, #ff4d2e 0 3px, transparent 3px 5px); opacity: 1; }
 #result .ds button:focus-visible { outline: 3px solid #6f97ff; outline-offset: -3px; clip-path: none; }
 #result .meta { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: 14px; font-weight: 700; color: rgba(220,228,245,.7); }
 #result .meta .num { font-size: 24px; color: #fff; }
@@ -91,7 +105,7 @@ const CSS = `
 @media (max-width: 700px) { #result .stats { grid-template-columns: repeat(2, 1fr); } }
 @media (max-height: 500px) { #result .ds button { height: 40px; min-width: 64px; padding: 0 12px; font-size: 14px; } #result .dif .dl em { display: none; } #result .again { position: sticky; bottom: 0; z-index: 2; margin: 0 -12px; padding: 14px 12px 6px; background: linear-gradient(0deg, rgba(3,5,10,.97) 70%, rgba(3,5,10,0)); } #result .again .meta { display: none; } #result .res { gap: 12px; } #result h1 { font-size: 64px; } #result .big .num { font-size: 84px; } #result .st { min-height: 0; padding-top: 12px; padding-bottom: 12px; } #result .st .v .num { font-size: 40px; } #result .go { min-height: 60px; } #result .gtab > div { height: 36px; } #result .gtab .s { font-size: 24px; } }
 @media (max-width: 520px) { #result .top { flex-direction: column; } #result .big { align-self: flex-end; } #result .again { flex-wrap: wrap; } #result .meta { margin-left: 0; align-items: flex-start; } }
-@media (prefers-reduced-motion: reduce) { #result, #result .res > * { transition: none; } #result .go.armed { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #result, #result .res > * { transition: none; } #result .go.armed, #result .go .fill, #result .go::after { animation: none; } }
 `;
 let root = null;
 // 버튼 아래 작은 글: 결과 화면은 직접 고르기 전까지 그대로 있음 (스윙 한 번·시간이 지나도 안 닫힘)
@@ -118,10 +132,10 @@ export function showResult(data, onRestart, onDiff, onLadder) {
   const winSide = winner === 'me' ? 'me' : 'ai';
   root = document.createElement('div'); root.id = 'result'; if (!youWin) root.classList.add('lose');
   root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-labelledby', 'resT');   // 결과 화면은 창: 화면 읽기 프로그램이 제목부터 읽고, 뒤는 건너뜀
-  root.innerHTML = `
+  root.innerHTML = `<div class="sl a"></div><div class="sl b"></div><div class="sl c"></div>
   <div class="res">
     <div class="top">
-      <div><div class="kick">${car ? `스토리 모드 ${car.n} / ${car.of}` : `2026 폰민턴 오픈 ${onl ? '온라인 대전' : mp2 ? '2인 대전' : '단식'}`}</div>
+      <div><div class="kick"><i></i><span>${car ? `스토리 모드 ${car.n} / ${car.of}` : `2026 폰민턴 오픈 ${onl ? '온라인 대전' : mp2 ? '2인 대전' : '단식'}`}</span></div>
         <div class="win"><h1 id="resT"${mp2 ? ` style="color:${COL[winSide]}"` : ''}>${mp2 ? `${wName} 승리` : youWin ? '승리' : '패배'}</h1><div class="who"><span>${sub}</span></div></div></div>
       ${car && car.win ? nextHtml(car) : `<div class="big"><div class="side"><span class="num" style="color:${(mp2 ? winner === 'me' : youWin) ? '#fff' : 'rgba(255,255,255,.4)'}">${won.me}</span><span class="nm"><i style="background:${COL.me}"></i>${esc(names.me)}</span></div><div class="dash"></div>
         <div class="side"><span class="num" style="color:${(mp2 ? winner === 'me' : youWin) ? 'rgba(255,255,255,.4)' : '#fff'}">${won.ai}</span><span class="nm"><i style="background:${COL.ai}"></i>${esc(names.ai)}</span></div></div>`}
@@ -142,7 +156,7 @@ export function showResult(data, onRestart, onDiff, onLadder) {
       ${techs.length ? `<div class="tech" style="margin-top:10px">${techs.map(([k, c]) => `<span>${esc(techNames[k] || k)} <b>${c}</b></span>`).join('')}</div>` : ''}
     </div>
     <div class="again">
-      <button type="button" class="go"><span class="ph">${PHONE}</span><span class="tx"><b>${car ? (car.next ? '다음 상대' : car.win ? '사다리로' : '다시 도전') : '다시 하기'}</b><small>${esc(HINT)}</small></span></button>
+      <button type="button" class="go"><span class="ph">${PHONE}</span><span class="tx"><b>${car ? (car.next ? '다음 상대' : car.win ? '사다리로' : '다시 도전') : '다시 하기'}</b><small>${esc(HINT)}</small></span><span class="fill"></span></button>
       ${car && (car.next || !car.win) ? '<button type="button" class="alt">사다리로</button>' : ''}
       ${diff ? `<div class="dif"><div class="dl"><span>${mp2 ? '판정' : '난이도'}</span><em>다음 경기</em></div><div class="ds" role="radiogroup" aria-label="다음 경기 난이도">${diff.list.map(([k, nm]) => `<button type="button" role="radio" data-d="${k}" aria-checked="${k === diff.cur}" class="${k === diff.cur ? 'on' : ''}">${esc(nm)}</button>`).join('')}</div></div>` : ''}
       <div class="meta"><span>총 득점</span><span><span class="num">${tot[0]}</span> : <span class="num">${tot[1]}</span></span></div>

@@ -71,9 +71,12 @@ export function wireFaces(root) { root.querySelectorAll('.face img').forEach(im 
 
 const CSS = `
 div.car { position: fixed; inset: 0; z-index: 5; overflow-y: auto; overflow-x: hidden; font-family: var(--bc-kr); color: var(--ink);
-  background: rgba(5,8,16,.95); }
+  background: radial-gradient(ellipse at 28% 30%, rgba(22,40,92,.92), rgba(4,6,12,.97) 70%); }
+div.car .sl { position: fixed; top: -10%; bottom: -10%; transform: skewX(-18deg); pointer-events: none; }
+div.car .sl.a { left: 58%; width: 9%; background: rgba(61,111,214,.13); } div.car .sl.b { left: 69%; width: 1.2%; background: rgba(61,111,214,.3); }
 div.car .in { position: relative; box-sizing: border-box; max-width: 1400px; min-height: 100%; margin: 0 auto; padding: clamp(70px, 9vh, 96px) clamp(18px, 3.6vw, 56px) clamp(18px, 4vh, 40px); display: flex; flex-direction: column; gap: clamp(12px, 2.4vh, 24px); animation: eaIn .4s cubic-bezier(.2,.8,.2,1); }
-div.car .kick { font: 800 15px var(--bc-kr); color: var(--dim); }
+div.car .kick { display: flex; align-items: center; gap: 10px; font: 800 15px var(--bc-kr); color: var(--dim); }
+div.car .kick i { width: 40px; height: 5px; background: var(--hot); transform: skewX(-30deg); flex: none; }
 div.car h2 { margin: 6px 0 0; font: italic 900 clamp(46px, 6.4vw, 84px)/.95 var(--bc-kr); letter-spacing: -.06em; transform: skewX(-7deg); padding: .04em .2em 4px 2px; color: #fff; }
 div.car .hd { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
 div.car .hd p { margin: 8px 0 0; font: 700 17px/1.45 var(--bc-kr); color: var(--dim); }
@@ -101,7 +104,7 @@ div.car .face .sil { position: absolute; left: 12%; right: 12%; bottom: 0; width
 div.car .face .ini { position: absolute; left: 0; right: 0; top: 38%; text-align: center; font: 900 clamp(24px, 2.6vw, 38px)/1 var(--bc-kr); color: rgba(255,255,255,.85); }
 div.car .face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; opacity: 0; transition: opacity .3s; }
 div.car .face img.ok { opacity: 1; }
-div.car .face.lk { background: #0d111c; }
+div.car .face.lk { background: repeating-linear-gradient(-60deg, rgba(255,255,255,.04) 0 6px, transparent 6px 12px), #0d111c; }
 div.car .face.lk .ini { color: rgba(255,255,255,.3); }
 div.car .cd .nm { margin: 9px 10px 0; font: 900 clamp(14px, 1.25vw, 18px)/1.15 var(--bc-kr); letter-spacing: -.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 div.car .cd .rl { margin: 3px 10px 0; font: 700 13px/1.3 var(--bc-kr); color: var(--dim); min-height: 2.6em; }
@@ -151,7 +154,7 @@ export function makeCareer(G) {
         <span class="nm">${open ? esc(p.name) : '??'}</span><span class="rl">${open ? esc(p.role) : lockTxt}</span></button>`;
     };
     const grp = (s, a, b) => `<div><div class="st">${s}<i>${a}–${b}</i></div><div class="row" style="grid-template-columns:repeat(${b - a + 1},minmax(0,1fr))">${PERSONAS.slice(a - 1, b).map(card).join('')}</div></div>`;
-    ladder.innerHTML = `<div class="in">
+    ladder.innerHTML = `<div class="sl a"></div><div class="sl b"></div><div class="in">
       <div class="hd"><div><h2>스토리 모드</h2>
         <p>가상 선수 10명을 차례로 이겨요. 상대마다 11점 1게임이에요.</p>
         <div class="me2"><span>내 이름</span><b></b><button type="button" data-a="name">이름 바꾸기</button></div></div>
@@ -187,7 +190,7 @@ export function makeCareer(G) {
   }
   // 내 이름 (최대 8자, 채팅과 같은 글 다듬기). 비우면 '나'
   function showName(then) {
-    nameEl.innerHTML = `<div class="in"><div class="kick">스토리 모드</div><h2>이름이 뭐예요?</h2>
+    nameEl.innerHTML = `<div class="sl a"></div><div class="sl b"></div><div class="in"><div class="kick"><i></i><span>스토리 모드</span></div><h2>이름이 뭐예요?</h2>
       <label for="carNameIn">대사와 점수판에 나와요. ${NAME_MAX}자까지 돼요</label><input id="carNameIn" maxlength="${NAME_MAX * 2}" autocomplete="off" spellcheck="false" placeholder="나">
       <div class="ft"><button type="button" class="btn pri" data-a="ok">이 이름으로</button></div></div>`;
     const inp = nameEl.querySelector('input'); inp.value = prog.name || '나';
