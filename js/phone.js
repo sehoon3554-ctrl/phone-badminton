@@ -44,7 +44,7 @@
   // 2인 대전: 폰마다 고유 id(이 폰 localStorage)를 연결할 때 보냄 → 끊겼다 다시 붙어도 같은 자리(P1/P2). ?p=1·2는 QR로 고른 자리
   let pid = null; try { pid = localStorage.getItem('pbPid'); if (!pid) { pid = 'ph-' + Math.random().toString(36).slice(2, 10); localStorage.setItem('pbPid', pid); } } catch (e) {}
   const wantSlot = +(new URLSearchParams(location.search).get('p') || 0);
-  let slotName = '';   // 'P1 남색' / 'P2 노랑' (2인), '쉬는 중'(1인 모드의 두 번째 폰)
+  let slotName = '';   // 'P1 남색' / 'P2 라임' (2인), '쉬는 중'(1인 모드의 두 번째 폰)
 
   // ---------- 연결 ----------
   // 끊김 원인 확인용 기록: 진단 패널에 최근 연결 이벤트 표시
@@ -244,7 +244,7 @@
     }
     else if (m.t === 'paused') setPaused(m.on, typeof m.why === 'string' ? m.why.slice(0, 40) : '');
     else if (m.t === 'calSkip') { if (cal) endCal('skip'); }   // 경기장 화면에서 '건너뛰고 경기하기'
-    else if (m.t === 'slot') {   // 경기장 화면이 정해 준 자리: 2인이면 P1 남색 / P2 노랑
+    else if (m.t === 'slot') {   // 경기장 화면이 정해 준 자리: 2인이면 P1 남색 / P2 라임
       slotName = m.name || ''; document.body.classList.toggle('slot2', m.p === 2); document.body.classList.toggle('slot1', m.p === 1 && !!m.mp2);
       if (isOpen()) setConn('ok');
     }

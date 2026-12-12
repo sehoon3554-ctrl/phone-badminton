@@ -326,7 +326,7 @@ body.paused > canvas { filter: brightness(.55) saturate(.7) blur(2px); }
 @media (prefers-reduced-motion: reduce) { #gstart.on, #gstart.out, #gstart .band, #gstart b, #gstart .sw, #gstart .rdy i { animation-duration: .01s; animation-iteration-count: 1; } }
 
 /* 설정 알림 (#notice): 메뉴·단축키로 설정을 바꾸면 경기장 가운데에 큰 띠로 잠깐. 메뉴가 열려 있으면 메뉴를 뺀 경기장 쪽의 가운데 */
-#notice { position: fixed; top: 0; bottom: 0; left: 0; right: 0; z-index: 6; display: none; place-items: center; pointer-events: none; }
+#notice { position: fixed; top: 0; bottom: 0; left: 0; right: 0; z-index: 8; display: none; place-items: center; pointer-events: none; }
 body:has(#helpPanel:not(.hidden)) #notice { right: var(--mw); }
 #notice.on { display: grid; animation: ntFade var(--nd, 1.5s) ease both; }
 #notice .band { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: 86%; padding: 14px 64px 18px 52px; background: linear-gradient(100deg, rgba(8,11,20,.95), rgba(14,22,46,.94)); box-shadow: inset 7px 0 0 var(--me), 0 14px 40px rgba(0,0,0,.45); clip-path: polygon(26px 0, 100% 0, calc(100% - 26px) 100%, 0 100%); overflow: hidden; animation: ntBand .35s cubic-bezier(.2,.8,.2,1) both; }
@@ -390,7 +390,7 @@ body:has(#helpPanel:not(.hidden)) #notice { right: var(--mw); }
 #vsSeg button[data-vs="on"] { flex-basis: 100%; }
 #room { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 40%, rgba(18,34,80,.45), rgba(3,5,10,.82) 70%); z-index: 6; }
 #room.hidden { display: none; }
-#room .card { position: relative; width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 24px); overflow-y: auto; box-sizing: border-box; padding: 0 24px 20px; background: linear-gradient(160deg, rgba(14,19,34,.97), rgba(6,8,15,.98)); border-top: 5px solid; border-image: linear-gradient(90deg, var(--me) 50%, var(--op) 50%) 1; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%); font-family: var(--bc-kr); color: var(--ink); animation: eaInR .3s cubic-bezier(.2,.8,.2,1); }
+#room .card { position: relative; width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 24px); overflow-y: auto; box-sizing: border-box; padding: 0 24px 20px; background: linear-gradient(160deg, #0e1322, #06080f); border-top: 5px solid; border-image: linear-gradient(90deg, var(--me) 50%, var(--op) 50%) 1; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%); font-family: var(--bc-kr); color: var(--ink); animation: eaInR .3s cubic-bezier(.2,.8,.2,1); }
 #room .card::before { content: '온라인 대전'; display: inline-block; margin: 0 0 14px -24px; padding: 5px 22px 5px 24px; background: #fff; color: #0a0e18; font: 900 12.5px var(--bc-kr); clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
 #room .ttl { font: italic 900 24px/1.15 var(--bc-kr); letter-spacing: -.04em; }
 #room .sub { font: 600 13px/1.5 var(--bc-kr); color: var(--dim); margin-top: 6px; }
@@ -412,6 +412,7 @@ body:has(#helpPanel:not(.hidden)) #notice { right: var(--mw); }
 #room .code small { font: 800 12px var(--bc-kr); color: var(--dim); }
 #room .cd { font: italic 900 46px/1 var(--bc-num); letter-spacing: .14em; color: #fff; }
 #room .code button { margin-left: auto; height: 36px; padding: 0 14px; background: #fff; color: #0a0e18; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+#room .code button.done { background: #7dff9a; }   /* 눌렀다는 표시: '복사했어요' 1.5초 */
 #room.guest .code button { display: none; }
 #room .lnk { font: 11px ui-monospace, monospace; color: var(--dim); word-break: break-all; margin-top: 6px; -webkit-user-select: all; user-select: all; }
 #room .sts { display: grid; gap: 6px; margin-top: 14px; }
@@ -422,11 +423,15 @@ body:has(#helpPanel:not(.hidden)) #notice { right: var(--mw); }
 #room .st .v { color: var(--dim); }
 #room .st[data-st="on"] i { background: #7dff9a; animation: none; } #room .st[data-st="on"] .v { color: #7dff9a; }
 #room .st[data-st="lost"] i { background: #ff9a5a; } #room .st[data-st="lost"] .v { color: #ff9a5a; }
+/* 기다리는 중: 값 뒤에 점 세 개가 하나씩 늘어남 (12-12 사용자: 친구를 기다리는 동안 움직이는 게 없어 멈춘 줄 알았음) */
+#room .st.dots .v::after { content: '...'; display: inline-block; width: 0; overflow: hidden; vertical-align: bottom; animation: roomDots 1.6s steps(4, jump-none) infinite; }
+@keyframes roomDots { to { width: 1.05em; } }
+@media (prefers-reduced-motion: reduce) { #room .st.dots .v::after { animation: none; width: auto; } }
 #room .mine { display: flex; align-items: center; gap: 14px; margin-top: 14px; padding: 10px 12px; background: rgba(255,255,255,.05); }
 #room .mine .q { width: 132px; height: 132px; flex: none; background: #fff; padding: 6px; box-sizing: border-box; line-height: 0; }
 #room .mine .q:empty { background: rgba(255,255,255,.08); }
 #room .mine .q svg { width: 100%; height: 100%; }
-#room .mine b { display: block; font: italic 900 17px var(--bc-kr); color: #fff; }
+#room .mine b { display: block; font: italic 900 17px var(--bc-kr); color: #fff; word-break: keep-all; }
 #room .mine small { display: block; margin-top: 4px; font: 600 12.5px/1.5 var(--bc-kr); color: var(--dim); }
 #room .mine.done .q { opacity: .3; }
 #room .msg { min-height: 0; margin-top: 12px; font: 700 13px/1.5 var(--bc-kr); color: var(--me-hi); }
@@ -437,7 +442,6 @@ body:has(#helpPanel:not(.hidden)) #notice { right: var(--mw); }
 #room .btns button:hover { background: rgba(255,255,255,.16); }
 #room .btns [data-r="leave"] { color: #ff9a5a; }
 #room.picking .btns [data-r="leave"] { color: #fff; }
-#room.picking .btns [data-r="leave"]::after { content: ' (1인으로)'; }
 #room .foot { margin-top: 12px; font-size: 12px; line-height: 1.6; color: var(--dim); }
 #room .foot kbd { height: 19px; font-size: 12px; vertical-align: -4px; }
 #room button:focus-visible, #room input:focus-visible { outline: 2px solid var(--me-hi); outline-offset: 2px; clip-path: none; }
@@ -445,6 +449,7 @@ body:has(#helpPanel:not(.hidden)) #notice { right: var(--mw); }
 /* 멈춤 이유 띠: 상대 쪽 때문에 멈췄을 때 (누가 왜) */
 #netMsg { position: fixed; left: 50%; top: 22%; transform: translateX(-50%); z-index: 5; display: none; flex-direction: column; align-items: flex-start; gap: 4px; max-width: min(640px, 88vw); padding: 12px 40px 14px 30px; background: linear-gradient(100deg, rgba(8,11,20,.95), rgba(14,22,46,.94)); box-shadow: inset 6px 0 0 #ff9a5a, 0 14px 40px rgba(0,0,0,.45); clip-path: polygon(16px 0, 100% 0, calc(100% - 16px) 100%, 0 100%); font-family: var(--bc-kr); color: #fff; pointer-events: none; }
 #netMsg.on { display: flex; }
+body:has(#room:not(.hidden)) #netMsg { display: none; }   /* 방 창이 떠 있으면 '잠시 멈춤' 띠는 숨김 (창 뒤로 글자가 비쳤음) */
 #netMsg b { padding: 2px 10px; background: #ff9a5a; color: #0a0e18; font: 900 12.5px var(--bc-kr); }
 #netMsg div { font: 900 clamp(18px, 2.4vw, 28px)/1.25 var(--bc-kr); letter-spacing: -.02em; }
 #netMsg small { font: 700 13px var(--bc-kr); color: var(--dim); }

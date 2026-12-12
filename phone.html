@@ -59,7 +59,13 @@
   body.ok .dot { width: 17px; height: 15px; transform: none; background: linear-gradient(var(--st), var(--st)) 0 100% / 4px 7px no-repeat, linear-gradient(var(--st), var(--st)) 6.5px 100% / 4px 11px no-repeat, linear-gradient(var(--st), var(--st)) 13px 100% / 4px 15px no-repeat; }   /* 연결됨: 아래를 맞춘 막대 3개가 점점 커짐 (12-11 사용자) */
   .busy .dot { animation: blink 1s infinite; }
   body:not(.ok) #pill { color: var(--dim); }
-  body.slot1 #pill { box-shadow: inset 5px 0 0 #3d6fd6; }  body.slot2 #pill { box-shadow: inset 5px 0 0 #c9e03a; }   /* 2인 대전: 내 자리 색 (P1 남색 · P2 노랑) */
+  body.slot1 #pill { box-shadow: inset 5px 0 0 #3d6fd6; }  body.slot2 #pill { box-shadow: inset 5px 0 0 #c9e03a; }   /* 2인 대전: 내 자리 색 (P1 남색, P2 라임) */
+  /* P2(라임) 라켓: 강조색을 라임으로 (12-12 사용자: 손님인데 시작하기 버튼, 포핸드 칩, 세기 막대, 라켓 그립이 파랑). 라임 위 글자는 짙게, 백핸드 칩은 남색 */
+  body.slot2 { --me: #c9e03a; --me-hi: #e3f56a; --op: #3d6fd6; --op-hi: #6f97ff; }
+  body.slot2 .btn:not(:disabled), body.slot2 #gate .tg, body.slot2 #pauseBtn.on, body.slot2 #result.hit, body.slot2 #chips .fore { color: #141a05; }
+  body.slot2 #result.hit { border-left-color: #141a05; }
+  body.slot2 #chips .back { color: #fff; }
+  body.slot2 #heroArt img { filter: hue-rotate(205deg) saturate(1.15) brightness(1.1) drop-shadow(0 10px 16px rgba(0,0,0,.45)); }   /* 그림의 파란 그립 → 라임 */
   body.lost #pill { color: #ffb4a6; }
   /* 타임(일시정지): 라켓을 쥐는 아래쪽이 아니라 위쪽(라켓 머리 쪽)에 둬서 휘두르다 손바닥에 눌리지 않게 */
   #pauseBtn { position: relative; display: flex; align-items: center; gap: 10px; min-height: 48px; min-width: 112px; padding: 0 22px 0 18px; margin-left: -16px; padding-left: 20px;
@@ -334,7 +340,7 @@
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="js/swing-v2.js?v=20261212dr"></script>
 <script src="js/hitsound.js?v=20261212kp"></script>
-<script src="js/phone.js?v=20261214wd"></script>
+<script src="js/phone.js?v=20261214p6"></script>
 <script src="js/voice.js?v=20261211v1"></script>
 </body>
 </html>

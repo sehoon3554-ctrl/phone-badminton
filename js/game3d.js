@@ -87,10 +87,10 @@ function feedShot(from) {
 }
 
 // ---------- 대전 모드 (1인: 컴퓨터와 / 2인: 친구와, 한 화면 + 폰 두 대) ----------
-// 선수 쪽(side: 'me' = 남색·앞쪽 P1, 'ai' = 노랑·먼 쪽 P2)마다 누가 조종하나: 'human'(폰 라켓·키보드, 관전 모드면 자동 스윙) / 'ai'(planAI·aiShot)
-//   나중에 온라인 대전은 이 조종자를 'remote'(다른 노트북)로 바꾸는 식으로 붙이면 됨. 지금은 2인 모드에서 노랑도 'human'
+// 선수 쪽(side: 'me' = 남색·앞쪽 P1, 'ai' = 라임·먼 쪽 P2)마다 누가 조종하나: 'human'(폰 라켓·키보드, 관전 모드면 자동 스윙) / 'ai'(planAI·aiShot)
+//   나중에 온라인 대전은 이 조종자를 'remote'(다른 노트북)로 바꾸는 식으로 붙이면 됨. 지금은 2인 모드에서 라임도 'human'
 //   온라인 대전(vsMode 'on'): 노트북 두 대가 PeerJS로 이어짐. 방장(host) = P1 남색, 시뮬레이션 전부(물리·점수·규칙·두 선수 이동·판정)를 돌리고
-//   손님(guest) = P2 노랑, 노랑 쪽 조종자는 'remote' — 손님 노트북이 폰 스윙을 방장에게 넘기고, 방장이 보낸 장면을 그리기만 함
+//   손님(guest) = P2 라임, 라임 쪽 조종자는 'remote' — 손님 노트북이 폰 스윙을 방장에게 넘기고, 방장이 보낸 장면을 그리기만 함
 let vsMode = ['2p', 'on'].includes(localStorage.getItem('pbVs')) ? localStorage.getItem('pbVs') : '1p';
 let MP2 = false;   // 사람 두 명이 하는 대전인가 (2인 모드·온라인 방 + 관전·수집 아님) — applyVs()가 정함
 let ONL = null;    // 온라인 방 역할: null / 'host'(방장, P1) / 'guest'(손님, P2) — 방을 만들거나 들어가면 정해짐
@@ -106,21 +106,21 @@ roomEl.innerHTML = `<div class="card">
   <div class="ttl"></div><div class="sub"></div>
   <div class="pick">
     <button type="button" class="big" data-r="make"><b>방 만들기</b><small>내가 P1 남색, 친구에게 방 코드나 링크를 보내요</small></button>
-    <div class="join"><label for="roomIn">친구가 보낸 방 코드</label><div class="jrow"><input id="roomIn" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="예: K7M2Q"><button type="button" data-r="join">방 들어가기</button></div><small>들어가면 내가 P2 노랑이에요</small></div>
+    <div class="join"><label for="roomIn">친구가 보낸 방 코드</label><div class="jrow"><input id="roomIn" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="예: K7M2Q"><button type="button" data-r="join">방 들어가기</button></div><small>들어가면 내가 P2 라임이에요</small></div>
   </div>
   <div class="info">
     <div class="code"><small>방 코드</small><b class="cd"></b><button type="button" data-r="copy">초대 링크 복사</button></div>
     <div class="lnk"></div>
     <div class="sts">
       <div class="st" data-k="link"><i></i><span class="n">친구 노트북</span><span class="v"></span></div>
-      <div class="st me" data-k="p1"><i></i><span class="n">P1 남색 라켓</span><span class="v"></span></div>
-      <div class="st ai" data-k="p2"><i></i><span class="n">P2 노랑 라켓</span><span class="v"></span></div>
+      <div class="st me" data-k="p1"><i></i><span class="n">방장 라켓</span><span class="v"></span></div>
+      <div class="st ai" data-k="p2"><i></i><span class="n">친구 라켓</span><span class="v"></span></div>
       <div class="st" data-k="ping"><i></i><span class="n">핑</span><span class="v"></span></div>
     </div>
-    <div class="mine"><div class="q"></div><div><b class="mt"></b><small>이 QR은 이 노트북 전용이에요. 내 폰 카메라로 찍으세요</small></div></div>
+    <div class="mine"><div class="q"></div><div><b class="mt"></b><small class="mh">이 QR은 이 노트북 전용이에요. 내 폰 카메라로 찍으세요</small></div></div>
   </div>
   <div class="msg" role="status" aria-live="polite"></div>
-  <div class="btns"><button type="button" data-r="close">닫기</button><button type="button" data-r="leave">방 나가기</button></div>
+  <div class="btns"><button type="button" data-r="close">닫기</button><button type="button" data-r="leave">1인으로 돌아가기</button></div>
   <div class="foot">두 사람 모두 라켓을 연결하면 이 창이 닫히고 GAME START. <kbd>Esc</kbd>로 닫고, 오른쪽 위 연결 버튼으로 다시 열어요.</div>
 </div>`;
 document.body.append(roomEl);
@@ -316,7 +316,10 @@ const TOASTS = [{ el: toastEl, t: 0 }, { el: toastElR, t: 0 }];
 const escH = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 // 중계 하단 자막: [키] 큰 글자 [보조]. text가 'KEY  값'이면 키·값으로 나눔. opt.who: 선수 색 키
 const PCOL = { me: ['#3d6fd6', '#fff'], ai: ['#c9e03a', '#0f1b33'] };
-const PNAME = { me: '나', ai: '상대' };   // 2인 대전: P1 · P2 (applyVs)
+const PNAME = { me: '나', ai: '상대' };   // 2인 대전: P1 · P2, 온라인: 나 · 친구, 관전: 남색 · 라임 (applyVs)
+// 온라인 자막의 선수 이름: 방장 화면의 '나'·'친구'는 보낼 때 P1·P2로 바꾸고(이전 손님 버전과 같은 글), 손님은 받은 P1·P2를 자기 이름(나·친구)으로 바꿈
+const nameSwap = (t, from, to) => typeof t === 'string' ? t.replace(/^(\S+)(?=\s|$)/, w => w === from.me ? to.me : w === from.ai ? to.ai : w) : t;
+const nameWire = t => nameSwap(t, PNAME, { me: 'P1', ai: 'P2' });
 // 설정 알림 (12-12 사용자): 메뉴·단축키로 설정을 바꾸면 왼쪽 아래 작은 자막 대신 화면 가운데(메뉴가 열려 있으면 경기장 쪽 가운데)에 큰 띠로 잠깐
 const noticeEl = document.createElement('div'); noticeEl.id = 'notice'; noticeEl.setAttribute('aria-live', 'polite'); document.body.append(noticeEl);
 function notice(title, sub = '', dur = 1.5) {
@@ -326,7 +329,7 @@ function notice(title, sub = '', dur = 1.5) {
 }
 const SHOT_CAP_T = 5;   // 타구 자막: 같은 선수가 다음 공을 치면 바뀌고, 아니면 5초 동안 남음 (빠른 랠리에서도 속도를 볼 수 있게)
 function showToast(text, color, sub, dur = 1.6, opt = {}) {
-  if (ONL === 'host' && !opt.loc) emitUi('toast', [text, null, sub, dur, opt]);   // 온라인: 손님 화면에도 같은 자막 (opt.loc = 이 노트북에서만)
+  if (ONL === 'host' && !opt.loc) emitUi('toast', [nameWire(text), null, nameWire(sub), dur, opt]);   // 온라인: 손님 화면에도 같은 자막 (opt.loc = 이 노트북에서만)
   let k = opt.k, v = text;
   if (k === undefined) { const m = /^(\S+)\s{2,}(.+)$/.exec(text); if (m) { k = m[1]; v = m[2]; } else k = null; }
   const pc = opt.who ? PCOL[opt.who][0] : '#3d6fd6', hot = opt.hot || /^(GAME|MATCH)$/.test(k || '');
@@ -372,7 +375,7 @@ function updateScoreEl() {
   const head = COLLECT ? '<div class="tt"><span class="t">폰민턴 실전 데이터 수집</span></div>'
     : `<div class="tt"><span class="t">2026 폰민턴 오픈</span><span class="ev">단식</span><span class="g">${over ? '경기 종료' : `GAME <b>${Math.min(gIdx + 1, 3)}</b> / 3`}</span></div>`;
   const foot = COLLECT ? '' : `<div class="ft"><div class="bt">랠리 <b class="rl">${mstat.rally}</b><i></i>${MP2 ? `${ONL ? '온라인' : '2인 대전'}<i></i>판정 ${DIFF[diffKey].name}` : `난이도 ${DIFF[diffKey].name}`}${deuce ? `<i></i><b class="du${score.me === GAME_CAP - 1 ? ' gd' : ''}">${score.me === GAME_CAP - 1 ? 'GOLDEN POINT' : 'DEUCE'}</b>` : ''}</div></div>`;
-  document.getElementById('score').innerHTML = `${head}<div class="tbl">${ONL === 'guest' ? row('ai') + row('me') : row('me') + row('ai')}</div>${foot}`;   // 손님: 내 줄(노랑)이 위
+  document.getElementById('score').innerHTML = `${head}<div class="tbl">${ONL === 'guest' ? row('ai') + row('me') : row('me') + row('ai')}</div>${foot}`;   // 손님: 내 줄(라임)이 위
   lastPts = { ...score }; lastTag = tag;
   document.querySelectorAll('#diffSeg button').forEach(b => b.classList.toggle('on', b.dataset.d === diffKey));
   if (arena) arena.setScore(score.me, score.ai);
@@ -1201,7 +1204,9 @@ setWatch(WATCH);
 function applyVs() {
   const was = MP2;
   MP2 = (vsMode === '2p' || (vsMode === 'on' && !!ONL)) && !WATCH && !COLLECT;
-  PNAME.me = MP2 ? 'P1' : '나'; PNAME.ai = MP2 ? 'P2' : '상대';
+  // 온라인: 각자 화면에서 내 선수 = '나', 상대 = '친구' (12-12 사용자: P1·P2로는 누가 나인지 모름). 한 화면 2인은 P1·P2(색), 관전은 선수 색 이름
+  if (MP2 && ONL) { PNAME[MYSIDE()] = '나'; PNAME[other(MYSIDE())] = '친구'; }
+  else { PNAME.me = MP2 ? 'P1' : WATCH ? '남색' : '나'; PNAME.ai = MP2 ? 'P2' : WATCH ? '라임' : '상대'; }
   document.body.classList.toggle('mp2', MP2);
   document.body.classList.toggle('onl', !!ONL); document.body.classList.toggle('guest', ONL === 'guest');
   document.querySelectorAll('#vsSeg button').forEach(b => b.classList.toggle('on', b.dataset.vs === vsShown()));
@@ -1209,7 +1214,7 @@ function applyVs() {
   { const sl = document.getElementById('spd'); if (sl) sl.disabled = ONL === 'guest'; }   // 공 속도도 방장 것
   updateScoreEl();
   if (!uiReady) return;
-  applyCamMode(); renderPair(); updServeHint();
+  applyCamMode(); renderPair(); updServeHint(); tintRackets();
   if (was !== MP2 || ONL) for (const s of ['me', 'ai']) send(slotMsg(s), s);
 }
 function vsShown() { return WATCH || COLLECT ? '1p' : vsMode; }
@@ -1413,6 +1418,18 @@ if (equip) for (const [ath, col] of [[meAth, '#ffd60a'], [aiAth, '#3a86ff']]) {
   if (r.isMesh) r.material.visible = false;
   r.add(equip.makeRacket(col));
 }
+// 온라인: 1인칭에 보이는 내 라켓을 내 선수 색으로 (12-12 사용자: 손님(라임)인데 내 라켓이 파랑). 남색 선수 = 파랑 라켓, 라임 선수 = 라임 라켓.
+//   1인·2인은 원래 색(남색 선수 노랑 라켓, 라임 선수 파랑 라켓) 그대로
+function tintRackets() {
+  for (const [ath, base, onl] of [[meAth, '#ffd60a', '#3a86ff'], [aiAth, '#3a86ff', '#c9e03a']]) {
+    const col = ONL ? onl : base;
+    ath.racket.traverse(o => {
+      if (!o.isMesh || !(o.material.name === 'accent' || o.geometry.type === 'TorusGeometry')) return;
+      if (!o.userData.ownMat) { o.material = o.material.clone(); o.userData.ownMat = true; }
+      o.material.color.set(col);
+    });
+  }
+}
 // 타격 자세 종류: 높으면 오버헤드, 몸 반대쪽이면 백핸드, 낮으면 언더
 const OVER_BH = 0.6, OVER_Y = 1.6;   // 머리 위 공을 백핸드로 치는 왼쪽 거리(m)
 function strokeKind(o, pt, facing) {
@@ -1541,7 +1558,7 @@ let camMode = CAM_MODES.includes(localStorage.getItem('pbCam2')) ? localStorage.
 const CAM_2P = ['tv', 'zoom'];
 let cam2p = CAM_2P.includes(localStorage.getItem('pbCam2p')) ? localStorage.getItem('pbCam2p') : 'tv';
 // 온라인: 노트북마다 혼자 보는 화면이라 1인 카메라 그대로(1인칭 포함). 손님 화면은 장면을 코트 가운데로 180° 돌려 받아서(applySnaps)
-//   자기 노랑 선수가 앞쪽(남색 자리)에 옴 → 카메라·경기장은 그대로, 앞쪽 선수 모델만 노랑(nearAth)
+//   자기 라임 선수가 앞쪽(남색 자리)에 옴 → 카메라·경기장은 그대로, 앞쪽 선수 모델만 라임(nearAth)
 const camEff = () => ONL ? camMode : MP2 ? cam2p : camMode;
 const nearAth = () => ONL === 'guest' ? aiAth : meAth, farAth = () => ONL === 'guest' ? meAth : aiAth;
 const zoomLook = new THREE.Vector3(6.7, 0.9, 0);
@@ -1738,11 +1755,11 @@ function render(dt, draw = true) {
 const pairEl = document.getElementById('pair');
 const pairStatus = document.getElementById('pairStatus');
 const hud = document.getElementById('hud');
-// 폰 자리(slot): 'me' = P1 남색, 'ai' = P2 노랑. 1인 모드는 P1 자리만 쓰고, 2인 때 붙었던 두 번째 폰은 쉬는 자리(스윙 무시)로 남음
+// 폰 자리(slot): 'me' = P1 남색, 'ai' = P2 라임. 1인 모드는 P1 자리만 쓰고, 2인 때 붙었던 두 번째 폰은 쉬는 자리(스윙 무시)로 남음
 //   폰마다 자기 id(pid, 폰 localStorage)를 연결 metadata로 보냄 → 끊겼다 다시 붙어도 같은 자리
 const newNet = () => ({ rtts: [], offset: null, bestRtt: Infinity, swingDelays: [], hz: null, ice: '-' });
 const slots = { me: { conn: null, pid: null, lastPid: null, everLive: false, net: newNet(), lastRecv: 0 }, ai: { conn: null, pid: null, lastPid: null, everLive: false, net: newNet(), lastRecv: 0 } };
-const SLOT_NAME = { me: 'P1 남색', ai: 'P2 노랑' };
+const SLOT_NAME = { me: 'P1 남색', ai: 'P2 라임' };
 const slotOpen = side => !!(slots[side].conn && slots[side].conn.open);
 // 무응답 감지 (12-12 사용자: P2 폰을 닫아도 1분 넘게 '라켓 2개 연결됨'): 폰은 0.5초마다 오는 ping에 답함(pong).
 //   SILENT_S초 넘게 아무것도 안 오면 '응답 없음' 표시만(화면 잠금처럼 잠깐일 수 있음), DEAD_S초 넘으면 끊긴 것으로 보고 자리를 비움(같은 폰은 다시 오면 그 자리)
@@ -1848,7 +1865,7 @@ function attachRacket(c, side, pid) {
       if (ONL && side === 'me') { onlPhone(); try { sessionStorage.setItem('pbRk', '1'); } catch (e) {} }   // 온라인: 상대 노트북에 내 라켓 상태 알림 (pbRk: 이 탭에서 라켓을 쓴 적 있음, 새로 고침 뒤 '다시 찍어 주세요' 안내용)
       sl.net = newNet(); if (side === 'me') net = sl.net;
       send(Object.assign({ t: 'config', game: 'badminton', raw: COLLECT && side === 'me', room: !window.PBHitSound || PBHitSound.roomOn }, lvConfig()), side);   // 수집 모드면 폰이 센서 원본을 실시간으로 보냄
-      send(slotMsg(side), side);   // 폰 화면에 'P1 남색' / 'P2 노랑' 표시
+      send(slotMsg(side), side);   // 폰 화면에 'P1 남색' / 'P2 라임' 표시
       pzSent[side] = null; sendPaused();   // 다시 붙은 폰에 타임 상태(와 멈춘 이유) 알려 줌
       setTimeout(() => readIceType(side), 1500);
       renderPair();
@@ -1873,7 +1890,7 @@ function racketClosed(c, side) {
   if (ONL && side === 'me') {   // 온라인: 내 라켓이 끊김 → 바로 내 QR 창(멈춤, 상대 노트북도 같이 멈춤). 다시 붙으면 저절로 닫히고 계속
     onlPhone();
     if (sh.state !== 'over') { pairEl.classList.remove('hidden'); pairStatus.textContent = '라켓 연결이 끊겼어요 — 폰 화면을 켜거나 QR을 다시 찍으세요'; }
-    showToast('RACKET LOST', '#ff9a5a', `${SLOT_NAME[MYSIDE()]} 라켓 다시 연결하는 중…`, 2.4, { who: MYSIDE(), loc: true });
+    showToast('RACKET LOST', '#ff9a5a', '내 라켓 다시 연결하는 중…', 2.4, { who: MYSIDE(), loc: true });
     return;
   }
   if (LOC2()) {   // 2인: 상대가 혼자 계속 치지 않게 바로 멈추고, 누구 라켓이 끊겼는지 + QR
@@ -1960,7 +1977,7 @@ function renderPair() {
   if (!MP2) { const on = slotOpen('me'), qt = st('me') === 'quiet'; if (ttl) ttl.textContent = qt ? '라켓 응답 없음' : on ? '라켓 연결됨' : PAIR_TXT.ttl; if (sub) sub.textContent = qt ? '폰 화면을 켜 주세요. 다른 폰으로 QR을 찍으면 바로 그 폰이 라켓이 돼요' : on ? '다른 폰으로 바꾸려면 그 폰으로 QR을 찍어요' : PAIR_TXT.sub; if (foot && PAIR_TXT.foot != null) foot.innerHTML = PAIR_TXT.foot; return; }
   if (foot) foot.innerHTML = '두 사람이 각자 폰 카메라로 자기 QR을 찍어요. 이 창이 떠 있는 동안 경기는 멈춰 있어요.<span class="keyonly"> <kbd>Esc</kbd>로 닫고 <kbd>Q</kbd>로 다시 열어요.</span>';
   if (ttl) ttl.textContent = pairLost ? `${SLOT_NAME[pairLost]} 라켓 연결이 끊겼어요` : '각자 라켓(폰)으로 자기 QR을 찍으세요';
-  if (sub) sub.textContent = pairLost ? '라켓 화면을 다시 켜면 저절로 다시 연결돼요. 안 되면 아래 자기 QR을 다시 찍으세요. 그동안 경기는 멈춰요.' : '2인 대전: P1은 앞쪽 남색, P2는 먼 쪽 노랑 선수예요. 둘 다 연결되면 창이 닫혀요.';
+  if (sub) sub.textContent = pairLost ? '라켓 화면을 다시 켜면 저절로 다시 연결돼요. 안 되면 아래 자기 QR을 다시 찍으세요. 그동안 경기는 멈춰요.' : '2인 대전: P1은 앞쪽 남색, P2는 먼 쪽 라임 선수예요. 둘 다 연결되면 창이 닫혀요.';
   for (const side of ['me', 'ai']) {
     const el = pair2El && pair2El.querySelector(`.slot.${side}`); if (!el) continue;
     const s = st(side); el.dataset.st = s; el.classList.toggle('lost', pairLost === side);
@@ -2296,7 +2313,7 @@ function updServeHint() {
   else if (ovPause || gsT > 0 || gsWait) t = '';   // GAME START 동안도 없앰 ('준비되면 휘두르세요'와 겹침)
   else if (ONL && !paused && sh.ready && (sh.state === 'serveMe' || sh.state === 'serveAI')) {   // 온라인: 내 서브면 안내, 친구 서브면 기다림 (손님 화면도 장면이 돌려져 있어 'serveMe' = 내 서브)
     const sd = sh.state === 'serveMe' ? MYSIDE() : other(MYSIDE());
-    t = sd === MYSIDE() ? `<b class="${sd}">${PNAME[sd]} 서브</b> ${slotOpen('me') ? '라켓을 휘둘러요' : '라켓을 연결해요'}` : `<b class="${sd}">${PNAME[sd]} 서브</b> 친구 차례예요`;
+    t = sd === MYSIDE() ? `<b class="${sd}">내 서브</b> ${slotOpen('me') ? '라켓을 휘둘러요' : '라켓을 연결해요'}` : `<b class="${sd}">친구 서브</b> 받을 준비를 해요`;
   }
   else if (MP2 && !paused && sh.ready && (sh.state === 'serveMe' || sh.state === 'serveAI')) {   // 2인: 누구 서브인지
     const sd = sh.state === 'serveMe' ? 'me' : 'ai';
@@ -2345,6 +2362,7 @@ function updateHud() {
     else if (MP2) { const miss = ['me', 'ai'].filter(s => !slotOpen(s)); on = !miss.length; txt = on ? qtxt || '라켓 2개 연결됨' : miss.length === 2 ? '라켓 2개 연결하기' : `${PNAME[miss[0]]} 라켓 연결하기`; }
     connEl.classList.toggle('on', on && !qs.length);
     connEl.classList.toggle('need', !(on && !qs.length) && !WATCH);
+    connEl.classList.toggle('hidden', WATCH && !on && vsMode !== 'on');   // 관전 모드: 라켓이 필요 없으니 '라켓 연결 안 됨' 칩을 숨김 (디자이너 #9)
     renderPair();
     if (connEl.lastChild.textContent !== txt) connEl.lastChild.textContent = txt;
   }
@@ -2411,18 +2429,18 @@ function saveRecording() {
 
 // ---------- 온라인 대전 (노트북 두 대, PeerJS) ----------
 // 방장(host, P1 남색): 방 코드로 정해진 PeerJS ID를 열고 기다림. 시뮬레이션을 전부 돌리고 장면(셔틀·두 선수·상태)을 초당 30장 보냄.
-// 손님(guest, P2 노랑): 코드로 방장에 붙음. 자기 폰 스윙을 방장에게 넘기고(그때 화면이 보여 주던 경기 시각 vg와 함께), 받은 장면을 100ms 늦춰 이어 그림.
+// 손님(guest, P2 라임): 코드로 방장에 붙음. 자기 폰 스윙을 방장에게 넘기고(그때 화면이 보여 주던 경기 시각 vg와 함께), 받은 장면을 100ms 늦춰 이어 그림.
 // 판정: 방장이 vg 시각으로 되돌려 판정 = 손님 폰→노트북 지연 + 노트북→방장 편도 + 화면 버퍼를 모두 보정 (손님이 '본 그대로' 맞힘)
 const BUF = 0.1;   // 손님 화면 버퍼(초): 장면 두 장 사이를 이어 그림
 const HOST_GONE_MS = 25000;   // 손님: 방장 노트북이 이만큼 안 보이면 '방장이 나갔을 수 있어요' 카드
-const PZ_TXT = {
-  m1: 'P1이 메뉴를 열어 잠시 멈췄어요', m2: 'P2가 메뉴를 열어 잠시 멈췄어요',
-  q1: 'P1 라켓(폰) 연결을 기다리는 중이에요', q2: 'P2 라켓(폰) 연결을 기다리는 중이에요',
-  c1: 'P1이 라켓을 보정하는 중이에요', c2: 'P2가 라켓을 보정하는 중이에요',
-  r1: 'P1이 온라인 방 창을 보고 있어요', r2: 'P2가 온라인 방 창을 보고 있어요',
-  w2: '친구(P2)가 방에 들어오기를 기다리는 중이에요',
-  // P2 라켓이 안 붙음 (12-12 사용자: 손님 노트북 탭이 새로 열리면 방장 화면엔 엉뚱한 이유만 보였음)
-  p2: 'P2 라켓 연결을 기다리는 중, 친구가 폰으로 QR을 찍어야 해요', n2: 'P2 라켓 연결을 기다리는 중, 연결이 안 되면 친구가 QR을 다시 찍어야 해요', x2: 'P2 라켓 연결이 끊겼어요, 다시 연결을 기다리는 중', l2: 'P2 노트북 연결이 끊겼어요, 다시 연결을 기다리는 중', l1: '방장(P1) 노트북 연결이 끊겼어요, 다시 연결하는 중',
+const PZ_TXT = {   // 띠는 상대 노트북에만 뜸 → 상대는 늘 '친구' (12-12 사용자: P1·P2로는 누가 나인지 모름)
+  m1: '친구가 메뉴를 열어 잠시 멈췄어요', m2: '친구가 메뉴를 열어 잠시 멈췄어요',
+  q1: '친구 라켓(폰) 연결을 기다리는 중이에요', q2: '친구 라켓(폰) 연결을 기다리는 중이에요',
+  c1: '친구가 라켓을 보정하는 중이에요', c2: '친구가 라켓을 보정하는 중이에요',
+  r1: '친구가 온라인 방 창을 보고 있어요', r2: '친구가 온라인 방 창을 보고 있어요',
+  w2: '친구가 방에 들어오기를 기다리는 중이에요',
+  // 친구 라켓이 안 붙음 (12-12 사용자: 손님 노트북 탭이 새로 열리면 방장 화면엔 엉뚱한 이유만 보였음)
+  p2: '친구 라켓 연결을 기다리는 중, 친구가 폰으로 QR을 찍어야 해요', n2: '친구 라켓 연결을 기다리는 중, 연결이 안 되면 친구가 QR을 다시 찍어야 해요', x2: '친구 라켓 연결이 끊겼어요, 다시 연결을 기다리는 중', l2: '친구 노트북 연결이 끊겼어요, 다시 연결을 기다리는 중', l1: '방장 노트북 연결이 끊겼어요, 다시 연결하는 중',
 };
 const PZ_CODES = Object.keys(PZ_TXT);
 function localHold() {
@@ -2512,23 +2530,30 @@ let roomQrKey = '';
 function renderRoom() {
   const q = sel => roomEl.querySelector(sel);
   roomEl.classList.toggle('picking', !ONL); roomEl.classList.toggle('guest', ONL === 'guest');
-  q('.ttl').textContent = !ONL ? '온라인 대전' : ONL === 'host' ? '방을 만들었어요' : '방에 들어왔어요';
-  q('.sub').textContent = !ONL ? '멀리 있는 친구와 노트북 두 대로 1 대 1, 각자 자기 폰이 라켓이에요' : ONL === 'host' ? '친구에게 방 코드나 초대 링크를 보내 주세요. 나는 P1 남색이에요' : '나는 P2 노랑이에요. 방장이 경기를 진행해요';
+  const lk = onlLinkOk(), finding = ONL === 'guest' && !room.everLinked;   // 손님: 방장에 처음 붙기 전 = 방 찾는 중
+  q('.ttl').textContent = !ONL ? '온라인 대전' : ONL === 'host' ? '방을 만들었어요' : finding ? '방 찾는 중…' : '방에 들어왔어요';
+  q('.sub').textContent = !ONL ? '멀리 있는 친구와 노트북 두 대로 1 대 1, 각자 자기 폰이 라켓이에요' : ONL === 'host' ? '친구에게 방 코드나 초대 링크를 보내 주세요. 나는 P1 남색이에요' : finding ? `방 코드 ${room.code}로 방장 노트북을 찾고 있어요. 들어가면 나는 P2 라임이에요` : '나는 P2 라임이에요. 방장이 경기를 진행해요';
+  q('[data-r="leave"]').textContent = ONL ? '방 나가기' : '1인으로 돌아가기';   // 방에 들어가기 전엔 나갈 방이 없음
   q('.cd').textContent = room.code || '—';
   q('.lnk').textContent = ONL === 'host' && room.code ? inviteUrl() : '';
   q('[data-r="copy"]').classList.toggle('hidden', ONL !== 'host');
-  const setSt = (k, st, v) => { const e = q(`.st[data-k="${k}"]`); e.dataset.st = st; e.querySelector('.v').textContent = v; };
-  const lk = onlLinkOk();
-  if (ONL === 'host') setSt('link', lk ? 'on' : room.everLinked ? 'lost' : 'wait', lk ? '친구 노트북 연결됨 (P2)' : room.everLinked ? '끊김, 다시 연결 기다리는 중' : room.peerOpen ? '친구를 기다리는 중…' : '연결 서버 접속 중…');
-  else setSt('link', lk ? 'on' : room.everLinked ? 'lost' : 'wait', lk ? '방장 노트북 연결됨 (P1)' : room.everLinked ? '끊김, 다시 연결하는 중' : '방 찾는 중…');
+  const setSt = (k, st, v, nm) => { const e = q(`.st[data-k="${k}"]`); e.dataset.st = st; e.querySelector('.v').textContent = v; if (nm) e.querySelector('.n').textContent = nm; };
+  // 줄 이름도 내 쪽 기준 (12-12 사용자: 손님 화면 첫 줄이 '친구 노트북'인데 값은 '방장 노트북 연결됨'). 방장 = P1 남색, 손님 = P2 라임
+  const hostWait = ONL === 'host' && !lk && !room.everLinked && room.peerOpen;   // 방장: 친구가 들어오길 기다림 (점 애니메이션)
+  q('.st[data-k="link"]').classList.toggle('dots', hostWait || (finding && !room.err));
+  if (ONL === 'host') setSt('link', lk ? 'on' : room.everLinked ? 'lost' : 'wait', lk ? '연결됨 (P2 라임)' : room.everLinked ? '끊김, 다시 연결 기다리는 중' : room.peerOpen ? '친구를 기다리는 중' : '연결 서버 접속 중…', '친구 노트북');
+  else setSt('link', lk ? 'on' : room.everLinked ? 'lost' : 'wait', lk ? '연결됨 (P1 남색)' : room.everLinked ? '끊김, 다시 연결하는 중' : '방 찾는 중', '방장 노트북');
   const mine = slotOpen('me'), remote = lk && room.remPhone;
   const p1 = ONL === 'guest' ? remote : mine, p2 = ONL === 'guest' ? mine : remote;
-  setSt('p1', p1 ? 'on' : 'wait', p1 ? '연결됨' : ONL === 'host' ? '내 폰으로 아래 QR을 찍으세요' : '방장이 라켓을 연결하는 중');
-  setSt('p2', p2 ? 'on' : 'wait', p2 ? '연결됨' : ONL === 'guest' ? '내 폰으로 아래 QR을 찍으세요' : lk ? '친구가 라켓을 연결하는 중' : '친구가 들어오면 연결해요');
+  setSt('p1', p1 ? 'on' : 'wait', p1 ? '연결됨' : ONL === 'host' ? '내 폰으로 아래 QR을 찍으세요' : '방장이 라켓을 연결하는 중', ONL === 'guest' ? '방장 라켓' : '내 라켓');
+  setSt('p2', p2 ? 'on' : 'wait', p2 ? '연결됨' : ONL === 'guest' ? '내 폰으로 아래 QR을 찍으세요' : lk ? '친구가 라켓을 연결하는 중' : '친구가 들어오면 연결해요', ONL === 'guest' ? '내 라켓' : '친구 라켓');
   const rtt = room.rttMed; setSt('ping', !lk ? 'wait' : rtt > 300 ? 'lost' : 'on', !lk || rtt == null ? '-' : `${Math.round(rtt)}ms 왕복${rtt / 2 > 150 ? ', 늦어서 타이밍이 어긋날 수 있어요' : ''}`);
   // 내 라켓이 안 붙어 있으면 QR을 크게 + 다시 찍으라는 안내 (새로 연 탭·끊긴 라켓)
   const again = !mine && ONL && (slots.me.lastPid || sessionStorage.getItem('pbRk') === '1');
-  q('.mt').textContent = again ? `내 라켓(${SLOT_NAME[MYSIDE()]})이 연결되지 않았어요. 폰으로 이 QR을 다시 찍어 주세요` : `내 라켓 연결 (${SLOT_NAME[MYSIDE()]})`;
+  // 내 라켓이 붙으면 다음 할 일(기다리기)만 한 줄로, '폰 카메라로 찍으세요'는 숨김 (12-12 사용자: 붙인 뒤 할 일을 몰랐음)
+  const oth = ONL === 'guest' ? '방장' : '친구';
+  q('.mt').textContent = mine ? (remote ? '내 라켓 연결됨, 곧 시작해요' : `내 라켓 연결됨, ${oth} 라켓을 기다리는 중이에요`) : again ? `내 라켓(${SLOT_NAME[MYSIDE()]})이 연결되지 않았어요. 폰으로 이 QR을 다시 찍어 주세요` : `내 라켓 연결 (${SLOT_NAME[MYSIDE()]})`;
+  q('.mine .mh').textContent = mine ? (remote ? '두 라켓이 모두 연결됐어요' : '이제 기다리면 돼요') : '이 QR은 이 노트북 전용이에요. 내 폰 카메라로 찍으세요';
   q('.mine').classList.toggle('need', !mine && !!ONL && !!room.everLinked);
   const qk = (ONL || '') + peerOpenId;
   if (ONL && peerOpenId && qk !== roomQrKey) {
@@ -2550,13 +2575,22 @@ roomEl.addEventListener('click', e => {
   else if (r === 'leave') { if (ONL) { onlLeave(true); renderRoom(); } else setVs('1p'); }
   else if (r === 'copy') {
     const t = inviteUrl();
-    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => notice('초대 링크를 복사했어요', '친구에게 보내 주세요'), () => { const sel = getSelection(), rg = document.createRange(); rg.selectNodeContents(roomEl.querySelector('.lnk')); sel.removeAllRanges(); sel.addRange(rg); notice('링크를 골라 두었어요', 'Ctrl+C로 복사하세요'); });
+    // 눌렀다는 표시를 버튼 글자로 1.5초 (12-12 사용자: 알림이 방 창 뒤에 깔려 반응이 없어 보였음)
+    const say = txt => { b.textContent = txt; b.classList.add('done'); clearTimeout(b._t); b._t = setTimeout(() => { b.textContent = '초대 링크 복사'; b.classList.remove('done'); }, 1500); };
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { say('복사했어요'); notice('초대 링크를 복사했어요', '친구에게 보내 주세요'); }, () => { const sel = getSelection(), rg = document.createRange(); rg.selectNodeContents(roomEl.querySelector('.lnk')); sel.removeAllRanges(); sel.addRange(rg); say('링크를 골라 뒀어요'); notice('링크를 골라 두었어요', 'Ctrl+C로 복사하세요'); });
   }
 });
 roomEl.querySelector('#roomIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); joinFromInput(); } e.stopPropagation(); });
 function joinFromInput() {
   const code = NM.normCode(roomEl.querySelector('#roomIn').value);
-  if (!code) { room.err = `방 코드는 ${NM.ROOM_LEN}글자예요 (예: K7M2Q). 다시 확인해 주세요`; renderRoom(); return; }
+  if (!code) {   // 글자 수가 맞는데 방 코드에 안 쓰는 글자가 섞였으면 그것을 알려 줌 (12-12 사용자: 오류 문구가 한 가지뿐)
+    const t = roomEl.querySelector('#roomIn').value.toUpperCase().replace(/[\s-]/g, ''), bad = [...new Set([...t].filter(c => !NM.ROOM_ALPHA.includes(c)))];
+    room.err = !t ? `친구가 보낸 방 코드 ${NM.ROOM_LEN}글자를 넣어 주세요 (예: K7M2Q)`
+      : t.length === NM.ROOM_LEN && bad.length && bad.every(c => /[A-Z0-9]/.test(c)) ? '방 코드에는 O, 0, I, 1, L이 없어요. 친구가 보낸 코드를 다시 확인해 주세요'
+      : t.length === NM.ROOM_LEN && bad.length ? '방 코드는 영어 대문자와 숫자로만 되어 있어요. 다시 확인해 주세요'
+      : `방 코드는 ${NM.ROOM_LEN}글자예요 (지금 ${t.length}글자, 예: K7M2Q). 다시 확인해 주세요`;
+    renderRoom(); return;
+  }
   startGuest(code);
 }
 if (connEl) connEl.addEventListener('click', () => { if (vsMode === 'on' && !WATCH && !COLLECT) { pairEl.classList.add('hidden'); if (roomEl.classList.contains('hidden')) openRoom(); else roomEl.classList.add('hidden'); } });
@@ -2581,7 +2615,7 @@ function startHost(code) {
 function openHostPeer(resumed) {   // 방 코드 ID로 PeerJS를 엶 (실패하면 같은 코드로 다시, 코드가 겹치면 새 코드)
   dropPeer();
   const p = room.peer = new Peer(NM.roomPeerId(room.code), { debug: 1 });
-  p.on('open', () => { if (room.peer !== p) return; room.peerOpen = true; room.note = room.err ? '' : '친구에게 방 코드나 초대 링크를 보내 주세요'; if (!/새 코드/.test(room.err)) room.err = ''; nlog(`온라인 방 ${room.code} 열림`); renderRoom(); });
+  p.on('open', () => { if (room.peer !== p) return; room.peerOpen = true; room.note = room.err ? '' : '친구에게 방 코드나 초대 링크를 보내 주세요. 링크를 받은 친구가 열면 10초쯤 걸려요'; if (!/새 코드/.test(room.err)) room.err = ''; nlog(`온라인 방 ${room.code} 열림`); renderRoom(); });
   p.on('connection', c => {
     const md = c.metadata || {}, gid = NM.str(md.gid, 24);
     if (room.link && room.linkOpen && !room.stale && room.gid2 && gid !== room.gid2) {   // 이미 다른 친구가 있음
@@ -2677,10 +2711,10 @@ function linkOpened(c) {
     // 다시 붙은 손님 화면: 지금 떠 있는 카드·결과를 다시 보냄
     if (resultShown() && room.lastRes) { emitUi('res', room.lastRes); sendL({ t: 'rm', me: room.rm.me, ai: room.rm.ai }); }
     else if (gsT > 0 || gsWait) { if (gsKind === 'set' && gsSetShown) emitUi('set', gsSetShown); else if (gsKind === 'flash') {} else { emitUi('gs', { a: gsAuto }); emitUi('rdy', { me: !!gsReady.me, ai: !!gsReady.ai }); if (gsWait) emitUi('wait'); } }
-    showToast('친구 연결됨', null, 'P2 노랑', 1.8, { k: 'ONLINE', who: 'ai', loc: true });
+    showToast('친구 연결됨', null, '친구는 P2 라임', 1.8, { k: 'ONLINE', who: 'ai', loc: true });
   } else {
     room.note = ''; room.snaps = []; room.gT = null;
-    showToast('방장과 연결됨', null, '나는 P2 노랑', 1.8, { k: 'ONLINE', who: 'ai' });
+    showToast('방장과 연결됨', null, '나는 P2 라임', 1.8, { k: 'ONLINE', who: 'ai' });
   }
   onlPhone(); syncOverlayPause(); renderRoom();
 }
@@ -2760,7 +2794,7 @@ function guestRecv(d) {
 }
 function guestUi(f, a) {
   switch (f) {
-    case 'toast': { const x = NM.cleanToast(a); if (x) showToast(...x); break; }
+    case 'toast': { const x = NM.cleanToast(a); if (x) { const w = { me: 'P1', ai: 'P2' }; x[0] = nameSwap(x[0], w, PNAME); x[2] = nameSwap(x[2], w, PNAME); showToast(...x); } break; }
     case 'set': { const r = NM.cleanSet(a); if (r) { showSetEnd(r); gsSet = null; } break; }
     case 'flash': { const x = NM.cleanFlash(a); if (x) { showFlash(x); gsFlash = null; } break; }
     case 'gs': gsAuto = !!(a && a.a); gsKind = 'x'; showGameStart(); gsPend = false; break;
@@ -2808,7 +2842,7 @@ function onlTick(dt) {
 }
 
 // ---- 손님: 받은 장면을 이어 그림 ----
-// 손님 화면은 장면을 코트 가운데로 180° 돌리고(x → 13.4−x, z → −z) 두 선수를 바꿔 넣음: 내 노랑 선수가 앞쪽('me' 자리)에 와서
+// 손님 화면은 장면을 코트 가운데로 180° 돌리고(x → 13.4−x, z → −z) 두 선수를 바꿔 넣음: 내 라임 선수가 앞쪽('me' 자리)에 와서
 //   카메라 4가지(1인칭 포함)·경기장 모습·타이밍 고리가 방장 화면과 똑같이 동작. 점수·이름(P1·P2)은 그대로
 const SWAP_ST = { toMe: 'toAI', toAI: 'toMe', serveMe: 'serveAI', serveAI: 'serveMe' };
 function viewSnap(sn) {
