@@ -10,7 +10,7 @@ import { loadEquipment } from './assets/equipment.js?v=20261210k';
 import { G, COURT, HALF_W, NET_X, NET_H, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261212g5d';
 import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime } from './badminton/physics.js?v=20261212g5d';
 import { techFromSwing, techTarget, dirFromSwing } from './badminton/shots.js?v=20261212g5d';
-import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261213mo';
+import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261214cap';
 import * as NM from './badminton/netmsg.js?v=20261212on1';
 
 // ---------- 규칙·물리 상수 ----------
@@ -177,8 +177,8 @@ function hitCaption(tech, who = 'me') {
   const best = fast && sh.best && sh.kmh > 150, sub = best ? '오늘 최고 속도' : mstat.rally >= 8 ? `랠리 ${mstat.rally}타` : '';
   // 큰 비스듬한 속도 자막: 기술 이름(한글) + km/h. 오늘 최고면 빨간 태그 + 이전 최고(이번 공 전까지의 내 최고 속도)
   const T = TECH[tech] || CAP_EXTRA[tech]; if (!T) return;
-  if (fast) showToast(String(Math.round(sh.kmh)), null, sub, 1.6, { k: T.en, en: T.en, unit: 'KM/H', who, hot: best, prev: best && sh.prevBest > 0 && Math.round(sh.prevBest) < Math.round(sh.kmh) ? Math.round(sh.prevBest) : 0 });
-  else showToast(T.en, null, sub, 1.0, { k: null, who });   // 기술 이름은 영어로 (12-11 사용자)   // 누가 쳤는지는 자막 자리(왼쪽/오른쪽)와 색으로 보여 줌 — 이름 줄은 뺌 (12-11 사용자)
+  if (fast) showToast(String(Math.round(sh.kmh)), null, sub, SHOT_CAP_T, { k: T.en, en: T.en, unit: 'KM/H', who, shot: true, hot: best, prev: best && sh.prevBest > 0 && Math.round(sh.prevBest) < Math.round(sh.kmh) ? Math.round(sh.prevBest) : 0 });
+  else showToast(T.en, null, sub, SHOT_CAP_T * 0.6, { k: null, who, shot: true });   // 기술 이름은 영어로 (12-11 사용자)   // 누가 쳤는지는 자막 자리(왼쪽/오른쪽)와 색으로 보여 줌 — 이름 줄은 뺌 (12-11 사용자)
 }
 const GAME_PTS = 11, GAME_CAP = 15, GAMES_WIN = 2;   // 한 판 점수, 듀스 상한, 이기는 판 수(3판 2선승)
 // 듀스(12-11 사용자): 10:10부터는 2점 차로 이겨야 함. 14:14면 다음 1점(15점)을 낸 쪽이 이김 (실제 21점·30점 상한을 11점에 맞춤)
@@ -207,7 +207,7 @@ function showSetEnd(r) {
   gsEl.innerHTML = `<div class="band"><small>GAME ${n} / 3<i class="sep"></i>게임 ${r.gme} – ${r.gai}</small><b>${MP2 ? `${PNAME[r.winner]} 승` : win ? 'WIN' : 'LOSE'}</b><div class="sc"><span class="me">${r.me}</span><i>:</i><span class="ai">${r.ai}</span></div><i class="sw"></i></div><div class="rdy"><i></i>${MP2 ? '둘 중 한 사람이 라켓을 휘두르면 다음 게임' : '라켓을 한 번 휘두르면 다음 게임'}<kbd class="keyonly">Space</kbd></div>`;
   gsEl.classList.remove('on', 'wait', 'out', 'lose', 'fl', 'gold', 'deu', 'p2w'); void gsEl.offsetWidth; gsEl.classList.add('on'); gsEl.classList.toggle('lose', !win && !MP2); gsEl.classList.toggle('p2w', MP2 && !win);
   gsReady = { me: false, ai: false };
-  if (toastT > 0) { toastT = 0; toastEl.style.opacity = 0; }   // POINT 자막이 카드 밑에 남지 않게
+  for (const t of TOASTS) if (t.t > 0) { t.t = 0; t.el.style.opacity = 0; }   // POINT 자막이 카드 밑에 남지 않게
   gsKind = 'set'; gsSetShown = r; gsT = 1.0; gsWait = false; clearTimeout(gsEl._t);
 }
 function showFlash(f) {
@@ -248,7 +248,10 @@ gsEl.addEventListener('pointerdown', () => { if (ONL === 'guest') { if (gsWait) 
 let server = 'me', gameT = 0, lastSwing = null, kbStrength = 'mid', lastTech = null;
 
 const toastEl = document.getElementById('toast');
-let toastT = 0;
+// 자막 칸 두 개 (12-12 사용자): 왼쪽 = 가까운 쪽 선수(나), 오른쪽 = 먼 쪽 선수. 이전엔 칸이 하나라 상대가 빨리 받아치면
+//   내 스매시 속도 자막이 바로 상대 자막으로 바뀌어 속도를 볼 수 없었음 → 각자 자기 칸에서 자기 다음 타구까지 남음
+const toastElR = document.getElementById('toastR') || (() => { const e = document.createElement('div'); e.id = 'toastR'; toastEl.after(e); return e; })();
+const TOASTS = [{ el: toastEl, t: 0 }, { el: toastElR, t: 0 }];
 // 중계 자막처럼: 왼쪽 색 띠 + 짧은 키워드(굵게) + 작은 보조 글
 const escH = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 // 중계 하단 자막: [키] 큰 글자 [보조]. text가 'KEY  값'이면 키·값으로 나눔. opt.who: 선수 색 키
@@ -261,13 +264,20 @@ function notice(title, sub = '', dur = 1.5) {
   noticeEl.classList.remove('on'); void noticeEl.offsetWidth; noticeEl.style.setProperty('--nd', dur + 's'); noticeEl.classList.add('on');
   clearTimeout(noticeEl._t); noticeEl._t = setTimeout(() => noticeEl.classList.remove('on'), dur * 1000);
 }
+const SHOT_CAP_T = 5;   // 타구 자막: 같은 선수가 다음 공을 치면 바뀌고, 아니면 5초 동안 남음 (빠른 랠리에서도 속도를 볼 수 있게)
 function showToast(text, color, sub, dur = 1.6, opt = {}) {
   if (ONL === 'host' && !opt.loc) emitUi('toast', [text, null, sub, dur, opt]);   // 온라인: 손님 화면에도 같은 자막 (opt.loc = 이 노트북에서만)
   let k = opt.k, v = text;
   if (k === undefined) { const m = /^(\S+)\s{2,}(.+)$/.exec(text); if (m) { k = m[1]; v = m[2]; } else k = null; }
   const pc = opt.who ? PCOL[opt.who][0] : '#3d6fd6', hot = opt.hot || /^(GAME|MATCH)$/.test(k || '');
-  toastEl.style.setProperty('--pc', pc); toastEl.style.color = '';
   const farSide = !!opt.who && opt.who !== MYSIDE();   // 먼 쪽 선수(라임) 자막은 오른쪽 아래, 가까운 쪽(남색)은 왼쪽 아래
+  const slot = TOASTS[farSide ? 1 : 0], toastEl = slot.el;
+  // 방금 뜬 타구 자막(특히 끝내기 스매시 속도)이 POINT 같은 다른 자막에 바로 덮이지 않게: 최소 1.6초는 보여 준 뒤에 띄움
+  const age = (performance.now() - (slot.at || 0)) / 1000;
+  if (!opt.shot && slot.shot && slot.t > 0 && age < 1.6) { clearTimeout(slot.wait); slot.wait = setTimeout(() => showToast(text, color, sub, dur, { ...opt, loc: true }), (1.6 - age) * 1000); return; }
+  clearTimeout(slot.wait); slot.shot = !!opt.shot; slot.at = performance.now();
+  toastEl.style.setProperty('--pc', pc); toastEl.style.color = '';
+  if (k === 'POINT' || k === 'GAME' || k === 'MATCH') { const o = TOASTS[farSide ? 0 : 1]; if (o.t > 1.2) o.t = 1.2; }   // 점수가 나면 반대쪽 타구 자막은 곧 내림
   if (opt.unit) {   // 타구 속도: 큰 비스듬한 숫자 자막 (위 태그 = 오늘 최고 속도·랠리 타 수, 아래 띠 = 이전 최고)
     toastEl.className = 'shot' + (farSide ? ' r' : '') + (opt.who === 'ai' ? ' op' : '');
     toastEl.innerHTML = `${sub ? `<div class="tg${hot ? ' hot' : ''}"><span>${escH(sub)}</span></div>` : ''}<div class="main"><div class="kind"><b>${escH(k)}</b></div><div class="spd"><span class="n">${escH(v)}</span><em>${escH(opt.unit)}</em></div><i class="sheen"></i></div>${opt.prev ? `<div class="low"><b>NEW</b>이전 최고 <span class="n">${opt.prev}</span><em>KM/H</em></div>` : ''}`;
@@ -276,10 +286,10 @@ function showToast(text, color, sub, dur = 1.6, opt = {}) {
     const kr = /[가-힣]/.test(v);
     toastEl.innerHTML = `${k ? `<div class="k${hot ? ' hot' : ''}${/[가-힣]/.test(k) ? ' kr' : ''}"><span>${escH(k)}</span></div>` : '<div class="k bare"></div>'}<div class="v${kr ? ' kr' : ''}"><span>${escH(v)}</span></div>${sub ? `<div class="s"><span>${escH(sub)}</span></div>` : ''}`;
   }
-  void toastEl.offsetWidth; toastEl.classList.add('in'); toastEl.style.opacity = 1; toastT = dur;
+  void toastEl.offsetWidth; toastEl.classList.add('in'); toastEl.style.opacity = 1; slot.t = dur;
 }
 // 자막 시간: 경기 중엔 update()에서, 멈춤·GAME START 동안엔 frame()에서 셈 (이전: 멈춘 동안 시간이 안 가서 '점수 초기화'·'PHONE LOST' 자막이 GAME START·QR 창 밑에 계속 남음)
-function tickToast(dt) { if (toastT > 0) { toastT -= dt; if (toastT <= 0) { toastEl.style.opacity = 0; toastEl.classList.add('out'); } } }
+function tickToast(dt) { for (const t of TOASTS) if (t.t > 0) { t.t -= dt; if (t.t <= 0) { t.el.style.opacity = 0; t.el.classList.add('out'); } } }
 // 서브권 표시: 비스듬히 놓인 작은 셔틀콕 (깃털 치마 + 코르크)
 const SHUT_SVG = '<svg viewBox="0 0 16 16"><g transform="rotate(35 8 8)"><path d="M4.2 2.2h7.6L10 9.6H6z" fill="#f3f5fa"/><path d="M5.6 3.2v5.6M8 2.6v6.6M10.4 3.2v5.6" stroke="#0a0e18" stroke-width=".7" opacity=".45"/><rect x="5.6" y="9.4" width="4.8" height="4.2" rx="2.1" fill="#ff4d2e"/></g></svg>';
 let lastPts = { me: 0, ai: 0 }, lastTag = { me: '', ai: '' };

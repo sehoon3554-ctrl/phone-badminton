@@ -68,40 +68,40 @@ canvas { display: block; }
 #hud { position: fixed; right: 22px; top: 70px; font: 11px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 10px 14px; white-space: pre; pointer-events: none; z-index: 4; background: var(--panel); color: #dfe6f5; border-left: 3px solid var(--me); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 
 /* ---------- 하단 자막 (왼쪽 아래) ---------- */
-#toast { position: fixed; left: 0; bottom: 34px; display: flex; align-items: stretch; pointer-events: none; opacity: 0; transition: opacity .25s, transform .3s ease-in; z-index: 3; filter: drop-shadow(0 12px 24px rgba(0,0,0,.5)); }
-#toast.in { animation: eaIn .38s cubic-bezier(.2,.8,.2,1); }
+:is(#toast, #toastR) { position: fixed; left: 0; bottom: 34px; display: flex; align-items: stretch; pointer-events: none; opacity: 0; transition: opacity .25s, transform .3s ease-in; z-index: 3; filter: drop-shadow(0 12px 24px rgba(0,0,0,.5)); }
+:is(#toast, #toastR).in { animation: eaIn .38s cubic-bezier(.2,.8,.2,1); }
 /* 일반 자막: [키] 큰 글자 [보조] */
-#toast .k { position: relative; display: grid; place-items: center; height: 50px; padding: 0 30px 0 30px; background: #0a0e18; color: #fff; font: italic 900 22px/1 var(--bc-num); letter-spacing: .05em; white-space: pre; clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); z-index: 1; }
-#toast .k::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 7px; background: var(--pc, var(--me)); }
-#toast .k.hot { background: var(--hot); }
-#toast .k.kr { font: italic 900 19px/1 var(--bc-kr); letter-spacing: -.03em; }
-#toast .k.hot::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(-60deg, transparent 0 6px, rgba(255,255,255,.2) 6px 8px); background-size: 18px 100%; animation: eaStripe 1.2s linear infinite; }
-#toast .k.bare { width: 7px; padding: 0; background: var(--pc, var(--me)); clip-path: none; }
-#toast .k.bare::before { display: none; }
-#toast .v { display: flex; align-items: center; height: 50px; margin-left: -14px; padding: 0 32px 0 28px; background: linear-gradient(100deg, rgba(8,11,20,.92), rgba(14,22,46,.9)); color: #fff; font: italic 900 28px/1 var(--bc-num); letter-spacing: .02em; white-space: pre; clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
-#toast .k.bare + .v { margin-left: 0; padding-left: 18px; clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
-#toast .v.kr { font: 900 22px/1 var(--bc-kr); letter-spacing: -.03em; }
-#toast .s { display: flex; align-items: center; align-self: flex-end; height: 26px; margin-left: -15px; padding: 0 22px 0 20px; background: #fff; color: #0a0e18; font: 800 12.5px var(--bc-kr); white-space: pre; clip-path: polygon(7.28px 0, 100% 0, calc(100% - 7.28px) 100%, 0 100%); }   /* 왼쪽 빗변을 큰 띠 빗변(14px/50px)과 같은 기울기로 맞춰 틈 없이 붙임 */
+:is(#toast, #toastR) .k { position: relative; display: grid; place-items: center; height: 50px; padding: 0 30px 0 30px; background: #0a0e18; color: #fff; font: italic 900 22px/1 var(--bc-num); letter-spacing: .05em; white-space: pre; clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); z-index: 1; }
+:is(#toast, #toastR) .k::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 7px; background: var(--pc, var(--me)); }
+:is(#toast, #toastR) .k.hot { background: var(--hot); }
+:is(#toast, #toastR) .k.kr { font: italic 900 19px/1 var(--bc-kr); letter-spacing: -.03em; }
+:is(#toast, #toastR) .k.hot::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(-60deg, transparent 0 6px, rgba(255,255,255,.2) 6px 8px); background-size: 18px 100%; animation: eaStripe 1.2s linear infinite; }
+:is(#toast, #toastR) .k.bare { width: 7px; padding: 0; background: var(--pc, var(--me)); clip-path: none; }
+:is(#toast, #toastR) .k.bare::before { display: none; }
+:is(#toast, #toastR) .v { display: flex; align-items: center; height: 50px; margin-left: -14px; padding: 0 32px 0 28px; background: linear-gradient(100deg, rgba(8,11,20,.92), rgba(14,22,46,.9)); color: #fff; font: italic 900 28px/1 var(--bc-num); letter-spacing: .02em; white-space: pre; clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
+:is(#toast, #toastR) .k.bare + .v { margin-left: 0; padding-left: 18px; clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
+:is(#toast, #toastR) .v.kr { font: 900 22px/1 var(--bc-kr); letter-spacing: -.03em; }
+:is(#toast, #toastR) .s { display: flex; align-items: center; align-self: flex-end; height: 26px; margin-left: -15px; padding: 0 22px 0 20px; background: #fff; color: #0a0e18; font: 800 12.5px var(--bc-kr); white-space: pre; clip-path: polygon(7.28px 0, 100% 0, calc(100% - 7.28px) 100%, 0 100%); }   /* 왼쪽 빗변을 큰 띠 빗변(14px/50px)과 같은 기울기로 맞춰 틈 없이 붙임 */
 /* 타구 속도 자막: 비스듬한 큰 숫자 */
-#toast.shot { flex-direction: column; align-items: flex-start; }
-#toast.shot .tg { position: relative; z-index: 2; display: flex; align-items: center; gap: 7px; height: 24px; margin: 0 0 -6px 22px; padding: 0 20px 0 14px; background: var(--me); color: #fff; font: 900 12.5px var(--bc-kr); white-space: nowrap; clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); overflow: hidden; }
-#toast.shot .tg.hot { background: var(--hot); }
-#toast.shot .tg.hot::before { content: ''; position: relative; z-index: 1; width: 9px; height: 12px; background: #fff; clip-path: polygon(60% 0, 0 58%, 45% 58%, 30% 100%, 100% 38%, 55% 38%); }
-#toast.shot .tg::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(-60deg, transparent 0 6px, rgba(255,255,255,.2) 6px 8px); background-size: 18px 100%; opacity: .7; animation: eaStripe 1.2s linear infinite; }
-#toast.shot .tg span { position: relative; z-index: 1; }
-#toast .main { position: relative; display: flex; align-items: center; height: 92px; padding: 0 64px 0 26px; background: linear-gradient(100deg, rgba(8,11,20,.94) 0, rgba(14,22,46,.9) 65%, rgba(61,111,214,.78) 100%); clip-path: polygon(0 0, 100% 0, calc(100% - 30px) 100%, 0 100%); overflow: hidden; }
-#toast .main::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 7px; background: var(--pc, var(--me)); }
-#toast .kind { display: flex; flex-direction: column; gap: 6px; padding-right: 18px; margin-right: 16px; border-right: 1px solid rgba(255,255,255,.14); white-space: nowrap; }
-#toast .kind b { font: italic 900 30px/1 var(--bc-kr); letter-spacing: -.05em; color: #fff; padding-right: 4px; }
-#toast .kind small { font: 700 11px var(--bc-kr); color: var(--dim); letter-spacing: .02em; }
-#toast .spd { display: flex; align-items: baseline; gap: 6px; }
-#toast .spd .n { font: italic 900 76px/1 var(--bc-num); letter-spacing: -.02em; padding-right: 6px; background: linear-gradient(180deg, #fff 40%, #b9c9f2); -webkit-background-clip: text; background-clip: text; color: transparent; font-variant-numeric: tabular-nums; }
-#toast .spd em { font: italic 700 20px var(--bc-num); color: var(--dim); }
-#toast .sheen { position: absolute; top: 0; bottom: 0; left: 0; width: 60px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.2), transparent); animation: eaSweep 1.6s ease-out .15s 1 both; }
-#toast .low { display: flex; align-items: center; gap: 8px; height: 26px; margin-top: 2px; padding: 0 32px 0 16px; background: #fff; color: #0a0e18; font: 800 12px var(--bc-kr); white-space: nowrap; clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
-#toast .low b { color: var(--hot); font: italic 900 14px var(--bc-num); letter-spacing: .04em; }
-#toast .low .n { font: italic 800 15px var(--bc-num); color: #2a3348; }
-#toast .low em { font: italic 700 12px var(--bc-num); color: #4a5266; margin-left: -4px; }
+:is(#toast, #toastR).shot { flex-direction: column; align-items: flex-start; }
+:is(#toast, #toastR).shot .tg { position: relative; z-index: 2; display: flex; align-items: center; gap: 7px; height: 24px; margin: 0 0 -6px 22px; padding: 0 20px 0 14px; background: var(--me); color: #fff; font: 900 12.5px var(--bc-kr); white-space: nowrap; clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); overflow: hidden; }
+:is(#toast, #toastR).shot .tg.hot { background: var(--hot); }
+:is(#toast, #toastR).shot .tg.hot::before { content: ''; position: relative; z-index: 1; width: 9px; height: 12px; background: #fff; clip-path: polygon(60% 0, 0 58%, 45% 58%, 30% 100%, 100% 38%, 55% 38%); }
+:is(#toast, #toastR).shot .tg::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(-60deg, transparent 0 6px, rgba(255,255,255,.2) 6px 8px); background-size: 18px 100%; opacity: .7; animation: eaStripe 1.2s linear infinite; }
+:is(#toast, #toastR).shot .tg span { position: relative; z-index: 1; }
+:is(#toast, #toastR) .main { position: relative; display: flex; align-items: center; height: 92px; padding: 0 64px 0 26px; background: linear-gradient(100deg, rgba(8,11,20,.94) 0, rgba(14,22,46,.9) 65%, rgba(61,111,214,.78) 100%); clip-path: polygon(0 0, 100% 0, calc(100% - 30px) 100%, 0 100%); overflow: hidden; }
+:is(#toast, #toastR) .main::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 7px; background: var(--pc, var(--me)); }
+:is(#toast, #toastR) .kind { display: flex; flex-direction: column; gap: 6px; padding-right: 18px; margin-right: 16px; border-right: 1px solid rgba(255,255,255,.14); white-space: nowrap; }
+:is(#toast, #toastR) .kind b { font: italic 900 30px/1 var(--bc-kr); letter-spacing: -.05em; color: #fff; padding-right: 4px; }
+:is(#toast, #toastR) .kind small { font: 700 11px var(--bc-kr); color: var(--dim); letter-spacing: .02em; }
+:is(#toast, #toastR) .spd { display: flex; align-items: baseline; gap: 6px; }
+:is(#toast, #toastR) .spd .n { font: italic 900 76px/1 var(--bc-num); letter-spacing: -.02em; padding-right: 6px; background: linear-gradient(180deg, #fff 40%, #b9c9f2); -webkit-background-clip: text; background-clip: text; color: transparent; font-variant-numeric: tabular-nums; }
+:is(#toast, #toastR) .spd em { font: italic 700 20px var(--bc-num); color: var(--dim); }
+:is(#toast, #toastR) .sheen { position: absolute; top: 0; bottom: 0; left: 0; width: 60px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.2), transparent); animation: eaSweep 1.6s ease-out .15s 1 both; }
+:is(#toast, #toastR) .low { display: flex; align-items: center; gap: 8px; height: 26px; margin-top: 2px; padding: 0 32px 0 16px; background: #fff; color: #0a0e18; font: 800 12px var(--bc-kr); white-space: nowrap; clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+:is(#toast, #toastR) .low b { color: var(--hot); font: italic 900 14px var(--bc-num); letter-spacing: .04em; }
+:is(#toast, #toastR) .low .n { font: italic 800 15px var(--bc-num); color: #2a3348; }
+:is(#toast, #toastR) .low em { font: italic 700 12px var(--bc-num); color: #4a5266; margin-left: -4px; }
 
 /* ---------- 메뉴 버튼 (오른쪽 아래, Esc) ---------- */
 :root { --mw: min(440px, 100vw); }
@@ -225,10 +225,10 @@ kbd { display: inline-grid; place-items: center; min-width: 24px; height: 22px; 
 }
 
 /* ---------- 화면 크기 ---------- */
-@media (min-width: 1600px) { #score, #event, #hud, #dock, #helpPanel, #toast, #pair .card { zoom: 1.25; } }
-@media (max-width: 700px) { #score, #event, #toast { zoom: .8; } }
+@media (min-width: 1600px) { #score, #event, #hud, #dock, #helpPanel, :is(#toast, #toastR), #pair .card { zoom: 1.25; } }
+@media (max-width: 700px) { #score, #event, :is(#toast, #toastR) { zoom: .8; } }
 @media (max-width: 480px) { :root { --mw: 100vw; } #helpPanel { clip-path: none; background: linear-gradient(160deg, rgba(14,19,34,.96), rgba(6,8,15,.98)); padding-left: 22px; padding-right: 22px; border-top: 4px solid var(--me); } #helpBtn.on { width: calc(100vw - 44px); } }
-@media (max-height: 500px) { #helpPanel { padding-top: 14px; padding-bottom: 80px; } #helpPanel::before { font-size: 28px; padding-bottom: 10px; margin-bottom: 12px; } .seg { margin-bottom: 14px; } #helpPanel .more { margin-top: 14px; } #dock { bottom: 16px; } #toast { bottom: 18px; } }
+@media (max-height: 500px) { #helpPanel { padding-top: 14px; padding-bottom: 80px; } #helpPanel::before { font-size: 28px; padding-bottom: 10px; margin-bottom: 12px; } .seg { margin-bottom: 14px; } #helpPanel .more { margin-top: 14px; } #dock { bottom: 16px; } :is(#toast, #toastR) { bottom: 18px; } }
 
 /* 키보드 포커스: 밝은 파랑 테두리 (잘린 모서리는 포커스일 때 풀어 테두리가 보이게) */
 #helpBtn:focus-visible, #conn:focus-visible, #helpPanel button:focus-visible, #helpPanel a:focus-visible, #pairClose:focus-visible, #spd:focus-visible { outline: 2px solid var(--me-hi); outline-offset: 2px; }
@@ -243,18 +243,18 @@ kbd { display: inline-grid; place-items: center; min-width: 24px; height: 22px; 
   #conn { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #toast.in, #score .tag, #score .pt.up span, #helpPanel, #pair .card, #timeout .cap { animation: none !important; }
-  #score .tag::before, #toast .k.hot::after, #toast.shot .tg::after, #conn.need::before, #conn.need i, #score .tag i, #pairStatus::before { animation: none !important; }
-  #toast .sheen, #helpBtn.on::after { display: none; }
+  :is(#toast, #toastR).in, #score .tag, #score .pt.up span, #helpPanel, #pair .card, #timeout .cap { animation: none !important; }
+  #score .tag::before, :is(#toast, #toastR) .k.hot::after, :is(#toast, #toastR).shot .tg::after, #conn.need::before, #conn.need i, #score .tag i, #pairStatus::before { animation: none !important; }
+  :is(#toast, #toastR) .sheen, #helpBtn.on::after { display: none; }
 }
 /* 결과 화면이 떠 있으면 뒤의 점수판·연결 버튼·메뉴 버튼을 숨김 (반투명 배경 너머로 겹쳐 보였음) */
-body:has(#result) #score, body:has(#result) #event, body:has(#result) #dock, body:has(#result) #serveHint, body:has(#result) #toast { visibility: hidden; }
+body:has(#result) #score, body:has(#result) #event, body:has(#result) #dock, body:has(#result) #serveHint, body:has(#result) :is(#toast, #toastR) { visibility: hidden; }
 /*   결과 화면 동안 열린 QR 창(폰 끊김·Q)·라켓 보정 카드도 결과 글자와 겹쳐 비쳐 보였음 → 결과 화면을 닫으면 그때 보여 줌(경기도 그때 멈춤) */
 body:has(#result) #pair, body:has(#result) #calib { visibility: hidden; }
 @media (max-width: 1200px), (max-height: 500px) { #serveHint { top: 146px; font-size: 13.5px; padding: 8px 20px 8px 18px; } }   /* 좁은 화면: 점수판과 겹치지 않게 아래로 */
 /* 폰 세로: 점수판 아래로 내려간 연결 표시와 서브 안내가 겹쳤음 → 안내를 그 아래로. 긴 자막이 오른쪽 아래 메뉴 버튼 밑으로 들어갔음 → 자막을 메뉴 버튼 위로 */
 /*   올린 자막(타구 속도 자막은 키가 큼)과 '가로로 돌리면' 안내가 겹치지 않게 안내는 조금 위로, GAME START가 떠 있는 동안은 숨김(띠 아래 줄과 붙어 보였음) */
-@media (orientation: portrait) and (pointer: coarse) and (max-width: 700px) { #serveHint { top: 176px; } #toast { bottom: 110px; } #rotate { top: 58%; } body:has(#gstart.on) #rotate { visibility: hidden; } }
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 700px) { #serveHint { top: 176px; } :is(#toast, #toastR) { bottom: 110px; } #rotate { top: 58%; } body:has(#gstart.on) #rotate { visibility: hidden; } }
 #helpPanel button.k.arm { background: rgba(255,77,46,.22); border-left-color: var(--hot); }   /* 점수 초기화: 한 번 더 누르면 실행 */
 #helpPanel button.k span.cf { color: #ffb4a3; font-weight: 800; }
 
@@ -436,8 +436,8 @@ body:has(#helpPanel:not(.hidden)) #notice { right: var(--mw); }
 #netChip.warn { color: #0a0e18; background: #ffb35a; }
 
 /* 선수별 자막 자리 (12-11 사용자). 가까운 쪽(남색) 왼쪽 아래, 먼 쪽(라임) 오른쪽 아래 = 좌우 거울 모양 */
-#toast.r { left: auto; right: 0; scale: -1 1; }
-#toast.r .k > span, #toast.r .v > span, #toast.r .s > span, #toast.r .tg span, #toast.r .kind > *, #toast.r .spd, #toast.r .low > * { display: inline-block; scale: -1 1; }
+:is(#toast, #toastR).r { left: auto; right: 0; scale: -1 1; }
+:is(#toast, #toastR).r .k > span, :is(#toast, #toastR).r .v > span, :is(#toast, #toastR).r .s > span, :is(#toast, #toastR).r .tg span, :is(#toast, #toastR).r .kind > *, :is(#toast, #toastR).r .spd, :is(#toast, #toastR).r .low > * { display: inline-block; scale: -1 1; }
 /* 메뉴 버튼은 오른쪽 위 모서리, 폰 연결 버튼은 그 왼쪽 한 줄 (12-11 사용자). 메뉴 오른쪽 끝은 화면 모서리에 맞춰 직사각형 */
 #dock { top: 20px; bottom: auto; right: 22px; display: flex; align-items: flex-start; gap: 10px; }
 #dock > #event { position: static; zoom: 1; }
@@ -450,26 +450,26 @@ body:has(#helpPanel:not(.hidden)) #dock > #event { display: none; }
 @media (orientation: portrait) and (pointer: coarse) and (max-width: 700px) { #dock { top: 150px; } body:has(#helpPanel:not(.hidden)) #dock { top: 20px; } }   /* 폰 세로: 점수판 아래 줄, 메뉴를 열면 패널 맨 위로 */
 #dock > #event #conn { height: 42px; padding: 0 30px 0 28px; clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }   /* 폰 연결하기: 메뉴와 같은 높이·같은 기울기의 평행사변형 (12-11 사용자) */
 /* 선수 자막 색 (12-11 사용자, 시안 B): 띠 전체를 팀 색 그라데이션으로. 남색 = 나·P1, 라임 = 상대·P2. 남색 쪽에는 라임을 쓰지 않음 */
-#toast.shot:not(.op) .main { background: linear-gradient(100deg, rgba(14,30,80,.95), rgba(40,82,190,.92) 60%, rgba(95,140,255,.9)); }
-#toast:not(.op):not(.shot) .v { background: linear-gradient(100deg, rgba(14,30,80,.95), rgba(40,82,190,.92)); }
-#toast.op .main { background: linear-gradient(100deg, rgba(60,72,10,.95), rgba(140,165,25,.92) 60%, rgba(214,236,70,.9)); }
-#toast.op .v { background: linear-gradient(100deg, rgba(60,72,10,.95), rgba(140,165,25,.92)); }
-#toast.op .spd .n { background-image: linear-gradient(180deg, #fff 40%, #f4fbc8); }
-#toast.op .kind small, #toast.op .spd em { color: rgba(255,255,255,.75); }
-#toast.op .tg:not(.hot) { background: var(--op); color: #0f1b33; }
-#toast .kind b { font: italic 900 32px/1 var(--bc-num); letter-spacing: .01em; }   /* 기술 이름 영어 (12-11 사용자) */
+:is(#toast, #toastR).shot:not(.op) .main { background: linear-gradient(100deg, rgba(14,30,80,.95), rgba(40,82,190,.92) 60%, rgba(95,140,255,.9)); }
+:is(#toast, #toastR):not(.op):not(.shot) .v { background: linear-gradient(100deg, rgba(14,30,80,.95), rgba(40,82,190,.92)); }
+:is(#toast, #toastR).op .main { background: linear-gradient(100deg, rgba(60,72,10,.95), rgba(140,165,25,.92) 60%, rgba(214,236,70,.9)); }
+:is(#toast, #toastR).op .v { background: linear-gradient(100deg, rgba(60,72,10,.95), rgba(140,165,25,.92)); }
+:is(#toast, #toastR).op .spd .n { background-image: linear-gradient(180deg, #fff 40%, #f4fbc8); }
+:is(#toast, #toastR).op .kind small, :is(#toast, #toastR).op .spd em { color: rgba(255,255,255,.75); }
+:is(#toast, #toastR).op .tg:not(.hot) { background: var(--op); color: #0f1b33; }
+:is(#toast, #toastR) .kind b { font: italic 900 32px/1 var(--bc-num); letter-spacing: .01em; }   /* 기술 이름 영어 (12-11 사용자) */
 
 /* 등장·퇴장 움직임: 자막은 선수 색 띠가 한 번 쓸고 지나가며 글자가 드러남, 사라질 땐 자기 쪽 모서리로 살짝 빠짐 */
-#toast .v, #toast .main { position: relative; }
-#toast.in .v::after, #toast.in .main::after { content: ''; position: absolute; inset: 0; z-index: 4; background: var(--pc, var(--me)); pointer-events: none; animation: tsWipe .5s cubic-bezier(.6,0,.2,1) both; }
-#toast.op.in .v::after, #toast.op.in .main::after { background: var(--op, #c6f432); }
+:is(#toast, #toastR) .v, :is(#toast, #toastR) .main { position: relative; }
+:is(#toast, #toastR).in .v::after, :is(#toast, #toastR).in .main::after { content: ''; position: absolute; inset: 0; z-index: 4; background: var(--pc, var(--me)); pointer-events: none; animation: tsWipe .5s cubic-bezier(.6,0,.2,1) both; }
+:is(#toast, #toastR).op.in .v::after, :is(#toast, #toastR).op.in .main::after { background: var(--op, #c6f432); }
 @keyframes tsWipe { 0% { clip-path: inset(0 100% 0 0); } 45% { clip-path: inset(0 0 0 0); } 100% { clip-path: inset(0 0 0 100%); } }
-#toast.out { transform: translateX(-28px); }
+:is(#toast, #toastR).out { transform: translateX(-28px); }
 /* 점수가 오르면 숫자 칸에 빛이 한 번 지나감 */
 #score .pt { position: relative; }
 #score .pt.up::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 25%, rgba(255,255,255,.5) 50%, transparent 75%); transform: translateX(-110%); animation: ptSheen .7s ease-out .12s; pointer-events: none; }
 @keyframes ptSheen { to { transform: translateX(110%); } }
-@media (prefers-reduced-motion: reduce) { #toast.in .v::after, #toast.in .main::after, #score .pt.up::after { display: none; } #toast.out { transform: none; } }
+@media (prefers-reduced-motion: reduce) { :is(#toast, #toastR).in .v::after, :is(#toast, #toastR).in .main::after, #score .pt.up::after { display: none; } :is(#toast, #toastR).out { transform: none; } }
 #dock > #netChip { position: absolute; top: calc(100% + 8px); right: 0; white-space: nowrap; }   /* 핑 표시: 메뉴 줄 아래 (화면 크기·배율 따라 같이 움직임) */
 /* 라켓 바꾸기·끊기 (12-12 사용자) */
 #pairSwap { margin: 14px 0 12px; padding: 12px 14px; background: rgba(61,111,214,.16); border-left: 4px solid var(--me-hi); text-align: left; }
