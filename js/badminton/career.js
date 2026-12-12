@@ -43,6 +43,8 @@ export const persona = n => PERSONAS[n - 1] || null;
 // 받침이 있으면 '을', 없으면 '를' (한글이 아닌 끝 글자는 '을(를)')
 export const eul = name => { const c = String(name).charCodeAt(String(name).length - 1) - 0xAC00; return c >= 0 && c < 11172 ? (c % 28 ? '을' : '를') : '을(를)'; };
 export const portrait = n => `assets/img/opp/${String(n).padStart(2, '0')}.webp`;
+// 잠긴 카드: 초상화와 같은 자세의 실루엣 (흰색 투명 그림, CSS에서 흐리게)
+const silhouette = n => `assets/img/opp/sil${String(n).padStart(2, '0')}.webp`;
 
 // ---- 진행 저장: { unlocked: 열린 마지막 번호(0 = 튜토리얼 전), beaten: [이긴 번호], lost: [진 적 있는 번호], tutDone, introSeen 첫 이야기, name 내 이름 } ----
 const KEY = 'pbCareer';
@@ -64,10 +66,11 @@ const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 // 초상: 그림(assets/img/opp/NN.webp)이 없으면 실루엣 + 이름 첫 글자
 const SIL = '<svg class="sil" viewBox="0 0 60 80" aria-hidden="true"><circle cx="30" cy="27" r="13"/><path d="M6 80c0-17 10-30 24-30s24 13 24 30z"/></svg>';
 export function faceHtml(p, locked = false) {
-  return `<span class="face${locked ? ' lk' : ''}">${SIL}<b class="ini">${locked ? '?' : esc(p.name[0])}</b>${locked ? '' : `<img alt="" src="${portrait(p.n)}" loading="lazy">`}</span>`;
+  return locked ? `<span class="face lk"><img class="sl" alt="" src="${silhouette(p.n)}" loading="lazy"><b class="ini">?</b></span>`
+    : `<span class="face">${SIL}<b class="ini">${esc(p.name[0])}</b><img alt="" src="${portrait(p.n)}" loading="lazy"></span>`;
 }
 // 그림을 받으면 실루엣 위에 덮고, 못 받으면 그대로 둠
-export function wireFaces(root) { root.querySelectorAll('.face img').forEach(im => { const on = () => im.classList.add('ok'); if (im.complete && im.naturalWidth) on(); else { im.addEventListener('load', on, { once: true }); im.addEventListener('error', () => im.remove(), { once: true }); } }); }
+export function wireFaces(root) { root.querySelectorAll('.face img').forEach(im => { const on = () => im.classList.add('vis'); if (im.complete && im.naturalWidth) on(); else { im.addEventListener('load', on, { once: true }); im.addEventListener('error', () => im.remove(), { once: true }); } }); }
 
 const CSS = `
 div.car { position: fixed; inset: 0; z-index: 5; overflow-y: auto; overflow-x: hidden; font-family: var(--bc-kr); color: var(--ink);
@@ -87,22 +90,19 @@ div.car .st { display: flex; align-items: center; gap: 8px; height: 26px; paddin
 div.car .st i { font: italic 800 12px var(--bc-num); color: #4a5266; letter-spacing: .04em; }
 div.car .row { display: grid; gap: 8px; }
 div.car .cd { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 0 0 10px; border: 0; background: rgba(16,21,36,.9); color: #fff; text-align: left; font-family: var(--bc-kr); cursor: pointer; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%); transition: transform .15s, background .15s; }
-div.car .cd::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--me); z-index: 2; }
 div.car .cd:not([disabled]):hover, div.car .cd:focus-visible { transform: translateY(-3px); background: rgba(30,40,66,.95); }
 div.car .cd:focus-visible { outline: 3px solid var(--me-hi); outline-offset: -3px; }
 div.car .cd[disabled] { cursor: default; background: rgba(10,13,22,.8); color: rgba(255,255,255,.5); }
-div.car .cd[disabled]::before { background: rgba(255,255,255,.15); }
-div.car .cd.won::before { background: var(--op); }
-div.car .cd.nx::before { background: var(--hot); }
 div.car .cd .no { position: absolute; left: 8px; top: 10px; z-index: 2; font: italic 900 22px/1 var(--bc-num); color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
-div.car .cd .ok { position: absolute; right: 8px; top: 10px; z-index: 2; display: flex; align-items: center; gap: 4px; padding: 2px 9px 2px 7px; background: var(--op); color: #0f1b33; font: 900 12px var(--bc-kr); clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
+div.car .cd .ok { position: absolute; left: 8px; bottom: 8px; z-index: 2; display: flex; align-items: center; gap: 4px; padding: 2px 9px 2px 7px; background: var(--op); color: #0f1b33; font: 900 12px var(--bc-kr); clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
 div.car .face { position: relative; display: block; aspect-ratio: 4 / 5; overflow: hidden; background: linear-gradient(180deg, #24304f, #121828); }
 div.car .face .sil { position: absolute; left: 12%; right: 12%; bottom: 0; width: 76%; fill: rgba(255,255,255,.16); }
 div.car .face .ini { position: absolute; left: 0; right: 0; top: 38%; text-align: center; font: 900 clamp(24px, 2.6vw, 38px)/1 var(--bc-kr); color: rgba(255,255,255,.85); }
 div.car .face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; opacity: 0; transition: opacity .3s; }
-div.car .face img.ok { opacity: 1; }
+div.car .face img.vis { opacity: 1; }
 div.car .face.lk { background: #0d111c; }
 div.car .face.lk .ini { color: rgba(255,255,255,.3); }
+div.car .face img.sl.vis { opacity: .22; }
 div.car .cd .nm { margin: 9px 10px 0; font: 900 clamp(14px, 1.25vw, 18px)/1.15 var(--bc-kr); letter-spacing: -.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 div.car .cd .rl { margin: 3px 10px 0; font: 700 13px/1.3 var(--bc-kr); color: var(--dim); min-height: 2.6em; }
 div.car .cd.nx .rl { color: #ffb3a3; }
@@ -147,7 +147,7 @@ export function makeCareer(G) {
       const prev = persona(p.n - 1);
       const lockTxt = next ? (prev ? `${esc(prev.name)}${eul(prev.name)} 이기면 열려요` : '튜토리얼을 마치거나 건너뛰면 열려요') : '잠김';
       return `<button type="button" class="cd${b ? ' won' : ''}${next ? ' nx' : ''}" data-n="${p.n}"${open ? '' : ' disabled'} aria-label="${open ? `${p.n}번 ${esc(p.name)}${b ? ', 이김' : ''}` : `${p.n}번 잠김`}">
-        <span class="no">${p.n}</span>${b ? '<span class="ok">✓ 이김</span>' : ''}${faceHtml(p, !open)}
+        <span class="no">${p.n}</span>${b ? faceHtml(p, false).replace(/<\/span>$/, '<span class="ok">✓ 이김</span></span>') : faceHtml(p, !open)}
         <span class="nm">${open ? esc(p.name) : '??'}</span><span class="rl">${open ? esc(p.role) : lockTxt}</span></button>`;
     };
     const grp = (s, a, b) => `<div><div class="st">${s}<i>${a}–${b}</i></div><div class="row" style="grid-template-columns:repeat(${b - a + 1},minmax(0,1fr))">${PERSONAS.slice(a - 1, b).map(card).join('')}</div></div>`;
