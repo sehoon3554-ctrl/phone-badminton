@@ -18,7 +18,7 @@
   //   (보정 카드: 글씨·화면을 크게 키우면 카드가 화면보다 길어짐, 12-12 QA)
   document.addEventListener('gesturestart', e => e.preventDefault());
   document.addEventListener('dblclick', e => e.preventDefault());
-  document.addEventListener('touchmove', e => { if (e.touches.length > 1 || !e.target.closest('#sheet, #cal, #gate')) e.preventDefault(); }, { passive: false });
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1 || !e.target.closest('#sheet, #cal, #gate, #chatSheet .in')) e.preventDefault(); }, { passive: false });
 
   // 안내·오류 띠 (예전 #msg). 빈 문자열이면 숨김
   const msg = {
@@ -101,7 +101,7 @@
       calSent = null; sendCal();   // 다시 붙으면 보정 상태 다시 알림
       if (started) startBtn.style.display = 'none';
     });
-    c.on('data', d => { lastRecv = performance.now(); onData(d); });
+    c.on('data', d => { lastRecv = performance.now(); onData(d); extData(d); });
     c.on('close', () => { if (conn === c) { conn = null; nlog('연결 닫힘'); if (stopped) return; setConn('lost'); retry(); } });
     c.on('error', e => nlog('연결 오류: ' + (e && e.type || e)));
   }
@@ -609,6 +609,108 @@
   }
   setMode(det.o.mode);
   setInterval(draw, 500);
+
+  // ---------- 온라인 대전 채팅 (12-12 사용자) ----------
+  //   경기장 화면(노트북)이 {t:'chatOn', on}으로 켬/끔: 온라인 대전일 때만 아래 줄(최근 말 + 채팅 버튼)이 보임
+  //   보내기: {t:'chat', k:'text', v:'글'} · {t:'chat', k:'emo', v: 번호}. 받기: 친구가 보낸 말 {t:'chat', k, v} → 아래 한 줄
+  //   말로 보내기: Web Speech API(구글·애플 서버에서 글자로 바꿈). 처음 한 번 동의를 받고 기억함. 녹음 파일은 만들지 않음 (개발용 voice.js와 별개)
+  const CHAT_EMO = ['👍', '👎', '😄', '😢', '😠', '😮'], CHAT_EMO_NAME = ['좋아요', '별로예요', '웃음', '슬픔', '화남', '놀람'];
+  const CHAT_QUICK = ['나이스!', '한 판 더?', '잠깐만', '좋은 경기!', 'ㅋㅋㅋ', '아깝다'];
+  // 제어문자·방향 바꾸는 보이지 않는 문자 빼고 40자까지 (경기장 화면 netmsg.js chatText와 같은 규칙)
+  const CHAT_BAD = new RegExp('[' + [[0, 31], [127, 159], [0x200b, 0x200f], [0x2028, 0x202e], [0x2060, 0x2069], [0xfeff, 0xfeff], [0xfff9, 0xfffb]].map(([a, b]) => String.fromCharCode(a) + '-' + String.fromCharCode(b)).join('') + ']', 'g');
+  const chatClean = v => typeof v === 'string' ? Array.from(v.slice(0, 400).replace(CHAT_BAD, ' ').replace(/\s+/g, ' ').trim()).slice(0, 40).join('').trim() : '';
+  const chatAt = [];   // 보낸 시각: 1초에 1개, 10초에 5개까지
+  const chatLimOk = () => { const now = Date.now(); while (chatAt.length && now - chatAt[0] > 10000) chatAt.shift(); if ((chatAt.length && now - chatAt[chatAt.length - 1] < 1000) || chatAt.length >= 5) return false; chatAt.push(now); return true; };
+  const chatSheet = $('chatSheet'), chatLine = $('chatLine'), chatNoteEl = $('chatNote'), chatBtn = $('chatBtn');
+  let chatOn = false;
+  function setChatOn(on) { chatOn = !!on; document.body.classList.toggle('chat', chatOn); if (!chatOn) { chatClose(); chatLine.replaceChildren(); } }
+  function chatShow(who, k, v) {
+    const b = document.createElement('b'), s = document.createElement('span');
+    b.textContent = who === 'op' ? '친구' : '나'; if (who === 'op') b.className = 'op';
+    if (k === 'emo') { s.className = 'emo'; s.textContent = CHAT_EMO[v]; s.setAttribute('aria-label', CHAT_EMO_NAME[v]); } else s.textContent = v;
+    chatLine.replaceChildren(b, s); chatLine.classList.remove('dim');
+    clearTimeout(chatLine._t); chatLine._t = setTimeout(() => chatLine.classList.add('dim'), 9000);
+  }
+  function chatNote(t) { chatNoteEl.textContent = t; clearTimeout(chatNoteEl._t); chatNoteEl._t = setTimeout(() => { chatNoteEl.textContent = ''; }, 2500); }
+  function chatSend(k, v) {
+    if (!chatOn || !isOpen()) { chatNote('경기장 화면과 연결돼야 보낼 수 있어요'); return false; }
+    if (k === 'text') { v = chatClean(v); if (!v) return false; } else if (!(Number.isInteger(v) && v >= 0 && v < CHAT_EMO.length)) return false;
+    if (!chatLimOk()) { chatNote('너무 빨라요. 잠깐 뒤에 보내요'); return false; }
+    send({ t: 'chat', k, v }); buzz(12); chatShow('me', k, v);
+    return true;
+  }
+  function chatOpen() {
+    if (!chatOn) return;
+    chatSheet.classList.remove('hidden'); chatBtn.setAttribute('aria-expanded', 'true'); chatNoteEl.textContent = ''; vox(null);
+    $('chatClose').focus({ preventScroll: true });
+  }
+  function chatClose() {
+    voxStop();
+    if (chatSheet.classList.contains('hidden')) return;
+    chatSheet.classList.add('hidden'); chatBtn.setAttribute('aria-expanded', 'false');
+  }
+  CHAT_QUICK.forEach(t => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.addEventListener('click', () => { if (chatSend('text', t)) chatClose(); }); $('chatQuick').append(b); });
+  CHAT_EMO.forEach((g, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = g; b.setAttribute('aria-label', CHAT_EMO_NAME[i] + ' 보내기'); b.addEventListener('click', () => { if (chatSend('emo', i)) chatClose(); }); $('chatEmo').append(b); });
+  chatBtn.addEventListener('click', chatOpen);
+  $('chatClose').addEventListener('click', chatClose);
+  chatSheet.addEventListener('click', e => { if (e.target === chatSheet) chatClose(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !chatSheet.classList.contains('hidden')) { chatClose(); chatBtn.focus({ preventScroll: true }); } });
+  setInterval(() => { if (chatOn && !conn) setChatOn(false); }, 1000);   // 연결이 닫히면 끔 (다시 연결되면 경기장 화면이 다시 켬)
+
+  // 말로 보내기: 누르면 듣고(ko-KR), 글자로 바뀐 것을 보여 준 뒤 '보내기'를 눌러야 보냄 (잘못 알아들은 말이 바로 가지 않게)
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const STT_OK = 'pbSttOk';
+  let rec = null, voxText = '', voxState = null;
+  const VOX = {
+    ask: ['말한 소리는 글자로 바꾸기 위해 구글이나 애플 서버로 전송돼요. 녹음 파일은 이 라켓에 저장하지 않아요.', '동의하고 말하기', '안 할래요'],
+    listen: ['듣고 있어요. 말해 보세요', '그만 듣기', '취소'],
+    preview: ['', '보내기', '다시 말하기'],
+    err: ['', '다시 말하기', '닫기'],
+  };
+  function vox(state, text) {
+    voxState = state;
+    $('chatVox').classList.toggle('hidden', !state); $('chatVoice').classList.toggle('hidden', !!state || !SpeechRec);
+    if (!state) return;
+    const [t, a, b] = VOX[state];
+    $('chatVox').className = state;
+    $('chatVoxText').textContent = state === 'preview' ? '“' + text + '”' : text || t;
+    $('chatVoxA').textContent = a; $('chatVoxB').textContent = b;
+  }
+  function voxStop() { if (rec) { const r = rec; rec = null; r._quit = true; try { r.abort(); } catch (e) {} } if (voxState === 'listen') vox(null); }
+  function voxStart() {
+    voxStop(); voxText = '';
+    let r; try { r = new SpeechRec(); } catch (e) { vox('err', '이 브라우저에서는 말로 보낼 수 없어요'); return; }
+    rec = r; r.lang = 'ko-KR'; r.interimResults = true; r.maxAlternatives = 1; r.continuous = false;
+    r.onresult = e => { if (r._quit) return; let t = ''; for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; voxText = chatClean(t); vox('listen', voxText); };
+    r.onerror = e => { r._err = e && e.error; };
+    r.onend = () => {
+      if (r._quit) return; if (rec === r) rec = null;
+      if (voxText) vox('preview', voxText);
+      else vox('err', r._err === 'not-allowed' || r._err === 'service-not-allowed' ? '마이크를 쓸 수 없어요. 브라우저 설정에서 마이크를 허용해 주세요' : r._err === 'network' ? '글자로 바꾸는 서버에 닿지 못했어요' : '말소리를 못 들었어요. 다시 말해 보세요');
+    };
+    vox('listen');
+    try { r.start(); } catch (e) { rec = null; vox('err', '말로 보내기를 시작하지 못했어요'); }
+  }
+  if (SpeechRec) $('chatVoice').classList.remove('hidden');
+  $('chatVoice').addEventListener('click', () => { if (LS.get(STT_OK) === '1') voxStart(); else vox('ask'); });
+  $('chatVoxA').addEventListener('click', () => {
+    if (voxState === 'ask') { LS.set(STT_OK, '1'); voxStart(); }
+    else if (voxState === 'listen') { if (rec) try { rec.stop(); } catch (e) {} }   // 지금까지 들은 것으로 끝냄 → 미리 보기
+    else if (voxState === 'preview') { if (chatSend('text', voxText)) chatClose(); }
+    else voxStart();
+  });
+  $('chatVoxB').addEventListener('click', () => { if (voxState === 'preview') voxStart(); else if (voxState === 'err') chatClose(); else { voxStop(); vox(null); } });
+
+  // 받은 메시지 중 채팅 (onData 다음에 불림)
+  function extData(d) {
+    if (!d || typeof d !== 'object' || typeof d.t !== 'string') return;
+    if (d.t === 'chatOn') setChatOn(d.on === true);
+    else if (d.t === 'chat') {
+      if (!chatOn) return;
+      if (d.k === 'emo' && Number.isInteger(d.v) && d.v >= 0 && d.v < CHAT_EMO.length) chatShow('op', 'emo', d.v);
+      else if (d.k === 'text') { const v = chatClean(d.v); if (v) chatShow('op', 'text', v); }
+    }
+  }
 
   // 시작 버튼이 센서를 켠 뒤 처음이면 보정부터
   window.__pbStartHook = () => { addEventListener('deviceorientation', onOrient); if ('ondeviceorientationabsolute' in window) addEventListener('deviceorientationabsolute', onOrientAbs); if (!calibrated()) startCalib(); else draw(); };

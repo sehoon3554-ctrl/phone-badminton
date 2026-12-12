@@ -320,6 +320,46 @@
     #lostCap { font-size: 26px; gap: 6px; }
     #warn { margin-top: 6px; }
   }
+  /* ---------- 온라인 대전 채팅 (12-12 사용자): 경기장 화면이 켜 줄 때(body.chat)만. 아래 한 줄 = 최근 말, 채팅 버튼 = 빠른 말, 이모지, 말로 보내기 ---------- */
+  #chatRow { display: none; align-items: center; gap: 8px; padding-top: 8px; flex-shrink: 0; }
+  body.chat #chatRow { display: flex; }
+  #chatLine { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 32px; font: 700 14px var(--kr); color: #fff; white-space: nowrap; overflow: hidden; transition: opacity .8s; }
+  #chatLine:empty::before { content: '친구에게 짧은 말을 보낼 수 있어요'; color: var(--dim); font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+  #chatLine.dim { opacity: .45; }
+  #chatLine b { flex: none; display: grid; place-items: center; height: 22px; padding: 0 8px; background: var(--panel2); color: var(--dim); font: 900 12px var(--kr); }
+  #chatLine b.op { background: var(--op); color: #141a05; }
+  #chatLine span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #chatLine span.emo { font-size: 22px; line-height: 1; overflow: visible; }
+  #chatBtn { flex: none; min-height: 48px; padding: 0 20px; }
+  #chatSheet { position: fixed; inset: 0; z-index: 12; display: flex; flex-direction: column; justify-content: flex-end; background: rgba(3,5,10,.72); }
+  #chatSheet .in { max-height: 100%; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; box-sizing: border-box;
+    background: linear-gradient(160deg, #121a2f, #080b14); border-top: 5px solid var(--me); padding: 0 16px max(16px, env(safe-area-inset-bottom)); }
+  #chatSheet h3 { margin: 0 0 10px; padding-top: 6px; display: flex; justify-content: space-between; align-items: center; font: italic 900 24px var(--kr); letter-spacing: -.04em; word-break: keep-all; gap: 10px; }
+  #chatClose { flex: none; white-space: nowrap; min-height: 48px; margin-right: -16px; padding: 0 24px 0 26px; background: #fff; color: var(--navy); font: italic 900 16px var(--kr); clip-path: polygon(12px 0, 100% 0, 100% 100%, 0 100%); }
+  #chatQuick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  #chatQuick button { min-height: 52px; padding: 0 6px; background: var(--panel2); color: #fff; font: 800 16px var(--kr); letter-spacing: -.03em; word-break: keep-all; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+  #chatEmo { display: flex; gap: 6px; margin-top: 8px; }
+  #chatEmo button { flex: 1; min-width: 0; min-height: 52px; padding: 0; background: rgba(255,255,255,.07); font: 26px/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+  #chatQuick button:active, #chatEmo button:active { background: var(--me); }
+  #chatVoice { width: 100%; margin-top: 8px; }
+  #chatVox { margin-top: 8px; padding: 12px 14px; background: var(--panel); border-left: 4px solid var(--me); }
+  #chatVox p { margin: 0 0 10px; font: 700 15px/1.5 var(--kr); word-break: keep-all; overflow-wrap: anywhere; }
+  #chatVox.listen p::after { content: ''; display: inline-block; width: 8px; height: 8px; margin-left: 8px; background: var(--hot); vertical-align: middle; animation: blink 1s infinite; }
+  #chatVox.preview p { font-size: 19px; color: #fff; }
+  #chatVox .bt { display: flex; gap: 6px; }
+  #chatVox .bt button { flex: 1; min-height: 48px; padding: 0 10px; font: 800 16px var(--kr); word-break: keep-all; }
+  #chatVoxA { background: var(--me); color: #fff; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+  body.slot2 #chatVoxA, body.slot2 #chatQuick button:active, body.slot2 #chatEmo button:active { color: #141a05; }
+  #chatNote { min-height: 22px; margin-top: 6px; font: 700 14px var(--kr); color: #ffb35a; }
+  @media (max-height: 620px) { #chatRow { padding-top: 6px; } #chatBtn { min-height: 48px; } #cal:not(.hidden) ~ #chatRow { display: none; } #chatQuick button, #chatEmo button { min-height: 48px; } }
+  @media (orientation: landscape) and (max-height: 500px) {
+    #live > #chatRow { grid-column: 2; grid-row: 1; align-self: end; margin-bottom: 6px; padding-top: 0; }
+    #chatLine { height: auto; }
+    #chatSheet .in { padding-top: 0; }
+    #chatSheet h3 { margin-bottom: 6px; }
+    #chatQuick { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    #chatQuick button { font-size: 14px; }
+  }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; }
     .btn::after, .busy #ring::after { display: none; }
@@ -376,6 +416,7 @@
       <button id="calBtn" class="ghost">정면 보정 다시</button>
       <button id="diagBtn" class="ghost">진단</button>
     </div>
+    <div id="chatRow"><div id="chatLine" role="status" aria-live="polite"></div><button id="chatBtn" class="ghost" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="chatSheet">채팅</button></div>
     <div id="voiceRow" class="hidden"><button id="voiceBtn" class="ghost">음성 피드백</button><div id="voiceLv" class="hidden"><i></i></div></div>
     <div id="heard" class="hidden"></div>
   </section>
@@ -398,6 +439,17 @@
     <pre id="dev">-</pre>
   </div>
 </div>
+<!-- 온라인 대전 채팅 (경기장 화면이 켤 때만) -->
+<div id="chatSheet" class="hidden" role="dialog" aria-modal="true" aria-labelledby="chatT">
+  <div class="in">
+    <h3><span id="chatT">친구에게 보내기</span><button id="chatClose" type="button">닫기</button></h3>
+    <div id="chatQuick"></div>
+    <div id="chatEmo"></div>
+    <button id="chatVoice" class="ghost hidden" type="button">말로 보내기</button>
+    <div id="chatVox" class="hidden"><p id="chatVoxText"></p><div class="bt"><button id="chatVoxA" type="button"></button><button id="chatVoxB" class="ghost" type="button"></button></div></div>
+    <div id="chatNote" role="status"></div>
+  </div>
+</div>
 <div id="flash"></div>
 <!-- 바꾸기 기다림 · 연결 끊김 (12-12 사용자) -->
 <div id="gate" class="hidden" role="alert"><div class="in"><div class="tg">PHONE RACKET</div><b id="gateHead"></b><p id="gateSub"></p><button id="gateBtn" class="btn hidden" type="button">다시 연결</button></div></div>
@@ -406,7 +458,7 @@
 <script src="js/swing-v2.js?v=20261212dr"></script>
 <script src="js/hitsound.js?v=20261215qa"></script>
 <script src="js/squeak.js?v=20261215sd"></script>
-<script src="js/phone.js?v=20261215sd"></script>
+<script src="js/phone.js?v=20261215ch"></script>
 <!-- 음성 피드백: 개발용. 주소에 ?dev가 있을 때만 버튼을 보이고 js/voice.js를 불러옴 (12-12 사용자: 일반 사용자에게 마이크 권한 요청이 뜨지 않게) -->
 <script>(() => { const dev = /[?&]dev\b/.test(location.search) || /[?&]dev\b/.test(location.hash); if (!dev) return;
   document.getElementById('voiceRow').classList.remove('hidden'); const s = document.createElement('script'); s.src = 'js/voice.js?v=20261211v1'; s.async = false; document.body.appendChild(s); })();</script>

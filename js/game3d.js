@@ -11,7 +11,8 @@ import { G, COURT, HALF_W, NET_X, NET_H, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI
 import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planLate, liftShot } from './badminton/physics.js?v=20261214hd';
 import { techFromSwing, techTarget, dirFromSwing, lateShot } from './badminton/shots.js?v=20261214lt';
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261215qa';
-import * as NM from './badminton/netmsg.js?v=20261214lt';
+import * as NM from './badminton/netmsg.js?v=20261215ch';
+import { makeChat } from './badminton/chat.js?v=20261215ch';
 
 // ---------- 저장소 (localStorage·sessionStorage) ----------
 // 쿠키 차단·사생활 보호 모드·용량 초과면 저장소에 손대기만 해도 오류가 나서 페이지가 아예 안 떴음 → 실패하면 이 탭 메모리에만 둠
@@ -2249,6 +2250,7 @@ function onData(m, side = 'me') {
   if (m.t === 'calib') { m = cleanCalib(m); if (!m) return; }
   if (m.t === 'pong' && !(fin(m.a) && fin(m.b))) return;
   if (m.t === 'swing') { if (!(LABEL_S[m.s] && LABEL_D[m.d])) return; for (const k of ['peak', 'vz', 'yaw', 'detect', 'lagMs', 'ts']) if (m[k] != null && !fin(m[k])) m[k] = null; }
+  if (m.t === 'chat') { if (chat && ONL && side === 'me') chat.fromPhone(m); return; }   // 라켓에서 보낸 채팅 (온라인 대전만)
   const now = Date.now(), nt = slots[side].net;
   if (m.t === 'bye') { slots[side].bye = true; nlog('폰에서 라켓 연결을 끊음'); return; }   // 폰의 '연결 끊기': 곧 닫힘 → 끊김 알림 없이 QR 창
   // 새 라켓 준비: 폰이 연결되자마자 'hello'(시작했는지), 시작하기를 누르면 'live'. 보정을 시작하거나 한 번 휘둘러도 준비된 것으로 봄
@@ -3031,6 +3033,7 @@ function hostRecv(d) {
     case 'pz': room.remPz = Array.isArray(d.w) ? d.w.filter(c => ['m', 'q', 'c', 'r'].includes(c)).slice(0, 4) : []; syncOverlayPause(); break;
     case 'ph': room.remPhone = NM.bool(d.on); room.remFresh = NM.bool(d.fresh); if (room.remPhone) room.remPhoneEver = true; renderRoom(); maybeCloseRoom(); syncOverlayPause(); break;
     case 'rm': rematchVote('ai'); break;
+    case 'chat': if (chat) chat.fromPeer(d); break;
     case 'bye':   // 손님이 '방 나가기': 끊김이 아니라 나간 것 → 방 창(같은 코드로 다른 친구를 받을 수 있음)과 알림
       room.note = '친구가 방을 나갔어요. 다른 친구도 같은 코드로 들어올 수 있어요'; room.remPhone = false; room.left = true; room.remPhoneEver = false;
       { const c = room.link; room.link = null; room.linkOpen = false; try { c && c.close(); } catch (e) {} }
@@ -3060,6 +3063,7 @@ function guestRecv(d) {
       break;
     }
     case 'rm': room.rm = { me: NM.bool(d.me), ai: NM.bool(d.ai) }; room._rmk = ''; updRmHint(); break;
+    case 'chat': if (chat) chat.fromPeer(d); break;
     case 'full': room.err = '이 방에는 이미 다른 친구가 들어와 있어요'; { const e2 = room.err; onlLeave(false); room.err = e2; } renderRoom(); roomEl.classList.remove('hidden'); break;
     case 'bye': {   // 방장이 방을 닫음: 어디서 끝났는지와 다음 할 일을 카드로 (이전: 방 창 아래 작은 글씨뿐)
       const ended = sh.state === 'over' || resultShown(), g = games.me + games.ai > 0 ? `게임 ${games.me}:${games.ai}, ` : '';
@@ -3274,6 +3278,22 @@ function frame(t) {
   if (ONL === 'host') onlTick(dt);   // 온라인 방장: 장면·핑 보내기
   requestAnimationFrame(frame);
 }
+// ---- 온라인 대전 글자 채팅 (js/badminton/chat.js) ----
+var chat = null;
+if (!COLLECT && !RECORD) chat = makeChat({
+  THREE, camera,
+  active: () => !!ONL && MP2 && room.linkOpen,   // 잠깐 응답이 늦는 것(stale)으로는 닫지 않음. 연결이 닫히면 숨김
+  mySide: MYSIDE,
+  head: who => { const ob = who === 'mine' ? me : ai; return { x: ob.x, y: 2.02, z: ob.z }; },   // 이 화면에서 내 선수 = me(앞쪽), 상대 = ai
+  shuttle: () => (sh.state === 'toMe' || sh.state === 'toAI' || sh.state === 'landing' ? sh : null),
+  canKey: () => !gsWait && !resultShown() && sh.state !== 'over' && !modalCur && !swapPend,
+  modalOpen: () => !!modalCur,
+  phoneConn: () => slots.me.conn,
+  sendPeer: sendL,
+  sendPhone: m => send(m, 'me'),
+  menuEl: helpPanel,
+});
+window.__pb.chat = chat;
 uiReady = true; applyVs(); if (LOC2() && !bothOpen() && !RECORD) pairEl.classList.remove('hidden');
 if (PRE.adopt) { const [pp, H] = PRE.adopt; PRE.adopt = null; adoptPeer(pp, H); }   // 모델을 받는 동안 들어온 연결·메시지
 onlBoot();

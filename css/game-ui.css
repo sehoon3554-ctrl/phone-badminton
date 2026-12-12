@@ -460,6 +460,56 @@ body:has(#room:not(.hidden)) #netMsg { display: none; }   /* 방 창이 떠 있�
 #netChip { position: fixed; top: 64px; right: 22px; z-index: 4; display: none; padding: 4px 12px 4px 14px; background: var(--panel); color: #7dff9a; font: 800 12.5px var(--bc-kr); clip-path: polygon(8px 0, 100% 0, 100% 100%, 0 100%); pointer-events: none; }
 #netChip.on { display: block; }
 #netChip.warn { color: #0a0e18; background: #ffb35a; }
+/* ---------- 온라인 글자 채팅 (js/badminton/chat.js, 12-12 사용자). 온라인 대전에서만 보임 ---------- */
+/* 머리 위 말풍선: 작고 반투명, 셔틀이 지나가면 더 흐리게(.thru). 이모지는 크게 튀어 오름 */
+#chatHeads { position: fixed; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
+#chatHeads .cb { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; max-width: min(240px, 40vw); opacity: 0; transition: opacity .35s; will-change: transform; }
+#chatHeads .cb.on { opacity: .9; }
+#chatHeads .cb.on.thru { opacity: .22; }
+#chatHeads .cb .tx { display: block; max-width: 100%; box-sizing: border-box; padding: 5px 12px 6px 11px; background: rgba(8,11,20,.66); border-left: 4px solid var(--me); color: #fff; font: 700 14px/1.35 var(--bc-kr); letter-spacing: -.01em; overflow-wrap: anywhere; white-space: normal; text-align: left; }
+#chatHeads .cb.p2 .tx { border-left-color: var(--op); }
+#chatHeads .cb .tl { width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 7px solid rgba(8,11,20,.66); }
+#chatHeads .cb.on .tx, #chatHeads .cb.on .tl { animation: chIn .28s cubic-bezier(.2,.8,.2,1); }
+#chatHeads .cb.emo .tx { padding: 0; background: none; border: 0; font: 48px/1.1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; filter: drop-shadow(0 4px 10px rgba(0,0,0,.45)); }
+#chatHeads .cb.emo .tl { display: none; }
+#chatHeads .cb.emo.on .tx { animation: chPop .7s cubic-bezier(.2,.8,.2,1); }
+#chatHeads .cb.emo.on { opacity: 1; }
+#chatHeads .cb.emo.on.thru { opacity: .3; }
+@keyframes chIn { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes chPop { 0% { transform: translateY(26px) scale(.3); opacity: 0; } 45% { transform: translateY(-12px) scale(1.18); opacity: 1; } 70% { transform: translateY(2px) scale(.96); } 100% { transform: none; } }
+/* 위쪽 채팅창: 점수판 바로 아래. 최근 3줄, 몇 초 뒤 사라짐(.dim). 입력칸을 열면 6줄 */
+#chat { position: fixed; left: 22px; top: 158px; z-index: 3; width: min(340px, 30vw); display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font: 700 13.5px/1.35 var(--bc-kr); }
+#chatLog { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; max-width: 100%; transition: opacity .8s; pointer-events: none; }
+#chatLog.dim { opacity: 0; transition: opacity 1.2s; }
+#chatLog .ln, #chatHist .ln { display: flex; align-items: baseline; gap: 8px; max-width: 100%; box-sizing: border-box; }
+#chatLog .ln { padding: 4px 12px 4px 0; background: rgba(8,11,20,.62); color: #fff; }
+#chatLog .ln b, #chatHist .ln b { flex: none; align-self: stretch; display: grid; place-items: center; min-width: 34px; padding: 0 8px; background: var(--me); color: #fff; font: 900 11.5px var(--bc-kr); }
+#chatLog .ln.p2 b, #chatHist .ln.p2 b { background: var(--op); color: #0b0f05; }
+#chatLog .ln span, #chatHist .ln span { min-width: 0; overflow-wrap: anywhere; }
+#chatLog .ln span.emo, #chatHist .ln span.emo { font-size: 18px; line-height: 1.1; }
+#chatOpen { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 14px 0 12px; border: 0; background: var(--panel); color: var(--dim); font: 800 12.5px var(--bc-kr); cursor: pointer; clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+#chatOpen:hover { color: #fff; }
+#chatOpen kbd { height: 19px; font-size: 12px; }
+#chatBar { display: flex; flex-direction: column; gap: 4px; width: min(560px, calc(100vw - 44px)); }
+#chatBar .row { display: flex; align-items: stretch; gap: 6px; }
+#chatIn { flex: 1; min-width: 0; height: 40px; box-sizing: border-box; padding: 0 14px; border: 0; border-left: 4px solid var(--me); background: rgba(8,11,20,.9); color: #fff; font: 700 15px var(--bc-kr); outline: none; }
+body.guest #chatIn { border-left-color: var(--op); }
+#chatIn::placeholder { color: rgba(220,228,245,.5); }
+#chatIn:focus-visible { box-shadow: inset 0 0 0 2px var(--me-hi); }
+#chatBar .emo { display: flex; gap: 3px; }
+#chatBar .emo button { width: 40px; height: 40px; padding: 0; border: 0; background: rgba(8,11,20,.85); font: 21px/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; cursor: pointer; }
+#chatBar .emo button:hover, #chatBar .emo button:focus-visible { background: rgba(61,111,214,.6); outline: none; }
+#chatBar .hint { display: flex; gap: 12px; align-items: center; min-height: 20px; color: var(--dim); font: 700 12px var(--bc-kr); white-space: pre; }
+#chatBar .hint kbd { height: 18px; font-size: 11.5px; }
+#chatBar .hint .note { color: #ffb35a; }
+#chatMore ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; max-height: 210px; overflow-y: auto; }
+#chatHist .ln { padding: 4px 10px 4px 0; background: rgba(255,255,255,.05); color: var(--ink); font: 700 13px/1.35 var(--bc-kr); }
+#chatMore .none { margin: 0; color: var(--dim); font: 600 12.5px/1.5 var(--bc-kr); }
+@media (min-width: 1600px) { #chat { zoom: 1.25; } #chatHeads .cb .tx { font-size: 17px; } #chatHeads .cb.emo .tx { font-size: 60px; } }
+@media (max-width: 700px) { #chat { zoom: .8; } }
+@media (pointer: coarse) { #chatOpen { height: 44px; padding: 0 18px; font-size: 14px; } #chatBar .emo button, #chatIn { height: 44px; } #chatBar .emo button { width: 44px; } }
+@media (max-width: 760px) { #chatBar .row { flex-wrap: wrap; } #chatBar .emo { width: 100%; } #chatBar .emo button { flex: 1; } }
+@media (prefers-reduced-motion: reduce) { #chatHeads .cb.on .tx, #chatHeads .cb.on .tl, #chatHeads .cb.emo.on .tx { animation: none; } }
 
 /* 선수별 자막 자리 (12-11 사용자). 가까운 쪽(남색) 왼쪽 아래, 먼 쪽(라임) 오른쪽 아래 = 좌우 거울 모양 */
 :is(#toast, #toastR).r { left: auto; right: 0; scale: -1 1; }

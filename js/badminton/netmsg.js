@@ -108,3 +108,32 @@ export function cleanResult(d, techKeys) {
     stats: { games, hits: int(st.hits, 0, 99999), misses: int(st.misses, 0, 99999), rally: 0, longest: int(st.longest, 0, 9999), maxSpeed: num(st.maxSpeed, 0, 999), techs, p: { me: pp('me'), ai: pp('ai') } },
   };
 }
+
+// ---- 글자 채팅 (온라인 대전만) ----
+//   노트북끼리·라켓 → 노트북: { t:'chat', k:'text', v:'글' } · { t:'chat', k:'emo', v: 이모지 번호 }
+//   글은 제어문자·방향 바꾸는 보이지 않는 문자를 빼고 40자(코드 포인트 기준)까지. 이모지는 아래 목록의 번호로만 주고받음
+export const CHAT_MAX = 40;
+export const CHAT_EMO = ['👍', '👎', '😄', '😢', '😠', '😮'];   // 굿, 배드, 웃음, 슬픔, 화남, 놀람
+export const CHAT_EMO_NAME = ['좋아요', '별로예요', '웃음', '슬픔', '화남', '놀람'];
+export function chatText(v) {
+  if (typeof v !== 'string') return '';
+  const s = v.slice(0, 400).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff\ufff9-\ufffb]/g, ' ').replace(/\s+/g, ' ').trim();
+  return Array.from(s).slice(0, CHAT_MAX).join('').trim();
+}
+export function cleanChat(m) {
+  if (!m || typeof m !== 'object') return null;
+  if (m.k === 'emo') { const i = m.v; return Number.isInteger(i) && i >= 0 && i < CHAT_EMO.length ? { k: 'emo', v: i } : null; }
+  if (m.k === 'text') { const v = chatText(m.v); return v ? { k: 'text', v } : null; }
+  return null;
+}
+// 보내는 빈도 제한: 사이가 gap(ms) 넘게, win(ms) 동안 n개까지. ok()가 true면 하나 쓴 것으로 셈
+export function makeLimiter(gap = 1000, n = 5, win = 10000) {
+  const at = [];
+  return {
+    ok(now = Date.now()) {
+      while (at.length && now - at[0] > win) at.shift();
+      if ((at.length && now - at[at.length - 1] < gap) || at.length >= n) return false;
+      at.push(now); return true;
+    },
+  };
+}
