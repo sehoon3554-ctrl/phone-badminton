@@ -117,6 +117,7 @@ function travelTime(P, f, who, dx, dz) {
 }
 // 칠 지점과 몸이 설 자리: 편한 자리(타점 0.75m 뒤·옆)에 제때 못 가면 팔·런지를 뻗어(reach) 더 멀리서 침.
 // 네트 앞 낮은 공은 프로처럼 늘 런지 거리(lunge)에서 침. 런지로도 안 되면 다이빙으로 닿는 점(dive)을 같이 돌려줌
+const RISE_Y = 2.2, RISE_T = 0.6, RISE_D = 2.6;
 const HIGH_Y = 1.5, MID_Y = 1.1, LEAP_Y = 1.75, LEAP_D = 0.6;   // 머리 위 공은 몸이 셔틀보다 뒤(셔틀→몸 방향의 네트 쪽 성분 ≤ -0.45), 어깨~가슴 높이는 셔틀과 거의 같은 선이거나 뒤(≤ -0.1)
 function planMove(b0, side, who, P, band = null, backhand = false) {
   const b = copy(b0), f = side === 'me' ? 1 : -1;
@@ -136,6 +137,10 @@ function planMove(b0, side, who, P, band = null, backhand = false) {
     if (!mine || b.y > yHi || b.y < yLo || Math.abs(b.z) > HALF_W + 1.0) continue;
     if (smash && (b.x - who.x) * f > 0.7) continue;
     if (P.tMin && t < P.tMin) continue;   // 다이빙 뒤 일어나는 중: 그 전 타점은 못 침
+    // 아직 올라가는 높은 공(리프트·클리어 초반)은 머리 위에서 못 끊음 (12-12 사용자 "내 리프트를 네트 앞에서 푸시로 막는 건 각도상 말이 안 돼"):
+    //   실전 기록 어려움 — 내 리프트 536개 중 38개를 AI가 네트 2.5m 안에서 2.6~2.8m 높이로 끊음(16개 킬). 영상 두 개: 리프트는 모두 미드~뒤 코트 머리 위에서 받음(0.65~1.5초 뒤)
+    //   → 셔틀이 올라가는 중이고 RISE_Y보다 높으면, 친 뒤 RISE_T초 안이거나 네트에서 RISE_D 안에선 칠 수 없음(뛰어올라 끊을 준비 시간·각도)
+    if (b.vy > 0.3 && b.y > RISE_Y && (t < RISE_T || Math.abs(b.x - NET_X) < RISE_D)) continue;
     const pt = { t, x: b.x, y: b.y, z: b.z };
     const tAv = Math.max(0, t - P.react), R = P.reach[b.y < 1.1 ? 0 : b.y < 1.9 ? 1 : 2];
     const lowNet = b.y < 1.1 && Math.abs(b.x - NET_X) < 1.6;
@@ -182,6 +187,15 @@ function planMove(b0, side, who, P, band = null, backhand = false) {
 }
 const moveK = () => 0.5 + 0.5 * phys.spd;   // 공이 빨라진 만큼 선수도 빠르게
 
+// 리프트: 정해진 각도(TECH.lift.ang)로 치면 타점이 높고 멀수록(미드 코트 허리 높이) 꼭대기가 2.8~3.3m로 납작해져 상대가 네트 근처에서 끊기 쉬웠음.
+//   영상 리프트 꼭대기 3.3~4.3m → 꼭대기가 LIFT_TOP 이상이 될 때까지 각도를 올림(같은 목표 지점)
+const LIFT_TOP = 3.5;
+function liftShot(from, target, ang, clear = 0.15) {
+  let s = solveShot(from, target, ang, clear);
+  for (let a = ang + 6; a <= 62 && predictLand(s).top < LIFT_TOP; a += 6) { const q = solveShot(from, target, a, clear), p = predictLand(q); if (!p.net && p.top <= 5.2) s = q; }
+  return s;
+}
+
 // ---- 늦게 치기: 머리 위로 넘어가는 높은 공을 앞에서 끊지 않고, 뒤로 물러나 떨어지는 공을 낮은 타점에서 침 (12-12 사용자) ----
 // 영상(2026 코리아 오픈 남자 단식 16강, 선수 위치 추적으로 뒤로 물러난 장면을 모두 골라 프레임 확인): 높은 공(리프트·클리어·머리 넘기는 푸시)
 //   대부분은 머리 위 앞에서 점프·가위차기로 침. 물러나 떨어질 때 친 공은 네트 앞에 있다가 머리 위로 넘어간 공을 쫓아 돌아선 채
@@ -219,4 +233,4 @@ function planLate(b0, side, who, P, p, backhand = false) {
   return { t1: L.t, y1: L.y, pts };
 }
 
-export { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planMove, planLate, lateSpot, LATE_LO };
+export { liftShot, phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planMove, planLate, lateSpot, LATE_LO };

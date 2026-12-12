@@ -8,7 +8,7 @@ import { loadVenue } from './assets/venue.js?v=20261210j';
 import { makeShuttle } from './models.js?v=20261210h';
 import { loadEquipment } from './assets/equipment.js?v=20261210k';
 import { G, COURT, HALF_W, NET_X, NET_H, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261212g5d';
-import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planLate } from './badminton/physics.js?v=20261214lt';
+import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planLate, liftShot } from './badminton/physics.js?v=20261214hd';
 import { techFromSwing, techTarget, dirFromSwing, lateShot } from './badminton/shots.js?v=20261214lt';
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261214p3';
 import * as NM from './badminton/netmsg.js?v=20261214lt';
@@ -416,6 +416,18 @@ function resetRally() {
 }
 
 const FLAT = new Set(['push', 'drive', 'kill']), FLAT_BAND = [1.15, 1.85];
+// 빠른 랠리 속도(12-12 사용자 "관전 모드에서 보면 엄청 빠르게 왔다갔다 — 사람은 그렇게 빨리 반응 못 해, 빠른 랠리라도 조금 늦춰야"):
+//   실전 기록 어려움 — 상대가 친 뒤 칠 때까지 0.35초가 안 되면 드라이브 44%·푸시 8%·킬 11%만 받음, 0.35~0.45초 80~90%, 0.45초 넘으면 거의 다.
+//   영상: 프로 드라이브·푸시 주고받기 0.30~0.50초(중앙 0.35), 국내 일반부 결승은 그보다 느림 → 게임은 그보다 조금 더 느리게.
+//   남색(사람)의 드라이브·푸시 첫 속도를 조금 낮춤(config TECH: 드라이브 45 · 푸시 30)
+const ME_V = { drive: 40, push: 28 };
+const techV = tech => ME_V[tech] || TECH[tech].v || 0;
+// 사람이 받는 공: 상대가 친 뒤 칠 때까지 최소 RT_ME초가 되게 (자동 이동이 가능한 한 늦은 타점을 고르고, 컴퓨터의 빠른 공은 그만큼 느리게)
+const RT_ME = 0.47, RT_ME_MIN = 0.44;
+// 컴퓨터가 납작한 빠른 공(드라이브·푸시·킬)을 받을 때(스매시 수비는 예전대로 — 영상 0.2~0.45초에 받음): 사람처럼 보고 반응(AI_RT초)하고 라켓을 준비해 AI_TMIN초 뒤부터 침.
+//   그보다 빨리 닿는 공은 반사적으로 막기만(공격 못 하고 짧게 막거나 올림)
+//   프로 영상 0.30~0.50초(중앙 0.35) → 어려움은 그 정도, 쉬울수록 느리게
+const AI_RT = { easy: 0.16, normal: 0.14, hard: 0.1 }, AI_TMIN = { easy: 0.42, normal: 0.35, hard: 0.3 };
 function launch(s, hitter, isServe = false) {   // isServe: 서브 표시를 먼저 켜야 받는 쪽 계획(planAI)이 서브 리시브로 알아봄
   mstat.rally++; room.hitN++; { const rl = document.querySelector('#score .rl'); if (rl) rl.textContent = mstat.rally; } emitScore();   // 점수판 아래 '랠리 N'
   sh.kmh = Math.hypot(s.vx, s.vy, s.vz) * 3.6;
@@ -450,20 +462,27 @@ function planHuman(side, elapsed = 0) {
   //   골라 달려가다 놓쳤음 — 실전 보통 2/3·어려움 2/2, 시뮬 4/4 실점)
   const okP = q => q && q.reachable ? q : null;
   if (!p && !COLLECT && sh.loose) p = okP(planIntercept(sh, side, o, mvMe, 0, [NET_H - 0.05, 1.85]));   // 네트 위로 뜬 공: 높을 때 끊어 네트 킬
-  if (!p && !COLLECT && FLAT.has(opp.shotKind)) { const q = planIntercept(sh, side, o, mvMe, 0, FLAT_BAND); p = sRec > 0 ? okP(q) : q; }   // 상대의 납작한 공: 가슴 높이에서 끊어 받기
+  if (!p && !COLLECT && FLAT.has(opp.shotKind)) p = okP(planIntercept(sh, side, o, mvMe, 0, FLAT_BAND));   // 12-12 hd: 못 닿는 가슴 높이 점은 버림(이전: 서브 직후만) — 더 늦게 닿는 점이 있는데도 못 닿는 이른 점을 골라 0.2초 만에 휘둘러야 했음   // 상대의 납작한 공: 가슴 높이에서 끊어 받기
   if (p && p.fb && !want) { const q = planIntercept(sh, side, o, mvMe, 0); if (q && q.reachable && !q.fb) p = q; }   // 끊어 칠 높이에선 셔틀 앞에 서게 되면 떨어지길 기다려 셔틀 뒤에서 (m1)
   if (!p) p = planIntercept(sh, side, o, mvMe, 0, null, !!want && want.side === 'back');
   if (sRec > 0 && !(p && p.reachable)) { const q = planIntercept(sh, side, o, mvMe0, 0); if (q && (q.reachable || !p)) p = q; }   // 서브 직후 여유를 둔 타점이 안 되면 원래대로
+  // 반응할 시간: 너무 이른 타점(RT_ME초 안)은 닿는 한 더 늦은 타점으로 (빠른 공을 가슴 높이에서 바로 끊으면 사람이 휘두를 틈이 없음)
+  if (p && p.reachable && p.t < RT_ME && !want && !COLLECT) { const q = planIntercept(sh, side, o, { ...mvMe, tMin: Math.max(mvMe.tMin || 0, RT_ME) }, 0); if (q && q.reachable) p = q; }
   if (p && WATCH && !COLLECT) { const L = mir(side, predictLand(sh)); if (L.net || L.x < -0.15 || Math.abs(L.z) > HALF_W + 0.15) p = null; }   // 관전: 네트에 걸리거나 나가는 공은 그냥 둠 (AI와 같음)
   // AI 헤어핀·드롭·블록: 남색 형편(남는 시간·자세)에 따라 못 받거나(beat: 달려가도 라켓이 안 닿음), 겨우 받아 공격 못 함(me.forced)
   //   AI 타구에만 (2인 대전은 두 사람 다 자기 스윙 타이밍으로만 승부)
   let beat = false; o.forced = false;
   if (side === 'me' && !MP2 && p && !COLLECT && !sh.isServe && (ai.shotKind === 'net' || ai.shotKind === 'drop' || ai.shotKind === 'block')) {
     const sl = recvSlack(me, mvMe, 1, predictLand(sh), lastTech, me.contactAt);
-    if (Math.random() < touchBeatAt(sl, TOUCH_BEAT_ME[diffKey], me, predictLand(sh))) beat = true; else if (sl < 0.2) me.forced = true;
+    // 12-12 사용자 "충분히 받을 수 있는데 초록 원도 안 뜨는 공이 너무 많아": 실전 기록 어려움 — 못 받은 공 261개 중 59개가 원이 안 뜬 공(헤어핀 24·스매시 20·드롭 5·킬 5…).
+    //   자동 이동으로 닿는 공(p.reachable)은 원을 띄우고 몰린 리턴(forced: 올리거나 네트로 버팀)으로만, 정말 못 닿는 공만 예전 확률로 뚫림
+    if (!p.reachable && Math.random() < touchBeatAt(sl, TOUCH_BEAT_ME[diffKey], me, predictLand(sh))) beat = true;
+    else if (p.reachable && Math.random() < touchBeatAt(sl, TOUCH_WIN_ME[diffKey], me, predictLand(sh))) beat = true;   // 닿긴 해도 드물게 완벽한 위너
+    else if (sl < 0.2) me.forced = true;
   } else if (side === 'me' && !MP2 && p && !COLLECT && !sh.isServe && (ai.shotKind === 'smash' || ai.shotKind === 'kill')) {   // AI 스매시도 남색이 떨어지는 곳에서 멀거나 자세가 무너졌을 때만 뚫음
     const sl = recvSlack(me, mvMe, 1, predictLand(sh), lastTech, me.contactAt);
-    if (Math.random() < touchBeat(sl + 0.1, SMASH_BEAT_ME[diffKey])) beat = true;
+    if (Math.random() < touchBeat(sl + 0.1, SMASH_BEAT_ME[diffKey]) * (p.reachable ? SMASH_WIN_K : 1)) beat = true;   // 닿는 스매시는 드물게만 위너
+    else if (sl < 0) me.forced = true;
   }
   o.leap = null;
   if (p) { sh.idealT = beat ? null : gameT + p.t; goTo(o, p.sx, p.sz, gameT + mvMe.react, gameT + p.t + arriveCarry(p, MOVE_ME)); if (!beat) setLeap(o, p, sh.idealT); } else sh.idealT = null;
@@ -487,6 +506,7 @@ function planHuman(side, elapsed = 0) {
     if (lt && lt.t1 - p.t >= LATE_SPLIT + 0.08) { sh.late = { t1: gameT + lt.t1, y1: lt.y1, press: !!(p.leap || p.fb || p.late), pts: lt.pts.map(q => ({ ...q, t: gameT + q.t })) }; sh.lateEnd = sh.late.t1; }
   }
   sh.land = predictLand(sh); sh.launchT = gameT;
+  if (SIMH && side === 'me') simLog.push({ e: 'in', tech: sh.isServe ? 'serve' : opp.shotKind, ring: sh.idealT !== null, ft: sh.idealT !== null ? +(sh.idealT - gameT).toFixed(2) : null, reach: !!(p && p.reachable), beat, y: p ? +p.y.toFixed(2) : null });   // 측정용: 남색 쪽으로 온 공 — 원이 뜨는지, 칠 때까지 시간
   if (want) { showPrompt(); want.idealAt = p ? Date.now() + p.t * 1000 : null; want.hit = p ? { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2) } : null; }
   { const h = homeFor(os); goTo(opp, h.x, h.z); }
   // 상대가 칠 때 스플릿 스텝: 치기 0.25초 전부터 칠 때까지 속도를 줄임 (영상: 상대 타구 0.15초 전 속도 최소 ≈0.65m/s)
@@ -530,12 +550,14 @@ function homeFor(who) {
   return { x: H.x + sgn * dd, z: clamp(opp.z * 0.25, -0.6, 0.6) };
 }
 
-const aiDiff = () => DIFF[diffKey];
-const NET_EXTRA = { easy: 0.6, normal: 0.4, hard: 0.35 };   // g4: 보통 0.25 → 0.4   // 내 헤어핀을 받을 때 AI가 더 뻗는 거리(m, 낮은 공 reach·런지)
+// 12-12 hd: 못 받는 공(원 없음)·사람이 반응 못 할 빠른 공을 줄인 대신, 어려울수록 코스를 더 정확하고 넓게(구석으로)·범실을 조금 덜 (config DIFF 덮어씀)
+const AIM_HD = { easy: {}, normal: { aimErr: 0.1, spread: 1.05 }, hard: { aimErr: 0.05, spread: 1.12 } };
+const aiDiff = () => ({ ...DIFF[diffKey], ...AIM_HD[diffKey] });
+const NET_EXTRA = { easy: 0.6, normal: 0.5, hard: 0.35 };   // 12-12 hd: 보통 0.4 → 0.5   // g4: 보통 0.25 → 0.4   // 내 헤어핀을 받을 때 AI가 더 뻗는 거리(m, 낮은 공 reach·런지)
 // 내 스매시를 AI가 못 받는 확률: 난이도 기본값 × 타이밍(어긋날수록 낮음) × 방향(옆줄 쪽·몸 쪽) × 가파름(네트 가까이서 칠수록)
 //   목표(12-12 사용자): 잘 친 스매시가 어려움에서 25~35% 점수(바로 위너 + 받아도 범실), 쉬울수록 더
 let smashQ = null;
-const SMASH_BEAT = { easy: 0.12, normal: 0.33, hard: 0.22 };
+const SMASH_BEAT = { easy: 0.12, normal: 0.1, hard: 0.07 };   // 12-12 hd: 보통 0.33 → 0.1, 어려움 0.22 → 0.07 (사람 쪽 못 받는 공을 줄인 만큼 AI도 덜 뚫림)
 function smashBeat(q) {
   const tq = clamp(1 - (Math.abs(q.dt) - 0.05) / 0.12, 0.25, 1);
   const place = Math.abs(q.z) >= 1.8 ? 1.2 : Math.abs(q.z - q.aiZ) < 0.5 ? 1.1 : 0.8;
@@ -551,9 +573,10 @@ function recvSlack(o, P, f, land, ownKind, ownAt, jumped = false) {
   if ((ownKind === 'smash' || ownKind === 'kill') && ownAt != null && gameT - ownAt < 0.9) need += jumped ? 0.25 : 0.15;
   return land.t - 0.08 - need;
 }
-const TOUCH_BEAT = { easy: 0.15, normal: 0.2, hard: 0.65 };   // g3: 보통 0.4 → 0.3, g4: → 0.2 + 받는 쪽 상태(recvStateK). 실제 경기 분석: 짧은 공 바로 득점 약 11%   // 남는 시간 −0.55초에서 못 받을 확률 (받는 쪽 난이도: AI가 받을 땐 AI 난이도, 남색은 MOVE_ME)
-const SMASH_BEAT_ME = { easy: 0.3, normal: 0.4, hard: 0.55 };
-const TOUCH_BEAT_ME = { easy: 0.5, normal: 0.6, hard: 0.8 };   // AI 헤어핀·드롭을 남색이 못 받을 확률(같은 기준) — 어려울수록 AI가 빈틈을 날카롭게 찌름
+const TOUCH_BEAT = { easy: 0.12, normal: 0.06, hard: 0.3 };   // 12-12 hd: 쉬움 0.15 → 0.12, 보통 0.2 → 0.06, 어려움 0.65 → 0.3   // g3: 보통 0.4 → 0.3, g4: → 0.2 + 받는 쪽 상태(recvStateK). 실제 경기 분석: 짧은 공 바로 득점 약 11%   // 남는 시간 −0.55초에서 못 받을 확률 (받는 쪽 난이도: AI가 받을 땐 AI 난이도, 남색은 MOVE_ME)
+const SMASH_BEAT_ME = { easy: 0.3, normal: 0.35, hard: 0.4 };   // 12-12 hd: 보통 0.4 → 0.35, 어려움 0.55 → 0.4 (자동 이동으로 못 닿는 스매시만)
+const TOUCH_BEAT_ME = { easy: 0.5, normal: 0.6, hard: 0.8 };
+const TOUCH_WIN_ME = { easy: 0.02, normal: 0.08, hard: 0.12 }, SMASH_WIN_K = 0.25;   // 자동 이동으로 닿는 짧은 공·스매시가 그래도 위너가 될 확률 배율 (12-12 hd)   // AI 헤어핀·드롭을 남색이 못 받을 확률(같은 기준) — 어려울수록 AI가 빈틈을 날카롭게 찌름
 const touchBeat = (sl, k) => clamp((-0.05 - sl) / 0.5, 0, 1) * k;
 // g4 받는 쪽 상태(실제 경기 분석: 네트·드롭 위너 14개 모두 받는 쪽이 앞으로 달려들거나 늦었을 때 — 네트 앞에 자리 잡고 선 상대에겐 0개,
 //   받아 넘긴 짧은 공의 41%는 뒤쪽에 있던 선수가 받음): 앞에 서 있으면 거의 다 받고, 뒤쪽은 대개 받고, 달려드는 중·물러나는 중·일어나는 중엔 잘 뚫림
@@ -655,8 +678,12 @@ function planAI(elapsed = 0) {
   const mv = mvAfterDive(ai, fatMv('ai', mvB && elapsed > 0 ? { ...mvB, react: Math.max(0, mvB.react - elapsed) } : mvB));
   // 납작한 공(푸시·드라이브)은 떨어지기 전에 가슴 높이에서 끊어 받음 → 다시 납작하게 되받는 빠른 주고받기 (자체 대전: 납작→납작 5.6%)
   const flatIn = !COLLECT && FLAT.has(lastTech);
-  let p = (!COLLECT && sh.loose && planIntercept(sh, 'ai', ai, mv, 0, [NET_H - 0.05, 1.85])) || (flatIn && planIntercept(sh, 'ai', ai, mv, 0, FLAT_BAND)) || planIntercept(sh, 'ai', ai, mv);   // 뜬 공: 높을 때 끊어 네트 킬
-  if (p && p.fb && (sh.loose || flatIn)) { const q = planIntercept(sh, 'ai', ai, mv); if (q && q.reachable && !q.fb) p = q; }   // 끊어 칠 높이에선 셔틀 앞에 서게 되면 떨어지길 기다려 셔틀 뒤에서 (m1)
+  // 납작한 빠른 공(드라이브·푸시·킬)은 사람처럼 반응(AI_RT)하고 AI_TMIN초 뒤 타점부터. 그 안에만 닿으면 반사적으로 막기만(reflex → 몰린 리턴)
+  const fastIn = !COLLECT && !srvRecv && flatIn, mvF = fastIn && mv ? { ...mv, react: Math.max(mv.react, AI_RT[diffKey]), tMin: Math.max(mv.tMin || 0, AI_TMIN[diffKey]) } : mv;
+  const planF = M => (!COLLECT && sh.loose && planIntercept(sh, 'ai', ai, M, 0, [NET_H - 0.05, 1.85])) || (flatIn && planIntercept(sh, 'ai', ai, M, 0, FLAT_BAND)) || planIntercept(sh, 'ai', ai, M);   // 뜬 공: 높을 때 끊어 네트 킬
+  let p = planF(mvF), reflex = false;
+  if (fastIn && mv && !(p && p.reachable)) { const q = planF({ ...mv, react: Math.max(mv.react, AI_RT[diffKey]) }); if (q && q.reachable) { p = q; reflex = true; } }
+  if (p && p.fb && (sh.loose || flatIn)) { const q = planIntercept(sh, 'ai', ai, reflex ? { ...mv, react: Math.max(mv.react, AI_RT[diffKey]) } : mvF); if (q && q.reachable && !q.fb) p = q; }   // 끊어 칠 높이에선 셔틀 앞에 서게 되면 떨어지길 기다려 셔틀 뒤에서 (m1)
   if (SIMH && (lastTech === 'drop' || lastTech === 'hairpin') && (!p || !p.reachable)) simLog.push({ e: 'nr', tech: lastTech, ax: +ai.x.toFixed(2), az: +ai.z.toFixed(2), vx: +(ai.vx || 0).toFixed(2), lx: +land.x.toFixed(2), lz: +land.z.toFixed(2), lt: +land.t.toFixed(2), down: +downLeft(ai).toFixed(2), last: ai.shotKind, dive: !!(p && p.dive) });   // 측정용(g5c)
   // g5 체력: 아직 쌩쌩하면(체력 0.5 이상) 못 닿을 공도 한 발 더 빨리·멀리 몸을 날려 겨우 받아 냄(받은 공은 공격 못 하고 올리거나 네트로 버팀).
   //   랠리 초반에 짧은 공 하나로 끝나지 않게 — 지칠수록 이 여유가 사라져 앞뒤로 흔든 공을 못 쫓아감
@@ -684,7 +711,7 @@ function planAI(elapsed = 0) {
     return;
   }
   ai.hitAt = gameT + p.t;
-  goTo(ai, p.sx, p.sz, gameT + mv.react, ai.hitAt + arriveCarry(p, mv)); setLeap(ai, p, ai.hitAt); ai.reactAt = 0; ai.stretch = p.reach || 0; ai.late = !!p.late || scr;
+  goTo(ai, p.sx, p.sz, gameT + mv.react, ai.hitAt + arriveCarry(p, mv)); setLeap(ai, p, ai.hitAt); ai.reactAt = 0; ai.stretch = p.reach || 0; ai.late = !!p.late || scr || reflex;
   ai.willHit = COLLECT || (p.reachable && (srvRecv || Math.random() >= d.miss));   // 수집 모드: AI는 놓치지 않음(지시 공을 계속 보내야 함)
   // 내 스매시: 잘 맞은(타이밍) 가파른·옆줄 쪽·몸 쪽 스매시는 AI가 못 받기도 함 (12-12 실전 어려움: AI가 내 스매시를 100% 받아 "스매시가 너무 안 먹힌다")
   if (!COLLECT && !srvRecv && ai.willHit && lastTech === 'smash' && smashQ && Math.random() < smashBeat(smashQ)) ai.willHit = false;
@@ -706,6 +733,7 @@ function planAI(elapsed = 0) {
     }
   }
   if (ai.willHit) { me.splitFrom = ai.hitAt - 0.25; me.splitTo = ai.hitAt; }
+  if (SIMH) simLog.push({ e: 'ain', tech: lastTech, ft: +(ai.hitAt - gameT).toFixed(2), x: +hp.x.toFixed(2), y: +hp.y.toFixed(2), will: !!ai.willHit });   // 측정용: AI가 받을 때까지 시간·타점
   ai.hitPt = { x: hp.x, y: hp.y, z: hp.z };
   ai.jumpy = !ai.lateHit && (p.y > 2.55 || (diffKey !== 'easy' && p.y > 2.1 && Math.random() < (diffKey === 'hard' ? 0.6 : 0.3)));   // 점프 스매시 — 영상: 오버헤드 57개 중 36개가 뒤코트 포함 점프 (이전: 미드 코트에서만)
   if (!ai.willHit) { ai.leap = null; planDive(land); }
@@ -777,7 +805,7 @@ function aiHitSound(kind) {
 //  press: 스매시·킬을 받거나 늦게(다이빙·끝까지 뻗어) 받은 리턴, attack: 스매시·킬·드라이브·푸시, high: 리프트·클리어, touch: 네트샷·드롭·블록
 //  AI 타구는 늘, 남색 타구는 관전 모드에서만 (사람이 칠 땐 자기 스윙이 범실을 만듦). 서브는 범실 없음(영상 서비스 폴트 0)
 const ERR = { press: { net: 0.065, out: 0.015 }, attack: { net: 0.01, out: 0.018 }, high: { net: 0.003, out: 0.016 }, touch: { net: 0.02, out: 0 } };
-const ERR_K = { easy: 1.25, normal: 1.0, hard: 0.75 };   // g4: 범실로 끝나는 점수를 늘림(실제 경기 분석: 위너 63%·범실 31%)   // 어려움은 랠리가 길어 타구당 범실을 낮춤
+const ERR_K = { easy: 1.1, normal: 0.55, hard: 0.35 };   // 12-12 hd: 쉬움 1.25 → 1.1, 보통 1.0 → 0.55, 어려움 0.75 → 0.35   // g4: 범실로 끝나는 점수를 늘림(실제 경기 분석: 위너 63%·범실 31%)   // 어려움은 랠리가 길어 타구당 범실을 낮춤
 const LOOSE_P = 0.5;   // 압박받은 블록·네트 리턴이 네트 위로 뜨는 비율 → 상대가 앞으로 들어와 네트 킬 (영상: 스매시 → 블록 → 네트 킬 6/26점)
 function errPick(kind, pressed, k = 1) {
   const g = pressed ? 'press' : /smash|kill|drive|push/.test(kind) ? 'attack' : /lift|clear|shortLift/.test(kind) ? 'high' : 'touch';
@@ -808,7 +836,7 @@ function aiShot() {
   fatDrain('ai', 0.015 + 0.03 * clamp(ai.stretch || 0, 0, 1) + (ai.saveDive ? 0.1 : 0));   // g5 체력: 치기(런지로 뻗을수록 더)   // 기다리던 스윙 종류를 타격 순간에도 그대로 (이전: 실제 셔틀 위치로 다시 골라 오버↔백 등이 한 프레임에 바뀜)
   ai.contactAt = gameT; ai.hitPt = { x: sh.x, y: sh.y, z: sh.z }; ai.hitKind = kind0;
   if (COLLECT && prompt) { launch(feedShot({ x: sh.x, y: sh.y, z: sh.z }), 'ai'); ai.swingT = 0; ai.swingDir = 'up'; ai.swingH = 'center'; return; }
-  const d = DIFF[diffKey];
+  const d = aiDiff();
   let ang, tx, tz = rand(-2.4, 2.4), vel = 0, clr = 0.15;
   // 실제 경기 영상(랠리 33개, 주석 타구 ≈330개 + 트래킹 위치) 분석으로 정한 상황별 구질 배합 (어려움 = 프로)
   //  · 뒤쪽 높은 공: 스매시 ≈85% (후위 타구 45개 중 42개가 스매시 계열, 리프트를 받으면 18/20 스매시), 드롭 ≈10%, 클리어 ≈5%
@@ -828,10 +856,11 @@ function aiShot() {
     net:   () => { ang = lv === 2 && sh.y > 1.2 ? 22 : lv === 2 && sh.y > 0.8 ? 28 : lv === 1 && sh.y > 1.2 ? 30 : 40; clr = 0.04; tx = rand(5.6, 6.4); tz = rand(-2.2, 2.2); },   // 어려움: 타점이 높으면 낮고 빠르게 (영상 네트샷 → 받아치기 0.3~0.6초)
     lift:  () => { ang = lv === 2 ? rand(27, 31) : lv === 1 ? rand(31, 35) : rand(34, 38); tx = rand(0.2, 1.2); },   // 어려움: 영상 리프트는 0.8~1.1초 만에 뒤코트 도착(꼭대기 ≈3m)
     shortLift: () => { ang = rand(36, 42); tx = rand(2.2, 3.6); },   // 몰려서 짧게 올린 공: 미드 코트에 높게 떠 스매시하기 좋음
-    push:  () => { vel = 30; ang = 10; clr = 0.04; tx = rand(1.2, 2.6); },
+    push:  () => { vel = [28, 27, 27][lv]; ang = 10; clr = 0.04; tx = rand(1.2, 2.6); },   // 12-12 hd: 30 → 27~28 (빠른 랠리 조금 느리게)
     // 킬·드라이브는 사람이 받을 수 있게 조금 느리게(12-12 실전 어려움: 드라이브 중앙 134km/h·0.33초에 42%만 받음, 킬 0.2초에 1/7) — 목표 0.35초·0.45초 이상
-    kill:  () => { vel = 20; ang = -5; clr = 0.06; tx = rand(1.0, 2.4); },
-    drive: () => { vel = [40, 38, 32][lv]; ang = 10; clr = 0.08; tx = rand(0.2, 1.5); },
+    kill:  () => { vel = [18, 17, 17][lv]; ang = -5;   // 12-12 hd: 20 → 17~18
+      clr = 0.06; tx = rand(1.0, 2.4); },
+    drive: () => { vel = [34, 32, 29][lv]; ang = 10; clr = 0.08; tx = rand(0.2, 1.5); },   // 12-12 hd: [40, 38, 32] → 조금 느리게
     block: () => { ang = 10; clr = 0.05; tx = rand(4.6, 5.4); tz = rand(-2.0, 2.0); },
     looseBlock: () => { ang = rand(22, 28); clr = rand(0.3, 0.45); tx = rand(5.3, 5.9); tz = rand(-1.8, 1.8); },   // 압박받아 네트 위로 뜬 블록·네트 리턴
   };
@@ -866,7 +895,7 @@ function aiShot() {
   if (!COLLECT && flatRun >= 3 && Math.random() < [0.1, 0.35, 0.55][lv]) { kind = sh.y >= NET_H + 0.1 && sh.x < 9.5 ? 'kill' : sh.x < 8.9 ? 'net' : 'block'; flatRun = 0; openAim = lv === 2 || (lv === 1 && Math.random() < 0.5); }
   // 남색이 자리를 비운 틈(뒤쪽·다이빙·뒤로 달리는 중·방금 스매시)을 찌름 — 어려울수록 자주: 네트 앞 낮은 공은 헤어핀, 높은 공은 클리어 대신 드롭
   const meOut = !!me.dive || NET_X - me.x > 3.3 || (me.vx || 0) < -1.0 || lastTech === 'smash' || lastTech === 'kill';
-  if (!COLLECT && !forced && !inLoose && meOut && Math.random() < [0.1, 0.4, 0.4][lv]) {
+  if (!COLLECT && !forced && !inLoose && meOut && Math.random() < [0.1, 0.55, 0.65][lv]) {
     const oa = lv === 2 || (lv === 1 && Math.random() < 0.5);   // g5d: 보통도 절반은 빈 쪽으로
     if (sh.x < 8.9 && sh.y < NET_H + 0.25 && (kind === 'lift' || kind === 'push')) { kind = 'net'; openAim = oa; }
     else if (sh.y > 1.8 && kind === 'clear') { kind = 'drop'; openAim = oa; }
@@ -899,6 +928,16 @@ function aiShot() {
       const q = planIntercept(shot, 'me', me, mvR, 0);
       if (q && q.reachable) break;
       vel = (vel || 30) * 0.85; ang += 3; tx = Math.min(tx + 0.3, 3.4);
+      shot = solveShot({ x: sh.x, y: sh.y, z: sh.z }, { x: tx, z: tz }, ang, clr, vel);
+    }
+  }
+  // 빠른 공(푸시·드라이브·킬): 남색이 RT_ME_MIN초 넘게 남는 타점에 닿을 수 있을 때까지 조금씩 느리고 높게 (사람 반응 한계, 12-12 hd)
+  if (!COLLECT && !sh.isServe && !err && (kind === 'push' || kind === 'drive' || kind === 'kill')) {
+    const mvR = { ...mvAfterDive(me, MOVE_ME), tMin: RT_ME_MIN };
+    for (let k = 0; k < 7; k++) {
+      const q = planIntercept(shot, 'me', me, mvR, 0);
+      if (q && q.reachable) break;
+      vel = (vel || 27) * 0.9; ang += 2; if (kind === 'kill') tx = Math.min(tx + 0.35, 4.2);   // 킬은 느려지면 멀리 못 가므로 조금 짧게(solveShot이 목표에 닿게 다시 빠르게 하지 않게)
       shot = solveShot({ x: sh.x, y: sh.y, z: sh.z }, { x: tx, z: tz }, ang, clr, vel);
     }
   }
@@ -1085,8 +1124,10 @@ function swingCore(s, d, h, ago, meta = null, side = 'me') {
   const tightMe = tech === 'hairpin' && !forcedIn && Math.abs(dtEff) < 0.06 && oppOut && Math.random() < 0.7;
   let mShot = wLoose ? solveShot(from, { x: NET_X + fs * rand(0.8, 1.4), z: tgt.z }, rand(22, 28), rand(0.3, 0.45))
     : tech === 'hairpin' && wErr !== 'out' && !COLLECT ? netShot(from, tgt2.z, tightMe)
-    : lateK ? solveShot(from, tgt2, lateK.lift ? TECH.lift.ang : TECH[tech].ang + (lateK.ang || 0), TECH[tech].clear, TECH[tech].v ? TECH[tech].v * (lateK.vK || 1) : 0)
-    : solveShot(from, tgt2, TECH[tech].ang, TECH[tech].clear, TECH[tech].v);
+    : lateK && lateK.lift ? liftShot(from, tgt2, TECH.lift.ang, TECH.lift.clear)
+    : lateK ? solveShot(from, tgt2, TECH[tech].ang + (lateK.ang || 0), TECH[tech].clear, techV(tech) * (lateK.vK || 1))
+    : tech === 'lift' ? liftShot(from, tgt2, TECH.lift.ang, TECH.lift.clear)
+    : solveShot(from, tgt2, TECH[tech].ang, TECH[tech].clear, techV(tech));
   if (wErr === 'net') mShot = netErr(mShot);
   nextLoose = wLoose;
   smashQ = side === 'me' && tech === 'smash' ? { dt: dtEff, z: tgt.z, x: from.x, aiZ: ai.z, vK: lateK && lateK.vK || 1 } : null;
@@ -1178,7 +1219,10 @@ let WATCH = !COLLECT && (new URLSearchParams(location.search).has('watch') || lo
 // 측정용(?watch&simhuman[&late=초]): 관전 모드 남색을 '사람처럼' 침 — 관전 전용 범실·뜬 리턴을 안 쓰고(사람 규칙 그대로), 안 닿는 공은 늘 몸을 던지고,
 //   스윙은 평균 late초 늦게(기본 0.05: 실전 기록 타이밍 중앙 보통 -66ms·어려움 -46ms) ± 표준편차 약 0.07초. 일반 관전·게임에는 영향 없음
 const SIMH = WATCH && new URLSearchParams(location.search).has('simhuman'), SIMH_LATE = +(new URLSearchParams(location.search).get('late') ?? 0.05), SIMH_SD = +(new URLSearchParams(location.search).get('sd') ?? 0.07), SIMH_REC = +(new URLSearchParams(location.search).get('rec') ?? 0);   // sd: 스윙 타이밍 흔들림(초, 대략 표준편차), rec: 내 스윙 사이 최소 간격(초, 실전: 내 서브 → 다음 스윙 1.3~1.5초)
-const SIMH_LATEP = +(new URLSearchParams(location.search).get('latep') ?? 0);   // simhuman 남색이 물러나 늦게 치는 비율 배율 (0 = 안 함)
+const SIMH_LATEP = +(new URLSearchParams(location.search).get('latep') ?? 0);
+// 측정용(?simhuman&rt): 사람 반응 한계 — 상대가 친 뒤 칠 때까지 시간(ft)이 짧으면 못 휘두름. 12-12 실전 기록(어려움): 0.35초 안 드라이브 44%·푸시 8%·킬 11%, 0.35~0.45초 80~90%, 0.45초 넘으면 거의 다 (스매시는 미리 대비해 0.35초 안도 80%)
+const SIMH_RT = SIMH && new URLSearchParams(location.search).has('rt');
+const rtSucc = (ft, tech) => clamp((tech === 'smash' ? 0.55 : 0.1) + (ft - 0.25) * (tech === 'smash' ? 2.5 : 4.5), 0.05, 1);   // simhuman 남색이 물러나 늦게 치는 비율 배율 (0 = 안 함)
 const watchModel = () => WATCH && !SIMH;   // 남색이 관전 전용 모델(범실·뜬 리턴·다이빙 확률)로 치나
 let autoPlan = null;
 const watchEl = document.createElement('div'); watchEl.id = 'watchChip'; watchEl.textContent = '관전 모드, 화면을 누르면 소리가 나요';
@@ -1287,6 +1331,7 @@ function autoPlay() {
     // 일부러 늦게 휘두르지 않음(이전 7%) — 영상엔 닿는 공을 놓친 점수가 없음. 랠리는 대신 네트·아웃 범실로 끝남(ERR)
     if (!autoPlan || autoPlan.idealT !== sh.idealT) {
       autoPlan = { idealT: sh.idealT, at: sh.idealT + (SIMH ? SIMH_LATE + (rand(-1, 1) + rand(-1, 1) + rand(-1, 1)) * SIMH_SD : rand(-0.04, 0.03)) };
+      if (SIMH_RT && !sh.isServe) { const ft = sh.idealT - (sh.launchT ?? gameT); if (Math.random() > rtSucc(ft, ai.shotKind)) { autoPlan.at = Infinity; simLog.push({ e: 'rtfail', ft: +ft.toFixed(2), tech: ai.shotKind }); } }
       // 머리 위로 넘어가는 높은 공: 컴퓨터(AI)와 같은 비율로 물러나 늦게 침 (simhuman 측정은 latep 배율, 기본 0 — 예전과 같게)
       if (sh.late && Math.random() < lateChance(sh.late.press) * (SIMH ? SIMH_LATEP : 1)) { const q = latePick({ y1: sh.late.y1, pts: sh.late.pts }); autoPlan.at = q.t; autoPlan.late = true; }
     }
