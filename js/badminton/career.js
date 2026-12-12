@@ -66,7 +66,7 @@ const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 // 초상: 그림(assets/img/opp/NN.webp)이 없으면 실루엣 + 이름 첫 글자
 const SIL = '<svg class="sil" viewBox="0 0 60 80" aria-hidden="true"><circle cx="30" cy="27" r="13"/><path d="M6 80c0-17 10-30 24-30s24 13 24 30z"/></svg>';
 export function faceHtml(p, locked = false) {
-  return locked ? `<span class="face lk"><img class="sl" alt="" src="${silhouette(p.n)}" loading="lazy"><b class="ini">?</b></span>`
+  return locked ? `<span class="face lk"><img class="sh" alt="" src="${silhouette(p.n)}" loading="lazy"><b class="ini">?</b></span>`
     : `<span class="face">${SIL}<b class="ini">${esc(p.name[0])}</b><img alt="" src="${portrait(p.n)}" loading="lazy"></span>`;
 }
 // 그림을 받으면 실루엣 위에 덮고, 못 받으면 그대로 둠
@@ -93,10 +93,14 @@ div.car .st { display: flex; align-items: center; gap: 8px; height: 26px; paddin
 div.car .st i { font: italic 800 12px var(--bc-num); color: #4a5266; letter-spacing: .04em; }
 div.car .row { display: grid; gap: 8px; }
 div.car .cd { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 0 0 10px; border: 0; background: rgba(16,21,36,.9); color: #fff; text-align: left; font-family: var(--bc-kr); cursor: pointer; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%); transition: transform .15s, background .15s; }
+div.car .cd::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--me); z-index: 2; }
 div.car .cd:not([disabled]):hover, div.car .cd:focus-visible { transform: translateY(-3px); background: rgba(30,40,66,.95); }
 div.car .cd:focus-visible { outline: 3px solid var(--me-hi); outline-offset: -3px; }
 div.car .cd[disabled] { cursor: default; background: rgba(10,13,22,.8); color: rgba(255,255,255,.5); }
 div.car .cd .no { position: absolute; left: 8px; top: 10px; z-index: 2; font: italic 900 22px/1 var(--bc-num); color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
+div.car .cd[disabled]::before { background: rgba(255,255,255,.15); }
+div.car .cd.won::before { background: var(--op); }
+div.car .cd.nx::before { background: var(--hot); }
 div.car .cd .ok { position: absolute; left: 8px; bottom: 8px; z-index: 2; display: flex; align-items: center; gap: 4px; padding: 2px 9px 2px 7px; background: var(--op); color: #0f1b33; font: 900 12px var(--bc-kr); clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
 div.car .face { position: relative; display: block; aspect-ratio: 4 / 5; overflow: hidden; background: linear-gradient(180deg, #24304f, #121828); }
 div.car .face .sil { position: absolute; left: 12%; right: 12%; bottom: 0; width: 76%; fill: rgba(255,255,255,.16); }
@@ -105,7 +109,7 @@ div.car .face img { position: absolute; inset: 0; width: 100%; height: 100%; obj
 div.car .face img.vis { opacity: 1; }
 div.car .face.lk { background: repeating-linear-gradient(-60deg, rgba(255,255,255,.04) 0 6px, transparent 6px 12px), #0d111c; }
 div.car .face.lk .ini { color: rgba(255,255,255,.3); }
-div.car .face img.sl.vis { opacity: .22; }
+div.car .face img.sh.vis { opacity: .22; }
 div.car .cd .nm { margin: 9px 10px 0; font: 900 clamp(14px, 1.25vw, 18px)/1.15 var(--bc-kr); letter-spacing: -.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 div.car .cd .rl { margin: 3px 10px 0; font: 700 13px/1.3 var(--bc-kr); color: var(--dim); min-height: 2.6em; }
 div.car .cd.nx .rl { color: #ffb3a3; }
