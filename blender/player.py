@@ -36,7 +36,8 @@ ANK = V3(0.17, 0, 0.97 - math.sqrt(0.89 ** 2 - 0.07 ** 2))
 D_LEG = (ANK - HIP).normalized()
 KNEE = HIP + D_LEG * 0.45
 FRONT = V3(0, 1, 0)
-# 손 좌표계 (오른손): e1 = 손가락 방향, e2 = 엄지 쪽(앞), e3 = 손바닥 법선(아래·안쪽)
+# 손 좌표계 (오른손): e1 = 손가락 방향, e2 = 엄지 쪽(앞), e3 = 라켓 주먹의 손바닥 쪽 = e1 x e2 (휴식 자세에서 위·바깥. 12-12 확인:
+#   주석은 원래 "아래·안쪽"이었으나 아래 식은 위·바깥 → (E1, E2, E3) 틀이 왼손 모양. 빈손은 fingers() 에서 -E3 을 손바닥으로 씀)
 E1 = D_ARM.copy(); E2 = FRONT.copy(); E3 = E2.cross(E1).normalized() * -1
 # 라켓 손잡이 축 (손바닥을 대각선으로 가로지름): 아래팔 축에서 60도
 GRIP_AX = (E2 * math.sin(math.radians(60)) + E1 * math.cos(math.radians(60))).normalized()
@@ -242,7 +243,7 @@ parts.append(sleeve())
 
 # ---- 팔 + 손바닥 (소매 안쪽에서 손가락 뿌리까지 한 관)
 def arm(relaxed):
-    # X = 엄지쪽(E2), Y = 접선×X = 손등쪽(-E3)
+    # X = 엄지쪽(E2), Y = 접선×X = E1×E2 = +E3
     st = []
     def A(s, wo, wi, dp, dn, n=2.0, off=None):
         c = SH + D_ARM * s
@@ -270,11 +271,17 @@ def arm(relaxed):
 
 
 def fingers(relaxed):
-    """손가락·엄지. 오른손 좌표 (E1, E2, E3)"""
+    """손가락·엄지. 오른손 좌표 (E1, E2, P3 = 손바닥 쪽)"""
+    # 12-12: E3 는 위 정의(E2 x E1 에 -1)대로면 '손바닥 아래·안쪽'이라는 주석과 반대로 위·바깥을 가리킴 →
+    #   (손가락 E1, 엄지 E2, 손바닥 E3)가 왼손 모양이 되어, 이 손을 거울로 뒤집어 만든 왼팔 끝에는 오른손 모양이 붙었음
+    #   (엄지가 앞이면 손바닥이 바깥·위: 사람 왼손으로는 어떻게 돌려도 나올 수 없는 모양 → 게임에서 늘 '뒤집힌 손'으로 보임).
+    #   빈손(relaxed, 왼팔로 거울 복사됨)은 손바닥을 주석대로 아래·안쪽(-E3)으로 만들어 진짜 왼손이 되게 함.
+    #   라켓 손 주먹(relaxed=False)은 손잡이 위치(GRIP_C)와 athlete.js 손잡이 계산이 이 E3 에 맞춰져 있어 그대로 둠
+    P3 = -E3 if relaxed else E3
     out = Part('hand')
     knuck = [(0.026, 0.086, .0092, 0.090), (0.009, 0.089, .0096, 0.099), (-0.009, 0.086, .0090, 0.093), (-0.025, 0.079, .0080, 0.074)]
     for k, (o2, o1, r, L) in enumerate(knuck):
-        K = WR_A + E1 * o1 + E2 * o2 + E3 * 0.002
+        K = WR_A + E1 * o1 + E2 * o2 + P3 * 0.002
         pts = []
         if relaxed:
             # 살짝 굽힌 손가락: 마디마다 22~30도
@@ -283,7 +290,7 @@ def fingers(relaxed):
             p = K - E1 * 0.012; pts.append(p.copy()); p = K.copy(); pts.append(p.copy())
             for i in range(3):
                 a = (ang[i] + ang[i + 1]) / 2
-                d = E1 * math.cos(a) + E3 * math.sin(a)
+                d = E1 * math.cos(a) + P3 * math.sin(a)
                 for t in (0.5, 1.0):
                     pts.append(p + d * segs[i] * t)
                 p = p + d * segs[i]
@@ -291,7 +298,7 @@ def fingers(relaxed):
             # 손잡이를 감싸 쥔 손가락: 손잡이 축 둘레 원호
             Cc = GRIP_C + GRIP_AX * (K - GRIP_C).dot(GRIP_AX)
             r0 = K - Cc; rad = r0.length; e_a = r0.normalized(); e_b = GRIP_AX.cross(e_a)
-            if e_b.dot(E3) < 0: e_b = -e_b
+            if e_b.dot(P3) < 0: e_b = -e_b
             rad_t = GRIP_R + r + 0.001
             sweep = L / ((rad + rad_t) / 2)
             pts.append(K - E1 * 0.014)
@@ -304,17 +311,17 @@ def fingers(relaxed):
         out.add(tube_path(pts, rads, 7, len(pts) + 1, X0=E2, flat=0.92))
     # 엄지
     if relaxed:
-        tp = [WR_A + E1 * 0.012 + E2 * 0.018 + E3 * 0.006, WR_A + E1 * 0.035 + E2 * 0.034 + E3 * 0.014,
-              WR_A + E1 * 0.062 + E2 * 0.044 + E3 * 0.024, WR_A + E1 * 0.085 + E2 * 0.046 + E3 * 0.032,
-              WR_A + E1 * 0.102 + E2 * 0.044 + E3 * 0.036]
+        tp = [WR_A + E1 * 0.012 + E2 * 0.018 + P3 * 0.006, WR_A + E1 * 0.035 + E2 * 0.034 + P3 * 0.014,
+              WR_A + E1 * 0.062 + E2 * 0.044 + P3 * 0.024, WR_A + E1 * 0.085 + E2 * 0.046 + P3 * 0.032,
+              WR_A + E1 * 0.102 + E2 * 0.044 + P3 * 0.036]
     else:
         # 손잡이 위를 감싸 가운데손가락 쪽으로
         g = lambda t: GRIP_C + GRIP_AX * t
-        tp = [WR_A + E1 * 0.012 + E2 * 0.018 + E3 * 0.006, WR_A + E1 * 0.034 + E2 * 0.036 + E3 * 0.016,
-              g(0.026) + E3 * 0.016 + E2 * 0.004, g(0.030) + E3 * 0.023 - E2 * 0.004 + E1 * 0.004,
-              g(0.026) + E3 * 0.025 - E2 * 0.016 + E1 * 0.012]
+        tp = [WR_A + E1 * 0.012 + E2 * 0.018 + P3 * 0.006, WR_A + E1 * 0.034 + E2 * 0.036 + P3 * 0.016,
+              g(0.026) + P3 * 0.016 + E2 * 0.004, g(0.030) + P3 * 0.023 - E2 * 0.004 + E1 * 0.004,
+              g(0.026) + P3 * 0.025 - E2 * 0.016 + E1 * 0.012]
     tr = [0.012, 0.0125, 0.0108, 0.0095, 0.0085]
-    out.add(tube_path(tp, tr, 7, 8, X0=E3, flat=0.9))
+    out.add(tube_path(tp, tr, 7, 8, X0=P3, flat=0.9))
     return out
 
 

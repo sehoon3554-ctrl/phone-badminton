@@ -53,7 +53,7 @@ const REACH_LEN = 1.0, REACH_SHIFT = 0.3, REACH_TILT = 0.4;   // 어깨→라켓
 
 // ---- Blender로 만든 선수 모델 (blender/player.py → assets/models/player.glb)
 // 한 덩어리 스킨 메시 + 뼈대. 관절 계산은 그대로 두고, 매 프레임 뼈를 관절 선분 위에 놓는다.
-const MODEL_URL = new URL('../assets/models/player.glb', import.meta.url).href;
+const MODEL_URL = new URL('../assets/models/player.glb?v=20261214lh', import.meta.url).href;
 // 사진 기반 텍스처 선수 (blender/player_scan.py → assets/models/player_<kit>.glb): 같은 뼈대, 텍스처 1장
 const KIT_URL = k => new URL(`../assets/models/player_${k}.glb`, import.meta.url).href;
 const modelPs = new Map();
@@ -139,10 +139,14 @@ function centerArmSkin(geo, sm) {
     }
     // 스캔 아래팔 끝(손목)은 들쭉날쭉하게 잘린 열린 관이고 상자 손보다 굵어, 손이 조금만 꺾이거나 비틀려도 잘린 가장자리가 손 둘레로
     //   드러났음 → 끝을 가늘게 오므려 상자 손 안쪽(아래팔 길이 1.16)까지 밀어 넣고, 밀려 들어간 끝은 손 뼈를 따르게
+    //   12-12: 끝 오므리기는 손이 따로 끼운 조각(라켓 손 주먹)일 때만. 스캔 왼손은 아래팔과 이어진 한 덩어리라 손목 너머가 곧 손
+    //   (손가락 끝까지 아래팔 길이 2.0배)인데, 이 오므리기가 손 전체를 손목 앞 1.16까지 반지름 1.6~3cm 원뿔로 눌러 넣어
+    //   남색 선수 왼손이 손목 끝 작은 혹처럼 보였음(= "왼손이 안 보임")
+    const sepHand = [...hs.values()].some(x => x[1] > 20 && x[0] / x[1] > 0.8);
     const T0 = 0.88, T1 = 1.16, S = seg[1];
     for (const [v, q] of Q) {
       const [, wf, wh] = W[v];
-      if (wf + wh > 0.9 && tEnd > T0 + 0.05) {
+      if (sepHand && wf + wh > 0.9 && tEnd > T0 + 0.05) {
         const t = perp(S, q, d), r = d.length();
         if (t > T0 && r > 1e-4) {
           const u = clamp((t - T0) / (tEnd - T0), 0, 1), tt = T0 + u * (T1 - T0), cap = 0.03 - 0.014 * sstep(u);
@@ -225,11 +229,10 @@ const BONE_ORDER = ['hips', 'spine', 'chest', 'neck', 'head',
 // player.py와 같은 값: 손잡이 축은 아래팔 축에서 엄지 쪽으로 60도, 주먹 중심 = 손목 + 0.062(손가락 방향) + 0.024(손바닥 쪽)
 const GRIP_ANG = Math.PI / 3, GRIP_E1 = 0.062, GRIP_E3 = 0.024;
 const GRIP_ON_RACKET = 0.005;  // 라켓 원점(wrist[1], 손잡이 끝에서 39mm)에서 손잡이를 따라 주먹 중심까지
-const LH_ROLL = -0.4, LH_FLEX = 0.4;   // 빈손(왼손) 굴림·굽힘(rad) — r10 (텍스처 선수 손: 손가락 없는 덩어리라 그대로)
-// m3: 정점 색 모델(player.glb, 노랑 선수)의 빈손은 위 값으로는 손바닥이 앞·바깥, 엄지가 몸 바깥을 향했음(앞에서 본 노랑 선수 왼손이
-//   뒤집혀 보임, 사용자 지적). 아래팔 축 둘레로 90° 더 돌려(엎침 쪽) 손바닥이 몸·허벅지 쪽, 엄지가 앞·위를 보게 하고,
-//   굽힘은 0(돌린 뒤엔 같은 축 굽힘이 옆으로 꺾임이 됨)
-const LH_PROC = [LH_ROLL - Math.PI / 2, 0];
+// 빈손(왼손)은 아래팔 기준틀을 그대로 따름(추가 굴림·굽힘 없음). 12-12: 예전 보정 LH_ROLL/LH_FLEX(r10)·LH_PROC(m3, 노랑만 90° 더 돌림)는
+//   모델 쪽 원인 두 가지를 손 회전으로 덮던 것이라 원인을 고치며 뺌:
+//   · 노랑(player.glb): 왼팔 끝 손 메시가 오른손 모양(거울)이었음 → blender/player.py fingers() 손바닥 방향을 고치고, player.glb 의 왼손 손가락·엄지를 같은 결과가 되게 거울 반사
+//   · 남색(player_navy.glb): centerArmSkin 이 스캔 왼손 전체를 손목 원뿔로 눌러 넣었음 → 따로 끼운 손 조각이 있는 쪽만 오므림
 const FA_REST = 0.21;          // 모델의 팔꿈치 → 해부학적 손목 길이 (L_FA .27 은 주먹 중심까지)
 const _bm = new THREE.Matrix4(), _bx = V(), _by = V(), _bz = V();
 function basisQuat(out, dir, ref) {
@@ -469,7 +472,7 @@ export function makeAthlete(scene, o = {}) {
     const by = Object.fromEntries(bones.map(x => [x.n, x]));
     const setK = (n, dir, ref) => { const x = by[n]; basisQuat(x.K, dir, ref).invert().multiply(x.rq); };
     for (const n of ['hips', 'spine', 'chest', 'neck', 'head']) setK(n, U0, R0);
-    const rest = { grip: V(), gripC: V(), wa: V(), faLen: FA_REST, lh: base.map ? [LH_ROLL, LH_FLEX] : LH_PROC };
+    const rest = { grip: V(), gripC: V(), wa: V(), faLen: FA_REST };
     SIDES.forEach((s, i) => {
       const sg = i ? 1 : -1;
       const shP = rp(`upperarm_${s}`), elP = rp(`forearm_${s}`), waP = rp(`hand_${s}`);
@@ -595,11 +598,6 @@ export function makeAthlete(scene, o = {}) {
       } else {
         hx.wp.copy(elbow[i]).addScaledVector(fd, FA_REST);
         basisQuat(hx.wq, fd, armN[i]).multiply(hx.K);
-        // 빈손(왼손): 모델 휴식 자세의 손은 손등 쪽으로 젖혀져 있어 아래팔을 따라 그대로 두면 손바닥이 앞·위로 뒤집혀 손목이 꺾인 듯 보였음(r10,
-        //   노란 선수). 손바닥 쪽으로 23° 굽히고 엄지 쪽으로 23° 돌려 힘을 뺀 손으로 (비틀림은 아래 forearmtw가 아래팔에 나눠 줌)
-        const [lr, lf] = S.rest.lh || [LH_ROLL, LH_FLEX];
-        hx.wq.premultiply(_q2.setFromAxisAngle(fd, lr));
-        if (lf) { _pc.crossVectors(fd, armN[i]).normalize(); hx.wq.premultiply(_q2.setFromAxisAngle(_pc, lf)); }
       }
       sv.c.copy(hx.wp).sub(elbow[i]);
       setBone(`forearm_${s}`, elbow[i], sv.c, armN[i]);
