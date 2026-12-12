@@ -169,6 +169,10 @@ const EW = () => EARLY_WIN0 * winK(), LW = () => LATE_WIN0 * Math.max(winK(), 1.
 //   (LATE_LEAD초 뒤 셔틀 자리로), 앞 타점보다 LATE_SPLIT초 넘게 늦은 스윙은 실제 셔틀 높이에서 친 '늦은 타구'(shots.js lateShot: 낮을수록 약하게).
 //   LATE_SPLIT: 사람 스윙은 평균 50~70ms 늦음(12-12 실전) — 그 정도(0.15초 안)는 예전처럼 앞 타점에서 제대로 친 것으로
 const LATE_GO = 0.06, LATE_LEAD = 0.12, LATE_GRACE = 0.06, LATE_SPLIT = 0.15;
+// 늦은 타구 경계를 부드럽게(12-12 사용자): 0.15초 한 점에서 갑자기 바뀌지 않게, 늦은 정도 LATE_A~LATE_B 사이에서
+//   판정 높이를 앞 타점 높이 → 실제 셔틀 높이로 서서히 옮김(스매시 속도도 서서히 줄고, 낮아지면 드롭·클리어로)
+const LATE_A = 0.05, LATE_B = 0.35;
+const lateW = lateness => { const k = clamp((lateness - LATE_A) / (LATE_B - LATE_A), 0, 1); return k * k * (3 - 2 * k); };
 const lateEndT = () => sh.late ? Math.max(sh.idealT + LW(), sh.late.t1 + LATE_GRACE) : sh.idealT + LW();   // 이때까지 안 치면 놓침
 // 컴퓨터(그리고 관전 모드 남색)가 물러나 칠 확률: 영상 비율. 여유 있게 셔틀 뒤로 들어간 공은 LATE_P_CALM, 몰려서(가위차기로 물러나야 하거나
 //   셔틀 앞에 서야 하거나 끝까지 뻗어야 닿는) 공은 LATE_P_PRESS
@@ -1028,7 +1032,8 @@ function swingCore(s, d, h, ago, meta = null, side = 'me') {
   if (sh.frozen && !frozenHit) { showToast('WAIT', '#ff9a5a', '셔틀이 멈춘 뒤 스윙'); return { result: 'early', dtErr: sh.idealT - swingT }; }
   if (dtErr > EW() || (sh.x - NET_X) * fs > 0) { miss('#ff9a5a', '너무 빨라요'); return { result: 'early', dtErr }; }
   // 늦은 타구: 머리 위로 넘어간 높은 공(sh.late)을 앞 타점보다 LATE_SPLIT초 넘게 늦게 침 → 실제 셔틀 높이에서 (보통 창 LW가 지났어도 구간 안이면 침)
-  const lateHit = !frozenHit && !!sh.late && swingT > sh.idealT + LATE_SPLIT && swingT <= sh.late.t1 + LATE_GRACE;
+  const lateHit = !frozenHit && !!sh.late && swingT > sh.idealT + LATE_A && swingT <= sh.late.t1 + LATE_GRACE;
+  const lw = lateHit ? lateW(swingT - sh.idealT) : 0;
   if (dtErr < -LW() && !lateHit) { miss('#ff9a5a', '너무 늦어요'); return { result: 'late', dtErr }; }
   // 스윙 순간의 셔틀콕 위치에서 쳐 내고, 지난 시간만큼 앞으로 돌려서 지금 위치로
   let past = sh.hist.length ? sh.hist[0] : { t: gameT, x: sh.x, y: sh.y, z: sh.z };
@@ -1041,16 +1046,17 @@ function swingCore(s, d, h, ago, meta = null, side = 'me') {
   //   (멈춤 모드는 셔틀이 타점에 멈춰 있어 이런 일이 없었음 → 실전에서만 클리어가 안 되던 원인)
   //   늦은 타구: 고른 기술(앞 타점 높이로 판정)을 실제 타점 높이에 맞게 약하게 (스매시 → 느린 스매시·드롭, 허리 아래 → 리프트성 클리어)
   //   (물러나 따라가는 동안 o.hitPt는 따라가는 점이라, 기술은 처음 계획한 앞 타점 o.planPt 높이로 고름)
-  const baseY = sh.late && o.planPt ? o.planPt.y : o.hitPt ? o.hitPt.y : past.y, techY = lateHit ? past.y : baseY;
+  const baseY = sh.late && o.planPt ? o.planPt.y : o.hitPt ? o.hitPt.y : past.y, yEff = lateHit ? baseY + (past.y - baseY) * lw : baseY, techY = yEff;
   let tech = COLLECT && prompt && labelOn ? prompt.tech : techFromSwing(s, d, baseY, pastL.x, f);
-  const lateK = lateHit ? lateShot(tech, past.y) : null;
+  const lateK = lateHit ? lateShot(tech, yEff) : null;
+  if (lateK && lateK.tech === 'smash') lateK.vK = 1 - 0.4 * clamp((baseY - yEff) / Math.max(0.3, baseY - 1.75), 0, 1);   // 앞 타점 높이에서 ×1.0, 1.75m까지 내려오면 ×0.6
   if (lateK) tech = lateK.tech;
   if ((o.saveDive || o.forced) && !COLLECT && tech !== 'lift' && tech !== 'hairpin') tech = s === 'weak' || (f && f.soft) ? 'hairpin' : 'lift';   // 몸을 던져 받은 공·몰려서(남는 시간 < 0.2초) 겨우 받은 공은 공격 못 하고 올리거나 네트로 버팀
   const dirH = COLLECT ? null : dirFromSwing(f, techY);   // 폰 방향 인식(코트 기준 좌우). 키보드·예전 폰은 null → 예전 방식
   const tgtT = lateK && lateK.lift ? 'lift' : tech;   // 리프트성 클리어는 리프트처럼 높고 깊게
   const tgtL = COLLECT && prompt ? { ...prompt.target } : dirH ? techTarget(tgtT, s, dirH, pastL.z) : techTarget(tgtT, s, h);
   if (lateK && lateK.ang) tgtL.x -= 0.4;   // 어깨 높이 클리어: 조금 짧게
-  const dtEff = lateHit ? 0 : dtErr;   // 늦은 타구는 그 타점에 맞춰 친 것 — 타이밍 어긋남으로 흩어지지 않음
+  const dtEff = lateHit ? dtErr * (1 - lw) : dtErr;   // 늦을수록 그 타점에 맞춰 친 것으로 (경계에서 이어지게)   // 늦은 타구는 그 타점에 맞춰 친 것 — 타이밍 어긋남으로 흩어지지 않음
   // 타이밍이 어긋날수록 떨어지는 곳이 흩어짐 (수집 모드는 덜)
   // 게임 보정: 판정 창 안의 조금 이르고 늦은 스윙은 잘 맞은 것처럼. 많이 어긋날 때만 조금 흩어지고, 떨어지는 곳은 늘 코트 안쪽으로
   const missK = clamp((Math.abs(dtEff) - 0.08 * winK()) / 0.25, 0, 1) * ({ easy: 0.25, normal: 0.45, hard: 0.7 }[diffKey]);
@@ -1080,16 +1086,16 @@ function swingCore(s, d, h, ago, meta = null, side = 'me') {
   if (wErr === 'net') mShot = netErr(mShot);
   nextLoose = wLoose;
   smashQ = side === 'me' && tech === 'smash' ? { dt: dtEff, z: tgt.z, x: from.x, aiZ: ai.z, vK: lateK && lateK.vK || 1 } : null;
-  o.shotKind = tech; o.lateShot = lateHit;
+  o.shotKind = tech; o.lateShot = lateHit && lw >= 0.5;
   launch(mShot, side);
   const ff = Math.max(0, gameT - past.t);
   for (let t = 0; t < ff; t += 1 / 240) { const px = sh.x; step(sh, 1 / 240); if (!sh.netted && hitsNet(px, sh)) { sh.netted = true; sh.vx = sh.vz = 0; sh.vy = Math.min(sh.vy, 0); } if (sh.y <= 0) { sh.y = 0.01; break; } }
   if (side === 'me' && !isHuman('ai') && !COLLECT) readNote(readKey(from, mstat.rally === 3 && server === 'me'), tech);   // g5: 버릇 기억 (launch 뒤라 랠리 수 +1)
   lastTech = tech;   // planAI가 이번 타구 종류를 보게 먼저 (이전: 지난 타구로 판단 → 드롭·납작한 공 대응이 한 박자 늦음)
   if (isHuman(other(side))) planHuman(other(side), ff); else planAI(ff);   // 받는 쪽은 실제 타구 시각부터 반응
-  hitCaption(tech, side, lateHit);   // 중계 자막: 기술 이름 + 타구 속도 (물러나 친 공은 아래 줄에 표시)
+  hitCaption(tech, side, lateHit && lw >= 0.5);   // 중계 자막: 기술 이름 + 타구 속도 (물러나 친 공은 아래 줄에 표시)
   lastTech = tech; onlHit(side, tech); if (WATCH) aiHitSound(tech);
-  return { result: 'hit', dtErr, tech, techY, frozenWait, late: lateHit, from: { x: +from.x.toFixed(2), y: +from.y.toFixed(2), z: +from.z.toFixed(2) } };
+  return { result: 'hit', dtErr, tech, techY, frozenWait, late: lateHit && lw >= 0.5, from: { x: +from.x.toFixed(2), y: +from.y.toFixed(2), z: +from.z.toFixed(2) } };
 }
 
 function resolvePoint() {
