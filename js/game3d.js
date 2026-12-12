@@ -13,12 +13,12 @@ import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTiming, aimFr
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261219d';
 import * as NM from './badminton/netmsg.js?v=20261217st';
 import { makeChat } from './badminton/chat.js?v=20261218u';
-import { makeDrill } from './badminton/drill.js?v=20261219d';
+import { makeDrill } from './badminton/drill.js?v=20261219r';
 import { makeRset } from './badminton/rset.js?v=20261217st';
-import { makeCareer, CAREER_N, persona, portrait } from './badminton/career.js?v=20261219h';
+import { makeCareer, CAREER_N, persona, portrait } from './badminton/career.js?v=20261219r';
 import { makeStory } from './badminton/story.js?v=20261217st';
 import { STORY_INTRO, STORY } from './badminton/story-lines.js?v=20261217st';
-import { makeTutorial } from './badminton/tutorial.js?v=20261219d';
+import { makeTutorial } from './badminton/tutorial.js?v=20261219r';
 import { makeAiReact } from './badminton/aireact.js?v=20261215em';
 
 // ---------- 저장소 (localStorage·sessionStorage) ----------
@@ -329,7 +329,7 @@ let gsT = 0, gsPend = !GS_OFF, gsWait = false;
 // 게임(세트) 끝 (12-12 사용자): GAME START 전에 'WIN/LOSE 11 : 7' 카드 → 라켓을 한 번 휘두르면 GAME START로 (이 스윙이 준비 신호라 GAME START는 바로 지나감)
 let gsKind = 'start', gsSet = null, gsSetShown = null, gsAuto = false, gsFlash = null, gsReady = { me: false, ai: false };   // gsFlash: 듀스·골든 포인트 (스윙 없이 잠깐 보여 주고 지나감)
 // GAME START: 띠가 들어온 뒤(1초, 이때 스윙은 무시) '준비되면 라켓을 한 번 휘두르세요'에서 기다림 → 스윙(또는 Space·Enter·클릭)하면 띠가 빠지며 경기 시작
-function gameStart() { if (!GS_OFF) gsPend = true; }
+function gameStart() { if (!GS_OFF) gsPend = true; setTimeout(rkNudge); }   // 라켓이 없으면 QR 창 (rkNudge)
 const gsEl = document.createElement('div'); gsEl.id = 'gstart'; gsEl.setAttribute('aria-live', 'polite'); document.body.append(gsEl);
 function showSetEnd(r) {
   emitUi('set', r);
@@ -2759,6 +2759,7 @@ function toggleHelp(on = helpPanel && helpPanel.classList.contains('hidden')) {
   if (!helpPanel) return;
   if (on && swapPend && !pairEl.classList.contains('hidden')) return;   // 새 라켓으로 바꿀지 묻는 중이면 그 답이 먼저
   if (careerUi) { if (on) { const k = careerUi.ladderOn() ? 'l' : careerUi.nameOn() ? 'n' : null; if (k) carHid = k; careerUi.hideAll(); } else if (carHid) { const k = carHid; carHid = null; if (car.on && vsMode === '1p') { if (k === 'n') careerUi.enter(); else careerUi.showLadder(); } } }   // 스토리 모드 창은 메뉴 동안 감췄다가 닫으면 다시 (대사 창은 메뉴 밑에 그대로)
+  if (!on && !helpPanel.classList.contains('hidden')) setTimeout(rkNudge);   // 메뉴 닫고 계속하기: 라켓이 없으면 QR 창
   if (on) { pairEl.classList.add('hidden'); roomEl.classList.add('hidden'); }   // 메뉴와 QR·방 창은 하나만 (이전: QR 창 위에서 메뉴 버튼을 누르면 QR만 닫히거나 메뉴가 QR 밑에 열림)
   helpPanel.classList.toggle('hidden', !on); if (helpBtn) { helpBtn.classList.toggle('on', !!on); const t = helpBtn.querySelector('span'); if (t) t.textContent = on ? (COLLECT ? '메뉴 닫기' : '닫고 계속하기') : '메뉴'; }
 }
@@ -2899,7 +2900,8 @@ function updServeHint() {
   // 메뉴가 열린 동안 '일시정지' 자막은 없앰(12-11 사용자): 경기장 화면이 어두워지는 것으로 멈춤을 보여 줌
   const rk = ['me', 'ai'].find(s => rkWait[s] && slotOpen(s)), rkAgain = rk && slots[rk].again;
   const qs = quietSides();
-  if (pairEl.classList.contains('hidden') && sh.state !== 'over' && (qs.length || (lostWait && !conn))) t = qs.length ? `<b${LOC2() ? ` class="${qs[0]}"` : ''}>${LOC2() ? PNAME[qs[0]] + ' ' : ''}라켓 응답 없음</b> 라켓 화면을 켜면 경기가 이어져요` : '<b>라켓 다시 연결하는 중</b> 잠시 기다려 주세요';   // 왜 멈췄는지
+  if (pairEl.classList.contains('hidden') && rkMiss() && rkCtx()) t = `<b>${LOC2() ? `라켓 ${['me', 'ai'].filter(slotOpen).length} / 2 연결됨` : '라켓 연결 안 됨'}</b> 경기장을 누르면 QR이 나와요`;   // 라켓 없이 QR 창을 닫음: 경기는 멈춘 채
+  else if (pairEl.classList.contains('hidden') && sh.state !== 'over' && (qs.length || (lostWait && !conn))) t = qs.length ? `<b${LOC2() ? ` class="${qs[0]}"` : ''}>${LOC2() ? PNAME[qs[0]] + ' ' : ''}라켓 응답 없음</b> 라켓 화면을 켜면 경기가 이어져요` : '<b>라켓 다시 연결하는 중</b> 잠시 기다려 주세요';   // 왜 멈췄는지
   else if (rk && pairEl.classList.contains('hidden') && sh.state !== 'over') t = `<b${MP2 ? ` class="${rk}"` : ''}>${rkAgain ? '라켓 다시 연결됨' : '새 라켓'}${MP2 ? ' ' + PNAME[rk] : ''}</b> 라켓 화면에서 시작하기를 누르면 경기가 이어져요`;   // 바꾼 라켓이 준비될 때까지 멈춤
   else if (ovPause || gsT > 0 || gsWait) t = '';   // GAME START 동안도 없앰 ('준비되면 휘두르세요'와 겹침)
   else if (ONL && !paused && sh.ready && (sh.state === 'serveMe' || sh.state === 'serveAI')) {   // 온라인: 내 서브면 안내, 친구 서브면 기다림 (손님 화면도 장면이 돌려져 있어 'serveMe' = 내 서브)
@@ -3037,7 +3039,7 @@ const PZ_CODES = Object.keys(PZ_TXT);
 function localHold() {
   const w = [];
   if (helpPanel && !helpPanel.classList.contains('hidden')) w.push('m');
-  if (!pairEl.classList.contains('hidden') || rkWait.me || rkWait.ai || lostWait || quietSides().length) w.push('q');   // QR 창, 새 라켓이 준비되길 기다림, 라켓 응답 없음·다시 연결 기다림
+  if (!pairEl.classList.contains('hidden') || rkWait.me || rkWait.ai || lostWait || quietSides().length || (uiReady && rkMiss())) w.push('q');   // QR 창, 새 라켓이 준비되길 기다림, 라켓 응답 없음·다시 연결 기다림, 라켓 없음
   if (calibEl && !calibEl.classList.contains('hidden')) w.push('c');
   if (!roomEl.classList.contains('hidden')) w.push('r');
   if (careerUi && (careerUi.ladderOn() || careerUi.nameOn() || (story && story.on()))) w.push('k');   // 스토리 모드 사다리, 이름, 대사
@@ -3640,7 +3642,8 @@ if (!COLLECT && !RECORD) drill = makeDrill(drillG = {
   launch: s => launch(s, 'ai'), snd: k => sndHit(k), goTo: (o, x, z) => goTo(o, x, z),
   send: m => send(m, 'me'), lefty: () => LS.get('pbHand') === 'left',
   modeOk: drillModeOk,
-  why: () => !drillModeOk() ? '연습에서 할 수 있어요' : !slotOpen('me') ? '라켓을 연결하면 할 수 있어요' : '',
+  why: () => !drillModeOk() ? '연습에서 할 수 있어요' : '',   // 라켓이 없으면 누를 때 QR 창 (need)
+  need: f => rkNeed(f),
   prep: () => {   // GAME START, 세트 카드, 결과 화면을 거둠
     hideResult(); gsPend = false; gsT = 0; gsWait = false; gsSet = null; gsSetShown = null; gsFlash = null; sh.newGame = false;
     clearTimeout(gsEl._t); gsEl.classList.remove('on', 'wait', 'out', 'fl', 'gold', 'deu', 'gpt');
@@ -3657,6 +3660,21 @@ const tutMode = () => !(COLLECT || RECORD || WATCH || ONL || MP2 || vsMode !== '
 const tutWhy = () => !tutMode() ? '1인 경기에서 할 수 있어요' : !slotOpen('me') ? '라켓을 연결하면 할 수 있어요' : '';
 var tut = drill && makeTutorial({ __proto__: drillG, NET_X, get srvSign() { return serveSign; }, why: tutWhy, modeOk: tutMode });
 window.__pb.tut = tut; window.__pb.startTutorial = cb => (tut ? tut.start(cb, cb) : false);
+// ---- 라켓 먼저 (12-19 사용자: 라켓 없이 QR 창을 닫았더니 스토리 모드가 대사, 경기로 넘어가 갇힘) ----
+//   대사, 경기, 튜토리얼, 라켓 시험을 시작하는 길은 rkNeed(할 일)를 거침: 라켓이 없으면 QR 창을 띄우고 true, 연결되면 그 일을 이어서 함
+//   경기 중 라켓이 없으면 멈춘 채로 둠 (localHold 'q'). QR 창은 닫아도 되지만 경기를 이어 가려 하면(메뉴 닫기, 새 경기, 경기장 누르기) 다시 띄움
+//   한 화면 2인은 라켓 두 개, 온라인은 이 화면의 내 라켓. 수집, 기록, 관전은 따지지 않음
+function rkMiss() { return !(COLLECT || RECORD || WATCH) && (LOC2() ? !bothOpen() : !slotOpen('me')); }
+let rkThen = null;   // 라켓이 연결되면 이어서 할 일 (QR 창을 라켓 없이 닫으면 버림)
+function rkShow() { pairKey = ''; renderPair(); pairEl.classList.remove('hidden'); }
+function rkNeed(fn) { if (!rkMiss()) return false; rkThen = fn; rkShow(); return true; }
+// 경기 화면인지: 사다리, 이름, 대사, 결과, 메뉴, 방 창, 폰 안내가 없음
+function rkCtx() { return uiReady && !resultShown() && sh.state !== 'over' && !(careerUi && (careerUi.ladderOn() || careerUi.nameOn())) && !(story && story.on()) && roomEl.classList.contains('hidden') && helpPanel.classList.contains('hidden') && (!needEl || needEl.classList.contains('hidden')); }
+function rkNudge() { if (uiReady && rkMiss() && rkCtx() && pairEl.classList.contains('hidden')) rkShow(); }
+{ let k0 = null;
+  setInterval(() => { const k = rkMiss(); if (k === k0) return; k0 = k; syncOverlayPause(); updServeHint(); if (!k && rkThen) { const f = rkThen; rkThen = null; f(); } }, 250);
+  new MutationObserver(() => { if (pairEl.classList.contains('hidden') && rkMiss()) rkThen = null; }).observe(pairEl, { attributes: true, attributeFilter: ['class'] });
+  addEventListener('pointerdown', e => { if (e.target === renderer.domElement && helpPanel.classList.contains('hidden')) setTimeout(rkNudge); }, true); }
 // ---- 스토리 모드 (js/badminton/career.js): 사다리 화면, 경기 전 상대 소개, 결과 → 다음 상대. 1인 모드에서만 (2인, 온라인, 관전, 수집, 라켓 시험엔 없음) ----
 var careerUi = null, carHid = null, story = null;   // carHid: 메뉴를 여느라 감춘 스토리 모드 창 ('l' 사다리 / 'n' 이름). story: 대사 창 (js/badminton/story.js)
 function carLook() { if (aiAth.setLook) aiAth.setLook(CAR() ? car.p.look : null); }   // 상대 모습 (athlete.js setLook, null = 기본 라임 선수)
@@ -3672,6 +3690,7 @@ function carLines(p, k, done) {
 function carPick(p) {   // 상대를 고름 → 0 : 0 새 경기를 준비하고 경기 전 대사(처음 pre / 진 적 있으면 again) → GAME START
   if (!p) return;
   if (drill && drill.on) return;
+  if (careerUi && rkNeed(() => careerUi.pick(p))) { hideResult(); careerUi.showLadder(); return; }   // 라켓 없음: 사다리 위 QR 창, 연결되면 이 상대 (결과 화면 다음 상대, 다시 도전도)
   car.on = true; car.p = p; diffKey = p.diff; readMem.clear(); stam.me = stam.ai = 1;
   carLook(); applyVs(); carSend();
   resMain = null; matchFmt(); hideResult(); resArm = -1; gsSet = null; gsFlash = null;
@@ -3682,18 +3701,19 @@ function carPick(p) {   // 상대를 고름 → 0 : 0 새 경기를 준비하고
 if (!COLLECT && !RECORD) {
   story = makeStory({ send: m => { if (slotOpen('me')) send(m, 'me'); }, now: () => performance.now() / 1000 });
   careerUi = makeCareer({ LS, onPick: carPick, onFree: () => setVs('1p'), clean: v => NM.chatText(v) || '',
-    onName: () => applyVs(),
+    onName: () => applyVs(), need: f => rkNeed(f),
     playIntro: done => story.play(STORY_INTRO, { name: '' }, careerUi.myName(), done),
-    startTutorial: (done, skip) => { const f = window.__pb && window.__pb.startTutorial; if (typeof f !== 'function') return false; car.p = null; carLook(); carSend(); return !!f(done, skip); } });   // 튜토리얼(js/badminton/tutorial.js)이 붙으면 __pb.startTutorial
+    startTutorial: (done, skip) => { const f = window.__pb && window.__pb.startTutorial; if (typeof f !== 'function') return false; if (rkNeed(() => careerUi.act('tut'))) { careerUi.showLadder(); return true; } car.p = null; carLook(); carSend(); return !!f(done, skip); } });   // 튜토리얼(js/badminton/tutorial.js)이 붙으면 __pb.startTutorial
 }
 if (careerUi) for (const el of [careerUi.ladderEl, careerUi.nameEl, story.el]) { new MutationObserver(syncOverlayPause).observe(el, { attributes: true, attributeFilter: ['class'] }); MODALS.splice(MODALS.length - 1, 0, { el, dock: true, first: () => el.querySelector('input, .btn.pri, .cd:not([disabled]), .sk') }); new MutationObserver(syncModal).observe(el, { attributes: true, attributeFilter: ['class'] }); }
 if (CAR()) carLook();   // 측정용 ?watch&car=번호
 window.__pb.career = { get car() { return car; }, ui: careerUi, persona, story };
 // 메뉴 '연습'의 튜토리얼 (js/badminton/tutorial.js가 붙으면 __pb.startTutorial). 마치거나 건너뛰면 스토리 모드 1번이 열림
 { const b = document.getElementById('tutGo');
-  const tutOk = () => typeof (window.__pb && window.__pb.startTutorial) === 'function' && !tutWhy();
+  const tutOk = () => typeof (window.__pb && window.__pb.startTutorial) === 'function' && tutMode();   // 라켓이 없으면 누를 때 QR 창
   const upd = () => { if (!b) return; b.disabled = !tutOk(); const sm = b.querySelector('small'), t = typeof (window.__pb && window.__pb.startTutorial) !== 'function' ? '준비 중이에요' : tutOk() ? '라켓 휘두르는 법을 짧게 익혀요' : '연습에서 할 수 있어요'; if (sm && sm.textContent !== t) sm.textContent = t; };
-  if (b && careerUi) { upd(); setInterval(upd, 500); b.addEventListener('click', () => { if (!tutOk()) return; carHid = null; toggleHelp(false); careerUi.hideAll(); const d = () => careerUi.tutMark(); car.p = null; carLook(); carSend(); window.__pb.startTutorial(d, d); }); } }
+  const go = () => { if (!tutOk()) return; carHid = null; toggleHelp(false); careerUi.hideAll(); const d = () => careerUi.tutMark(); car.p = null; carLook(); carSend(); window.__pb.startTutorial(d, d); };
+  if (b && careerUi) { upd(); setInterval(upd, 500); b.addEventListener('click', () => { if (!tutOk()) return; if (rkMiss()) { toggleHelp(false); rkNeed(go); return; } go(); }); } }
 // 라켓 시험: 노려야 할 곳을 상대 코트 바닥에 빨간 원으로 (12-12 사용자). 카드의 기술, 세기, 방향을 실제 판정(aimTarget)과 같은 식으로 계산
 const drillTgt = new THREE.Group();
 {

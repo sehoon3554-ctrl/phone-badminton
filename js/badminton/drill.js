@@ -183,7 +183,7 @@ export function makeDrill(G) {
     if (sm.textContent !== t) sm.textContent = t;
   };
   updMenu(); setInterval(updMenu, 500);
-  menuBtn.addEventListener('click', () => { if (G.why()) return; G.closeMenu(); start(); });
+  menuBtn.addEventListener('click', () => { if (G.why()) return; G.closeMenu(); if (G.need && G.need(() => { if (!G.why() && !S.on) start(); })) return; start(); });   // 라켓이 없으면 QR 창, 연결되면 시작
 
   // ---------- 카드 (경기장 위쪽 가운데) ----------
   function kick(label, n) {

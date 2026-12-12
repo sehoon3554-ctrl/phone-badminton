@@ -166,13 +166,17 @@ export function makeCareer(G) {
   }
   ladder.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
-    if (b.dataset.n) { pick(persona(+b.dataset.n)); return; }
-    const a = b.dataset.a;
+    act(b.dataset.n ? +b.dataset.n : b.dataset.a);
+  });
+  // 사다리 버튼 (번호 = 그 상대). 경기, 튜토리얼로 가는 것은 라켓부터: 없으면 QR 창(G.need), 연결되면 이어서
+  function act(a) {
+    if (a !== 'free' && a !== 'name' && G.need && G.need(() => { if (!ladder.classList.contains('hidden')) act(a); })) return;
+    if (typeof a === 'number') { pick(persona(a)); return; }
     if (a === 'tut') { hideLadder(); if (!(G.startTutorial && G.startTutorial(tutDone, tutDone))) tutDone(); }   // 튜토리얼이 아직 없으면 끝낸 것으로
     else if (a === 'skip') tutDone();
     else if (a === 'free') { hideLadder(); G.onFree(); }
     else if (a === 'name') showName(showLadder);
-  });
+  }
   function tutDone() {   // 튜토리얼을 마치거나 건너뜀 → 1번 열림, 바로 1번
     prog.tutDone = true; prog.unlocked = Math.max(prog.unlocked, 1); save();
     pick(persona(1));
@@ -183,7 +187,10 @@ export function makeCareer(G) {
   function enter() {
     prog = loadProg(G.LS);
     if (prog.name === null) showName(enter);
-    else if (!prog.introSeen) { prog.introSeen = true; save(); hideAll(); G.playIntro(showLadder); }
+    else if (!prog.introSeen) {   // 첫 이야기도 라켓부터: 없으면 이름 카드 위에 QR 창, 연결되면 이어서
+      if (G.need && G.need(enter)) { if (nameEl.classList.contains('hidden')) showName(enter); return; }
+      prog.introSeen = true; save(); hideAll(); G.playIntro(showLadder);
+    }
     else showLadder();
   }
   // 내 이름 (최대 8자, 채팅과 같은 글 다듬기). 비우면 '나'
@@ -192,7 +199,7 @@ export function makeCareer(G) {
       <label for="carNameIn">대사와 점수판에 나와요. ${NAME_MAX}자까지 돼요</label><input id="carNameIn" maxlength="${NAME_MAX * 2}" autocomplete="off" spellcheck="false" placeholder="나">
       <div class="ft"><button type="button" class="btn pri" data-a="ok">이 이름으로</button></div></div>`;
     const inp = nameEl.querySelector('input'); inp.value = prog.name || '나';
-    const ok = () => { const v = Array.from(G.clean(inp.value)).slice(0, NAME_MAX).join('').trim(); prog.name = v || '나'; save(); G.onName && G.onName(prog.name); nameEl.classList.add('hidden'); then(); };
+    const ok = () => { const v = Array.from(G.clean(inp.value)).slice(0, NAME_MAX).join('').trim(); prog.name = v || '나'; save(); G.onName && G.onName(prog.name); then(); };   // 이름 카드는 then이 닫음 (라켓이 없으면 QR 창 밑에 남음)
     nameEl.querySelector('[data-a="ok"]').addEventListener('click', ok);
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
     ladder.classList.add('hidden'); nameEl.classList.remove('hidden');
@@ -214,7 +221,7 @@ export function makeCareer(G) {
     return { win, n, of: CAREER_N, name: p.name, next: win && nx ? { n: nx.n, name: nx.name, stage: nx.stage, role: nx.role, quote: nx.quote, img: portrait(nx.n), fresh } : null, last: win && !nx, all: prog.beaten.length };
   }
   return {
-    get prog() { return prog; }, myName, enter, showLadder, hideLadder, showName, pick, finish, hideAll,
+    get prog() { return prog; }, myName, enter, showLadder, hideLadder, showName, pick, finish, hideAll, act,
     tutMark: () => { prog.tutDone = true; prog.unlocked = Math.max(prog.unlocked, 1); save(); },
     lostTo: n => prog.lost.includes(n) && !isBeaten(n),
     ladderEl: ladder, nameEl,
