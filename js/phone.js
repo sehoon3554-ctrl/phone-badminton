@@ -220,7 +220,8 @@
     pauseBtn.classList.toggle('on', paused); pauseBtn.setAttribute('aria-pressed', paused);
     pauseBtn.firstElementChild.textContent = paused ? '계속' : '타임';
   }
-  function showPauseBtn() { pauseBtn.classList.toggle('hidden', !started || game !== 'badminton'); if (game !== 'badminton') setPaused(false); }
+  const calDoneOn = () => !!calDoneAt && performance.now() - calDoneAt < CAL_DONE_MS;
+  function showPauseBtn() { pauseBtn.classList.toggle('hidden', !started || game !== 'badminton' || !!cal || calDoneOn()); if (game !== 'badminton') setPaused(false); }   // 보정 중엔 숨김: 눌러도 경기장 화면이 보정 때문에 멈춰 있어 아무 일도 없었음 (12-12 플레이테스트)
   const askPause = () => { send({ t: 'pause' }); buzz(20); };
   pauseBtn.addEventListener('click', askPause);
   $('pauseCap').addEventListener('click', () => { if (paused && !pauseWhy) askPause(); });
@@ -242,6 +243,7 @@
       if (rawOn) send({ t: 'info', ua: navigator.userAgent, game, mode: det.o.mode, calib: det.calib, hz, orientSrc, screen: [screen.width, screen.height] });
     }
     else if (m.t === 'paused') setPaused(m.on, typeof m.why === 'string' ? m.why.slice(0, 40) : '');
+    else if (m.t === 'calSkip') { if (cal) endCal('skip'); }   // 경기장 화면에서 '건너뛰고 경기하기'
     else if (m.t === 'slot') {   // 경기장 화면이 정해 준 자리: 2인이면 P1 남색 / P2 노랑
       slotName = m.name || ''; document.body.classList.toggle('slot2', m.p === 2); document.body.classList.toggle('slot1', m.p === 1 && !!m.mp2);
       if (isOpen()) setConn('ok');
@@ -300,7 +302,7 @@
     window.addEventListener('devicemotion', onMotion);
     if (window.__pbStartHook) window.__pbStartHook();
     started = true; send({ t: 'live' });   // 경기장 화면: 새 라켓이 준비됨 → 멈춘 경기 이어 감
-    document.body.classList.add('live'); showPauseBtn();
+    document.body.classList.add('live'); showPauseBtn(); draw();   // draw: 시작했다는 것(go)을 경기장 화면에 바로 알림
     hero.classList.add('hidden'); live.classList.remove('hidden');
     keepAwake();
     setTimeout(() => { if (!samples) msg.textContent = '센서 값이 안 들어와요. HTTPS 주소인지, 폰 브라우저인지 확인하세요.'; }, 1500);
@@ -375,9 +377,14 @@
     showPauseBtn();   // 탁구 게임에는 타임이 없음
     if (started && !calibrated()) startCalib(); else draw();
   }
-  function startCalib() { cal = { i: 0, got: Object.fromEntries(G.steps.map(k => [k, []])) }; draw(); }
+  // calEnd: 마지막 보정이 어떻게 끝났는지('done' 끝까지 · 'skip' 건너뜀) → 경기장 화면이 '보정 끝' 확인을 보여 줄지 정함
+  let calEnd = null, calDoneAt = 0;
+  function startCalib() { cal = { i: 0, got: Object.fromEntries(G.steps.map(k => [k, []])) }; calEnd = null; calDoneAt = 0; showPauseBtn(); draw(); }
+  function endCal(how) { cal = null; calEnd = how; last = null; lastResult = null;   // 보정 스윙이 큰 글씨에 남지 않게
+    calDoneAt = how === 'done' ? performance.now() : 0; showPauseBtn(); draw(); if (how === 'done') setTimeout(draw, CAL_DONE_MS + 50); }
+  const CAL_DONE_MS = 2200;   // '보정 끝, 이제 경기해요'를 보여 주는 시간
   $('calBtn').addEventListener('click', startCalib);
-  $('calSkip').addEventListener('click', () => { cal = null; draw(); });
+  $('calSkip').addEventListener('click', () => endCal('skip'));
 
   // ---------- 스윙 힘 자동 적응 (사용자 12-11: 기준이 힘센 남자 한 명 기록이라 힘이 약한 사람은 스매시가 안 나올까 걱정 → 플레이하며 자동으로) ----------
   //   기술·세기 기준(세기값 73·117·183 등)은 기준 선수의 센 스윙(상위 15% 세기 ≈ 206, 네트 플레이가 많은 구간도 버티게 195로 둠)에 맞춘 값.
@@ -419,7 +426,7 @@
           for (const k of G.steps) c[k] = SwingV2.circMean(cal.got[k]);
           Object.assign(det.calib, c);
           sessionStorage.setItem(G.key, JSON.stringify(c));
-          cal = null;
+          endCal('done');
           if (rawOn) send({ t: 'info', ua: navigator.userAgent, game, mode: det.o.mode, calib: det.calib, hz, orientSrc, screen: [screen.width, screen.height] });
         }
       }
@@ -453,7 +460,8 @@
   // 보정 상태를 경기장 화면에도 알림 → 경기장 화면에 '라켓 보정 중' 카드가 뜨고 경기가 멈춤 (바뀔 때만 보냄)
   let calSent = null;
   function sendCal() {
-    const st = cal ? { t: 'calib', on: true, i: cal.i, N: CAL_N, steps: G.steps.map(k => G.name[k]), n: G.steps.map(k => cal.got[k].length) } : { t: 'calib', on: false };
+    // go: '시작하기'를 눌렀는지 (경기장 화면 GAME START가 '라켓 화면에서 시작하기를 눌러요'를 보여 줄지), end: 보정이 끝까지 됐는지·건너뛰었는지
+    const st = cal ? { t: 'calib', on: true, i: cal.i, N: CAL_N, steps: G.steps.map(k => G.name[k]), n: G.steps.map(k => cal.got[k].length), go: started } : { t: 'calib', on: false, go: started, end: calEnd };
     const k = JSON.stringify(st); if (k === calSent || !(conn && conn.open)) return;
     calSent = k; send(st);
   }
@@ -462,6 +470,7 @@
     // 정면 보정 카드: 단계 + 진행 막대
     const calEl = $('cal');
     calEl.classList.toggle('hidden', !cal);
+    $('calDone').classList.toggle('hidden', !!cal || !calDoneOn()); showPauseBtn();
     if (cal) {
       const step = G.steps[cal.i];
       $('calStep').textContent = `정면 보정 ${cal.i + 1} / ${G.steps.length}단계`;

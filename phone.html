@@ -118,8 +118,8 @@
   #calAnim .tip { font: 700 17px/1.45 var(--kr); word-break: keep-all; }
   #calAnim .nw { white-space: nowrap; }
   /* 보정 중에는 스윙 결과 대신 보정 카드만 (작은 화면에서 겹치지 않게) */
-  #cal:not(.hidden) + #swing { display: none; }
-  #cal:not(.hidden) ~ #foot { margin-top: auto; }
+  #cal:not(.hidden) ~ #swing, #calDone:not(.hidden) ~ #swing { display: none; }
+  #cal:not(.hidden) ~ #foot, #calDone:not(.hidden) ~ #foot { margin-top: auto; }
   /* 보정 동작 그림: 뒤에서 본 5장짜리 그림(assets/img/calib_*.webp)을 한 장씩 넘겨 보여 줌. 0.35초씩, 마지막 장은 0.6초 */
   #calAnim .stage { position: relative; align-self: stretch; display: flex; justify-content: center; height: 250px; background: var(--sbg); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%); }
   #calAnim .spr { position: relative; height: 100%; aspect-ratio: var(--ar); background: var(--img) 0 0 / 500% 100% no-repeat; animation: calSpr 2s steps(1, end) infinite; }
@@ -139,7 +139,22 @@
   #calProg b { flex: 0 0 8px; }
   #calFoot { display: flex; align-items: center; justify-content: space-between; min-height: 48px; }
   #calNote { font: 800 15px var(--kr); color: #ff9a85; }
-  #calSkip { min-height: 48px; padding: 0 4px 0 16px; background: none; color: var(--dim); font: 700 15px var(--kr); text-decoration: underline; text-underline-offset: 4px; }
+  /* 건너뛰기: 작은 밑줄 글씨라 못 찾았음 (12-12 플레이테스트) → 잘 보이는 버튼 */
+  #calFoot { gap: 10px; }
+  #calSkip { flex: none; min-height: 52px; padding: 0 22px; background: #fff; color: var(--navy); font: italic 900 17px var(--kr); letter-spacing: -.03em; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+  #calSkip:active { filter: brightness(.88); }
+  /* 보정 끝 확인: 잠깐 보여 줌 */
+  #calDone { margin-top: 16px; padding: 18px 18px 18px 22px; background: linear-gradient(160deg, #13324a, #0c111f); border-left: 7px solid var(--ok); clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); animation: capIn .35s cubic-bezier(.2,.8,.2,1); }
+  #calDone b { display: block; font: italic 900 32px/1.1 var(--kr); letter-spacing: -.05em; color: #fff; }
+  #calDone span { display: block; margin-top: 6px; font: 700 16px/1.45 var(--kr); color: var(--dim); word-break: keep-all; }
+  /* 폰을 가로로 들면 높이가 모자라 건너뛰기가 화면 밖으로 잘렸음 (12-12 디자인 검토): 그림·설명을 빼고 글자를 줄임 */
+  @media (orientation: landscape) and (max-height: 500px) {
+    #calAnim, #calHow { display: none !important; }
+    #cal { margin-top: 6px; padding-bottom: 8px; } #calStep { margin-bottom: 6px; padding: 4px 18px 4px 18px; font-size: 13px; }
+    #calText { font-size: 24px; margin: 0 0 2px; } #calProg { margin: 8px 0 4px; }
+    #cal:not(.hidden) ~ #foot, #cal:not(.hidden) ~ #voiceRow, #cal:not(.hidden) ~ #heard { display: none; }
+    #calDone { margin-top: 6px; padding: 10px 16px; } #calDone b { font-size: 24px; }
+  }
 
   /* ---------- 스윙 결과 ---------- */
   #swing { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 16px; padding: 0 4px; min-height: 0; }
@@ -273,8 +288,9 @@
       </div>
       <div id="calHow">경기장 화면 쪽을 보고 평소처럼 휘두르세요.<br>보정 스윙은 게임에 들어가지 않아요.</div>
       <div id="calProg"></div>
-      <div id="calFoot"><div id="calNote"></div><button id="calSkip">건너뛰기</button></div>
+      <div id="calFoot"><div id="calNote"></div><button id="calSkip" type="button">건너뛰기</button></div>
     </div>
+    <div id="calDone" class="hidden" role="status"><b>보정 끝!</b><span>이제 경기해요. 경기장 화면을 보고 휘두르세요</span></div>
     <div id="swing">
       <div id="pauseCap" role="button" aria-label="계속하기"><div class="k"><small>PAUSED</small>타임아웃</div><div class="v">눌러서 계속해요</div></div>
       <div id="lostCap" role="status"><small>NO SIGNAL</small>연결 끊김, 다시 붙는 중</div>
@@ -318,7 +334,7 @@
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="js/swing-v2.js?v=20261212dr"></script>
 <script src="js/hitsound.js?v=20261212kp"></script>
-<script src="js/phone.js?v=20261214fb"></script>
+<script src="js/phone.js?v=20261214fc"></script>
 <script src="js/voice.js?v=20261211v1"></script>
 </body>
 </html>

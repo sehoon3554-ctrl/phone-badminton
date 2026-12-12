@@ -49,7 +49,8 @@ canvas { display: block; }
 #score .bt i { width: 1px; height: 10px; background: rgba(255,255,255,.2); }
 
 /* ---------- 연결 상태 (오른쪽 위) ---------- */
-#event { position: fixed; top: 20px; right: 22px; display: flex; flex-direction: column; align-items: flex-end; z-index: 4; }
+/* 연결·메뉴 버튼은 GAME START 띠(7)·QR 창(6) 위 (12-12 플레이테스트: 대기 중인 띠가 버튼 클릭을 가로채 경기가 시작돼 버림) */
+#event { position: fixed; top: 20px; right: 22px; display: flex; flex-direction: column; align-items: flex-end; z-index: 8; }
 #conn { position: relative; display: inline-flex; align-items: center; gap: 9px; height: 32px; padding: 0 16px 0 22px; border: 0; background: var(--panel); color: #fff; font: 800 13px var(--bc-kr); clip-path: polygon(12px 0, 100% 0, 100% 100%, 0 100%); cursor: pointer; pointer-events: auto; overflow: hidden; }
 #conn i { width: 4px; height: 13px; background: var(--hot); transform: skewX(-14deg); }
 #conn.on i { width: 16px; height: 14px; transform: none; background: linear-gradient(var(--ui-ok), var(--ui-ok)) 0 100% / 4px 6px no-repeat, linear-gradient(var(--ui-ok), var(--ui-ok)) 6px 100% / 4px 10px no-repeat, linear-gradient(var(--ui-ok), var(--ui-ok)) 12px 100% / 4px 14px no-repeat; }   /* 연결됨: 아래를 맞춘 막대 3개가 점점 커짐 (12-11 사용자) */
@@ -105,7 +106,7 @@ canvas { display: block; }
 
 /* ---------- 메뉴 버튼 (오른쪽 아래, Esc) ---------- */
 :root { --mw: min(440px, 100vw); }
-#dock { position: fixed; right: 22px; bottom: 34px; z-index: 5; }
+#dock { position: fixed; right: 22px; bottom: 34px; z-index: 8; }
 #helpBtn { position: relative; display: flex; align-items: center; height: 42px; padding: 0 0 0 28px; border: 0; background: var(--panel); color: #fff; font: 900 15px var(--bc-kr); cursor: pointer; clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); overflow: hidden; }
 #helpBtn > i:first-child { flex: none; width: 17px; height: 3px; background: #fff; transform: skewX(-25deg); box-shadow: 0 -6px #fff, 0 6px #fff; }
 #helpBtn > i + i { display: none; }
@@ -186,7 +187,11 @@ kbd { display: inline-grid; place-items: center; min-width: 24px; height: 22px; 
 #pair .foot kbd { height: 19px; font-size: 12px; vertical-align: -4px; }
 /* 메뉴 왼쪽 파란 사선: 그라디언트 경계는 세로로 긴 사선에서 계단이 져서 SVG로 그림(가장자리 매끈) */
 /* 폰 정면 보정 중: 경기장 화면에도 알림 (경기 멈춤) */
-#calib { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 40%, rgba(18,34,80,.35), rgba(3,5,10,.7) 70%); z-index: 6; }
+/* 보정 카드는 QR 창(#pair, 6) 아래: 새 라켓을 바꿀지 묻는 창·QR 창이 늘 위에서 눌리게 (12-12 플레이테스트: 보정 카드가 덮어 못 누름) */
+#calib { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 40%, rgba(18,34,80,.35), rgba(3,5,10,.7) 70%); z-index: 5; }
+/* QR 창이 함께 떠 있으면 보정 카드는 왼쪽 아래로 비켜 남 */
+body:has(#pair:not(.hidden)) #calib { place-items: end start; padding: 0 0 34px 22px; background: none; }
+body:has(#pair:not(.hidden)) #calib .card { width: min(300px, calc(100vw - 32px)); }
 #calib.hidden { display: none; }
 #calib .card { width: min(380px, calc(100vw - 32px)); box-sizing: border-box; padding: 0 24px 20px; background: linear-gradient(160deg, rgba(14,19,34,.97), rgba(6,8,15,.98)); border-top: 5px solid var(--me); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%); font-family: var(--bc-kr); color: var(--ink); animation: eaInR .3s cubic-bezier(.2,.8,.2,1); }
 #calib .card::before { content: '라켓 보정'; display: inline-block; margin: 0 0 14px -24px; padding: 5px 22px 5px 24px; background: #fff; color: #0a0e18; font: 900 12.5px var(--bc-kr); clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
@@ -198,6 +203,19 @@ kbd { display: inline-grid; place-items: center; min-width: 24px; height: 22px; 
 #calib .prog i.on { background: var(--me); }
 #calib .prog i.gap { flex: 0 0 10px; background: none; }
 #calib .foot { margin-top: 14px; font-size: 12px; line-height: 1.6; color: var(--dim); }
+#calib .row { margin-top: 14px; }
+#calib .row .step { margin-top: 0; }
+#calib .row .nm { display: inline-block; margin-bottom: 6px; padding: 2px 12px 2px 10px; background: var(--me); color: #fff; font: 800 13px var(--bc-kr); clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+#calib .row .nm.ai { background: var(--op); color: #141a05; }
+#calib .row.ai .prog i.on { background: var(--op); }
+#calib .row.ok .step { color: var(--ok, #2ad07c); }
+#calib .skip { display: flex; align-items: center; gap: 14px; margin-top: 18px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.1); }
+#calib .skip span { flex: 1; font: 600 12.5px/1.5 var(--bc-kr); color: var(--dim); word-break: keep-all; }
+#calibSkip { flex: none; min-height: 44px; padding: 0 18px; border: 0; background: #fff; color: #0a0e18; font: italic 900 15px var(--bc-kr); letter-spacing: -.03em; cursor: pointer; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+#calibSkip:hover { filter: brightness(.92); }
+#calibSkip:focus-visible { outline: 3px solid var(--me-hi); outline-offset: -3px; clip-path: none; }
+#calib.done .card { border-top-color: var(--ok, #2ad07c); }
+#calib.done .skip { display: none; }
 #pairClose { margin-top: 14px; width: 100%; min-height: 44px; border: 0; background: #fff; color: #0a0e18; font: italic 900 16px var(--bc-kr); letter-spacing: -.02em; cursor: pointer; clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
 #pairClose:hover { background: #e8edf8; }
 
@@ -250,7 +268,7 @@ kbd { display: inline-grid; place-items: center; min-width: 24px; height: 22px; 
 /* 결과 화면이 떠 있으면 뒤의 점수판·연결 버튼·메뉴 버튼을 숨김 (반투명 배경 너머로 겹쳐 보였음) */
 body:has(#result) #score, body:has(#result) #event, body:has(#result) #dock, body:has(#result) #serveHint, body:has(#result) :is(#toast, #toastR) { visibility: hidden; }
 /*   결과 화면 동안 열린 QR 창(폰 끊김·Q)·라켓 보정 카드도 결과 글자와 겹쳐 비쳐 보였음 → 결과 화면을 닫으면 그때 보여 줌(경기도 그때 멈춤) */
-body:has(#result) #pair, body:has(#result) #calib { visibility: hidden; }
+body:has(#result) #pair, body:has(#result) #calib, body:has(#result) #rotate { visibility: hidden; }   /* #rotate: '가로로 돌리면…'이 결과 화면 위로 비침 (12-12 디자인 검토) */
 @media (max-width: 1200px), (max-height: 500px) { #serveHint { top: 146px; font-size: 13.5px; padding: 8px 20px 8px 18px; } }   /* 좁은 화면: 점수판과 겹치지 않게 아래로 */
 /* 폰 세로: 점수판 아래로 내려간 연결 표시와 서브 안내가 겹쳤음 → 안내를 그 아래로. 긴 자막이 오른쪽 아래 메뉴 버튼 밑으로 들어갔음 → 자막을 메뉴 버튼 위로 */
 /*   올린 자막(타구 속도 자막은 키가 큼)과 '가로로 돌리면' 안내가 겹치지 않게 안내는 조금 위로, GAME START가 떠 있는 동안은 숨김(띠 아래 줄과 붙어 보였음) */
