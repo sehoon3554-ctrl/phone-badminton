@@ -261,9 +261,13 @@ function showSetEnd(r) {
   for (const t of TOASTS) if (t.t > 0) { t.t = 0; t.el.style.opacity = 0; }   // POINT 자막이 카드 밑에 남지 않게
   gsKind = 'set'; gsSetShown = r; gsT = 1.0; gsWait = false; clearTimeout(gsEl._t);
 }
+let deuceTold = false;   // 첫 듀스 설명을 이미 보여 줬는지 (페이지마다 한 번)
+const RULE_LINE = '11점 내기, 10:10이면 2점 차까지, 3게임 중 2게임 먼저';   // 경기 규칙 한 줄: 첫 GAME START 띠와 메뉴 (12-12 사용자)
 function showFlash(f) {
   emitUi('flash', f);
-  gsEl.innerHTML = `<div class="band"><small>${f.me} : ${f.ai}</small><b>${f.gold ? 'GOLDEN POINT' : 'DEUCE'}</b><i class="sw"></i></div>`;   // 설명 줄은 뺌 (12-12 사용자)
+  // 설명 줄은 뺌 (12-12 사용자). 단, 이 화면에서 처음 맞는 10:10 듀스에만 띠 안에 작게 '2점 앞서면 이겨요' (12-12 사용자: 21점인 줄 알던 분이 규칙을 몰라 당황)
+  const why = !f.gold && !deuceTold ? '<em class="why">2점 앞서면 이겨요</em>' : ''; if (!f.gold) deuceTold = true;
+  gsEl.innerHTML = `<div class="band"><small>${f.me} : ${f.ai}</small><b>${f.gold ? 'GOLDEN POINT' : 'DEUCE'}</b>${why}<i class="sw"></i></div>`;
   gsEl.classList.remove('on', 'wait', 'out', 'lose', 'gold', 'deu', 'p2w'); void gsEl.offsetWidth; gsEl.classList.add('on', 'fl', 'wait'); gsEl.classList.toggle('gold', !!f.gold); gsEl.classList.toggle('deu', !f.gold);   // 듀스는 주황   // 골든 포인트는 금색 (12-12 사용자)
   gsKind = 'flash'; gsT = 1.7; gsWait = false; clearTimeout(gsEl._t);
 }
@@ -274,7 +278,7 @@ function showGameStart() {
   // 2인: 두 사람 모두 한 번씩 휘둘러야 시작. 누가 준비됐는지 칩으로 보여 줌
   const rdy = MP2 ? `<div class="rdy two"><span>두 사람 모두 라켓을 한 번 휘두르면 시작</span><span class="pr me"></span><span class="pr ai"></span></div>`
     : `<div class="rdy"><i></i><span class="t">${gsRdyTxt()}</span></div>`;
-  gsEl.innerHTML = `<div class="band"><small>GAME ${n} / 3${MP2 ? (ONL ? '<i class="sep"></i>온라인 대전' : '<i class="sep"></i>2인 대전') : ''}</small><b>GAME START</b><i class="sw"></i></div>${rdy}`;
+  gsEl.innerHTML = `<div class="band"><small>GAME ${n} / 3${MP2 ? (ONL ? '<i class="sep"></i>온라인 대전' : '<i class="sep"></i>2인 대전') : ''}</small><b>GAME START</b>${n === 1 && !mstat.games.length ? `<em class="rule">${RULE_LINE}</em>` : ''}<i class="sw"></i></div>${rdy}`;   // 첫 게임에만 규칙 한 줄
   gsEl.classList.remove('on', 'wait', 'out', 'lose', 'fl', 'gold', 'deu', 'p2w'); void gsEl.offsetWidth; gsEl.classList.add('on');
   updReady();
   gsKind = 'start'; gsT = gsAuto ? 1.4 : 1.0; gsWait = false; clearTimeout(gsEl._t);
@@ -1178,7 +1182,7 @@ const SIMH_LATEP = +(new URLSearchParams(location.search).get('latep') ?? 0);   
 const watchModel = () => WATCH && !SIMH;   // 남색이 관전 전용 모델(범실·뜬 리턴·다이빙 확률)로 치나
 let autoPlan = null;
 const watchEl = document.createElement('div'); watchEl.id = 'watchChip'; watchEl.textContent = '관전 모드, 화면을 누르면 소리가 나요';
-addEventListener('pointerdown', () => { watchEl.textContent = '관전 모드, V로 끄기'; }, { once: true }); document.body.append(watchEl);
+addEventListener('pointerdown', () => { watchEl.innerHTML = '관전 모드<span class="keyonly">, V로 끄기</span>'; }, { once: true }); document.body.append(watchEl);
 // 경기 기록(일반 게임, 관전 모드 제외): 내 스윙(폰 센서 특징 포함)·상대 타구·득점을 이 브라우저에만 모아 두고, 메뉴의 '경기 기록 저장'(L)으로 파일로 받음
 const GLOG_KEY = 'pbGameLog';
 let glog = []; try { glog = JSON.parse(localStorage.getItem(GLOG_KEY) || '[]'); } catch (e) { glog = []; }

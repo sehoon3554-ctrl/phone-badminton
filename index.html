@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,600;1,700;1,800;1,900&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="css/game-ui.css?v=20261214p6">
+<link rel="stylesheet" href="css/game-ui.css?v=20261214p2">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
@@ -56,6 +56,7 @@
 <div id="helpPanel" class="hidden">
   <h4>대전 모드</h4>
   <div class="seg" id="vsSeg"><button data-vs="1p">1인 플레이<small>컴퓨터와</small></button><button data-vs="2p">2인 플레이<small>한 화면에서</small></button><button data-vs="on">온라인 대전<small>멀리 있는 친구와</small></button></div>
+  <p class="rule"><b>경기 규칙</b>11점 내기, 10:10이면 2점 차까지, 3게임 중 2게임 먼저</p>   <!-- 규칙 한 줄 (12-12 사용자: 21점인 줄 알았다가 11점에 끝나 당황) -->
   <h4 id="diffHd">난이도 <span class="keyonly">D</span></h4>
   <div class="seg" id="diffSeg"><button data-d="easy">초보자</button><button data-d="normal">중급자</button><button data-d="hard">상급자</button></div>
   <h4>공 속도 <span class="keyonly">[ ]</span></h4>
@@ -88,7 +89,7 @@
   </div>
 </div>
 <div id="dock">
-  <div id="event"><button id="conn" type="button"><i></i><span>라켓 연결하기</span></button><button id="sndOff" type="button" class="hidden" aria-label="화면을 클릭하면 소리가 켜져요"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 9.5l5 5m0-5l-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>클릭하면 소리 켜짐</span></button></div>   <!-- 폰 연결 버튼은 메뉴 왼쪽 한 줄 (12-11 사용자) -->
+  <div id="event"><button id="conn" type="button"><i></i><span>라켓 연결하기</span></button><button id="sndOff" type="button" class="hidden" aria-label="화면을 누르면 소리가 켜져요"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 9.5l5 5m0-5l-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="ptr">클릭하면 소리 켜짐</span><span class="tch">누르면 소리 켜짐</span></button></div>   <!-- 폰 연결 버튼은 메뉴 왼쪽 한 줄 (12-11 사용자) -->
   <button id="helpBtn" type="button"><i></i><i></i><i></i><span>메뉴</span><kbd class="keyonly">Esc</kbd></button>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -122,6 +123,6 @@
   document.getElementById('nsHere').addEventListener('click', () => { sessionStorage.setItem('pbHere', '1'); gate.classList.add('hidden'); });
 })();
 </script>
-<script type="module" src="js/game3d.js?v=20261214sm"></script>
+<script type="module" src="js/game3d.js?v=20261214p2"></script>
 </body>
 </html>
