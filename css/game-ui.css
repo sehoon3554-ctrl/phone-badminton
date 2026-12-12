@@ -727,3 +727,6 @@ body:has(#helpPanel:not(.hidden)) #dock::before { content: ''; position: absolut
   #score, #event, #hud, #dock, #helpPanel, :is(#toast, #toastR), #pair .card, #room .card, #serveHint, #calib .card, #timeout .cap, #notice .band, #netMsg, #onlGone .card, #rotate { zoom: 2.2; }
   #pair .card, #room .card { max-height: calc((100vh - 24px) / 2.2); }
 }
+/* 오른쪽 위 버튼 줄(라켓 연결, 소리, 메뉴): 어두운 관중석에 묻혀서 테두리 색으로 분리 (12-12 사용자). clip-path 모양을 따라가도록 부모에 drop-shadow 4방향 */
+#dock { filter: drop-shadow(1.5px 0 0 var(--me-hi)) drop-shadow(-1.5px 0 0 var(--me-hi)) drop-shadow(0 1.5px 0 var(--me-hi)) drop-shadow(0 -1.5px 0 var(--me-hi)) drop-shadow(0 6px 14px rgba(0,0,0,.45)); }
+body:has(#helpPanel:not(.hidden)) #dock { filter: none; }
