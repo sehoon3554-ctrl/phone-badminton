@@ -181,7 +181,7 @@ export function makeModes(ctx) {
     send: (m, side) => send(m, side),
   });
   window.__pb.rset = rset;
-  // ---- 다음 서브 알림 (12-15 사용자 "누구 서브인지 몰라서 계속 헷갈렸어"): 점수가 날 때마다 가운데 큰 띠 + 서브하는 선수 머리 위 '서브' ----
+  // ---- 다음 서브 알림 (12-15 사용자 "누구 서브인지 몰라서 계속 헷갈렸어"): 점수가 날 때마다 가운데 큰 띠 ----
   //   띠는 #gstart를 빌려 쓰지만 경기를 멈추지 않음 (gsT·gsWait 안 씀). 듀스·게임 포인트 띠가 뜨는 점수엔 그 띠 안에 서브 줄(srvLine)
   function srvKey() { return `${games.me}-${games.ai}-${score.me}-${score.ai}-${ctx.server}`; }
   function srvName(sd) { return PNAME[sd] === '나' ? '내 서브' : `${PNAME[sd]} 서브`; }
