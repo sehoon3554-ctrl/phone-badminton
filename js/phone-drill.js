@@ -48,8 +48,8 @@
     }
     if (m.k === 'card') {
       const t = NM.drillText(m), h = mk('div', 'h'), dot = mk('i', m.ou === 'over' ? 'g' : 'o');
-      h.append(dot, document.createTextNode(t.head));
-      const l = mk('div', 'l'); l.append(`${t.how} `, mk('small', null, t.tech), document.createElement('br'), `${t.dir} `, mk('small', null, `${t.when} 치기`));
+      h.append(dot, document.createTextNode(`${NM.DRILL_NAME.side[m.side]} ${t.tech}`));
+      const l = mk('div', 'l', '경기장 화면의 빨간 원으로');   // 한눈에: 포핸드/백핸드 + 기술, 보낼 곳은 빨간 원 (12-12 사용자)
       c.replaceChildren(kick(`${m.n} / ${m.N}`), h, l, mk('div', 'f'));
       return;
     }

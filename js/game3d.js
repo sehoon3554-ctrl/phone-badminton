@@ -13,7 +13,7 @@ import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTiming, aimLa
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261215qa';
 import * as NM from './badminton/netmsg.js?v=20261216mg';
 import { makeChat } from './badminton/chat.js?v=20261216mg';
-import { makeDrill } from './badminton/drill.js?v=20261216mg';
+import { makeDrill } from './badminton/drill.js?v=20261216d8';
 import { makeRset } from './badminton/rset.js?v=20261216mg';
 import { makeAiReact } from './badminton/aireact.js?v=20261215em';
 
@@ -1623,6 +1623,7 @@ function update(dt) {
   }
   autoPlay();
   updServeHint();
+  updDrillTgt();
   if (drill && drill.tick(dt)) return;   // 라켓 시험: 카드, 공 사이엔 셔틀을 멈춰 둠
   if (sh.state === 'over') { resultTick(); return; }   // 결과 화면
   if (sh.state === 'dead') { sh.timer -= dt; if (sh.timer <= 0) { if (sh.newGame === 'match') {   // 경기 끝 → 결과 화면, 다시 하기 전까지 멈춤
@@ -3466,6 +3467,29 @@ if (!COLLECT && !RECORD) drill = makeDrill({
   env: () => ({ diff: diffKey, spd: SPD, hand: LS.get('pbHand') === 'left' ? 'left' : 'right', cam: camMode }),
 });
 window.__pb.drill = drill;
+// 라켓 시험: 노려야 할 곳을 상대 코트 바닥에 빨간 원으로 (12-12 사용자). 카드의 기술, 세기, 방향을 실제 판정(aimTarget)과 같은 식으로 계산
+const drillTgt = new THREE.Group();
+{
+  // 멀리(상대 코트)라도 잘 보이게: 큰 고리 + 옅은 원판 + 위로 솟는 빛기둥, 선수에 가려도 보이게 depthTest 끔
+  const m = new THREE.MeshBasicMaterial({ color: '#ff2d3d', transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, depthTest: false });
+  const mf = new THREE.MeshBasicMaterial({ color: '#ff2d3d', transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false, depthTest: false });
+  const mb = new THREE.MeshBasicMaterial({ color: '#ff4d5a', transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
+  const r1 = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.82, 56), m); r1.rotation.x = -Math.PI / 2; drillTgt.add(r1);
+  const r0 = new THREE.Mesh(new THREE.CircleGeometry(0.62, 48), mf); r0.rotation.x = -Math.PI / 2; drillTgt.add(r0);
+  const r2 = new THREE.Mesh(new THREE.CircleGeometry(0.16, 24), m); r2.rotation.x = -Math.PI / 2; drillTgt.add(r2);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 2.4, 40, 1, true), mb); beam.position.y = 1.2; drillTgt.add(beam);
+  drillTgt.renderOrder = 5; drillTgt.children.forEach(c => { c.renderOrder = 5; });
+  drillTgt.position.y = 0.02; drillTgt.visible = false; scene.add(drillTgt);
+}
+const DRILL_AIM = { cross: 1, center: 0, straight: -1 };
+function updDrillTgt() {
+  const c = drill && drill.on && (drill.phase === 'card' || drill.phase === 'play') ? drill.cur : null, w = c && c.want;
+  if (!w || c.void || !c.feed) { drillTgt.visible = false; return; }
+  const fromZ = c.feed.to ? c.feed.to.z : 0;
+  const t = aimTarget(w.tech, w.pw, DRILL_AIM[w.dir] ?? 0, fromZ, w.side === 'back', LS.get('pbHand') === 'left');
+  drillTgt.position.x = clamp(t.x, NET_X + 0.5, COURT - 0.45); drillTgt.position.z = clamp(t.z, -HALF_W + 0.35, HALF_W - 0.35);
+  const k = 1 + 0.06 * Math.sin(gameT * 6); drillTgt.scale.set(k, 1, k); drillTgt.visible = true;
+}
 
 // ---- 라켓 설정 (js/badminton/rset.js, 12-16 사용자): 라켓 타임 화면에서 메뉴의 설정 대부분을 바꿈. 메뉴 버튼과 같은 함수를 부름 ----
 //   QR 코드, 대전 모드, 관전 모드, 전체화면, 경기 기록 저장은 경기장 화면에만. 온라인은 난이도, 공 속도(방장 것), 점수 초기화가 없음

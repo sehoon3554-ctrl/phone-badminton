@@ -23,7 +23,7 @@ const FEED = {
   over: { ai: { x: 11.9, z: 0 }, from: { x: 11.5, y: 1.0 }, x: [0.6, 0.75, 0.9], z: [1.0, 1.1, 1.2], ang: [38, 40, 39], clr: 0.15, snd: 'clear' },
   under: { ai: { x: 8.6, z: 0 }, from: { x: 8.2, y: 0.95 }, x: [5.45, 5.55, 5.4], z: [0.9, 1.0, 1.1], ang: [32, 34, 30], clr: 0.12, snd: 'drop' },
 };
-const CARD_T = 2.0, CARD_MAX = 4.0, FB_T = 1.1, GAP_T = 0.9, AFTER_HIT = 1.4, BALL_MAX = 6;
+const CARD_T = 7.0, CARD_MAX = 9.0, FB_T = 1.1, GAP_T = 0.9, AFTER_HIT = 1.4, BALL_MAX = 6;   // 카드 읽는 시간 2초 → 7초 (12-12 사용자: 다 못 읽고 치게 됨)
 const OVER_LATE_MIN = 0.16;   // 오버에 '직선(늦게)'를 시키려면 초록 구간이 정타 뒤로 이만큼(초)은 남아야 함
 
 const CSS = `
@@ -37,6 +37,7 @@ body.drill #score, body.drill #serveHint, body.drill #srvMark { visibility: hidd
 #drill .kk b { padding: 2px 12px; background: #fff; color: #0a0e18; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
 #drill .kk .n { font: italic 800 16px var(--bc-num, sans-serif); color: #fff; letter-spacing: .02em; }
 #drill .hd { margin-top: 6px; font: italic 900 clamp(34px, 4.4vw, 52px)/1.05 var(--bc-kr); letter-spacing: -.04em; }
+#drill .ch.tg i { width: 16px; height: 16px; border-radius: 50%; border: 4px solid #ff2d3d; box-sizing: border-box; }
 #drill .rw { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 #drill .ch { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 16px; background: rgba(255,255,255,.08); font: 800 17px var(--bc-kr); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
 #drill .ch small { font: 700 13px var(--bc-kr); color: rgba(220,228,245,.7); }
@@ -151,14 +152,13 @@ export function makeDrill(G) {
     const cd = el('div', 'cd' + (anim ? ' in' : '')); cd.setAttribute('role', 'status'); cd.setAttribute('aria-live', 'polite');
     if (S.phase === 'intro') {
       cd.append(kick('', `공 ${SEQ.length}개`), el('div', 'hd', '카드대로 쳐 보세요'),
-        el('div', 'sub', '공마다 이렇게 쳐 보라는 카드가 떠요. 초록 원은 오버, 주황 원은 언더예요. 일찍 치면 크로스, 늦게 치면 직선으로 가요. 내 스윙이 뜻대로 인식되는지 속성마다 재요.'),
+        el('div', 'sub', '공마다 포핸드/백핸드와 기술이 뜨고, 보낼 곳은 상대 코트 바닥의 빨간 원이에요. 일찍 치면 크로스, 늦게 치면 직선으로 가요. 내 스윙이 뜻대로 인식되는지 재요.'),
         el('div', 'go', '준비되면 라켓을 휘둘러요'));
     } else if (S.cur) {
+      // 카드는 한눈에: 포핸드/백핸드 + 기술 이름만. 어디로 보낼지는 상대 코트 바닥의 빨간 원 (12-12 사용자: 다 못 읽고 치게 됨)
       const w = S.cur.want, tx = drillText(w);
-      const ring = el('span', 'ch ' + (w.ou === 'over' ? 'g' : 'o') + (S.cur.adj.includes('ou') ? ' adj' : ''), null, [el('i'), el('small', null, w.ou === 'over' ? '초록 원' : '주황 원')]);
-      cd.append(kick(S.cur.void ? '이 공은 건너뛰어요' : '', `${S.i + 1} / ${SEQ.length}`), el('div', 'hd', tx.head),
-        el('div', 'rw', null, [ring, el('span', 'ch', null, [document.createTextNode(tx.how), el('small', null, tx.tech)]),
-          el('span', 'ch' + (S.cur.adj.includes('dir') ? ' adj' : ''), null, [document.createTextNode(tx.dir), el('small', null, tx.when + ' 치기')])]));
+      cd.append(kick(S.cur.void ? '이 공은 건너뛰어요' : '', `${S.i + 1} / ${SEQ.length}`), el('div', 'hd', `${NAME.side[w.side]} ${tx.tech}`),
+        el('div', 'rw', null, [el('span', 'ch tg', null, [el('i'), document.createTextNode('빨간 원으로')])]));
       fbEl = el('div', 'fb'); cd.append(fbEl);
       cd.append(progress());
     }
