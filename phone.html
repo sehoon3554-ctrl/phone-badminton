@@ -351,6 +351,11 @@
   #chatVoxA { background: var(--me); color: #fff; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
   body.slot2 #chatVoxA, body.slot2 #chatQuick button:active, body.slot2 #chatEmo button:active { color: #141a05; }
   #chatNote { min-height: 22px; margin-top: 6px; font: 700 14px var(--kr); color: #ffb35a; }
+  /* 타구 속도: 맞힘 태그 옆, 스윙 기록 줄 */
+  #result .kmh { position: relative; z-index: 1; margin-left: 12px; font: italic 800 24px/1 var(--num); letter-spacing: .01em; }
+  #result .kmh em { margin-left: 4px; font: italic 700 14px var(--num); letter-spacing: .04em; opacity: .85; }
+  #hist li em { flex: none; font: italic 800 15px var(--num); font-style: italic; color: #fff; letter-spacing: .02em; }
+  #hist li.miss em { color: var(--dim); }
   @media (max-height: 620px) { #chatRow { padding-top: 6px; } #chatBtn { min-height: 48px; } #cal:not(.hidden) ~ #chatRow { display: none; } #chatQuick button, #chatEmo button { min-height: 48px; } }
   @media (orientation: landscape) and (max-height: 500px) {
     #live > #chatRow { grid-column: 2; grid-row: 1; align-self: end; margin-bottom: 6px; padding-top: 0; }

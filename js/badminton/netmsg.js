@@ -137,3 +137,5 @@ export function makeLimiter(gap = 1000, n = 5, win = 10000) {
     },
   };
 }
+// 타구 속도(km/h): 정수 0~500만
+export const kmhOf = v => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 500 ? Math.round(v) : null);

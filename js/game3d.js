@@ -481,6 +481,7 @@ const AI_RT = { easy: 0.16, normal: 0.14, hard: 0.1 }, AI_TMIN = { easy: 0.42, n
 function launch(s, hitter, isServe = false) {   // isServe: 서브 표시를 먼저 켜야 받는 쪽 계획(planAI)이 서브 리시브로 알아봄
   mstat.rally++; room.hitN++; { const rl = document.querySelector('#score .rl'); if (rl) rl.textContent = mstat.rally; } emitScore();   // 점수판 아래 '랠리 N'
   sh.kmh = Math.hypot(s.vx, s.vy, s.vz) * 3.6;
+  kmhOut(hitter);   // 라켓 화면에 타구 속도
   meServeAt = hitter === 'me' && isServe ? gameT : hitter === 'me' ? null : meServeAt;
   if (hitter === 'ai') aiServeAt = isServe ? gameT : null;   // 2인: 노랑(사람)이 서브 뒤 다시 휘두를 준비 시간
   if (hitter === 'me' || MP2) {   // 사람 선수의 최고 속도 (2인은 선수별)
@@ -3064,6 +3065,7 @@ function guestRecv(d) {
     }
     case 'rm': room.rm = { me: NM.bool(d.me), ai: NM.bool(d.ai) }; room._rmk = ''; updRmHint(); break;
     case 'chat': if (chat) chat.fromPeer(d); break;
+    case 'kmh': { const v = NM.kmhOf(d.v); if (v != null) send({ t: 'kmh', v }, 'me'); break; }   // 내 타구 속도 → 내 라켓
     case 'full': room.err = '이 방에는 이미 다른 친구가 들어와 있어요'; { const e2 = room.err; onlLeave(false); room.err = e2; } renderRoom(); roomEl.classList.remove('hidden'); break;
     case 'bye': {   // 방장이 방을 닫음: 어디서 끝났는지와 다음 할 일을 카드로 (이전: 방 창 아래 작은 글씨뿐)
       const ended = sh.state === 'over' || resultShown(), g = games.me + games.ai > 0 ? `게임 ${games.me}:${games.ai}, ` : '';
@@ -3277,6 +3279,14 @@ function frame(t) {
   else { update(dt); render(dt); }
   if (ONL === 'host') onlTick(dt);   // 온라인 방장: 장면·핑 보내기
   requestAnimationFrame(frame);
+}
+// ---- 라켓에 타구 속도: 판정({t:'result'}) 바로 뒤에 {t:'kmh', v} (온라인 손님 선수 타구는 손님 노트북을 거쳐 손님 라켓으로) ----
+function kmhOut(side) {
+  const v = NM.kmhOf(sh.kmh); if (v == null || WATCH) return;
+  queueMicrotask(() => {   // 스윙 판정 메시지를 보낸 다음에 나가게
+    if (ONL === 'host') { if (side === 'ai') sendL({ t: 'kmh', v }); else send({ t: 'kmh', v }, 'me'); }
+    else if (!ONL && isHuman(side)) send({ t: 'kmh', v }, side);
+  });
 }
 // ---- 온라인 대전 글자 채팅 (js/badminton/chat.js) ----
 var chat = null;

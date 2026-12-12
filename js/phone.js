@@ -569,6 +569,7 @@
       res.className = r === 'hit' ? 'hit' : r === 'none' ? 'none' : 'miss';
       res.textContent = r === 'hit' ? (game === 'pingpong' && has(TECH_NAME, lastResult.tech) ? '맞힘 ' + TECH_NAME[lastResult.tech] : '맞힘') : has(LR, r) ? LR[r] : '헛스윙';   // 배드민턴은 기술 이름을 아래 큰 글씨로
       if (r === 'hit' && /[?&]dev\b/.test(location.search) && window.PBHitSound && PBHitSound.last) res.textContent += ' · 🔊' + PBHitSound.last + (PBHitSound.failed.length ? ` · 실패 ${PBHitSound.failed.length}` : '');
+      if (r === 'hit' && lastResult.kmh != null && game !== 'pingpong') { const k = document.createElement('span'), u = document.createElement('em'); k.className = 'kmh'; u.textContent = 'km/h'; k.append(String(lastResult.kmh), u); res.append(k); }   // 타구 속도
     } else res.className = 'wait';
     if (overHint && performance.now() < overHint.until && !cal) { res.className = 'none'; res.textContent = overHint.text; }   // 경기 끝 결과 화면
     big.className = last ? '' : 'idle';
@@ -591,7 +592,7 @@
     $('histList').replaceChildren(...prev.map(e => {
       const name = e.r === 'hit' ? (has(TECH_NAME, e.tech) ? TECH_NAME[e.tech] : '맞힘') : has(LR, e.r) ? LR[e.r] : '헛스윙';
       const how = [[LD, e.d], [LSIDE, e.side], [LH, e.h], [LSTR, e.s]].filter(([o, k]) => has(o, k)).map(([o, k]) => o[k].replace(/ ?[↑↓←→] ?/g, '')).join(', ');
-      const li = el('li', null, e.r === 'hit' ? 'hit' : 'miss'); li.append(el('b', name), el('span', how)); return li;
+      const li = el('li', null, e.r === 'hit' ? 'hit' : 'miss'); li.append(el('b', name)); if (e.kmh != null) li.append(el('em', e.kmh + ' km/h')); li.append(el('span', how)); return li;
     }));
     strEls.forEach((el, i) => el.classList.toggle('on', !!last && ['weak', 'mid', 'strong'].indexOf(last.s) >= i));
 
@@ -701,14 +702,32 @@
   });
   $('chatVoxB').addEventListener('click', () => { if (voxState === 'preview') voxStart(); else if (voxState === 'err') chatClose(); else { voxStop(); vox(null); } });
 
-  // 받은 메시지 중 채팅 (onData 다음에 불림)
+  // ---------- 타구 속도 (12-12 사용자): 노트북이 판정 바로 뒤에 {t:'kmh', v}를 보냄 → 방금 맞힌 기록에 붙여 '312 km/h' ----------
+  let resHitAt = 0, pendKmh = null;
+  const kmhOf = v => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 500 ? Math.round(v) : null);
+  function kmhPut(v) {
+    if (!lastResult || lastResult.r !== 'hit' || lastResult.kmh != null) return false;
+    lastResult.kmh = v;
+    const e = hist[0]; if (e && e.r === 'hit' && e.sw === last && e.kmh == null) e.kmh = v;
+    draw(); return true;
+  }
+  // 받은 메시지 중 채팅·타구 속도 (onData 다음에 불림)
   function extData(d) {
     if (!d || typeof d !== 'object' || typeof d.t !== 'string') return;
+    const now = performance.now();
     if (d.t === 'chatOn') setChatOn(d.on === true);
     else if (d.t === 'chat') {
       if (!chatOn) return;
       if (d.k === 'emo' && Number.isInteger(d.v) && d.v >= 0 && d.v < CHAT_EMO.length) chatShow('op', 'emo', d.v);
       else if (d.k === 'text') { const v = chatClean(d.v); if (v) chatShow('op', 'text', v); }
+    } else if (d.t === 'result') {
+      if (d.r !== 'hit') { pendKmh = null; return; }
+      resHitAt = now;
+      if (pendKmh && now - pendKmh.at < 800) kmhPut(pendKmh.v);   // 속도가 판정보다 먼저 도착한 경우
+      pendKmh = null;
+    } else if (d.t === 'kmh') {
+      const v = kmhOf(d.v); if (v == null) return;
+      if (!(now - resHitAt < 800 && kmhPut(v))) pendKmh = { v, at: now };
     }
   }
 
