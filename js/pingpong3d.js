@@ -31,7 +31,7 @@ const DIFF = {
   hard:   { name: '어려움', move: 4.5, react: 0.12, miss: 0.03, aimErr: 0.07, power: ['mid', 'strong', 'strong'], cut: 0.3, zSpread: 0.6 },
 };
 const DIFF_ORDER = ['easy', 'normal', 'hard'];
-let diffKey = DIFF[localStorage.getItem('ttDiff')] ? localStorage.getItem('ttDiff') : 'easy';
+let diffKey = (() => { try { const v = localStorage.getItem('ttDiff'); return DIFF[v] ? v : 'easy'; } catch (e) { return 'easy'; } })();   // 저장소가 막혀도 페이지가 뜨게
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -654,7 +654,7 @@ addEventListener('keydown', e => {
   if (e.key === 'q' || e.key === 'Q') pairEl.classList.toggle('hidden');
   if (e.key === 'd' || e.key === 'D') {
     diffKey = DIFF_ORDER[(DIFF_ORDER.indexOf(diffKey) + 1) % DIFF_ORDER.length];
-    localStorage.setItem('ttDiff', diffKey); updateScoreEl();
+    try { localStorage.setItem('ttDiff', diffKey); } catch (e) {} updateScoreEl();
     showToast(`난이도: ${DIFF[diffKey].name}`, '#e9ecef');
   }
   if (e.key === 'r' || e.key === 'R') {

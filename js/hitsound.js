@@ -10,7 +10,7 @@ window.PBHitSound = (() => {
   const PHONE = /phone|sound-mapper/.test(location.pathname);
   const RT60 = 0.95, PRE = 0.02;
   const rooms = new WeakMap();   // AudioContext마다 한 번만 만듦
-  let roomOn = localStorage.getItem('pbRoom') !== '0';
+  let roomOn = true; try { roomOn = localStorage.getItem('pbRoom') !== '0'; } catch (e) {}   // 저장소가 막힌 브라우저(쿠키 차단)에서도 오류 없이
   function makeIR(c) {
     const sr = c.sampleRate, n = Math.ceil(sr * (PRE + RT60 * 1.15)), ir = c.createBuffer(2, n, sr);
     for (let ch = 0; ch < 2; ch++) {
@@ -81,7 +81,7 @@ window.PBHitSound = (() => {
     return true;
   }
   const api = { load, play, alias, roomSend, room, last: '', failed: [], rooms: 0, wet: PHONE ? 0.3 : 0.6, vol: 1,
-    get roomOn() { return roomOn; }, set roomOn(v) { roomOn = !!v; localStorage.setItem('pbRoom', roomOn ? '1' : '0'); },
+    get roomOn() { return roomOn; }, set roomOn(v) { roomOn = !!v; try { localStorage.setItem('pbRoom', roomOn ? '1' : '0'); } catch (e) {} },
     get ready() { return !!bank; } };
   return api;
 })();

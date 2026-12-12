@@ -22,7 +22,7 @@
     hard:   { name: '어려움', move: 5.5, react: 0.10, miss: 0.03, aimErr: 0.2 },
   };
   const DIFF_ORDER = ['easy', 'normal', 'hard'];
-  let diffKey = DIFF[localStorage.getItem('pbDiff')] ? localStorage.getItem('pbDiff') : 'easy';
+  let diffKey = (() => { try { const v = localStorage.getItem('pbDiff'); return DIFF[v] ? v : 'easy'; } catch (e) { return 'easy'; } })();   // 저장소가 막혀도 페이지가 뜨게
 
   const rand = (a, b) => a + Math.random() * (b - a);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -418,7 +418,7 @@
     if (e.key === 'q' || e.key === 'Q') pairEl.classList.toggle('hidden');
     if (e.key === 'd' || e.key === 'D') {
       diffKey = DIFF_ORDER[(DIFF_ORDER.indexOf(diffKey) + 1) % DIFF_ORDER.length];
-      localStorage.setItem('pbDiff', diffKey);
+      try { localStorage.setItem('pbDiff', diffKey); } catch (e) {}
       showToast(`난이도: ${DIFF[diffKey].name}`, '#ced4da');
     }
     if (e.key === 'r' || e.key === 'R') { score.me = score.ai = 0; server = 'me'; sh.state = 'dead'; sh.timer = 0.3; }
