@@ -20,6 +20,7 @@ import { makeStory } from './badminton/story.js?v=20261217st';
 import { STORY_INTRO, STORY } from './badminton/story-lines.js?v=20261217st';
 import { makeTutorial } from './badminton/tutorial.js?v=20261219d';
 import { makeAiReact } from './badminton/aireact.js?v=20261215em';
+import { makeOcclude } from './badminton/occlude.js?v=20261219c2';
 
 // ---------- 저장소 (localStorage·sessionStorage) ----------
 // 쿠키 차단·사생활 보호 모드·용량 초과면 저장소에 손대기만 해도 오류가 나서 페이지가 아예 안 떴음 → 실패하면 이 탭 메모리에만 둠
@@ -3630,6 +3631,8 @@ if (!COLLECT && !RECORD) chat = makeChat({
   menuEl: helpPanel,
 });
 window.__pb.chat = chat;
+// ---- 공이 화면 위 카드(튜토리얼, 라켓 시험, 자막, 채팅, 점수판)에 가리지 않게: 겹친 카드만 흐리게 (js/badminton/occlude.js) ----
+if (!COLLECT && !RECORD) window.__pb.occ = makeOcclude({ THREE, camera, shuttle: () => (shMesh.visible && sh.state !== 'dead' && sh.state !== 'over' ? shMesh.position : null), ringR: () => (ring.visible ? ring.scale.x : 0) });
 // ---- 라켓 시험 (js/badminton/drill.js): 메뉴 '라켓 시험'. 1인 플레이 + 라켓 연결일 때만. 판정, 물리, AI는 그대로 쓰고 재기만 함 ----
 var drill = null;
 const drillModeOk = () => !COLLECT && !RECORD && !WATCH && !ONL && !MP2 && vsMode === '1p' && !car.on;   // 메뉴 '연습'에서만
