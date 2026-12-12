@@ -419,7 +419,7 @@ body:has(#helpPanel:not(.hidden)) #notice { right: var(--mw); }
 #room .btns button:hover { background: rgba(255,255,255,.16); }
 #room .btns [data-r="leave"] { color: #ff9a5a; }
 #room.picking .btns [data-r="leave"] { color: #fff; }
-#room.picking .btns [data-r="leave"]::after { content: ' · 1인으로'; }
+#room.picking .btns [data-r="leave"]::after { content: ' (1인으로)'; }
 #room .foot { margin-top: 12px; font-size: 12px; line-height: 1.6; color: var(--dim); }
 #room .foot kbd { height: 19px; font-size: 12px; vertical-align: -4px; }
 #room button:focus-visible, #room input:focus-visible { outline: 2px solid var(--me-hi); outline-offset: 2px; clip-path: none; }
@@ -491,3 +491,4 @@ body:has(#helpPanel:not(.hidden)) #dock > #event { display: none; }
 #score .tt .ev::before { content: ''; width: 1px; height: 11px; background: rgba(10,14,24,.25); margin-right: 2px; }
 #score .tt .t + .ev { margin-left: -6px; }
 #pair.linked #pairStatus, #pair.swap #pairStatus { display: none; }   /* 연결된 동안엔 '기다리는 중' 문구 숨김 */
+.sep { display: inline-block; width: 1px; height: .85em; margin: 0 .65em; background: currentColor; opacity: .35; vertical-align: -.08em; }   /* 가운데 점(·) 대신 쓰는 얇은 구분선 (12-12 사용자: 가운데 점은 AI 티가 남) */

@@ -15,6 +15,7 @@ const CSS = `
 #result .num { font-family: var(--bc-num); font-style: italic; font-weight: 800; line-height: 1; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 #result .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
 #result .kick { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 800; color: rgba(220,228,245,.62); letter-spacing: .06em; }
+#result .kick span + span { padding-left: 10px; border-left: 1px solid rgba(220,228,245,.28); }
 #result .kick i { width: 40px; height: 5px; background: #ff4d2e; transform: skewX(-30deg); flex: none; }
 #result .win { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 6px 22px; margin-top: 10px; }
 #result h1 { margin: 0; font: italic 900 clamp(64px, 10vw, 128px)/.95 var(--bc-kr); letter-spacing: -.07em; transform: skewX(-7deg); padding: .06em .3em 4px 4px; margin-right: -.2em;   /* 글자색이 그라데이션(background-clip)이라 박스 밖으로 기운 획은 안 그려짐 → 오른쪽 여백을 넉넉히 (이전: '배'의 오른쪽 위가 잘림) */ background: linear-gradient(180deg, #fff 45%, #9fb7f0); -webkit-background-clip: text; background-clip: text; color: transparent; }
@@ -123,7 +124,7 @@ export function showResult(data, onRestart, onDiff) {
   root.innerHTML = `<div class="sl a"></div><div class="sl b"></div><div class="sl c"></div>
   <div class="res">
     <div class="top">
-      <div><div class="kick"><i></i>2026 폰민턴 오픈 · 단식${mp2 ? ' · 2인 대전' : ''} · 경기 종료</div>
+      <div><div class="kick"><i></i><span>2026 폰민턴 오픈</span><span>단식${mp2 ? ' 2인 대전' : ''}</span><span>경기 종료</span></div>
         <div class="win"><h1${mp2 ? ` style="color:${COL[winSide]}"` : ''}>${mp2 ? `${wName} 승리` : youWin ? '승리' : '패배'}</h1><div class="who"><span>${sub}</span></div></div></div>
       <div class="big"><div class="side"><span class="num" style="color:${(mp2 ? winner === 'me' : youWin) ? '#fff' : 'rgba(255,255,255,.4)'}">${won.me}</span><span class="nm"><i style="background:${COL.me}"></i>${esc(names.me)}</span></div><div class="dash"></div>
         <div class="side"><span class="num" style="color:${(mp2 ? winner === 'me' : youWin) ? 'rgba(255,255,255,.4)' : '#fff'}">${won.ai}</span><span class="nm"><i style="background:${COL.ai}"></i>${esc(names.ai)}</span></div></div>

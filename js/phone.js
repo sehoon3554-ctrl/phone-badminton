@@ -28,7 +28,7 @@
     }[state];
     // 연결 상태 클래스만 바꿈 (live·paused 같은 다른 상태는 그대로)
     document.body.classList.remove('busy', 'ok', 'lost'); document.body.classList.add(...S.cls.split(' '));
-    statusEl.textContent = S.pill + (state === 'ok' && slotName ? ' · ' + slotName : ''); headline.textContent = S.head + (state === 'ok' && slotName ? ' · ' + slotName : ''); sub.textContent = S.sub; $('heroTag').textContent = S.tag;
+    statusEl.textContent = S.pill + (state === 'ok' && slotName ? ' ' + slotName : ''); headline.textContent = S.head + (state === 'ok' && slotName ? ' ' + slotName : ''); sub.textContent = S.sub; $('heroTag').textContent = S.tag;
   }
 
   const hostId = location.hash.slice(1);
@@ -439,7 +439,7 @@
     calEl.classList.toggle('hidden', !cal);
     if (cal) {
       const step = G.steps[cal.i];
-      $('calStep').textContent = `정면 보정 · ${cal.i + 1} / ${G.steps.length}단계`;
+      $('calStep').textContent = `정면 보정 ${cal.i + 1} / ${G.steps.length}단계`;
       $('calText').textContent = `${G.name[step]} ${CAL_N}번`;
       // 동작 애니메이션 (배드민턴만): 올려치기 = 아래에서 위로, 내려치기 = 머리 위에서 아래로
       const an = $('calAnim');
@@ -460,7 +460,7 @@
     if (!cal && last && lastResult) {
       const r = lastResult.r;
       res.className = r === 'hit' ? 'hit' : r === 'none' ? 'none' : 'miss';
-      res.textContent = r === 'hit' ? (game === 'pingpong' && TECH_NAME[lastResult.tech] ? '맞힘 · ' + TECH_NAME[lastResult.tech] : '맞힘') : LR[r] || r;   // 배드민턴은 기술 이름을 아래 큰 글씨로
+      res.textContent = r === 'hit' ? (game === 'pingpong' && TECH_NAME[lastResult.tech] ? '맞힘 ' + TECH_NAME[lastResult.tech] : '맞힘') : LR[r] || r;   // 배드민턴은 기술 이름을 아래 큰 글씨로
       if (r === 'hit' && /[?&]dev\b/.test(location.search) && window.PBHitSound && PBHitSound.last) res.textContent += ' · 🔊' + PBHitSound.last + (PBHitSound.failed.length ? ` · 실패 ${PBHitSound.failed.length}` : '');
     } else res.className = 'wait';
     big.className = last ? '' : 'idle';
@@ -480,7 +480,7 @@
     $('hist').classList.toggle('hidden', !prev.length);
     $('histList').innerHTML = prev.map(e => {
       const name = e.r === 'hit' ? (TECH_NAME[e.tech] || '맞힘') : (LR[e.r] || e.r);
-      const det = [LD[e.d], LSIDE[e.side], LH[e.h], LS[e.s]].filter(Boolean).map(x => x.replace(/ ?[↑↓←→] ?/g, '')).join(' · ');
+      const det = [LD[e.d], LSIDE[e.side], LH[e.h], LS[e.s]].filter(Boolean).map(x => x.replace(/ ?[↑↓←→] ?/g, '')).join(', ');
       return `<li class="${e.r === 'hit' ? 'hit' : 'miss'}"><b>${name}</b><span>${det}</span></li>`;
     }).join('');
     strEls.forEach((el, i) => el.classList.toggle('on', !!last && ['weak', 'mid', 'strong'].indexOf(last.s) >= i));
