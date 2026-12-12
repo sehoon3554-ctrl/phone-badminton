@@ -182,4 +182,41 @@ function planMove(b0, side, who, P, band = null, backhand = false) {
 }
 const moveK = () => 0.5 + 0.5 * phys.spd;   // 공이 빨라진 만큼 선수도 빠르게
 
-export { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planMove };
+// ---- 늦게 치기: 머리 위로 넘어가는 높은 공을 앞에서 끊지 않고, 뒤로 물러나 떨어지는 공을 낮은 타점에서 침 (12-12 사용자) ----
+// 영상(2026 코리아 오픈 남자 단식 16강, 선수 위치 추적으로 뒤로 물러난 장면을 모두 골라 프레임 확인): 높은 공(리프트·클리어·머리 넘기는 푸시)
+//   대부분은 머리 위 앞에서 점프·가위차기로 침. 물러나 떨어질 때 친 공은 네트 앞에 있다가 머리 위로 넘어간 공을 쫓아 돌아선 채
+//   옆걸음(사이드 스텝)·뒤로 크게 디뎌 끝선 근처에서 허리~가슴 높이(≈1.0~1.3m)로 걷어 올림(리프트성 클리어)
+// LATE_LO: 늦은 타점 하한(셔틀이 이 높이까지 내려오면 끝), LATE_TOP: 이렇게 높이 뜬 공(꼭대기)만, LATE_Y0: 앞 타점이 이 높이 이상인 공만
+const LATE_LO = 0.95, LATE_TOP = 3.0, LATE_Y0 = 1.75;
+// 늦은 타점에서 몸이 설 자리: 앞 타점처럼 셔틀 뒤(높을 때 0.6m → 허리 높이 0.45m), 라켓 쪽 옆 0.55m — 떨어지는 셔틀을 따라 뒤로 물러나
+//   몸 옆·앞에서 걷어 올림 (영상: 돌아선 채 뒤로 디뎌 라켓 쪽 옆에서 침)
+function lateSpot(b, f, backhand) {
+  const k = clamp((b.y - LATE_LO) / (1.9 - LATE_LO), 0, 1), ox = -f * (0.45 + 0.15 * k), oz = -0.55 * f * (backhand ? -0.9 : 1);
+  const [lo, hi] = f > 0 ? [-1.3, 5.9] : [7.5, 14.7];
+  return { x: clamp(b.x + ox, lo, hi), z: clamp(b.z + oz, -4.2, 4.2) };
+}
+// p(앞 타점 계획) 뒤로 이어지는 '늦게 쳐도 되는 구간': 앞 타점 → 셔틀이 LATE_LO까지 내려오는 곳. 제때 갈 수 있는 점까지만
+//   돌려줌: { t1(끝 시각, 지금부터 초), y1, pts: [{ t, x, y, z, sx, sz }] (1/30초 간격) } 또는 null
+function planLate(b0, side, who, P, p, backhand = false) {
+  if (!p || !p.reachable || p.y < LATE_Y0 || typeof P !== 'object') return null;
+  if (predictLand(b0).top < LATE_TOP) return null;   // 납작한 공(드라이브·푸시·스매시)은 아님
+  const b = copy(b0), f = side === 'me' ? 1 : -1, pts = [];
+  let t = 0, next = p.t + 1 / 30;
+  for (let i = 0; i < 2400; i++) {
+    const px = b.x; step(b, 1 / 240); t += 1 / 240;
+    if (hitsNet(px, b)) return null;
+    if (t <= p.t) continue;
+    if (b.vy >= 0 || (b.vx * f) > 0.5) return null;   // 앞 타점 뒤엔 내 코트 뒤쪽으로 떨어지는 공이어야 함
+    if (b.y < LATE_LO) break;
+    if (t < next) continue;
+    next += 1 / 30;
+    const B = lateSpot(b, f, backhand);
+    if (travelTime(P, f, who, B.x - who.x, B.z - who.z) > Math.max(0, t - P.react) + P.carry) break;   // 여기부턴 못 따라감
+    pts.push({ t, x: b.x, y: b.y, z: b.z, sx: B.x, sz: B.z });
+  }
+  if (pts.length < 4) return null;   // 0.12초도 안 되면 앞에서 치는 것과 같음
+  const L = pts[pts.length - 1];
+  return { t1: L.t, y1: L.y, pts };
+}
+
+export { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planMove, planLate, lateSpot, LATE_LO };

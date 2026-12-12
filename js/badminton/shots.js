@@ -37,4 +37,19 @@ function dirFromSwing(f, y) {
   return sc > DIR_T ? 'right' : sc < -DIR_T ? 'left' : 'center';
 }
 
-export { techFromSwing, techTarget, dirFromSwing, DIR_C, DIR_T };
+// 늦게 친 높은 공(뒤로 물러나 떨어지는 공을 침): 원래 고른 기술(앞 타점 높이로 판정)을 실제 타점 높이 y에 맞게 바꿈.
+//   y ≥ 1.75(머리 높이): 스매시는 되지만 위에서 내리꽂지 못해 느림(1.75m ×0.6 ~ 2.25m 이상 ×1.0, 하프 스매시), 나머지는 그대로
+//   1.2 ≤ y < 1.75(어깨~가슴): 스매시 못 함 → 내리는 스윙은 드롭, 올리는 스윙은 클리어(조금 더 높고 짧게)
+//   y < 1.2(허리 아래): 무엇을 휘둘러도 아래에서 퍼 올리는 리프트성 클리어 (영상: 물러나 걷어 올린 공)
+// 돌려줌: { tech, vK(스매시 속도 배율), ang(각도 덧셈), lift(리프트 궤적으로) }
+const LATE_SMASH_Y = 1.75, LATE_LIFT_Y = 1.2;
+function lateShot(tech, y) {
+  if (y >= LATE_SMASH_Y) return tech === 'smash' ? { tech, vK: Math.max(0.6, Math.min(1, 0.6 + 0.4 * (y - LATE_SMASH_Y) / 0.5)) } : { tech };
+  if (y >= LATE_LIFT_Y) {
+    const down = tech === 'smash' || tech === 'drop' || tech === 'kill' || tech === 'push' || tech === 'hairpin';
+    return down ? { tech: 'drop' } : { tech: 'clear', ang: 6 };
+  }
+  return { tech: 'clear', lift: true };
+}
+
+export { techFromSwing, techTarget, dirFromSwing, lateShot, DIR_C, DIR_T };
