@@ -3,7 +3,7 @@
 //   공 보내기, 원 색, 판정은 라켓 시험(drill.js)과 같은 것을 씀 (makeFeeder). 게임(js/game3d.js)이 넘겨 준 G로만 경기 상태를 만짐
 //   라켓 화면에도 같은 카드와 결과를 보냄 ({t:'tut'}, 모양과 검사는 netmsg.js cleanTut). 라켓의 건너뛰기, 다음으로는 cleanTutUp
 import { TUT_IDS, TUT_L, TUT_ASK, TUT_ASK_SUB, TUT_WHY, cleanTutUp } from './netmsg.js?v=20261217st';
-import { makeFeeder, FEED } from './drill.js?v=20261217st';
+import { makeFeeder, FEED } from './drill.js?v=20261218u';
 
 // fo: 보내는 공(over 높은 공 = 초록, under 네트 앞 낮은 공 = 주황), tech: 성공으로 치는 기술, asks: 성공할 때마다 바뀌는 지시
 const LESSONS = [
@@ -32,8 +32,8 @@ body.tut #score, body.tut #serveHint, body.tut #srvMark { visibility: hidden; }
   background: linear-gradient(100deg, rgba(8,11,20,.95), rgba(14,22,46,.94)); box-shadow: inset 7px 0 0 #2ad07c, 0 14px 40px rgba(0,0,0,.45); clip-path: polygon(22px 0, 100% 0, calc(100% - 22px) 100%, 0 100%); }
 #tut .cd.in { animation: tuIn .35s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes tuIn { from { transform: translateX(calc(-50% - 30px)); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
-#tut .kk { display: flex; align-items: center; gap: 12px; font: 800 14px var(--bc-kr); color: rgba(220,228,245,.75); }
-#tut .kk b { padding: 2px 12px; background: #fff; color: #0a0e18; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+#tut .kk { display: flex; align-items: center; gap: 12px; font: 800 15px var(--bc-kr); color: rgba(220,228,245,.8); }
+#tut .kk b { color: #fff; }
 #tut .kk .n { font: italic 800 18px var(--bc-num, sans-serif); color: #fff; letter-spacing: .02em; }
 #tut .kk .pg { display: flex; gap: 3px; flex: 1; height: 6px; max-width: 260px; margin-left: auto; }
 #tut .kk .pg i { flex: 1; background: rgba(255,255,255,.14); transform: skewX(-30deg); }
@@ -59,8 +59,7 @@ body.tut #score, body.tut #serveHint, body.tut #srvMark { visibility: hidden; }
 #tut .fb span { display: block; margin-top: 4px; font: 800 22px/1.35 var(--bc-kr); color: #f3f5fa; }
 #tut .fb.on { animation: tuIn2 .25s ease both; }
 @keyframes tuIn2 { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
-#tut .go { margin-top: 14px; font: 900 23px var(--bc-kr); color: #fff; }
-#tut .go::before { content: ''; display: inline-block; width: 28px; height: 7px; margin-right: 12px; vertical-align: middle; background: #2ad07c; transform: skewX(-30deg); }
+#tut .go { margin-top: 14px; font: 800 22px var(--bc-kr); color: #ffd166; }
 #tut .nx { display: flex; align-items: center; gap: 14px; margin-top: 14px; }
 #tut .nx span { font: 700 17px var(--bc-kr); color: rgba(220,228,245,.8); }
 #tut button { pointer-events: auto; border: 0; cursor: pointer; font-family: var(--bc-kr); }
@@ -86,10 +85,10 @@ body.tut #score, body.tut #serveHint, body.tut #srvMark { visibility: hidden; }
 #tut .dn .hint { margin-top: 14px; font: 700 16px var(--bc-kr); color: rgba(220,228,245,.7); }
 @media (max-width: 900px) { #tut .dn ol { grid-template-columns: repeat(2, 1fr); } }
 @media (min-width: 1600px) { #tut .cd, #tut .dn .in, #tut .cf > div { zoom: 1.25; } }
-#tutGo { display: grid; gap: 3px; width: 100%; min-height: 52px; margin: -8px 0 18px; padding: 8px 14px; box-sizing: border-box; border: 0; border-left: 3px solid #ffd166; background: rgba(255,209,102,.1); color: #f3f5fa; text-align: left; cursor: pointer; font-family: var(--bc-kr); }
+#tutGo { display: grid; gap: 3px; width: 100%; min-height: 52px; margin: -8px 0 18px; padding: 8px 14px; box-sizing: border-box; border: 0; border-left: 3px solid #6f97ff; background: rgba(61,111,214,.14); color: #f3f5fa; text-align: left; cursor: pointer; font-family: var(--bc-kr); }
 #tutGo b { font: 800 15px var(--bc-kr); }
-#tutGo small { font: 600 12px/1.35 var(--bc-kr); color: rgba(220,228,245,.7); }
-#tutGo:hover:not(:disabled) { background: rgba(255,209,102,.2); }
+#tutGo small { font: 600 13px/1.35 var(--bc-kr); color: rgba(220,228,245,.78); }
+#tutGo:hover:not(:disabled) { background: rgba(61,111,214,.26); }
 #tutGo:disabled { cursor: default; border-left-color: rgba(255,255,255,.2); background: rgba(255,255,255,.04); }
 #tutGo:disabled b { color: rgba(243,245,250,.5); }
 #tutGo:focus-visible { outline: 2px solid #6f97ff; outline-offset: 2px; }
@@ -153,9 +152,9 @@ export function makeTutorial(G) {
     if (S.phase === 'pass') {
       cd.append(el('div', 'hd ok', `${T.name} 통과!`), el('div', 'ln', S.li + 1 < LESSONS.length ? `다음은 ${TUT_L[LESSONS[S.li + 1].id].name}` : '마지막 단계까지 했어요'));
     } else if (S.phase === 'ex') {
-      cd.append(el('div', 'hd', T.name), el('div', 'ln', T.line), legend(l), el('div', 'go', '준비되면 휘둘러요'));
+      cd.append(...[el('div', 'hd', T.name), el('div', 'ln', T.line), legend(l), el('div', 'go', '준비되면 라켓을 휘둘러요')].filter(Boolean));
     } else if (S.phase === 'demo' || (S.phase === 'card' && S.cur && S.cur.demo)) {
-      cd.append(el('div', 'hd', T.name), el('div', 'ln', '보기만 하세요. 날아오는 셔틀을 감싼 원 색을 봐요'), legend(l));
+      cd.append(...[el('div', 'hd', T.name), el('div', 'ln', '보기만 하세요. 날아오는 셔틀을 감싼 원 색을 봐요'), legend(l)].filter(Boolean));
     } else {
       cd.append(el('div', 'hd', T.name));
       const a = ask();

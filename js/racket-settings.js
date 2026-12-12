@@ -91,7 +91,8 @@ draw();
 {
   const st = document.createElement('style');
   st.textContent = `#oppTag { flex: 0 1 auto; min-width: 0; height: 30px; display: flex; align-items: center; padding: 0 16px 0 10px; background: var(--op, #c9e03a); color: #0f1b33; font: 900 14px var(--kr, sans-serif); letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
-  #oppTag:empty { display: none; }`;
+  #oppTag:empty { display: none; }
+  body.ok:has(#oppTag:not(:empty)) #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* 위 줄이 좁아 '연결됨'이 '연…'으로 잘림: 연결 막대만 보이고 글자는 화면 읽기용 */`;
   document.head.append(st);
   const tag = document.createElement('span'); tag.id = 'oppTag'; tag.setAttribute('role', 'status');
   const top = document.getElementById('top'), pill = document.getElementById('pill');

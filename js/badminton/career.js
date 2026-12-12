@@ -70,68 +70,64 @@ export function faceHtml(p, locked = false) {
 export function wireFaces(root) { root.querySelectorAll('.face img').forEach(im => { const on = () => im.classList.add('ok'); if (im.complete && im.naturalWidth) on(); else { im.addEventListener('load', on, { once: true }); im.addEventListener('error', () => im.remove(), { once: true }); } }); }
 
 const CSS = `
-.car { position: fixed; inset: 0; z-index: 5; overflow-y: auto; overflow-x: hidden; font-family: var(--bc-kr); color: var(--ink);
-  background: radial-gradient(ellipse at 28% 30%, rgba(22,40,92,.92), rgba(4,6,12,.97) 70%); }
-.car .sl { position: fixed; top: -10%; bottom: -10%; transform: skewX(-18deg); pointer-events: none; }
-.car .sl.a { left: 58%; width: 9%; background: rgba(61,111,214,.13); } .car .sl.b { left: 69%; width: 1.2%; background: rgba(61,111,214,.3); }
-.car .in { position: relative; box-sizing: border-box; max-width: 1400px; min-height: 100%; margin: 0 auto; padding: clamp(70px, 9vh, 96px) clamp(18px, 3.6vw, 56px) clamp(18px, 4vh, 40px); display: flex; flex-direction: column; gap: clamp(12px, 2.4vh, 24px); animation: eaIn .4s cubic-bezier(.2,.8,.2,1); }
-.car .kick { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 800; color: var(--dim); letter-spacing: .06em; }
-.car .kick i { width: 40px; height: 5px; background: var(--hot); transform: skewX(-30deg); flex: none; }
-.car .kick span + span { padding-left: 10px; border-left: 1px solid rgba(220,228,245,.28); }
-.car h2 { margin: 6px 0 0; font: italic 900 clamp(46px, 6.4vw, 84px)/.95 var(--bc-kr); letter-spacing: -.06em; transform: skewX(-7deg); padding: .04em .2em 4px 2px; color: #fff; }
-.car .hd { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
-.car .hd p { margin: 8px 0 0; font: 700 15px/1.45 var(--bc-kr); color: var(--dim); }
-.car .prog { display: flex; align-items: baseline; gap: 8px; font-weight: 800; color: var(--dim); font-size: 13px; }
-.car .prog b { font: italic 900 46px/1 var(--bc-num); color: #fff; } .car .prog em { font: italic 800 24px var(--bc-num); color: var(--dim); }
-.car .tut { display: flex; align-items: center; gap: 14px 18px; flex-wrap: wrap; padding: 14px 18px 14px 22px; background: rgba(16,21,36,.9); border-left: 5px solid var(--op); }
-.car .tut .tx { flex: 1 1 260px; } .car .tut .tx b { display: block; font: italic 900 22px var(--bc-kr); letter-spacing: -.03em; color: #fff; } .car .tut .tx small { font: 700 13px var(--bc-kr); color: var(--dim); }
-.car .grp { display: grid; grid-template-columns: 3fr 4fr 3fr; gap: 14px; }
-.car .grp > div { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.car .st { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 14px 0 10px; align-self: flex-start; background: #fff; color: #0a0e18; font: 900 13px var(--bc-kr); clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
-.car .st i { font: italic 800 12px var(--bc-num); color: #4a5266; letter-spacing: .04em; }
-.car .row { display: grid; gap: 8px; }
-.car .cd { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 0 0 10px; border: 0; background: rgba(16,21,36,.9); color: #fff; text-align: left; font-family: var(--bc-kr); cursor: pointer; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%); transition: transform .15s, background .15s; }
-.car .cd::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--me); z-index: 2; }
-.car .cd:not([disabled]):hover, .car .cd:focus-visible { transform: translateY(-3px); background: rgba(30,40,66,.95); }
-.car .cd:focus-visible { outline: 3px solid var(--me-hi); outline-offset: -3px; }
-.car .cd[disabled] { cursor: default; background: rgba(10,13,22,.8); color: rgba(255,255,255,.5); }
-.car .cd[disabled]::before { background: rgba(255,255,255,.15); }
-.car .cd.won::before { background: var(--op); }
-.car .cd.nx::before { background: var(--hot); }
-.car .cd .no { position: absolute; left: 8px; top: 10px; z-index: 2; font: italic 900 22px/1 var(--bc-num); color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
-.car .cd .ok { position: absolute; right: 8px; top: 10px; z-index: 2; display: flex; align-items: center; gap: 4px; padding: 2px 9px 2px 7px; background: var(--op); color: #0f1b33; font: 900 12px var(--bc-kr); clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
-.car .face { position: relative; display: block; aspect-ratio: 4 / 5; overflow: hidden; background: linear-gradient(180deg, #24304f, #121828); }
-.car .face .sil { position: absolute; left: 12%; right: 12%; bottom: 0; width: 76%; fill: rgba(255,255,255,.16); }
-.car .face .ini { position: absolute; left: 0; right: 0; top: 38%; text-align: center; font: 900 clamp(24px, 2.6vw, 38px)/1 var(--bc-kr); color: rgba(255,255,255,.85); }
-.car .face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; opacity: 0; transition: opacity .3s; }
-.car .face img.ok { opacity: 1; }
-.car .face.lk { background: repeating-linear-gradient(-60deg, rgba(255,255,255,.04) 0 6px, transparent 6px 12px), #0d111c; }
-.car .face.lk .ini { color: rgba(255,255,255,.3); }
-.car .cd .nm { margin: 9px 10px 0; font: 900 clamp(14px, 1.25vw, 18px)/1.15 var(--bc-kr); letter-spacing: -.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.car .cd .rl { margin: 3px 10px 0; font: 700 11.5px/1.3 var(--bc-kr); color: var(--dim); min-height: 2.6em; }
-.car .cd.nx .rl { color: #ffb3a3; }
-.car .ft { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: auto; padding-top: 6px; }
-.car .ft small { margin-left: auto; font: 700 12.5px var(--bc-kr); color: var(--dim); }
-.car .btn { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 26px; border: 0; background: rgba(255,255,255,.1); color: #fff; font: 800 15px var(--bc-kr); cursor: pointer; clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
-.car .btn:hover { background: rgba(255,255,255,.18); }
-.car .btn.pri { min-height: 64px; padding: 0 36px 0 30px; background: #fff; color: #0a0e18; font: italic 900 24px var(--bc-kr); letter-spacing: -.04em; clip-path: polygon(18px 0, 100% 0, calc(100% - 18px) 100%, 0 100%); }
-.car .btn.pri:hover { background: #eef2fb; }
-.car .btn.sm { min-height: 44px; }
-.car .btn:focus-visible { outline: 3px solid var(--me-hi); outline-offset: -3px; clip-path: none; }
+div.car { position: fixed; inset: 0; z-index: 5; overflow-y: auto; overflow-x: hidden; font-family: var(--bc-kr); color: var(--ink);
+  background: rgba(5,8,16,.95); }
+div.car .in { position: relative; box-sizing: border-box; max-width: 1400px; min-height: 100%; margin: 0 auto; padding: clamp(70px, 9vh, 96px) clamp(18px, 3.6vw, 56px) clamp(18px, 4vh, 40px); display: flex; flex-direction: column; gap: clamp(12px, 2.4vh, 24px); animation: eaIn .4s cubic-bezier(.2,.8,.2,1); }
+div.car .kick { font: 800 15px var(--bc-kr); color: var(--dim); }
+div.car h2 { margin: 6px 0 0; font: italic 900 clamp(46px, 6.4vw, 84px)/.95 var(--bc-kr); letter-spacing: -.06em; transform: skewX(-7deg); padding: .04em .2em 4px 2px; color: #fff; }
+div.car .hd { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+div.car .hd p { margin: 8px 0 0; font: 700 17px/1.45 var(--bc-kr); color: var(--dim); }
+div.car .prog { display: flex; align-items: baseline; gap: 8px; font-weight: 800; color: var(--dim); font-size: 15px; }
+div.car .prog b { font: italic 900 46px/1 var(--bc-num); color: #fff; } div.car .prog em { font: italic 800 24px var(--bc-num); color: var(--dim); }
+div.car .tut { display: flex; align-items: center; gap: 14px 18px; flex-wrap: wrap; padding: 14px 18px 14px 22px; background: rgba(16,21,36,.9); border-left: 5px solid var(--op); }
+div.car .tut .tx { flex: 1 1 260px; } div.car .tut .tx b { display: block; font: italic 900 22px var(--bc-kr); letter-spacing: -.03em; color: #fff; } div.car .tut .tx small { font: 700 15px var(--bc-kr); color: var(--dim); }
+div.car .grp { display: grid; grid-template-columns: 3fr 4fr 3fr; gap: 14px; }
+div.car .grp > div { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+div.car .st { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 14px 0 10px; align-self: flex-start; background: #fff; color: #0a0e18; font: 900 13px var(--bc-kr); clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+div.car .st i { font: italic 800 12px var(--bc-num); color: #4a5266; letter-spacing: .04em; }
+div.car .row { display: grid; gap: 8px; }
+div.car .cd { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 0 0 10px; border: 0; background: rgba(16,21,36,.9); color: #fff; text-align: left; font-family: var(--bc-kr); cursor: pointer; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%); transition: transform .15s, background .15s; }
+div.car .cd::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--me); z-index: 2; }
+div.car .cd:not([disabled]):hover, div.car .cd:focus-visible { transform: translateY(-3px); background: rgba(30,40,66,.95); }
+div.car .cd:focus-visible { outline: 3px solid var(--me-hi); outline-offset: -3px; }
+div.car .cd[disabled] { cursor: default; background: rgba(10,13,22,.8); color: rgba(255,255,255,.5); }
+div.car .cd[disabled]::before { background: rgba(255,255,255,.15); }
+div.car .cd.won::before { background: var(--op); }
+div.car .cd.nx::before { background: var(--hot); }
+div.car .cd .no { position: absolute; left: 8px; top: 10px; z-index: 2; font: italic 900 22px/1 var(--bc-num); color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
+div.car .cd .ok { position: absolute; right: 8px; top: 10px; z-index: 2; display: flex; align-items: center; gap: 4px; padding: 2px 9px 2px 7px; background: var(--op); color: #0f1b33; font: 900 12px var(--bc-kr); clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
+div.car .face { position: relative; display: block; aspect-ratio: 4 / 5; overflow: hidden; background: linear-gradient(180deg, #24304f, #121828); }
+div.car .face .sil { position: absolute; left: 12%; right: 12%; bottom: 0; width: 76%; fill: rgba(255,255,255,.16); }
+div.car .face .ini { position: absolute; left: 0; right: 0; top: 38%; text-align: center; font: 900 clamp(24px, 2.6vw, 38px)/1 var(--bc-kr); color: rgba(255,255,255,.85); }
+div.car .face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; opacity: 0; transition: opacity .3s; }
+div.car .face img.ok { opacity: 1; }
+div.car .face.lk { background: #0d111c; }
+div.car .face.lk .ini { color: rgba(255,255,255,.3); }
+div.car .cd .nm { margin: 9px 10px 0; font: 900 clamp(14px, 1.25vw, 18px)/1.15 var(--bc-kr); letter-spacing: -.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+div.car .cd .rl { margin: 3px 10px 0; font: 700 13px/1.3 var(--bc-kr); color: var(--dim); min-height: 2.6em; }
+div.car .cd.nx .rl { color: #ffb3a3; }
+div.car .ft { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: auto; padding-top: 6px; }
+div.car .btn { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 26px; border: 0; background: rgba(255,255,255,.12); color: #fff; font: 800 16px var(--bc-kr); cursor: pointer; clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
+div.car .btn:hover { background: rgba(255,255,255,.18); }
+div.car .btn.pri { min-height: 64px; padding: 0 36px 0 30px; background: #fff; color: #0a0e18; font: italic 900 24px var(--bc-kr); letter-spacing: -.04em; clip-path: polygon(18px 0, 100% 0, calc(100% - 18px) 100%, 0 100%); }
+div.car .btn.pri:hover { background: #eef2fb; }
+div.car .btn.sm { min-height: 44px; }
+div.car .btn:focus-visible { outline: 3px solid var(--me-hi); outline-offset: -3px; clip-path: none; }
 /* 내 이름 정하기 */
 #carName .in { justify-content: center; max-width: 760px; }
-#carName label { display: block; margin-top: 18px; font: 800 14px var(--bc-kr); color: var(--dim); }
+#carName label { display: block; margin-top: 18px; font: 700 16px var(--bc-kr); color: var(--dim); }
 #carName input { display: block; width: 100%; box-sizing: border-box; margin-top: 8px; height: 72px; padding: 0 22px; border: 0; border-left: 6px solid var(--me); background: rgba(16,21,36,.95); color: #fff; font: italic 900 36px var(--bc-kr); letter-spacing: -.03em; outline: none; }
 #carName input:focus { border-left-color: var(--op); box-shadow: inset 0 -3px 0 var(--me-hi); }
 #carName .ft { margin-top: 22px; }
-.car .me2 { display: flex; align-items: center; gap: 10px; margin-top: 10px; font: 700 14px var(--bc-kr); color: var(--dim); }
-.car .me2 b { padding: 2px 14px 2px 10px; background: var(--me); color: #fff; font: 900 15px var(--bc-kr); clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
-.car .me2 button { min-height: 32px; padding: 0 16px; border: 0; background: rgba(255,255,255,.1); color: #fff; font: 800 13px var(--bc-kr); cursor: pointer; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
-.car .me2 button:hover { background: rgba(255,255,255,.18); }
-@media (max-width: 900px) { .car .grp { grid-template-columns: 1fr; } .car .row { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; } }
-@media (max-height: 760px) and (min-width: 901px) { .car .in { padding-top: 64px; gap: 12px; } .car h2 { font-size: 52px; } .car .face { aspect-ratio: 1 / 1; } .car .cd .rl { min-height: 0; } }
-@media (min-width: 1600px) and (min-height: 900px) { .car .in { zoom: 1.15; } }
-@media (prefers-reduced-motion: reduce) { .car .in { animation: none; } .car .cd { transition: none; } }
+div.car .me2 { display: flex; align-items: center; gap: 10px; margin-top: 12px; font: 700 15px var(--bc-kr); color: var(--dim); }
+div.car .me2 b { padding: 2px 14px 2px 10px; background: var(--me); color: #fff; font: 900 15px var(--bc-kr); clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+div.car .me2 button { min-height: 36px; padding: 0 16px; border: 0; background: rgba(255,255,255,.12); color: #fff; font: 800 14px var(--bc-kr); cursor: pointer; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+div.car .me2 button:hover { background: rgba(255,255,255,.18); }
+div.car .me2 button:focus-visible { outline: 3px solid var(--me-hi); outline-offset: -3px; clip-path: none; }
+@media (max-width: 900px) { div.car .grp { grid-template-columns: 1fr; } div.car .row { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; } }
+@media (max-height: 760px) and (min-width: 901px) { div.car .in { padding-top: 64px; gap: 12px; } div.car h2 { font-size: 52px; } div.car .face { aspect-ratio: 1 / 1; } div.car .cd .rl { min-height: 0; } }
+@media (min-width: 1600px) and (min-height: 900px) { div.car .in { zoom: 1.15; } }
+@media (prefers-reduced-motion: reduce) { div.car .in { animation: none; } div.car .cd { transition: none; } }
 `;
 
 // G: { LS, onPick(p) 이 상대와 경기(대사부터), onFree() 연습으로, startTutorial(done, skip) 있으면 튜토리얼, playIntro(done) 첫 이야기, clean(글) 이름 다듬기 }
@@ -155,15 +151,15 @@ export function makeCareer(G) {
         <span class="nm">${open ? esc(p.name) : '??'}</span><span class="rl">${open ? esc(p.role) : lockTxt}</span></button>`;
     };
     const grp = (s, a, b) => `<div><div class="st">${s}<i>${a}–${b}</i></div><div class="row" style="grid-template-columns:repeat(${b - a + 1},minmax(0,1fr))">${PERSONAS.slice(a - 1, b).map(card).join('')}</div></div>`;
-    ladder.innerHTML = `<div class="sl a"></div><div class="sl b"></div><div class="in">
-      <div class="hd"><div><div class="kick"><i></i><span>단식</span><span>상대마다 11점 1게임</span></div><h2>스토리 모드</h2>
-        <p>동네에서 세계까지, 가상의 선수 10명을 차례로 이겨요. 이기면 다음 상대가 열려요.</p>
+    ladder.innerHTML = `<div class="in">
+      <div class="hd"><div><h2>스토리 모드</h2>
+        <p>가상 선수 10명을 차례로 이겨요. 상대마다 11점 1게임이에요.</p>
         <div class="me2"><span>내 이름</span><b></b><button type="button" data-a="name">이름 바꾸기</button></div></div>
         <div class="prog"><span>이긴 상대</span><b>${won}</b><em>/ ${CAREER_N}</em></div></div>
-      ${prog.tutDone ? '' : `<div class="tut"><div class="tx"><b>튜토리얼부터</b><small>라켓 휘두르는 법을 짧게 익혀요. 건너뛰어도 돼요</small></div>
+      ${prog.tutDone ? '' : `<div class="tut"><div class="tx"><b>처음이라면 튜토리얼부터</b><small>라켓 휘두르는 법을 익혀요</small></div>
         <button type="button" class="btn pri" data-a="tut">튜토리얼 시작</button><button type="button" class="btn sm" data-a="skip">건너뛰기</button></div>`}
       <div class="grp">${grp('동네', 1, 3)}${grp('전국', 4, 7)}${grp('세계', 8, 10)}</div>
-      <div class="ft"><button type="button" class="btn sm" data-a="free">연습으로</button><small>열린 상대는 누구든 다시 고를 수 있어요</small></div></div>`;
+      <div class="ft"><button type="button" class="btn sm" data-a="free">연습으로</button></div></div>`;
     ladder.querySelector('.me2 b').textContent = myName();
     wireFaces(ladder);
   }
@@ -191,8 +187,8 @@ export function makeCareer(G) {
   }
   // 내 이름 (최대 8자, 채팅과 같은 글 다듬기). 비우면 '나'
   function showName(then) {
-    nameEl.innerHTML = `<div class="sl a"></div><div class="sl b"></div><div class="in"><div class="kick"><i></i><span>스토리 모드</span></div><h2>이름이 뭐예요?</h2>
-      <label for="carNameIn">대사와 점수판에 나오는 내 이름 (${NAME_MAX}자까지)</label><input id="carNameIn" maxlength="${NAME_MAX * 2}" autocomplete="off" spellcheck="false" placeholder="나">
+    nameEl.innerHTML = `<div class="in"><div class="kick">스토리 모드</div><h2>이름이 뭐예요?</h2>
+      <label for="carNameIn">대사와 점수판에 나와요. ${NAME_MAX}자까지 돼요</label><input id="carNameIn" maxlength="${NAME_MAX * 2}" autocomplete="off" spellcheck="false" placeholder="나">
       <div class="ft"><button type="button" class="btn pri" data-a="ok">이 이름으로</button></div></div>`;
     const inp = nameEl.querySelector('input'); inp.value = prog.name || '나';
     const ok = () => { const v = Array.from(G.clean(inp.value)).slice(0, NAME_MAX).join('').trim(); prog.name = v || '나'; save(); G.onName && G.onName(prog.name); nameEl.classList.add('hidden'); then(); };

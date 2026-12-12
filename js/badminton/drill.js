@@ -33,8 +33,8 @@ body.drill #score, body.drill #serveHint, body.drill #srvMark { visibility: hidd
   background: linear-gradient(100deg, rgba(8,11,20,.95), rgba(14,22,46,.94)); box-shadow: inset 7px 0 0 #3d6fd6, 0 14px 40px rgba(0,0,0,.45); clip-path: polygon(22px 0, 100% 0, calc(100% - 22px) 100%, 0 100%); }
 #drill .cd.in { animation: drIn .35s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes drIn { from { transform: translateX(calc(-50% - 30px)); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
-#drill .kk { display: flex; align-items: center; gap: 10px; font: 800 12.5px var(--bc-kr); color: rgba(220,228,245,.7); }
-#drill .kk b { padding: 2px 12px; background: #fff; color: #0a0e18; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+#drill .kk { display: flex; align-items: center; gap: 10px; font: 800 14px var(--bc-kr); color: rgba(220,228,245,.8); }
+#drill .kk b { color: #fff; }
 #drill .kk .n { font: italic 800 16px var(--bc-num, sans-serif); color: #fff; letter-spacing: .02em; }
 #drill .hd { margin-top: 6px; font: italic 900 clamp(34px, 4.4vw, 52px)/1.05 var(--bc-kr); letter-spacing: -.04em; }
 #drill .ch.tg i { width: 16px; height: 16px; border-radius: 50%; border: 4px solid #ff2d3d; box-sizing: border-box; }
@@ -45,8 +45,7 @@ body.drill #score, body.drill #serveHint, body.drill #srvMark { visibility: hidd
 #drill .ch.g i { background: #7dff9a; } #drill .ch.o i { background: #ff8a2a; }
 #drill .ch.adj { box-shadow: inset 0 -3px 0 #ffd166; }
 #drill .sub { margin-top: 8px; font: 700 15px/1.45 var(--bc-kr); color: rgba(220,228,245,.82); max-width: 600px; }
-#drill .go { margin-top: 10px; font: 900 20px var(--bc-kr); color: #fff; }
-#drill .go::before { content: ''; display: inline-block; width: 26px; height: 6px; margin-right: 10px; vertical-align: middle; background: #ff4d2e; transform: skewX(-30deg); }
+#drill .go { margin-top: 10px; font: 800 20px var(--bc-kr); color: #ffd166; }
 #drill .pg { display: flex; gap: 3px; margin-top: 12px; height: 5px; }
 #drill .pg i { flex: 1; background: rgba(255,255,255,.14); transform: skewX(-30deg); }
 #drill .pg i.d { background: #6f97ff; } #drill .pg i.c { background: #fff; }
@@ -95,10 +94,10 @@ body.drill #score, body.drill #serveHint, body.drill #srvMark { visibility: hidd
 #drill .rp .saved { align-self: center; font: 700 13px var(--bc-kr); color: rgba(220,228,245,.7); }
 @media (max-width: 900px) { #drill .rp .in { grid-template-columns: 1fr; } #drill .cd { min-width: 0; } }
 @media (min-width: 1600px) { #drill .cd, #drill .rp .in { zoom: 1.25; } }
-#drillGo { display: grid; gap: 3px; width: 100%; min-height: 52px; margin: -8px 0 18px; padding: 8px 14px; box-sizing: border-box; border: 0; border-left: 3px solid #2ad07c; background: rgba(42,208,124,.1); color: #f3f5fa; text-align: left; cursor: pointer; font-family: var(--bc-kr); }
+#drillGo { display: grid; gap: 3px; width: 100%; min-height: 52px; margin: -8px 0 18px; padding: 8px 14px; box-sizing: border-box; border: 0; border-left: 3px solid #6f97ff; background: rgba(61,111,214,.14); color: #f3f5fa; text-align: left; cursor: pointer; font-family: var(--bc-kr); }
 #drillGo b { font: 800 15px var(--bc-kr); }
-#drillGo small { font: 600 12px/1.35 var(--bc-kr); color: rgba(220,228,245,.7); }
-#drillGo:hover:not(:disabled) { background: rgba(42,208,124,.2); }
+#drillGo small { font: 600 13px/1.35 var(--bc-kr); color: rgba(220,228,245,.78); }
+#drillGo:hover:not(:disabled) { background: rgba(61,111,214,.26); }
 #drillGo:disabled { cursor: default; border-left-color: rgba(255,255,255,.2); background: rgba(255,255,255,.04); }
 #drillGo:disabled b { color: rgba(243,245,250,.5); }
 #drillGo:focus-visible { outline: 2px solid #6f97ff; outline-offset: 2px; }
@@ -202,7 +201,7 @@ export function makeDrill(G) {
     const cd = el('div', 'cd' + (anim ? ' in' : '')); cd.setAttribute('role', 'status'); cd.setAttribute('aria-live', 'polite');
     if (S.phase === 'intro') {
       cd.append(kick('', `공 ${SEQ.length}개`), el('div', 'hd', '카드대로 쳐 보세요'),
-        el('div', 'sub', '공마다 포핸드/백핸드와 기술이 뜨고, 보낼 곳은 상대 코트 바닥의 빨간 원이에요. 일찍 치면 크로스, 늦게 치면 직선으로 가요. 내 스윙이 뜻대로 인식되는지 재요.'),
+        el('div', 'sub', '공마다 칠 기술이 떠요. 빨간 원 쪽으로 보내 보세요. 일찍 치면 크로스, 늦게 치면 직선으로 가요.'),
         el('div', 'go', '준비되면 라켓을 휘둘러요'));
     } else if (S.cur) {
       // 카드는 한눈에: 포핸드/백핸드 + 기술 이름만. 어디로 보낼지는 상대 코트 바닥의 빨간 원 (12-12 사용자: 다 못 읽고 치게 됨)

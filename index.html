@@ -24,7 +24,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,600;1,700;1,800;1,900&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="css/game-ui.css?v=20261217st">
+<link rel="stylesheet" href="css/game-ui.css?v=20261218u">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
@@ -37,7 +37,7 @@
 <div id="needScreen" class="hidden" role="dialog" aria-modal="true" aria-labelledby="nsT">
   <div class="card">
     <div class="ttl" id="nsT">경기장 화면이 하나 더 필요해요</div>
-    <p>폰민턴은 경기장 화면 하나와 폰 라켓 하나로 해요. 노트북, 태블릿, TV 브라우저에서 아래 주소를 열고, 이 폰으로 화면의 QR을 찍으면 폰이 라켓이 돼요.</p>
+    <p>폰민턴은 경기장 화면 하나와 라켓 하나로 해요. 노트북이나 TV 브라우저에서 아래 주소를 열고, 화면의 QR을 이 휴대폰으로 찍으면 라켓이 돼요.</p>
     <div class="url" id="nsUrl"></div>
     <button type="button" id="nsCopy">주소 복사</button>
     <div class="alt"><button type="button" id="nsWatch">경기만 구경하기</button><button type="button" id="nsHere">이 폰을 화면으로 쓰기</button></div>
@@ -46,20 +46,20 @@
 
 <div id="pair" role="dialog" aria-modal="true" aria-labelledby="pairT">
   <div class="card">
-    <div class="ttl" id="pairT">폰으로 QR 코드를 찍으세요</div>
-    <div class="sub">폰이 라켓이 돼요</div>
+    <div class="ttl" id="pairT">QR을 찍어 라켓을 연결해요</div>
+    <div class="sub">휴대폰 카메라로 찍으면 그 휴대폰이 라켓이 돼요</div>
     <div id="qr"></div>
     <div id="pair2" class="hidden">
       <div class="slot me"><div class="hd"><i></i>P1 남색<small>앞쪽</small></div><div class="q"></div><div class="st">기다리는 중</div><button type="button" class="drop hidden">끊기</button></div>
       <div class="slot ai"><div class="hd"><i></i>P2 라임<small>먼 쪽</small></div><div class="q"></div><div class="st">기다리는 중</div><button type="button" class="drop hidden">끊기</button></div>
     </div>
-    <div id="pairSwap" class="hidden" role="alertdialog" aria-label="새 라켓"><b>새 라켓이 들어왔어요</b><span>이 라켓으로 바꿀까요?</span><div class="bt"><button type="button" data-a="yes">바꾸기 <kbd>Enter</kbd></button><button type="button" data-a="no">그대로 <kbd>Esc</kbd></button></div></div>
+    <div id="pairSwap" class="hidden" role="alertdialog" aria-label="새 라켓"><b>새 라켓이 들어왔어요</b><span>이 라켓으로 바꿀까요?</span><div class="bt"><button type="button" data-a="yes">바꾸기</button><button type="button" data-a="no">그대로</button></div></div>
     <button id="pairDrop" type="button" class="hidden">라켓 연결 끊기</button>
     <div id="pairStatus">연결 서버 접속 중…</div>
     <div id="pairUrl"></div>
     <div class="rec devonly" style="display:none"><div id="qrRec"></div><div><b>스윙 기록 모드</b><br>경기장 화면 없이 폰만으로 스윙을 기록해요</div></div>
     <button id="pairClose" type="button">닫기</button>
-    <div class="foot">폰 카메라로 QR을 찍으면 그 폰이 라켓이 돼요. 이 창이 떠 있는 동안 경기는 멈춰 있어요.<span class="keyonly"> <kbd>Esc</kbd>로 닫고 <kbd>Q</kbd>로 다시 열어요.</span></div>
+    <div class="foot">이 창이 떠 있는 동안 경기는 멈춰 있어요.</div>
   </div>
 </div>
 
@@ -67,12 +67,11 @@
   <div class="card">
     <div class="ttl">라켓 화면을 보고 따라 해요</div>
     <div id="calibRows"></div>
-    <div class="skip"><span>라켓 화면에서 건너뛰기를 누르면 바로 시작해요</span><button type="button" id="calibSkip">건너뛰고 경기하기</button></div>
+    <div class="skip"><span>보정 없이도 경기할 수 있어요</span><button type="button" id="calibSkip">건너뛰고 경기하기</button></div>
   </div>
 </div>
 <div id="helpPanel" class="hidden">
   <!-- 경기 고르기 (12-17 사용자): 스토리 모드(메인) / 연습(컴퓨터와, 튜토리얼, 라켓 시험) / 대전(친구와). 대전 줄은 나중에 '모르는 사람과'가 들어갈 자리 -->
-  <h4>스토리 모드</h4>
   <div class="seg" id="vsSeg"><button data-vs="car">스토리 모드<small>가상 선수 10명과 차례로</small></button></div>
   <h4>연습</h4>
   <div class="seg" id="pracSeg"><button data-vs="1p">컴퓨터와 연습<small>초보자, 중급자, 상급자</small></button></div>
@@ -80,32 +79,32 @@
   <h4>대전</h4>
   <div class="seg" id="duelSeg"><button data-vs="2p">한 화면에서<small>라켓 두 개로 친구와</small></button><button data-vs="on">온라인<small>멀리 있는 친구와</small></button></div>
   <p class="rule"><b>경기 규칙</b>11점 내기, 10:10이면 2점 차까지, 3게임 중 2게임 먼저</p>   <!-- 규칙 한 줄 (12-12 사용자: 21점인 줄 알았다가 11점에 끝나 당황) -->
-  <h4 id="diffHd">난이도 <span class="keyonly">D</span></h4>
+  <h4 id="diffHd">난이도</h4>
   <div class="seg" id="diffSeg"><button data-d="easy">초보자</button><button data-d="normal">중급자</button><button data-d="hard">상급자</button></div>
-  <h4>공 속도 <span class="keyonly">[ ]</span></h4>
+  <h4>공 속도</h4>
   <label id="spdBox"><input id="spd" type="range" min="0.5" max="1.5" step="0.1" value="1.0"> <b id="spdVal">×1.0</b><em>×1.0 = 실제 프로</em></label>
   <!-- 설정은 종류별로 (12-12 사용자): 화면 · 소리·진동 · 연결·기록 -->
   <div class="more"><h4>화면</h4>
   <div class="rows">
-  <button class="k" type="button" data-key="c"><kbd>C</kbd> 카메라 <span id="camMode"></span></button>
-  <button class="k" type="button" data-key="v"><kbd>V</kbd> 관전 모드 <span>끔</span></button>
-  <button class="k" type="button" data-key="g"><kbd>G</kbd> 화질 <span>자동</span></button>
-  <button class="k" type="button" data-key="f"><kbd>F</kbd> 전체화면 <span>켬</span></button>
-  <button class="k" type="button" data-key="h"><kbd>H</kbd> 상태 정보 <span>끔</span></button>
+  <button class="k" type="button" data-key="c">카메라 <span id="camMode"></span></button>
+  <button class="k" type="button" data-key="v">관전 모드 <span>끔</span></button>
+  <button class="k" type="button" data-key="g">화질 <span>자동</span></button>
+  <button class="k" type="button" data-key="f">전체화면 <span>켬</span></button>
+  <button class="k" type="button" data-key="h">상태 정보 <span>끔</span></button>
   </div></div>
   <div class="more"><h4>소리와 진동</h4>
   <div class="rows">
   <div class="lv" data-lv="shoe"><b>신발 소리</b><div class="vs"><button data-l="0">끔</button><button data-l="1">작게</button><button data-l="2">보통</button><button data-l="3">크게</button></div></div>
   <div class="lv" data-lv="hit"><b>타격음</b><div class="vs"><button data-l="0">끔</button><button data-l="1">작게</button><button data-l="2">보통</button><button data-l="3">크게</button></div></div>
-  <div class="lv" data-lv="vib"><b>폰 진동</b><div class="vs"><button data-l="0">끔</button><button data-l="1">약하게</button><button data-l="2">보통</button><button data-l="3">강하게</button></div></div>
-  <button class="k" type="button" data-key="e"><kbd>E</kbd> 체육관 울림 <span>켬</span></button>
-  <button class="k" type="button" data-key="o"><kbd>O</kbd> 소리 나는 곳 <span>나눠서</span></button>
+  <div class="lv" data-lv="vib"><b>라켓 진동</b><div class="vs"><button data-l="0">끔</button><button data-l="1">약하게</button><button data-l="2">보통</button><button data-l="3">강하게</button></div></div>
+  <button class="k" type="button" data-key="e">체육관 울림 <span>켬</span></button>
+  <button class="k" type="button" data-key="o">소리 나는 곳 <span>나눠서</span></button>
   </div></div>
   <div class="more"><h4>연결과 기록</h4>
   <div class="rows">
-  <button class="k" type="button" data-key="q"><kbd>Q</kbd> QR 코드 <span>연결 안 됨</span></button>
-  <button class="k" type="button" data-key="l"><kbd>L</kbd> 경기 기록 저장 <span>아직 기록 없음</span></button>
-  <button class="k wide danger" type="button" data-key="r"><kbd>R</kbd> 점수 초기화 <span>두 번 누르면 0 : 0부터 다시</span></button>
+  <button class="k" type="button" data-key="q">QR 코드 <span>연결 안 됨</span></button>
+  <button class="k" type="button" data-key="l">경기 기록 저장 <span>아직 기록 없음</span></button>
+  <button class="k wide danger" type="button" data-key="r">점수 초기화 <span>두 번 누르면 0 : 0부터 다시</span></button>
   </div>
   <div class="sep devonly" style="display:none"></div>
   <div class="links devonly" style="display:none"><a href="2d.html">2D 버전</a><a href="pingpong.html">탁구</a><a href="collect.html">실전 데이터 수집</a></div>
@@ -114,7 +113,7 @@
 </div>
 <div id="dock">
   <div id="event"><button id="conn" type="button"><i></i><span>라켓 연결하기</span></button><button id="sndOff" type="button" class="hidden" aria-label="화면을 누르면 소리가 켜져요"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 9.5l5 5m0-5l-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="ptr">클릭하면 소리 켜짐</span><span class="tch">누르면 소리 켜짐</span></button></div>   <!-- 폰 연결 버튼은 메뉴 왼쪽 한 줄 (12-11 사용자) -->
-  <button id="helpBtn" type="button"><i></i><i></i><i></i><span>메뉴</span><kbd class="keyonly">Esc</kbd></button>
+  <button id="helpBtn" type="button"><i></i><i></i><i></i><span>메뉴</span></button>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
@@ -169,6 +168,6 @@
   setTimeout(check, 12000);
 })();
 </script>
-<script type="module" src="js/game3d.js?v=20261217s2"></script>
+<script type="module" src="js/game3d.js?v=20261218u"></script>
 </body>
 </html>

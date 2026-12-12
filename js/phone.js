@@ -30,10 +30,10 @@
   function setConn(state) {
     const S = {
       wait: { cls: 'busy', tag: 'PHONE RACKET', pill: '연결 중', head: '연결 중…', sub: '' },
-      ok:   { cls: 'ok', tag: 'READY', pill: '연결됨', head: '연결됨', sub: '폰을 라켓처럼 쥐고 시작하세요' },
+      ok:   { cls: 'ok', tag: 'READY', pill: '연결됨', head: '연결됨', sub: '라켓을 쥐고 시작해요' },
       lost: { cls: 'lost busy', tag: 'PHONE RACKET', pill: '다시 연결 중', head: '다시 연결 중…', sub: '' },
       off:  { cls: 'lost', tag: 'PHONE RACKET', pill: '연결 끊김', head: '연결 끊김', sub: '' },
-      noid: { cls: 'lost', tag: 'NO LINK', pill: '연결 안 됨', head: 'QR 코드로 접속하세요', sub: '경기장 화면의 QR 코드를 폰 카메라로 찍어 주세요' },
+      noid: { cls: 'lost', tag: 'NO LINK', pill: '연결 안 됨', head: '경기장 QR을 찍어 주세요', sub: '노트북이나 TV에 뜬 QR 코드를 카메라로 찍으면 연결돼요' },
       // 경기장 화면을 못 찾음 (12-12 사용자: 제목은 '연결 중…', 버튼은 회색 '시작하기'로 어긋났음)
       nohost: { cls: 'lost', tag: 'NO SIGNAL', pill: '못 찾음', head: '경기장 화면을 못 찾았어요', sub: '노트북의 경기장 화면이 켜져 있는지 확인하고 다시 연결을 눌러 주세요. 그동안 계속 찾고 있어요.' },
       // 연결 서버(PeerJS)에 못 닿음 (12-12 QA: '연결 오류: network'처럼 영어 오류 이름이 그대로 보였음)
@@ -118,9 +118,9 @@
   // ---- 라켓 바꾸기·끊기 (12-12 사용자) ----
   //   결과 중심 문구 (12-12 사용자): 이 폰이 지금 어떤 상태인지 + 다음 할 일
   const GATE = {
-    wait: ['바꿀지 묻는 중', "경기장 화면에서 '바꾸기'를 누르면 이 폰이 라켓이 돼요"],
-    swap: ['다른 폰이 라켓이 됐어요', '이 폰은 쉬어도 돼요. 다시 쓰려면 다시 연결을 누르세요.'],
-    no: ['원래 라켓을 계속 써요', '이 폰은 연결 안 됐어요. 바꾸려면 다시 연결을 누른 뒤 경기장 화면에서 바꾸기를 고르세요.'],
+    wait: ['바꿀지 묻는 중', "경기장 화면에서 '바꾸기'를 누르면 이 휴대폰이 라켓이 돼요"],
+    swap: ['다른 휴대폰이 라켓이 됐어요', '이제 쉬어도 돼요. 다시 쓰려면 다시 연결을 눌러요.'],
+    no: ['원래 라켓을 계속 써요', '이 휴대폰은 연결되지 않았어요. 바꾸려면 다시 연결을 누른 뒤 경기장 화면에서 바꾸기를 골라요.'],
     drop: ['경기장 화면에서 연결을 끊었어요', '다시 쓰려면 다시 연결을 누르세요.'],
     self: ['라켓 연결을 끊었어요', '다시 쓰려면 다시 연결을 누르세요.'],
     full: ['라켓 자리가 다 찼어요', '경기장에 라켓 2개가 이미 연결돼 있어요. 한 사람이 연결을 끊은 뒤 다시 연결을 누르세요.'],
@@ -265,7 +265,7 @@
   function setPaused(on, why = '') {
     paused = !!on; pauseWhy = paused ? why : '';
     // 멈춘 이유가 있으면(상대 라켓·노트북을 기다림) '눌러서 계속해요' 대신 이유 (눌러도 안 풀리니까)
-    capK.lastChild.textContent = pauseWhy ? '잠깐 멈춤' : '타임아웃'; capV.textContent = pauseWhy || '눌러서 계속해요';
+    capK.lastChild.textContent = pauseWhy ? '잠깐 멈춤' : '타임아웃'; capV.textContent = pauseWhy || '계속하기';
     $('pauseCap').classList.toggle('why', !!pauseWhy);
     document.body.classList.toggle('paused', paused);
     pauseBtn.classList.toggle('on', paused); pauseBtn.setAttribute('aria-pressed', paused);
@@ -567,7 +567,7 @@
         an.style.display = game === 'badminton' ? '' : 'none';
         an.className = step === 'down' ? 'down' : 'up';
         an.setAttribute('aria-label', `뒤에서 본 ${G.name[step]} 동작`);
-        $('calTip').innerHTML = step === 'down' ? '폰을 라켓처럼 쥐고 <b style="color:#8fb0ff">머리 위에서 <span class="nw">앞-아래로</span></b> 휘두르세요' : '폰을 라켓처럼 쥐고 <b style="color:#e3f56a">허리 아래에서 <span class="nw">앞-위로</span></b> 휘두르세요';
+        $('calTip').innerHTML = step === 'down' ? '라켓을 쥐고 <b style="color:#8fb0ff">머리 위에서 <span class="nw">앞-아래로</span></b> 휘두르세요' : '라켓을 쥐고 <b style="color:#e3f56a">허리 아래에서 <span class="nw">앞-위로</span></b> 휘두르세요';
       }
       $('calProg').innerHTML = G.steps.map((k, si) => Array.from({ length: CAL_N }, (_, j) => {
         const n = cal.got[k].length;

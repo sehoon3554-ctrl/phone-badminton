@@ -8,8 +8,8 @@
   const st = document.createElement('style');
   st.textContent = `
   #drillCard { position: relative; align-self: stretch; padding: 10px 18px 12px 16px; background: var(--panel, #121a2e); border-left: 5px solid var(--me, #3d6fd6); }
-  #drillCard .k { display: flex; align-items: center; gap: 8px; font: 800 12px var(--kr, sans-serif); color: var(--dim, #ccd); }
-  #drillCard .k b { padding: 1px 10px; background: #fff; color: #0a0e18; }
+  #drillCard .k { display: flex; align-items: center; gap: 8px; font: 800 14px var(--kr, sans-serif); color: var(--dim, #ccd); }
+  #drillCard .k b { color: #fff; }
   #drillCard .k .n { margin-left: auto; font: italic 800 16px var(--num, sans-serif); color: #fff; }
   #drillCard .h { margin-top: 4px; font: italic 900 28px/1.1 var(--kr, sans-serif); letter-spacing: -.04em; color: #fff; }
   #drillCard .h i { display: inline-block; width: 14px; height: 14px; margin-right: 8px; border-radius: 50%; vertical-align: 2px; }
@@ -41,7 +41,7 @@
     const c = box(); if (!c) return;
     const kick = (n) => { const k = mk('div', 'k'); k.append(mk('b', null, '라켓 시험')); if (n) k.append(mk('span', 'n', n)); return k; };
     if (m.k === 'intro' || m.k === 'end') {
-      const h = mk('div', 'h', m.k === 'intro' ? '준비되면 휘둘러요' : '시험 끝!');
+      const h = mk('div', 'h', m.k === 'intro' ? '준비되면 라켓을 휘둘러요' : '시험 끝!');
       const l = mk('div', 'l', m.k === 'intro' ? '공마다 경기장 화면과 여기에 할 일이 떠요' : '결과는 경기장 화면에서 봐요');
       c.replaceChildren(kick(''), h, l, mk('div', 'f'));
       return;

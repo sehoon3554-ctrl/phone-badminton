@@ -57,7 +57,7 @@ export function makeChat(o) {
   let menuSec = null, menuList = null, menuNone = null;
   if (o.menuEl) {
     menuSec = el('div', 'more hidden'); menuSec.id = 'chatMore';
-    menuList = el('ol'); menuList.id = 'chatHist'; menuNone = el('p', 'none', '아직 주고받은 말이 없어요. 경기 중에 화면의 채팅 버튼이나 라켓 화면의 채팅으로 보내요.');
+    menuList = el('ol'); menuList.id = 'chatHist'; menuNone = el('p', 'none', '아직 주고받은 말이 없어요');
     menuSec.append(el('h4', null, '최근 대화'), menuList, menuNone);
     const anchor = o.menuEl.querySelector('.rule');
     if (anchor) anchor.after(menuSec); else o.menuEl.append(menuSec);

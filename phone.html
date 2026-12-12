@@ -20,7 +20,6 @@
     --num: "Barlow Condensed", "Pretendard Variable", system-ui, sans-serif;
     --kr: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
     --st: var(--me);   /* 연결 상태 색: 기다리는 동안 남색 (라임은 상대 P2 색이라 헷갈렸음) */
-    --stripe: repeating-linear-gradient(-60deg, transparent 0 6px, rgba(255,255,255,.2) 6px 8px);
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--navy); color: var(--text); font-family: var(--kr); -webkit-font-smoothing: antialiased;
@@ -32,16 +31,14 @@
   body.ok { --st: var(--ok); }  body.lost { --st: var(--hot); }
   button { font: inherit; color: inherit; border: 0; cursor: pointer; }
   .hidden { display: none !important; }
-  @keyframes stripe { to { background-position: 18px 0; } }
   @keyframes blink { 50% { opacity: .3; } }
-  @keyframes sweep { 0% { transform: translateX(-120%) skewX(-20deg); } 60%, 100% { transform: translateX(700%) skewX(-20deg); } }
   @keyframes capIn { from { transform: translateX(-30px); opacity: 0; } to { transform: none; opacity: 1; } }
 
   /* ---------- 위쪽 막대: 이름 태그 + (경기 중) 타임 버튼 + 연결 상태 ---------- */
   #top { display: flex; align-items: center; gap: 10px; min-height: 48px; }
   #brand { display: flex; align-items: center; height: 30px; padding: 0 22px 0 12px; margin-left: -16px; padding-left: 16px; background: #fff; color: var(--navy);
     font: 900 15px var(--kr); letter-spacing: -.02em; white-space: nowrap; clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
-  #brand b { margin-right: 8px; font: italic 800 15px var(--num); letter-spacing: .06em; color: var(--me); }
+  #brand b { margin-right: 8px; font: 900 16px var(--kr); color: var(--me); }
   #top { position: relative; }
   /* 좁은 폭(320, 360 + 글꼴 크게)에서 알약이 오른쪽으로 잘렸음 (12-12 QA): 이름 태그가 먼저 줄고, 그래도 모자라면 알약 글자를 말줄임 */
   #brand { flex: 0 1000 auto; min-width: 0; overflow: hidden; }   /* 1000: 알약보다 훨씬 먼저 줄어듦 */
@@ -88,7 +85,6 @@
   #pauseBtn:active { filter: brightness(.88); }
   #pauseBtn.on { background: var(--me); color: #fff; }
   #pauseBtn.on::before { width: 0; height: 0; background: none; border-left: 14px solid #fff; border-top: 9px solid transparent; border-bottom: 9px solid transparent; transform: none; }
-  #pauseBtn.on::after { content: ''; position: absolute; inset: 0; background: var(--stripe); background-size: 18px 100%; opacity: .6; animation: stripe 1.2s linear infinite; pointer-events: none; }
   #pauseBtn span { position: relative; }
   /* 경기 화면에서는 이름 태그 대신 타임 버튼 */
   body.live #brand { display: none; }
@@ -106,9 +102,7 @@
   #heroArt img { position: absolute; left: 30px; top: -34px; height: 154px; width: auto; filter: drop-shadow(0 10px 16px rgba(0,0,0,.45)); pointer-events: none; }
   #ring { position: relative; width: 168px; height: 120px; background: var(--panel); border-left: 7px solid var(--st);
     clip-path: polygon(0 0, 100% 0, calc(100% - 26px) 100%, 0 100%); overflow: hidden; }
-  #ring::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(-60deg, transparent 0 8px, rgba(255,255,255,.05) 8px 11px); }
-  .busy #ring::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 40px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.16), transparent); animation: sweep 1.8s ease-out infinite; }
-  #heroTag { display: inline-flex; align-items: center; gap: 8px; height: 26px; padding: 0 18px 0 12px; background: var(--st); color: #fff; font: italic 800 14px var(--num); letter-spacing: .1em;
+  #heroTag { display: none; align-items: center; gap: 8px; height: 26px; padding: 0 18px 0 12px; background: var(--st); color: #fff; font: italic 800 14px var(--num); letter-spacing: .1em;
     clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
   body.ok #heroTag { color: #062414; }
   #headline { font: italic 900 38px/1.08 var(--kr); letter-spacing: -.05em; padding-right: 6px; word-break: keep-all; }
@@ -117,8 +111,6 @@
   /* ---------- 버튼 ---------- */
   .btn { position: relative; width: 100%; min-height: 68px; font: italic 900 24px/1 var(--kr); letter-spacing: -.04em; background: var(--me); color: #fff;
     clip-path: polygon(16px 0, 100% 0, calc(100% - 16px) 100%, 0 100%); overflow: hidden; transition: filter .15s; }
-  .btn:not(:disabled)::before { content: ''; position: absolute; inset: 0; background: var(--stripe); background-size: 18px 100%; opacity: .5; animation: stripe 1.2s linear infinite; }
-  .btn:not(:disabled)::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 60px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.22), transparent); animation: sweep 3s ease-in-out infinite; }
   .btn:active { filter: brightness(1.15); }
   .btn:disabled { background: var(--panel); color: var(--dim); font-style: normal; font-weight: 800; font-size: 19px; }
   .ghost { position: relative; min-height: 52px; padding: 0 18px; background: var(--panel); color: #fff; font: 800 16px var(--kr); letter-spacing: -.02em;
@@ -128,7 +120,6 @@
   /* ---------- 안내·오류 띠: 빨간 태그 ---------- */
   #warn { position: relative; margin-top: 12px; padding: 12px 18px 12px 22px; background: #3a1410; color: #ffd4cb; font: 700 15px/1.45 var(--kr); word-break: keep-all; border-left: 7px solid var(--hot);
     clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
-  #warn::before { content: 'NOTICE'; display: block; width: max-content; margin-bottom: 4px; padding: 1px 10px; background: var(--hot); color: #fff; font: italic 800 12px var(--num); letter-spacing: .12em; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
 
   /* ---------- 정면 보정 카드 ---------- */
   #cal { position: relative; margin-top: 16px; padding: 0 18px 12px; background: linear-gradient(160deg, #141c33, #0c111f); border-top: 5px solid var(--me);
@@ -157,7 +148,7 @@
   #calProg { display: flex; gap: 5px; margin: 18px 0 8px; }
   #calProg i { flex: 1; height: 14px; background: var(--panel2); transform: skewX(-20deg); transition: background .2s; }
   #calProg i.done { background: var(--me-hi); }
-  #calProg i.now { background: repeating-linear-gradient(-60deg, var(--me) 0 4px, var(--panel2) 4px 7px); }
+  #calProg i.now { background: var(--me); opacity: .55; }
   #calProg b { flex: 0 0 8px; }
   #calFoot { display: flex; align-items: center; justify-content: space-between; min-height: 48px; }
   #calNote { font: 800 15px var(--kr); color: #ff9a85; }
@@ -183,7 +174,6 @@
   #result { position: relative; display: inline-flex; align-items: center; min-height: 40px; max-width: 100%; padding: 6px 24px 6px 18px; font: italic 900 20px/1.2 var(--kr); letter-spacing: -.03em;
     clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%); overflow: hidden; border-left: 7px solid transparent; }
   #result.hit { background: var(--me); color: #fff; border-left-color: #fff; }
-  #result.hit::after { content: ''; position: absolute; inset: 0; background: var(--stripe); background-size: 18px 100%; opacity: .45; animation: stripe 1.2s linear infinite; }
   #result.miss { background: var(--hot); color: #fff; border-left-color: #fff; }
   #result.none { background: var(--panel2); color: #fff; border-left-color: var(--dim); }
   #result.wait { visibility: hidden; }
@@ -198,8 +188,8 @@
   #str div { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font: 800 15px var(--kr); color: var(--dim); }
   #str i { display: block; width: 100%; background: var(--panel2); transform: skewX(-14deg); transition: background .15s; }
   #str div:nth-child(1) i { height: 18px; } #str div:nth-child(2) i { height: 34px; } #str div:nth-child(3) i { height: 50px; }
-  #str .on i { background: repeating-linear-gradient(-60deg, var(--me) 0 6px, var(--me-hi) 6px 9px); } #str .on { color: #fff; }
-  #str div:nth-child(3).on i { background: repeating-linear-gradient(-60deg, var(--hot) 0 6px, #ff7a5c 6px 9px); }
+  #str .on i { background: var(--me-hi); } #str .on { color: #fff; }
+  #str div:nth-child(3).on i { background: var(--hot); }
   #meter { width: 100%; height: 10px; background: var(--panel); margin-top: 8px; overflow: hidden; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
   #bar { height: 100%; width: 0; background: linear-gradient(90deg, var(--me), var(--me-hi) 60%, var(--hot)); }
 
@@ -212,7 +202,6 @@
   #pauseCap .k { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 18px 54px 18px 28px; margin-left: -16px; background: linear-gradient(100deg, #0f1528, #17213f); color: #fff;
     font: italic 900 52px/1 var(--kr); letter-spacing: -.06em; clip-path: polygon(0 0, 100% 0, calc(100% - 24px) 100%, 0 100%); animation: capIn .35s cubic-bezier(.2,.8,.2,1); }
   #pauseCap .k::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 8px; background: var(--hot); }
-  #pauseCap .k small { align-self: flex-start; padding: 3px 14px; background: var(--hot); font: italic 800 15px var(--num); letter-spacing: .12em; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
   #pauseCap .v { display: flex; align-items: center; min-height: 48px; margin: -4px 0 0 40px; padding: 0 28px; background: #fff; color: var(--navy); font: 800 16px var(--kr);
     clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
   #pauseCap .v:active { filter: brightness(.88); }
@@ -231,8 +220,6 @@
   #sndTap svg { width: 18px; height: 18px; }
   body.sndLock #sndTap { display: flex; }
   #lostCap { display: none; flex-direction: column; align-items: flex-start; gap: 8px; color: #ff8f78; font: italic 900 40px/1.1 var(--kr); letter-spacing: -.05em; word-break: keep-all; }
-  #lostCap small { padding: 3px 14px; background: var(--hot); color: #fff; font: italic 800 15px var(--num); letter-spacing: .12em; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
-  #lostCap small::after { content: ''; display: inline-block; width: 7px; height: 7px; margin-left: 8px; background: #fff; vertical-align: middle; animation: blink 1s infinite; }
   body.lost.live #lostCap { display: flex; }
   body.lost.live #big, body.lost.live #result, body.lost.live #chips, body.lost.live #pauseCap { display: none !important; }
   body.lost.live #str, body.lost.live #meter, body.lost.live #hist { opacity: .25; }
@@ -300,7 +287,6 @@
     #str div:nth-child(1) i { height: 12px; } #str div:nth-child(2) i { height: 22px; } #str div:nth-child(3) i { height: 32px; }
     #str div { gap: 4px; font-size: 13px; } #meter { margin-top: 2px; } #chips, #chips span { min-height: 34px; height: 34px; }
     #warn { margin-top: 8px; padding: 8px 14px 8px 18px; font-size: 13px; }
-    #warn::before { display: inline-block; margin: 0 8px 0 0; vertical-align: 1px; }   /* NOTICE 태그를 글줄 앞에 붙여 한 줄 아낌 */
     #voiceBtn, #calSkip { min-height: 48px; }
     /* 보정 중엔 아래 줄(음성 피드백)을 빼서 보정 카드에 자리를 줌 */
     #cal:not(.hidden) ~ #voiceRow, #cal:not(.hidden) ~ #heard { display: none; }
@@ -345,8 +331,8 @@
   #lockBtn.hold .ring circle { opacity: 1; stroke-dashoffset: 0; transition: stroke-dashoffset 1s linear; }
   #lockBtn:focus-visible { outline: 3px solid var(--me-hi); outline-offset: -3px; }
   body.tlock #lockBtn { background: #fff; color: var(--navy); box-shadow: 0 0 0 2px var(--hot); }
-  /* 잠김 표시: 자물쇠 아래 작은 'LOCK' 꼬리표 */
-  body.tlock #lockBtn::after { content: 'LOCK'; position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); padding: 0 5px; background: var(--hot); color: #fff; font: italic 800 10px/14px var(--num); letter-spacing: .1em; pointer-events: none; }
+  /* 잠김 표시: 자물쇠 아래 작은 '잠김' 꼬리표 */
+  body.tlock #lockBtn::after { content: '잠김'; position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); padding: 0 6px; background: var(--hot); color: #fff; font: 800 11px/15px var(--kr); pointer-events: none; }
   #lockHint { position: absolute; right: 0; top: calc(100% + 12px); z-index: 21; max-width: min(300px, 100%); padding: 8px 14px; background: #fff; color: var(--navy); font: 800 14px/1.4 var(--kr);
     word-break: keep-all; box-shadow: 0 8px 20px rgba(0,0,0,.45); pointer-events: none; opacity: 0; transform: translateY(-4px); transition: opacity .15s, transform .15s; }
   #lockHint.on { opacity: 1; transform: none; }
@@ -370,7 +356,7 @@
   #chatRow button.sent, #chatPanel button.sent { animation: chatSent .45s ease-out; }
   @keyframes chatSent { 0% { background: var(--me-hi); color: #fff; } 100% { } }
   #chatLine { min-width: 0; display: flex; align-items: center; gap: 8px; height: 32px; font: 700 14px var(--kr); color: #fff; white-space: nowrap; overflow: hidden; transition: opacity .8s; }
-  #chatLine:empty::before { content: '친구에게 짧은 말을 보낼 수 있어요'; color: var(--dim); font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+  #chatLine:empty::before { content: '짧은 말 보내기'; color: var(--dim); font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
   #chatLine.dim { opacity: .45; }
   #chatLine b { flex: none; display: grid; place-items: center; height: 22px; padding: 0 8px; background: var(--panel2); color: var(--dim); font: 900 12px var(--kr); }
   #chatLine b.op { background: var(--op); color: #141a05; }
@@ -447,7 +433,7 @@
 </head>
 <body class="busy">
 <div id="top">
-  <div id="brand"><b>PHONMINTON</b><span>폰 라켓</span></div>
+  <div id="brand"><b>폰민턴</b><span>라켓</span></div>
   <button id="pauseBtn" class="hidden" aria-pressed="false"><span>타임</span></button>
   <!-- 터치 잠금 (12-15 사용자: 치다가 라켓 화면이 눌리지 않게). 잠그면 화면 터치를 다 무시하고, 자물쇠를 1초 길게 눌러야 풀림. 스윙 감지는 그대로 -->
   <button id="lockBtn" class="hidden" type="button" aria-pressed="false" aria-label="터치 잠금"><svg class="ring" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="19"/></svg><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="sh" d="M8 11V8a4 4 0 0 1 8 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path class="shc" d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/></svg></button>
@@ -484,8 +470,8 @@
     <div id="swing">
       <!-- 타임 화면 (12-15 사용자: 경기 중에 필요한 것과 타임에서 필요한 것을 나눔). 계속하기 + 채팅 전부 + 정면 보정 다시 (+ 개발용 진단) -->
       <div id="pauseCap" role="region" aria-label="타임">
-        <div class="k"><small>PAUSED</small>타임아웃</div>
-        <button id="resumeBtn" class="v" type="button">눌러서 계속해요</button>
+        <div class="k">타임아웃</div>
+        <button id="resumeBtn" class="v" type="button">계속하기</button>
         <div id="chatPanel" role="group" aria-labelledby="chatT">
           <h3 id="chatT">친구에게 보내기</h3>
           <div id="chatQuick"></div>
@@ -498,7 +484,7 @@
         <div id="rsetPanel" role="group" aria-labelledby="rsetT"><h3 id="rsetT">설정</h3><div id="rsetRows"></div><div id="rsetNote" role="status"></div></div>
         <div id="timeTools"><button id="calBtn" class="ghost" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>정면 보정 다시</button><button id="diagBtn" class="ghost hidden" type="button">진단</button></div>
       </div>
-      <div id="lostCap" role="status"><small>NO SIGNAL</small>연결 끊김, 다시 연결 중</div>
+      <div id="lostCap" role="status">연결 끊김, 다시 연결 중</div>
       <div id="result" class="wait">-</div>
       <div id="big" class="idle">휘둘러 보세요</div>
       <div id="chips"></div>
@@ -540,10 +526,10 @@
 <script src="js/swing-v2.js?v=20261212dr"></script>
 <script src="js/hitsound.js?v=20261215qa"></script>
 <script src="js/squeak.js?v=20261215sd"></script>
-<script src="js/phone-drill.js?v=20261217st"></script>
-<script src="js/phone.js?v=20261217st"></script>
-<script type="module" src="js/racket-settings.js?v=20261217st"></script>
-<script type="module" src="js/phone-tut.js?v=20261217st"></script>
+<script src="js/phone-drill.js?v=20261218u"></script>
+<script src="js/phone.js?v=20261218u"></script>
+<script type="module" src="js/racket-settings.js?v=20261218u"></script>
+<script type="module" src="js/phone-tut.js?v=20261218u"></script>
 <!-- 음성 피드백, 진단: 개발용. 주소에 ?dev가 있을 때만 버튼을 보이고 (진단은 12-15 사용자: 라켓에서 빼기, 연결 기록은 계속 남김) js/voice.js를 불러옴 (12-12 사용자: 일반 사용자에게 마이크 권한 요청이 뜨지 않게) -->
 <script>(() => { const dev = /[?&]dev\b/.test(location.search) || /[?&]dev\b/.test(location.hash); if (!dev) return;
   document.getElementById('voiceRow').classList.remove('hidden'); document.getElementById('diagBtn').classList.remove('hidden'); const s = document.createElement('script'); s.src = 'js/voice.js?v=20261211v1'; s.async = false; document.body.appendChild(s); })();</script>

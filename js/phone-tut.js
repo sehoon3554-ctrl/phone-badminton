@@ -6,8 +6,8 @@ import { cleanTut, TUT_IDS, TUT_L, TUT_ASK, TUT_ASK_SUB, TUT_WHY } from './badmi
 const st = document.createElement('style');
 st.textContent = `
 #tutCard { position: relative; align-self: stretch; word-break: keep-all; padding: 12px 16px 14px 16px; background: var(--panel, #121a2e); border-left: 5px solid var(--ok, #2ad07c); }
-#tutCard .k { display: flex; align-items: center; gap: 8px; font: 800 13px var(--kr, sans-serif); color: var(--dim, #ccd); }
-#tutCard .k b { padding: 1px 10px; background: #fff; color: #0a0e18; }
+#tutCard .k { display: flex; align-items: center; gap: 8px; font: 800 14px var(--kr, sans-serif); color: var(--dim, #ccd); }
+#tutCard .k b { color: #fff; }
 #tutCard .k .n { font: italic 800 17px var(--num, sans-serif); color: #fff; }
 #tutCard .k .pg { display: flex; gap: 2px; flex: 1; height: 5px; margin-left: 6px; }
 #tutCard .k .pg i { flex: 1; background: rgba(255,255,255,.16); transform: skewX(-30deg); }
@@ -26,7 +26,7 @@ st.textContent = `
 #tutCard .f b { display: block; font: italic 900 34px/1.1 var(--kr, sans-serif); letter-spacing: -.04em; }
 #tutCard .f.y b { color: var(--ok, #2ad07c); } #tutCard .f.x b { color: #ff6b4f; }
 #tutCard .f span { display: block; margin-top: 3px; font: 800 17px/1.35 var(--kr, sans-serif); color: #f3f5fa; }
-#tutCard .g { margin-top: 10px; font: 900 18px var(--kr, sans-serif); color: #fff; }
+#tutCard .g { margin-top: 10px; font: 800 18px var(--kr, sans-serif); color: #ffd166; }
 #tutCard .bt { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
 #tutCard .bt button { min-height: 48px; padding: 0 18px; border: 0; background: rgba(255,255,255,.12); color: #fff; font: 800 16px var(--kr, sans-serif); }
 #tutCard .bt button.pri { background: #fff; color: #0a0e18; font-weight: 900; }
@@ -75,7 +75,7 @@ function draw(fb) {
   }
   const T = TUT_L[TUT_IDS[m.l - 1]], kids = [kick(m)];
   if (m.ph === 'pass') kids.push(mk('div', 'h ok', `${T.name} 통과!`), mk('div', 'l', m.l < m.L ? `다음은 ${TUT_L[TUT_IDS[m.l]].name}` : '마지막 단계까지 했어요'));
-  else if (m.ph === 'ex') kids.push(mk('div', 'h', T.name), mk('div', 'l', T.line), mk('div', 'g', '준비되면 휘둘러요'));
+  else if (m.ph === 'ex') kids.push(mk('div', 'h', T.name), mk('div', 'l', T.line), mk('div', 'g', '준비되면 라켓을 휘둘러요'));
   else if (m.ph === 'demo') kids.push(mk('div', 'h', T.name), mk('div', 'l', '보기만 하세요. 경기장 화면에서 셔틀을 감싼 원 색을 봐요'));
   else {
     kids.push(mk('div', 'h', T.name));
