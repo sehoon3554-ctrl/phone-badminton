@@ -12,7 +12,7 @@ import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planInt
 import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTiming, aimFromTimingC, tiltNudge, aimMix, aimSide, aimLabel, aimTarget, AIM_CDEF, AIM_CMIN, AIM_CMAX } from './badminton/shots.js?v=20261216am';
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261215qa';
 import * as NM from './badminton/netmsg.js?v=20261216mg';
-import { makeChat } from './badminton/chat.js?v=20261216mg';
+import { makeChat } from './badminton/chat.js?v=20261216ch';
 import { makeDrill } from './badminton/drill.js?v=20261216am';
 import { makeRset } from './badminton/rset.js?v=20261216mg';
 import { makeAiReact } from './badminton/aireact.js?v=20261215em';
@@ -1321,6 +1321,7 @@ function aimLearn(side, e) {
   if (side === 'me') LS.set('pbAimHist', JSON.stringify(a));
 }
 window.__pb = window.__pb || {}; window.__pb.aimCenter = aimCenter;
+const FF_HUMAN = 0.06;
 function swingCore(s, d, h, ago, meta = null, side = 'me') {
   const o = P(side), opp = P(other(side)), fs = side === 'me' ? 1 : -1;   // fs: 네트 쪽 방향(x 부호)
   const miss = (col, sub) => showToast('MISS', col, MP2 ? (sub ? `${PNAME[side]} ${sub}` : PNAME[side]) : sub, 1.6, { who: side });
@@ -1444,7 +1445,9 @@ function swingCore(s, d, h, ago, meta = null, side = 'me') {
   const shortLift = !weakSw && !COLLECT && tech === 'lift' && (() => { const L = predictLand(mShot); return !L.net && (L.x - NET_X) * fs > 0 && (L.x - NET_X) * fs < 3.5; })();
   o.shotKind = tech; o.lateShot = lateHit && lw >= 0.5 && !under; o.weakShot = weakSw || shortLift;
   launch(mShot, side);
-  const ff = Math.max(0, gameT - past.t);
+  // 12-12 사용자(온라인 친구전 "갑자기 공이 날아와서 낮은 공은 못 받음"): 늦게 도착한 스윙(손님 0.3~0.5초)만큼 셔틀을 앞으로 돌리면
+  //   받는 사람의 반응 시간이 그만큼 사라짐 → 받는 쪽이 사람이면 앞으로 돌리는 건 FF_HUMAN초까지만 (판정은 그대로 되돌린 시각으로)
+  const ff = Math.min(Math.max(0, gameT - past.t), isHuman(other(side)) ? FF_HUMAN : 1);
   for (let t = 0; t < ff; t += 1 / 240) { const px = sh.x; step(sh, 1 / 240); if (!sh.netted && hitsNet(px, sh)) { sh.netted = true; sh.vx = sh.vz = 0; sh.vy = Math.min(sh.vy, 0); } if (sh.y <= 0) { sh.y = 0.01; break; } }
   if (side === 'me' && !isHuman('ai') && !COLLECT) readNote(readKey(from, mstat.rally === 3 && server === 'me'), tech);   // g5: 버릇 기억 (launch 뒤라 랠리 수 +1)
   lastTech = tech;   // planAI가 이번 타구 종류를 보게 먼저 (이전: 지난 타구로 판단 → 드롭·납작한 공 대응이 한 박자 늦음)
@@ -3562,7 +3565,7 @@ function kmhOut(side) {
 var chat = null;
 if (!COLLECT && !RECORD) chat = makeChat({
   THREE, camera,
-  // 온라인: 잠깐 응답이 늦는 것(stale)으로는 닫지 않음. 연결이 닫히면 숨김. AI 대전·한 화면 2인: 글 입력 없이 이모지와 빠른 말 (12-15 사용자)
+  // 온라인: 잠깐 응답이 늦는 것(stale)으로는 닫지 않음. 연결이 닫히면 숨김. AI 대전·한 화면 2인도 같은 글 채팅 (12-12 사용자)
   mode: () => ONL ? (MP2 && room.linkOpen ? 'onl' : null) : WATCH || COLLECT || vsMode === 'on' ? null : MP2 ? '2p' : 'ai',
   mySide: MYSIDE,
   name: sd => PNAME[sd],

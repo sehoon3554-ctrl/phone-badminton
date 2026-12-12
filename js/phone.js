@@ -395,7 +395,7 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && started) keepAwake(); });
 
   // ---------- 스윙 감지 (v2: js/swing-v2.js) ----------
-  const det = new SwingV2({ mode: LS.get('pbMode') === 'fast' ? 'fast' : 'accurate' });
+  const det = new SwingV2({ mode: LS.get('pbMode2') === 'accurate' ? 'accurate' : 'fast' });   // 12-12: 기본 '빠름' (정확 모드는 스윙마다 0.25초 늦게 보내 온라인에서 공이 튐). 예전 pbMode는 시작할 때 늘 저장돼 무시
   // 실전 데이터 수집: 노트북이 raw를 켜면 센서 원본을 0.1초마다 묶어서 보냄. 시각은 폰 Date.now() 기준 ms
   let rawOn = false, rawM = [], rawO = [], rawOA = [];
   const epoch = t => Math.round(performance.timeOrigin + t);
@@ -521,7 +521,7 @@
 
   // 모드: 정확(250ms 기다려 가장 큰 꼭짓점) / 빠름 — 진단 패널 안
   function setMode(m) {
-    det.o.mode = m; LS.set('pbMode', m);
+    det.o.mode = m; LS.set('pbMode2', m);
     document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
     draw();
   }
@@ -688,7 +688,7 @@
   // ---------- 온라인 대전 채팅 (12-12 사용자) ----------
   //   경기장 화면(노트북)이 {t:'chatOn', on, mode}로 켬/끔. mode: 'onl' 온라인 대전 · 'ai' 컴퓨터와 · '2p' 한 화면 2인 (없으면 'onl', 예전 경기장)
   //   12-15 사용자: 경기 중(랠리 중)에는 아래 '바로 보내기' 줄(기본 말 3개 + 이모지 6개, 한 번 누르면 감)만,
-  //     나머지 말, 이모지 전부, 말로 보내기(온라인만)는 타임 화면 안에
+  //     나머지 말, 이모지 전부, 말로 보내기는 타임 화면 안에
   //   보내기: {t:'chat', k:'text', v:'글'} · {t:'chat', k:'emo', v: 번호}. 받기: 친구가 보낸 말 {t:'chat', k, v} → 아래 한 줄
   //   말로 보내기: Web Speech API(구글·애플 서버에서 글자로 바꿈). 처음 한 번 동의를 받고 기억함. 녹음 파일은 만들지 않음 (개발용 voice.js와 별개)
   const CHAT_EMO = ['👍', '👎', '😄', '😢', '😠', '😮'], CHAT_EMO_NAME = ['좋아요', '별로예요', '웃음', '슬픔', '화남', '놀람'];
@@ -704,7 +704,7 @@
   function setChatOn(on, mode = 'onl') {
     chatOn = !!on; chatMode = mode; document.body.classList.toggle('chat', chatOn);
     $('chatT').textContent = CHAT_TITLE[chatMode];
-    voxStop(); vox(null);   // 말로 보내기는 온라인일 때만 (vox가 버튼을 숨김)
+    voxStop(); vox(null);   // 말로 보내기: 모든 모드 (12-12 사용자)
     if (!chatOn) chatLine.replaceChildren();
   }
   function chatShow(who, k, v) {
@@ -741,7 +741,7 @@
   };
   function vox(state, text) {
     voxState = state;
-    $('chatVox').classList.toggle('hidden', !state); $('chatVoice').classList.toggle('hidden', !!state || !SpeechRec || chatMode !== 'onl');
+    $('chatVox').classList.toggle('hidden', !state); $('chatVoice').classList.toggle('hidden', !!state || !SpeechRec);
     if (!state) return;
     const [t, a, b] = VOX[state];
     $('chatVox').className = state;
@@ -764,7 +764,7 @@
     try { r.start(); } catch (e) { rec = null; vox('err', '말로 보내기를 시작하지 못했어요'); }
   }
   vox(null);
-  $('chatVoice').addEventListener('click', () => { if (chatMode !== 'onl') return; if (LS.get(STT_OK) === '1') voxStart(); else vox('ask'); });
+  $('chatVoice').addEventListener('click', () => { if (LS.get(STT_OK) === '1') voxStart(); else vox('ask'); });
   $('chatVoxA').addEventListener('click', () => {
     if (voxState === 'ask') { LS.set(STT_OK, '1'); voxStart(); }
     else if (voxState === 'listen') { if (rec) try { rec.stop(); } catch (e) {} }   // 지금까지 들은 것으로 끝냄 → 미리 보기

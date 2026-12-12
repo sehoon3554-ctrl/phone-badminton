@@ -1,9 +1,9 @@
-// 경기장 화면(노트북) 채팅. 온라인 대전은 글자 채팅, AI 대전·한 화면 2인은 글 입력 없이 이모지와 빠른 말만 (12-15 사용자). 관전·수집에서는 보이지 않음 (mode()가 null)
+// 경기장 화면(노트북) 채팅. 온라인·AI 대전·한 화면 2인 모두 글자 채팅 + 이모지 + 빠른 말 (12-12 사용자: 다 똑같이). 관전·수집에서는 보이지 않음 (mode()가 null)
 //   - 머리 위 말풍선: 보낸 선수 머리 위(3D 점을 화면 좌표로 옮긴 DOM)에 3~4초. 이모지는 크게 튀어 오름. 화면 밖이면 화면 끝에 맞춰 붙임
 //   - 위쪽 채팅창: 점수판 아래 최근 3줄, 몇 초 뒤 사라짐. 메뉴를 열면 최근 대화 30개
 //   - 키보드: Enter로 입력칸 열기(경기는 계속), Enter 보내기, Esc 닫기. 입력칸에 있는 동안 게임 단축키는 먹지 않음
 //   - 받은 글은 textContent로만 씀. 글·이모지 검사와 빈도 제한은 netmsg.js
-import { CHAT_EMO, CHAT_EMO_NAME, CHAT_MAX, CHAT_QUICK, cleanChat, cleanQuick, chatText, makeLimiter } from './netmsg.js?v=20261216mg';
+import { CHAT_EMO, CHAT_EMO_NAME, CHAT_MAX, CHAT_QUICK, cleanChat, chatText, makeLimiter } from './netmsg.js?v=20261216mg';
 
 const TEXT_MS = 3800, EMO_MS = 2600, LOG_SHOW_MS = 7000, HIST_MAX = 30;
 
@@ -33,13 +33,13 @@ export function makeChat(o) {
   CHAT_EMO.forEach((g, i) => {
     const b = el('button', null, g); b.type = 'button'; b.title = CHAT_EMO_NAME[i]; b.setAttribute('aria-label', CHAT_EMO_NAME[i] + ' 보내기');
     b.addEventListener('pointerdown', e => e.preventDefault());   // 입력칸 포커스를 그대로 (누르자마자 입력칸이 닫히지 않게)
-    b.addEventListener('click', () => { const sent = sendMine({ k: 'emo', v: i }, 'key'); if (!barOpen) return; if (onl()) inp.focus({ preventScroll: true }); else if (sent) closeBar(); });
+    b.addEventListener('click', () => { const sent = sendMine({ k: 'emo', v: i }, 'key'); if (!barOpen) return; inp.focus({ preventScroll: true }); });
     emoRow.append(b);
   });
   const quickRow = el('div', 'quick');   // 빠른 말 (AI 대전·한 화면 2인: 글 입력칸 대신)
   CHAT_QUICK.forEach(t => {
     const b = el('button', null, t); b.type = 'button'; b.setAttribute('aria-label', t + ' 보내기');
-    b.addEventListener('click', () => { if (sendMine({ k: 'text', v: t }, 'key')) closeBar(); });
+    b.addEventListener('click', () => { if (sendMine({ k: 'text', v: t }, 'key')) inp.focus({ preventScroll: true }); });
     quickRow.append(b);
   });
   const row = el('div', 'row'); row.append(inp, emoRow);
@@ -110,7 +110,7 @@ export function makeChat(o) {
   // src: 'key'(이 노트북 화면) | 'phone'(내 라켓) | 'phone2'(한 화면 2인 P2 라켓 → 'op')
   function sendMine(m, src) {
     if (!active()) return false;
-    const c = onl() ? cleanChat(m) : cleanQuick(m); if (!c) return false;   // 글 입력 없는 모드: 이모지와 빠른 말만
+    const c = cleanChat(m); if (!c) return false;   // 12-12 사용자: AI 대전·한 화면 2인도 온라인과 똑같이 글 채팅
     if (!(src === 'phone' ? phoneLim : src === 'phone2' ? phoneLim2 : outLim).ok()) { if (src === 'key') showNote('너무 빨라요. 잠깐 뒤에 보내요'); return false; }
     if (onl()) o.sendPeer({ t: 'chat', k: c.k, v: c.v });
     show(src === 'phone2' ? 'op' : 'mine', c);
@@ -139,8 +139,7 @@ export function makeChat(o) {
     if (barOpen || !active() || o.modalOpen()) return;
     barOpen = true; bar.classList.remove('hidden'); openBtn.classList.add('hidden'); box.classList.add('open');
     inp.value = ''; note.textContent = ''; renderLog(); log.classList.remove('dim'); clearTimeout(logT);
-    if (onl()) inp.focus({ preventScroll: true });
-    else { clearTimeout(idleT); idleT = setTimeout(closeBar, 8000); }   // 글 입력 없는 모드: 아무것도 안 누르면 8초 뒤 닫힘
+    inp.focus({ preventScroll: true });
   }
   function closeBar() {
     clearTimeout(idleT);
@@ -156,9 +155,8 @@ export function makeChat(o) {
     else if (e.key === 'Escape') { e.preventDefault(); closeBar(); }
   });
   inp.addEventListener('blur', () => setTimeout(() => { if (barOpen && !box.contains(document.activeElement)) closeBar(); }, 150));
-  addEventListener('pointerdown', e => { if (barOpen && !onl() && !box.contains(e.target)) closeBar(); }, true);   // 글 입력 없는 모드: 바깥을 누르면 닫힘
   addEventListener('keydown', e => {   // 온라인 경기 중 Enter: 입력칸 열기 (GAME START 준비·결과 화면의 Enter는 그쪽이 먼저)
-    if (e.key !== 'Enter' || e.repeat || e.isComposing || barOpen || !onl() || !o.canKey()) return;
+    if (e.key !== 'Enter' || e.repeat || e.isComposing || barOpen || !active() || !o.canKey()) return;
     if (e.target && e.target.closest && e.target.closest('input, textarea, select, button, a')) return;
     e.preventDefault(); openBar();
   });
@@ -211,9 +209,7 @@ export function makeChat(o) {
     const md = o.mode() || null, on = !!md;
     if (md !== shownMode) {   // 모드가 바뀜: 온라인만 글 입력칸, 나머지는 빠른 말 줄
       shownMode = md; closeBar();
-      box.classList.toggle('loc', on && md !== 'onl'); inp.classList.toggle('hidden', md !== 'onl'); keys.classList.toggle('hidden', md !== 'onl');
-      quickRow.classList.toggle('hidden', md === 'onl');
-      openBtn.querySelector('kbd').classList.toggle('hidden', md !== 'onl');   // 키보드 안내는 온라인 글 입력에만
+      // 12-12 사용자: 모든 모드가 온라인과 같은 글 입력칸 + 이모지 + 빠른 말
     }
     if (on !== shown) {
       shown = on; box.classList.toggle('hidden', !on); heads.classList.toggle('hidden', !on);
