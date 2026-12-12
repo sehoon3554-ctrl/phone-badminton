@@ -1881,7 +1881,7 @@ function renderPair() {
   if (!MP2) { const on = slotOpen('me'), qt = st('me') === 'quiet'; if (ttl) ttl.textContent = qt ? '라켓 응답 없음' : on ? '라켓 연결됨' : PAIR_TXT.ttl; if (sub) sub.textContent = qt ? '폰 화면을 켜 주세요. 다른 폰으로 QR을 찍으면 바로 그 폰이 라켓이 돼요' : on ? '다른 폰으로 바꾸려면 그 폰으로 QR을 찍어요' : PAIR_TXT.sub; if (foot && PAIR_TXT.foot != null) foot.innerHTML = PAIR_TXT.foot; return; }
   if (foot) foot.innerHTML = '두 사람이 각자 폰 카메라로 자기 QR을 찍어요. 이 창이 떠 있는 동안 경기는 멈춰 있어요.<span class="keyonly"> <kbd>Esc</kbd>로 닫고 <kbd>Q</kbd>로 다시 열어요.</span>';
   if (ttl) ttl.textContent = pairLost ? `${SLOT_NAME[pairLost]} 라켓 연결이 끊겼어요` : '각자 라켓(폰)으로 자기 QR을 찍으세요';
-  if (sub) sub.textContent = pairLost ? '라켓 화면을 다시 켜면 저절로 붙어요. 안 되면 아래 자기 QR을 다시 찍으세요. 그동안 경기는 멈춰요.' : '2인 대전: P1은 앞쪽 남색, P2는 먼 쪽 노랑 선수예요. 둘 다 연결되면 창이 닫혀요.';
+  if (sub) sub.textContent = pairLost ? '라켓 화면을 다시 켜면 저절로 다시 연결돼요. 안 되면 아래 자기 QR을 다시 찍으세요. 그동안 경기는 멈춰요.' : '2인 대전: P1은 앞쪽 남색, P2는 먼 쪽 노랑 선수예요. 둘 다 연결되면 창이 닫혀요.';
   for (const side of ['me', 'ai']) {
     const el = pair2El && pair2El.querySelector(`.slot.${side}`); if (!el) continue;
     const s = st(side); el.dataset.st = s; el.classList.toggle('lost', pairLost === side);
@@ -2343,7 +2343,7 @@ const PZ_TXT = {
   r1: 'P1이 온라인 방 창을 보고 있어요', r2: 'P2가 온라인 방 창을 보고 있어요',
   w2: '친구(P2)가 방에 들어오기를 기다리는 중이에요',
   // P2 라켓이 안 붙음 (12-12 사용자: 손님 노트북 탭이 새로 열리면 방장 화면엔 엉뚱한 이유만 보였음)
-  p2: 'P2 라켓 연결을 기다리는 중, 친구가 폰으로 QR을 찍어야 해요', n2: 'P2 라켓 연결을 기다리는 중, 안 붙으면 친구가 QR을 다시 찍어야 해요', x2: 'P2 라켓 연결이 끊겼어요, 다시 연결을 기다리는 중', l2: 'P2 노트북 연결이 끊겼어요, 다시 연결을 기다리는 중', l1: '방장(P1) 노트북 연결이 끊겼어요, 다시 연결하는 중',
+  p2: 'P2 라켓 연결을 기다리는 중, 친구가 폰으로 QR을 찍어야 해요', n2: 'P2 라켓 연결을 기다리는 중, 연결이 안 되면 친구가 QR을 다시 찍어야 해요', x2: 'P2 라켓 연결이 끊겼어요, 다시 연결을 기다리는 중', l2: 'P2 노트북 연결이 끊겼어요, 다시 연결을 기다리는 중', l1: '방장(P1) 노트북 연결이 끊겼어요, 다시 연결하는 중',
 };
 const PZ_CODES = Object.keys(PZ_TXT);
 function localHold() {
@@ -2387,7 +2387,7 @@ function setNetMsg(codes) {
   if (t.length) {
     const b = document.createElement('b'); b.textContent = '잠시 멈춤'; netMsgEl.append(b);
     for (const x of t) { const d = document.createElement('div'); d.textContent = x; netMsgEl.append(d); }
-    if (codes.some(c => c[0] === 'l' || c === 'w2') && room.code) { const d = document.createElement('small'); d.textContent = `방 코드 ${room.code}, 다시 붙으면 저절로 이어져요`; netMsgEl.append(d); }
+    if (codes.some(c => c[0] === 'l' || c === 'w2') && room.code) { const d = document.createElement('small'); d.textContent = `방 코드 ${room.code}, 다시 연결되면 저절로 이어져요`; netMsgEl.append(d); }
   }
   netMsgEl.classList.toggle('on', t.length > 0);
 }

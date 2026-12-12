@@ -36,7 +36,7 @@
     else if (state !== 'ok') { delete startBtn.dataset.retry; startBtn.disabled = true; startBtn.textContent = state === 'noid' ? '시작하기' : '연결 중'; }
     else { delete startBtn.dataset.retry; startBtn.disabled = false; startBtn.textContent = '시작하기'; }
     // 경기 중 끊김: 큰 글씨 대신 '연결 끊김, 다시 붙는 중' + 경고 띠 (body.lost.live, CSS)
-    if ((state === 'lost' || state === 'nohost') && started) msg.textContent = state === 'nohost' ? '경기장 화면을 못 찾았어요. 노트북의 게임 화면이 켜져 있는지 확인해 주세요.' : '경기장 화면과 연결이 끊겼어요. 폰 화면을 켠 채로 기다리면 저절로 다시 붙어요.';
+    if ((state === 'lost' || state === 'nohost') && started) msg.textContent = state === 'nohost' ? '경기장 화면을 못 찾았어요. 노트북의 게임 화면이 켜져 있는지 확인해 주세요.' : '경기장 화면과 연결이 끊겼어요. 폰 화면을 켠 채로 기다리면 저절로 다시 연결돼요.';
   }
 
   const hostId = location.hash.slice(1);
