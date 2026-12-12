@@ -53,9 +53,9 @@ const REACH_LEN = 1.0, REACH_SHIFT = 0.3, REACH_TILT = 0.4;   // 어깨→라켓
 
 // ---- Blender로 만든 선수 모델 (blender/player.py → assets/models/player.glb)
 // 한 덩어리 스킨 메시 + 뼈대. 관절 계산은 그대로 두고, 매 프레임 뼈를 관절 선분 위에 놓는다.
-const MODEL_URL = new URL('../assets/models/player.glb?v=20261214lh', import.meta.url).href;
+const MODEL_URL = new URL('../assets/models/player.glb?v=20261214h2', import.meta.url).href;
 // 사진 기반 텍스처 선수 (blender/player_scan.py → assets/models/player_<kit>.glb): 같은 뼈대, 텍스처 1장
-const KIT_URL = k => new URL(`../assets/models/player_${k}.glb`, import.meta.url).href;
+const KIT_URL = k => new URL(`../assets/models/player_${k}.glb?v=20261214h2`, import.meta.url).href;
 const modelPs = new Map();
 function loadModel(url = MODEL_URL) {
   if (!modelPs.has(url)) modelPs.set(url, new GLTFLoader().loadAsync(url).then(g => {
@@ -227,12 +227,35 @@ const BONE_ORDER = ['hips', 'spine', 'chest', 'neck', 'head',
   ...SIDES.flatMap(s => [`shoulder_${s}`, `upperarm_${s}`, `forearm_${s}`, `forearmtw_${s}`, `hand_${s}`]),
   ...SIDES.flatMap(s => [`thigh_${s}`, `shin_${s}`, `foot_${s}`])];
 // player.py와 같은 값: 손잡이 축은 아래팔 축에서 엄지 쪽으로 60도, 주먹 중심 = 손목 + 0.062(손가락 방향) + 0.024(손바닥 쪽)
-const GRIP_ANG = Math.PI / 3, GRIP_E1 = 0.062, GRIP_E3 = 0.024;
+//   e3 = -(앞 x 아래팔) 은 휴식 자세에서 위·바깥(손등 쪽). 12-12: 주먹 메시가 왼손 모양(거울)이던 것을 오른손으로 바로잡으며
+//   손바닥이 -e3 쪽이 되어 GRIP_E3 부호를 바꿈(이전 +0.024: 손잡이가 손등 쪽 주먹 = 왼손 모양 주먹에 맞춘 값)
+const GRIP_ANG = Math.PI / 3, GRIP_E1 = 0.062, GRIP_E3 = -0.024;
 const GRIP_ON_RACKET = 0.005;  // 라켓 원점(wrist[1], 손잡이 끝에서 39mm)에서 손잡이를 따라 주먹 중심까지
 // 빈손(왼손)은 아래팔 기준틀을 그대로 따름(추가 굴림·굽힘 없음). 12-12: 예전 보정 LH_ROLL/LH_FLEX(r10)·LH_PROC(m3, 노랑만 90° 더 돌림)는
 //   모델 쪽 원인 두 가지를 손 회전으로 덮던 것이라 원인을 고치며 뺌:
 //   · 노랑(player.glb): 왼팔 끝 손 메시가 오른손 모양(거울)이었음 → blender/player.py fingers() 손바닥 방향을 고치고, player.glb 의 왼손 손가락·엄지를 같은 결과가 되게 거울 반사
 //   · 남색(player_navy.glb): centerArmSkin 이 스캔 왼손 전체를 손목 원뿔로 눌러 넣었음 → 따로 끼운 손 조각이 있는 쪽만 오므림
+// 셔틀(game3d.js 에서 ×1.5): 원점(깃털 뿌리)에서 축 방향 0.085m 높이의 깃털 둘레 반지름 약 0.046m — 이 둘레를 엄지·검지로 집음
+const SH_PINCH_H = 0.085, SH_PINCH_R = 0.046;
+// 빈손(왼손) 휴식 자세에서 엄지 끝·검지 끝 가운데 점(p)과 손 가운데(mid), 손목 기준. 모델마다 손 메시에서 잼:
+//   엄지 끝 = 손목 너머 손 정점 중 가장 앞(엄지 쪽 = 휴식 자세 앞 F0), 검지 끝 = 손가락 끝 쪽(손 길이 70% 넘음) 정점 중 가장 앞
+function restPinch(geo, sm, bone, waP, fa, F0) {
+  const sk = sm.skeleton, h = sk.bones.indexOf(bone), pos = geo.attributes.position, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight;
+  if (h < 0) return null;
+  const pts = [], p = V();
+  for (let v = 0; v < pos.count; v++) {
+    let w = 0; for (let k = 0; k < 4; k++) if (si.getComponent(v, k) === h) w += sw.getComponent(v, k);
+    if (w < 0.5) continue;
+    p.fromBufferAttribute(pos, v).applyMatrix4(sm.bindMatrix).sub(waP);
+    const t = p.dot(fa); if (t > 0.02 && t < 0.3 && p.length() < 0.3) pts.push([p.clone(), t, p.dot(F0)]);
+  }
+  if (pts.length < 20) return null;
+  const L = Math.max(...pts.map(x => x[1]));
+  const best = arr => arr.reduce((a, b) => (b[2] > a[2] ? b : a));
+  const th = best(pts), ix = best(pts.filter(x => x[1] > 0.7 * L));
+  const mid = V(); pts.forEach(x => mid.add(x[0])); mid.divideScalar(pts.length);
+  return { p: th[0].clone().add(ix[0]).multiplyScalar(0.5), mid, L };
+}
 const FA_REST = 0.21;          // 모델의 팔꿈치 → 해부학적 손목 길이 (L_FA .27 은 주먹 중심까지)
 const _bm = new THREE.Matrix4(), _bx = V(), _by = V(), _bz = V();
 function basisQuat(out, dir, ref) {
@@ -500,7 +523,10 @@ export function makeAthlete(scene, o = {}) {
         rest.gripC.copy(waP).addScaledVector(fa, GRIP_E1).addScaledVector(e3, GRIP_E3).sub(waP);   // 손목 기준 주먹 중심
         setK(`hand_${s}`, rest.grip, fa.clone().addScaledVector(nA, -0.15));
         rest.faLen = waP.distanceTo(elP);   // 모델의 팔꿈치→손 뼈 길이
-      } else setK(`hand_${s}`, fa, nA);
+      } else {
+        setK(`hand_${s}`, fa, nA);
+        rest.pinch = restPinch(base.geo, sk0, B[`hand_${s}`], waP, fa, F0);   // 서브 때 셔틀 깃털을 집는 엄지·검지 끝 (손목 기준)
+      }
       by[`forearmtw_${s}`].axis = fa.clone();
     });
     // 뿌리(뼈대 노드)의 월드 변환 — 고정
@@ -1703,6 +1729,20 @@ export function makeAthlete(scene, o = {}) {
       placeBody(handT[1], handT[0], D);
       reachW = 0; reachPath = false;
     },
+  };
+  // 서브 준비 때 왼손에 쥔 셔틀의 보이는 위치(셔틀 원점 = 코르크 쪽 깃털 뿌리). axis: 셔틀 축(코르크 → 깃털 끝, 단위 벡터).
+  //   엄지·검지 끝(모델에서 잰 점)이 깃털 끝 가까운 둘레를 집은 것처럼. 그리기 전용(경기 판정과 무관).
+  //   12-12: 이전에는 game3d.js 가 손목(주먹 중심) + 아래팔 방향 7cm 에 셔틀 원점을 둬 깃털이 손바닥·손가락 속에 겹쳐 보였음
+  api.shuttleHold = axis => {
+    const S = skin; if (!S || !S.rest.pinch) return null;
+    const x = S.by.hand_L, a = sv.a.copy(axis).normalize();
+    _qh.copy(x.wq).multiply(_qi.copy(x.rq).invert());
+    const pin = sv.b.copy(S.rest.pinch.p).applyQuaternion(_qh).add(x.wp);
+    // 셔틀 몸통은 손가락 끝에서 앞·바깥(몸 반대쪽)으로: 손 쪽으로 두면 내린 손 옆 허벅지에 깃털이 파묻혔음
+    const u = sv.c.copy(Ft).multiplyScalar(0.8).addScaledVector(Rt, -0.6);
+    u.addScaledVector(a, -u.dot(a)); if (u.lengthSq() < 1e-8) u.copy(Ft); u.normalize();
+    pin.addScaledVector(a, -SH_PINCH_H).addScaledVector(u, SH_PINCH_R);
+    return pin.toArray();
   };
   // 측정·테스트용: 관절 월드 좌표 복사본 (게임 동작에는 영향 없음)
   api.joints = () => {

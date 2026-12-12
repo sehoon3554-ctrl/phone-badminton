@@ -1,7 +1,7 @@
 // 노트북 쪽 3D 게임 화면 + PeerJS 호스트
 // 좌표(미터): x = 내 코트 끝(0) → AI 코트 끝(13.4), y = 위, z = 옆 (+z가 화면 오른쪽, 내 캐릭터의 오른손 쪽)
 import * as THREE from 'three';
-import { makeAthlete } from './athlete.js?v=20261214lh';
+import { makeAthlete } from './athlete.js?v=20261214h2';
 import { buildArena } from './arena.js?v=20261212cl';
 import { loadPeople } from './assets/people.js?v=20261210m';
 import { loadVenue } from './assets/venue.js?v=20261210j';
@@ -1592,9 +1592,13 @@ function render(dt, draw = true) {
     // 서버의 왼손에 쥠(사용자 요청: 공중에 떠 있으면 이상함). 1인칭 내 서브는 손이 안 보여서 예전처럼 라켓 앞에
     const srvAth = f > 0 ? nearAth() : farAth();
     if (!(f > 0 && camEff() === 'fp') && srvAth.joints) {
-      const j = srvAth.joints(), w = j.wrist[0], e = j.elbow[0];
-      const ex = w[0] - e[0], ey = w[1] - e[1], ez = w[2] - e[2], el = Math.hypot(ex, ey, ez) || 1;
-      shMesh.position.set(w[0] + ex / el * 0.07, w[1] + ey / el * 0.07 - 0.05, w[2] + ez / el * 0.07);   // 손바닥 끝에서 깃털을 집고 코르크는 아래로
+      const hp = srvAth.shuttleHold && srvAth.shuttleHold(tmpV.set(0.45 * f, 1, 0));   // 엄지·검지로 깃털 끝 둘레를 집음(셔틀 축 = 아래 lookAt 의 반대)
+      if (hp) shMesh.position.set(hp[0], hp[1], hp[2]);
+      else {
+        const j = srvAth.joints(), w = j.wrist[0], e = j.elbow[0];
+        const ex = w[0] - e[0], ey = w[1] - e[1], ez = w[2] - e[2], el = Math.hypot(ex, ey, ez) || 1;
+        shMesh.position.set(w[0] + ex / el * 0.07, w[1] + ey / el * 0.07 - 0.05, w[2] + ez / el * 0.07);   // 손바닥 끝에서 깃털을 집고 코르크는 아래로
+      }
     }
     shMesh.lookAt(tmpV.set(shMesh.position.x - 0.45 * f, shMesh.position.y - 1, shMesh.position.z));
   } else if (sh.vx || sh.vy || sh.vz) shMesh.lookAt(tmpV.set(sh.x + sh.vx, sh.y + sh.vy, sh.z + sh.vz));
