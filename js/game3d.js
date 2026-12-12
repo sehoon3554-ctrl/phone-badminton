@@ -15,8 +15,8 @@ import * as NM from './badminton/netmsg.js?v=20261217st';
 import { makeChat } from './badminton/chat.js?v=20261218u';
 import { makeDrill } from './badminton/drill.js?v=20261219r';
 import { makeRset } from './badminton/rset.js?v=20261217st';
-import { makeCareer, CAREER_N, persona, portrait } from './badminton/career.js?v=20261219r';
-import { makeStory } from './badminton/story.js?v=20261217st';
+import { makeCareer, CAREER_N, persona, portrait } from './badminton/career.js?v=20261219me';
+import { makeStory } from './badminton/story.js?v=20261219me';
 import { STORY_INTRO, STORY } from './badminton/story-lines.js?v=20261217st';
 import { makeTutorial } from './badminton/tutorial.js?v=20261219r';
 import { makeAiReact } from './badminton/aireact.js?v=20261215em';
@@ -3699,7 +3699,7 @@ function carPick(p) {   // 상대를 고름 → 0 : 0 새 경기를 준비하고
   carLines(p, careerUi && careerUi.lostTo(p.n) ? 'again' : 'pre', () => { if (CAR() && car.p === p) gameStart(); });
 }
 if (!COLLECT && !RECORD) {
-  story = makeStory({ send: m => { if (slotOpen('me')) send(m, 'me'); }, now: () => performance.now() / 1000 });
+  story = makeStory({ send: m => { if (slotOpen('me')) send(m, 'me'); }, now: () => performance.now() / 1000, meImg: () => careerUi && careerUi.meImg() });
   careerUi = makeCareer({ LS, onPick: carPick, onFree: () => setVs('1p'), clean: v => NM.chatText(v) || '',
     onName: () => applyVs(), need: f => rkNeed(f),
     playIntro: done => story.play(STORY_INTRO, { name: '' }, careerUi.myName(), done),

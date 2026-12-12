@@ -44,9 +44,10 @@ export const persona = n => PERSONAS[n - 1] || null;
 export const eul = name => { const c = String(name).charCodeAt(String(name).length - 1) - 0xAC00; return c >= 0 && c < 11172 ? (c % 28 ? '을' : '를') : '을(를)'; };
 export const portrait = n => `assets/img/opp/${String(n).padStart(2, '0')}.webp`;
 // 잠긴 카드: 초상화와 같은 자세의 실루엣 (흰색 투명 그림, CSS에서 흐리게)
+export const meImg = look => look === 'm' || look === 'f' ? `assets/img/me/${look}.webp` : null;   // 스토리 모드 내 그림 (이름 정할 때 고름)
 const silhouette = n => `assets/img/opp/sil${String(n).padStart(2, '0')}.webp`;
 
-// ---- 진행 저장: { unlocked: 열린 마지막 번호(0 = 튜토리얼 전), beaten: [이긴 번호], lost: [진 적 있는 번호], tutDone, introSeen 첫 이야기, name 내 이름 } ----
+// ---- 진행 저장: { unlocked: 열린 마지막 번호(0 = 튜토리얼 전), beaten: [이긴 번호], lost: [진 적 있는 번호], tutDone, introSeen 첫 이야기, name 내 이름, look 내 그림 'm' | 'f' | null } ----
 const KEY = 'pbCareer';
 export function loadProg(LS) {
   let o = null; try { o = JSON.parse(LS.get(KEY) || 'null'); } catch (e) { o = null; }
@@ -57,9 +58,10 @@ export function loadProg(LS) {
   unlocked = Math.max(unlocked, tutDone ? 1 : 0, ...beaten.map(n => Math.min(CAREER_N, n + 1)));
   const lost = ok && Array.isArray(o.lost) ? [...new Set(o.lost.filter(n => Number.isInteger(n) && n >= 1 && n <= CAREER_N))] : [];
   const name = ok && typeof o.name === 'string' ? o.name.slice(0, NAME_MAX) : null;
-  return { unlocked, beaten, lost, tutDone, introSeen: !!(ok && o.introSeen), name };
+  const look = ok && (o.look === 'm' || o.look === 'f') ? o.look : null;
+  return { unlocked, beaten, lost, tutDone, introSeen: !!(ok && o.introSeen), name, look };
 }
-export const saveProg = (LS, p) => LS.set(KEY, JSON.stringify({ unlocked: p.unlocked, beaten: p.beaten, lost: p.lost, tutDone: p.tutDone, introSeen: p.introSeen, name: p.name }));
+export const saveProg = (LS, p) => LS.set(KEY, JSON.stringify({ unlocked: p.unlocked, beaten: p.beaten, lost: p.lost, tutDone: p.tutDone, introSeen: p.introSeen, name: p.name, look: p.look }));
 export const NAME_MAX = 8;
 
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -122,6 +124,14 @@ div.car .btn:focus-visible { outline: 3px solid var(--me-hi); outline-offset: -3
 #carName input { display: block; width: 100%; box-sizing: border-box; margin-top: 8px; height: 72px; padding: 0 22px; border: 0; border-left: 6px solid var(--me); background: rgba(16,21,36,.95); color: #fff; font: italic 900 36px var(--bc-kr); letter-spacing: -.03em; outline: none; }
 #carName input:focus { border-left-color: var(--op); box-shadow: inset 0 -3px 0 var(--me-hi); }
 #carName .ft { margin-top: 22px; }
+#carName .lkq { margin: 18px 0 0; font: 700 16px var(--bc-kr); color: var(--dim); }
+#carName .lk { display: flex; gap: 14px; margin-top: 8px; }
+#carName .lk button { position: relative; width: 120px; aspect-ratio: 1; padding: 0; border: 0; background: #121828; cursor: pointer; overflow: hidden; opacity: .5; box-shadow: inset 0 0 0 3px transparent; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%); transition: opacity .15s; }
+#carName .lk button img { width: 100%; height: 100%; object-fit: cover; object-position: center 15%; display: block; }
+#carName .lk button:hover { opacity: .8; }
+#carName .lk button[aria-checked="true"] { opacity: 1; }
+#carName .lk button[aria-checked="true"]::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 -6px 0 var(--op); }
+#carName .lk button:focus-visible { outline: 3px solid var(--me-hi); outline-offset: -3px; }
 div.car .me2 { display: flex; align-items: center; gap: 10px; margin-top: 12px; font: 700 15px var(--bc-kr); color: var(--dim); }
 div.car .me2 b { padding: 2px 14px 2px 10px; background: var(--me); color: #fff; font: 900 15px var(--bc-kr); clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
 div.car .me2 button { min-height: 36px; padding: 0 16px; border: 0; background: rgba(255,255,255,.12); color: #fff; font: 800 14px var(--bc-kr); cursor: pointer; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
@@ -197,9 +207,14 @@ export function makeCareer(G) {
   function showName(then) {
     nameEl.innerHTML = `<div class="sl a"></div><div class="sl b"></div><div class="in"><div class="kick"><i></i><span>스토리 모드</span></div><h2>이름이 뭐예요?</h2>
       <label for="carNameIn">대사와 점수판에 나와요. ${NAME_MAX}자까지 돼요</label><input id="carNameIn" maxlength="${NAME_MAX * 2}" autocomplete="off" spellcheck="false" placeholder="나">
+      <p class="lkq" id="carLkQ">대사에 나올 내 그림을 골라요</p><div class="lk" role="radiogroup" aria-labelledby="carLkQ">${['m', 'f'].map(k => `<button type="button" role="radio" data-k="${k}" aria-label="${k === 'm' ? '남자' : '여자'}"><img alt="" src="${meImg(k)}"></button>`).join('')}</div>
       <div class="ft"><button type="button" class="btn pri" data-a="ok">이 이름으로</button></div></div>`;
     const inp = nameEl.querySelector('input'); inp.value = prog.name || '나';
-    const ok = () => { const v = Array.from(G.clean(inp.value)).slice(0, NAME_MAX).join('').trim(); prog.name = v || '나'; save(); G.onName && G.onName(prog.name); then(); };   // 이름 카드는 then이 닫음 (라켓이 없으면 QR 창 밑에 남음)
+    let look = prog.look;
+    const okBtn = nameEl.querySelector('[data-a="ok"]');
+    const marks = () => { nameEl.querySelectorAll('.lk button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.k === look))); okBtn.disabled = !look; };
+    nameEl.querySelectorAll('.lk button').forEach(b => b.addEventListener('click', () => { look = b.dataset.k; marks(); })); marks();
+    const ok = () => { if (!look) return; const v = Array.from(G.clean(inp.value)).slice(0, NAME_MAX).join('').trim(); prog.name = v || '나'; prog.look = look; save(); G.onName && G.onName(prog.name); then(); };   // 이름 카드는 then이 닫음 (라켓이 없으면 QR 창 밑에 남음)
     nameEl.querySelector('[data-a="ok"]').addEventListener('click', ok);
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
     ladder.classList.add('hidden'); nameEl.classList.remove('hidden');
@@ -221,7 +236,7 @@ export function makeCareer(G) {
     return { win, n, of: CAREER_N, name: p.name, next: win && nx ? { n: nx.n, name: nx.name, stage: nx.stage, role: nx.role, quote: nx.quote, img: portrait(nx.n), fresh } : null, last: win && !nx, all: prog.beaten.length };
   }
   return {
-    get prog() { return prog; }, myName, enter, showLadder, hideLadder, showName, pick, finish, hideAll, act,
+    get prog() { return prog; }, myName, meImg: () => meImg(prog.look), enter, showLadder, hideLadder, showName, pick, finish, hideAll, act,
     tutMark: () => { prog.tutDone = true; prog.unlocked = Math.max(prog.unlocked, 1); save(); },
     lostTo: n => prog.lost.includes(n) && !isBeaten(n),
     ladderEl: ladder, nameEl,

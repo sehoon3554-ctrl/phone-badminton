@@ -11,7 +11,12 @@ const CSS = `
 #story .pf svg { position: absolute; left: 12%; bottom: 0; width: 76%; fill: rgba(255,255,255,.16); }
 #story .pf b { position: absolute; left: 0; right: 0; top: 34%; text-align: center; font: 900 clamp(40px, 5vw, 70px)/1 var(--bc-kr); color: rgba(255,255,255,.85); }
 #story .pf img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; }
-#story.me .pf, #story.nar .pf { visibility: hidden; }
+#story.nar .pf, #story.me .pf.op:not(.on), #story .pf.op.none { visibility: hidden; }
+#story .pf.mine { box-shadow: inset 0 -6px 0 var(--me); clip-path: polygon(0 0, 100% 0, 100% 100%, 20px 100%, 0 calc(100% - 20px)); }
+#story .pf.mine img { transform: scaleX(-1); }
+#story .pf.mine.none { display: none; }
+#story.me .pf.op.on, #story.op .pf.mine { filter: brightness(.38) saturate(.6); }
+#story.me .pf.mine, #story.op .pf.op { filter: none; }
 #story .box { position: relative; flex: 1; min-width: 0; min-height: clamp(130px, 19vh, 170px); box-sizing: border-box; padding: 34px clamp(20px, 2.6vw, 36px) 40px; background: linear-gradient(100deg, rgba(8,11,20,.96), rgba(14,22,46,.95)); box-shadow: inset 6px 0 0 var(--op); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%); }
 #story.me .box { box-shadow: inset 6px 0 0 var(--me); }
 #story.nar .box { box-shadow: none; background: rgba(8,11,20,.82); text-align: center; }
@@ -30,20 +35,21 @@ const CSS = `
 #story .sk:focus-visible { outline: 3px solid var(--me-hi); outline-offset: -3px; clip-path: none; }
 #story .wrap { pointer-events: none; }
 @keyframes stNx { 50% { transform: translateX(4px); opacity: .5; } }
-@media (max-width: 700px) { #story .pf { width: 96px; } }
+@media (max-width: 700px) { #story .pf { width: 96px; } #story .pf.mine { display: none; } }
 @media (prefers-reduced-motion: reduce) { #story .pf { animation: none; } #story .nx i { animation: none; } }
 `;
 const SIL = '<svg viewBox="0 0 60 80" aria-hidden="true"><circle cx="30" cy="27" r="13"/><path d="M6 80c0-17 10-30 24-30s24 13 24 30z"/></svg>';
 const CPS = 55, GUARD = 0.35;   // 글자 찍는 속도(초당), 넘긴 뒤 스윙 무시(초)
 
-// G: { send(msg) 라켓으로, now() 초 }
+// G: { send(msg) 라켓으로, now() 초, meImg() 내 그림 주소 또는 null }
 export function makeStory(G) {
   if (!document.getElementById('storyCss')) { const st = document.createElement('style'); st.id = 'storyCss'; st.textContent = CSS; document.head.append(st); }
   const el = document.createElement('div'); el.id = 'story'; el.className = 'hidden'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', '이야기');
-  el.innerHTML = `<button type="button" class="sk">건너뛰기</button><div class="wrap"><span class="pf">${SIL}<b></b><img alt=""></span>
-    <div class="box"><span class="nm"></span><span class="cnt"></span><p class="tx" aria-live="polite"></p><span class="nx">라켓을 휘두르면 다음<i></i></span></div></div>`;
+  el.innerHTML = `<button type="button" class="sk">건너뛰기</button><div class="wrap"><span class="pf op">${SIL}<b></b><img alt=""></span>
+    <div class="box"><span class="nm"></span><span class="cnt"></span><p class="tx" aria-live="polite"></p><span class="nx">라켓을 휘두르면 다음<i></i></span></div><span class="pf mine none"><img alt=""></span></div>`;
   document.body.append(el);
-  const $ = s => el.querySelector(s), img = $('.pf img');
+  const $ = s => el.querySelector(s), img = $('.pf.op img'), mine = $('.pf.mine'), mineImg = mine.querySelector('img');
+  mineImg.addEventListener('error', () => mine.classList.add('none'));
   img.addEventListener('error', () => { img.style.display = 'none'; });
   img.addEventListener('load', () => { img.style.display = ''; });
   let S = null;   // { lines, i, op: {name, n, img, sub}, me, done, shown, full, at }
@@ -87,6 +93,9 @@ export function makeStory(G) {
       if (!lines || !lines.length) { if (done) done(); return; }
       S = { lines, i: 0, op: op || { name: '' }, me: me || '나', done, shown: 0, full: '', at: 0 };
       const pf = $('.pf'); pf.querySelector('b').textContent = (S.op.name || '?')[0];
+      const mi = G.meImg && G.meImg();
+      mine.classList.toggle('none', !mi); if (mi && mineImg.getAttribute('src') !== mi) mineImg.src = mi;
+      $('.pf.op').classList.toggle('none', !S.op.name); $('.pf.op').classList.toggle('on', !!S.op.name);
       if (S.op.img) { img.style.display = ''; if (img.getAttribute('src') !== S.op.img) img.src = S.op.img; } else img.style.display = 'none';
       el.classList.remove('hidden'); show();
       setTimeout(() => { const b = $('.sk'); if (S && b) b.focus({ preventScroll: true }); });
