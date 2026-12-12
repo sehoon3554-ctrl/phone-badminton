@@ -80,6 +80,16 @@ export function cleanScore(m, diffKeys) {
   };
 }
 
+// 도장깨기 상대 (경기장 → 라켓): { t:'opp', on, n, of, name } → 라켓 위쪽에 'vs 박만석 (1/10)'. 이름은 짧은 글로만 (textContent)
+export const cleanOpp = m => {
+  if (!m || typeof m !== 'object' || m.t !== 'opp') return null;
+  if (m.on !== true) return { on: false };
+  const name = str(m.name, 12).replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim();
+  const of = int(m.of, 1, 20, 10);
+  return name ? { on: true, n: int(m.n, 1, of, 1), of, name } : { on: false };
+};
+export const oppText = o => (o && o.on ? `vs ${o.name} (${o.n}/${o.of})` : '');
+
 // 자막(showToast) 인자
 export function cleanToast(a) {
   if (!Array.isArray(a)) return null;

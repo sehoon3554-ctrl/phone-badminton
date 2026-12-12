@@ -393,7 +393,19 @@ body:has(#helpPanel:not(.hidden)) #notice { right: var(--mw); }
 
 /* ---------- 온라인 대전 (노트북 두 대) ---------- */
 #vsSeg { flex-wrap: wrap; }
-#vsSeg button[data-vs="on"] { flex-basis: 100%; }
+#vsSeg button[data-vs="car"] { flex-basis: 100%; min-height: 60px !important; font-size: 18px; }   /* 도장깨기(메인 모드): 가장 크게 */
+:is(#pracSeg, #duelSeg) button::after { display: none; }
+#helpPanel :is(#pracSeg, #duelSeg) button { height: auto; min-height: 52px; padding: 6px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; line-height: 1.15; }
+#helpPanel :is(#pracSeg, #duelSeg) button small { display: block; font: 600 12px var(--bc-kr); opacity: .7; }
+#pracSeg { margin-bottom: 6px; }
+#pracTools { display: flex; flex-direction: column; gap: 6px; margin-bottom: 18px; }
+#pracTools #drillGo { margin: 0; }
+#tutGo { display: grid; gap: 3px; width: 100%; min-height: 52px; padding: 8px 14px; box-sizing: border-box; border: 0; border-left: 3px solid var(--op); background: rgba(201,224,58,.1); color: var(--ink); text-align: left; cursor: pointer; font-family: var(--bc-kr); }
+#tutGo b { font: 800 15px var(--bc-kr); } #tutGo small { font: 600 12px/1.35 var(--bc-kr); color: rgba(220,228,245,.7); }
+#tutGo:hover:not(:disabled) { background: rgba(201,224,58,.2); }
+#tutGo:disabled { cursor: default; border-left-color: rgba(255,255,255,.2); background: rgba(255,255,255,.04); } #tutGo:disabled b { color: rgba(243,245,250,.5); }
+#tutGo:focus-visible { outline: 2px solid var(--me-hi); outline-offset: 2px; }
+body.car #diffHd, body.car #diffSeg { display: none; }   /* 도장깨기: 난이도는 상대가 정함 */
 #room { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 40%, rgba(18,34,80,.45), rgba(3,5,10,.82) 70%); z-index: 6; }
 #room.hidden { display: none; }
 #room .card { position: relative; width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 24px); overflow-y: auto; box-sizing: border-box; padding: 0 24px 20px; background: linear-gradient(160deg, #0e1322, #06080f); border-top: 5px solid; border-image: linear-gradient(90deg, var(--me) 50%, var(--op) 50%) 1; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%); font-family: var(--bc-kr); color: var(--ink); animation: eaInR .3s cubic-bezier(.2,.8,.2,1); }
