@@ -12,13 +12,13 @@ import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planInt
 import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTiming, aimFromTimingC, tiltNudge, aimMix, aimSide, aimLabel, aimTarget, AIM_CDEF, AIM_CMIN, AIM_CMAX } from './badminton/shots.js?v=20261216am';
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261217st';
 import * as NM from './badminton/netmsg.js?v=20261217st';
-import { makeChat } from './badminton/chat.js?v=20261217st';
+import { makeChat } from './badminton/chat.js?v=20261217s2';
 import { makeDrill } from './badminton/drill.js?v=20261217st';
 import { makeRset } from './badminton/rset.js?v=20261217st';
 import { makeCareer, CAREER_N, persona, portrait } from './badminton/career.js?v=20261217st';
 import { makeStory } from './badminton/story.js?v=20261217st';
 import { STORY_INTRO, STORY } from './badminton/story-lines.js?v=20261217st';
-import { makeTutorial } from './badminton/tutorial.js?v=20261217st';
+import { makeTutorial } from './badminton/tutorial.js?v=20261217s2';
 import { makeAiReact } from './badminton/aireact.js?v=20261215em';
 
 // ---------- 저장소 (localStorage·sessionStorage) ----------
@@ -3652,7 +3652,10 @@ if (!COLLECT && !RECORD) drill = makeDrill(drillG = {
 });
 window.__pb.drill = drill;
 // ---- 튜토리얼 (js/badminton/tutorial.js): 라켓 시험과 같은 G에 서브 자리만 더함. 메뉴 '튜토리얼', 끝나거나 건너뛰면 cb ----
-var tut = drill && makeTutorial({ __proto__: drillG, NET_X, get srvSign() { return serveSign; } });
+// 튜토리얼은 스토리 모드에서도 (처음 한 번 필수): 라켓 시험과 달리 car.on을 따지지 않음. 시작하면 고른 상대를 비움
+const tutMode = () => !(COLLECT || RECORD || WATCH || ONL || MP2 || vsMode !== '1p');
+const tutWhy = () => !tutMode() ? '1인 경기에서 할 수 있어요' : !slotOpen('me') ? '라켓을 연결하면 할 수 있어요' : '';
+var tut = drill && makeTutorial({ __proto__: drillG, NET_X, get srvSign() { return serveSign; }, why: tutWhy, modeOk: tutMode });
 window.__pb.tut = tut; window.__pb.startTutorial = cb => (tut ? tut.start(cb, cb) : false);
 // ---- 스토리 모드 (js/badminton/career.js): 사다리 화면, 경기 전 상대 소개, 결과 → 다음 상대. 1인 모드에서만 (2인, 온라인, 관전, 수집, 라켓 시험엔 없음) ----
 var careerUi = null, carHid = null, story = null;   // carHid: 메뉴를 여느라 감춘 스토리 모드 창 ('l' 사다리 / 'n' 이름). story: 대사 창 (js/badminton/story.js)
@@ -3681,16 +3684,16 @@ if (!COLLECT && !RECORD) {
   careerUi = makeCareer({ LS, onPick: carPick, onFree: () => setVs('1p'), clean: v => NM.chatText(v) || '',
     onName: () => applyVs(),
     playIntro: done => story.play(STORY_INTRO, { name: '' }, careerUi.myName(), done),
-    startTutorial: (done, skip) => { const f = window.__pb && window.__pb.startTutorial; if (typeof f !== 'function') return false; f(done, skip); return true; } });   // 튜토리얼(js/badminton/tutorial.js)이 붙으면 __pb.startTutorial
+    startTutorial: (done, skip) => { const f = window.__pb && window.__pb.startTutorial; if (typeof f !== 'function') return false; car.p = null; carLook(); carSend(); return !!f(done, skip); } });   // 튜토리얼(js/badminton/tutorial.js)이 붙으면 __pb.startTutorial
 }
 if (careerUi) for (const el of [careerUi.ladderEl, careerUi.nameEl, story.el]) { new MutationObserver(syncOverlayPause).observe(el, { attributes: true, attributeFilter: ['class'] }); MODALS.splice(MODALS.length - 1, 0, { el, dock: true, first: () => el.querySelector('input, .btn.pri, .cd:not([disabled]), .sk') }); new MutationObserver(syncModal).observe(el, { attributes: true, attributeFilter: ['class'] }); }
 if (CAR()) carLook();   // 측정용 ?watch&car=번호
 window.__pb.career = { get car() { return car; }, ui: careerUi, persona, story };
 // 메뉴 '연습'의 튜토리얼 (js/badminton/tutorial.js가 붙으면 __pb.startTutorial). 마치거나 건너뛰면 스토리 모드 1번이 열림
 { const b = document.getElementById('tutGo');
-  const tutOk = () => typeof (window.__pb && window.__pb.startTutorial) === 'function' && !COLLECT && !WATCH && !ONL && !MP2;
+  const tutOk = () => typeof (window.__pb && window.__pb.startTutorial) === 'function' && !tutWhy();
   const upd = () => { if (!b) return; b.disabled = !tutOk(); const sm = b.querySelector('small'), t = typeof (window.__pb && window.__pb.startTutorial) !== 'function' ? '준비 중이에요' : tutOk() ? '라켓 휘두르는 법을 짧게 익혀요' : '연습에서 할 수 있어요'; if (sm && sm.textContent !== t) sm.textContent = t; };
-  if (b && careerUi) { upd(); setInterval(upd, 500); b.addEventListener('click', () => { if (!tutOk()) return; carHid = null; toggleHelp(false); careerUi.hideAll(); const d = () => careerUi.tutMark(); window.__pb.startTutorial(d, d); }); } }
+  if (b && careerUi) { upd(); setInterval(upd, 500); b.addEventListener('click', () => { if (!tutOk()) return; carHid = null; toggleHelp(false); careerUi.hideAll(); const d = () => careerUi.tutMark(); car.p = null; carLook(); carSend(); window.__pb.startTutorial(d, d); }); } }
 // 라켓 시험: 노려야 할 곳을 상대 코트 바닥에 빨간 원으로 (12-12 사용자). 카드의 기술, 세기, 방향을 실제 판정(aimTarget)과 같은 식으로 계산
 const drillTgt = new THREE.Group();
 {

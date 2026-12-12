@@ -45,10 +45,10 @@ export function makeChat(o) {
   const row = el('div', 'row'); row.append(inp, emoRow);
   const hint = el('div', 'hint'), keys = el('span', 'keyonly'), note = el('span', 'note');
   keys.append(el('kbd', null, 'Enter'), ' 보내기  ', el('kbd', null, 'Esc'), ' 닫기');
-  hint.append(keys, note);
+  hint.append(note);   // 12-12: 키보드 안내(Enter, Esc)는 보이지 않음 (라켓으로 하는 게임)
   bar.append(quickRow, row, hint);
   const openBtn = el('button'); openBtn.id = 'chatOpen'; openBtn.type = 'button';
-  openBtn.append(el('span', null, '채팅'), el('kbd', 'keyonly', 'Enter'));
+  openBtn.append(el('span', null, '채팅'));
   openBtn.addEventListener('click', () => openBar());
   box.append(log, bar, openBtn);
   document.body.append(heads, box);
