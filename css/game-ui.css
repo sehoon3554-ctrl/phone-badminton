@@ -749,7 +749,13 @@ body:has(#helpPanel:not(.hidden)) #dock { filter: none; }
 /* 점수 뒤 가운데 큰 띠: 서브하는 선수 색. 경기는 멈추지 않으니 화면은 조금만 어둡게 */
 #gstart:has(.srvb) { background: radial-gradient(ellipse at 50% 50%, rgba(3,5,10,.12), rgba(3,5,10,.4)); }
 #gstart .band.srvb { align-items: center; padding: 16px 96px 20px 76px; }
-#gstart .band.srvb b { font: italic 900 clamp(48px, 8vw, 104px)/1 var(--bc-kr); letter-spacing: -.04em; }
+#gstart .band.srvb b { font: italic 900 clamp(30px, 4.6vw, 62px)/1 var(--bc-kr); letter-spacing: -.04em; }
+/* 12-19 사용자 "서브 안내의 점수가 너무 작다": 점수를 가장 크게(TV 거리), 옆에 '누구 서브'. 좁으면 두 줄 */
+#gstart .band.srvb .sl { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: clamp(18px, 2.6vw, 40px); row-gap: 2px; }
+#gstart .band.srvb .ssc { font: italic 900 clamp(64px, 10.5vw, 150px)/.9 var(--bc-num); letter-spacing: -.02em; color: #fff; text-shadow: 0 4px 18px rgba(0,0,0,.45); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#gstart .band.srvb .ssc i { font-style: normal; margin: 0 .12em; opacity: .7; font-size: .8em; position: relative; top: -.06em; }
+#gstart .band.srvb.ai .ssc { color: #0f1b33; text-shadow: none; }
+@media (max-width: 600px) { #gstart .band.srvb { padding: 12px 44px 16px 38px; } }
 #gstart .band.srvb.me { background: linear-gradient(100deg, rgba(22,48,120,.97), rgba(61,111,214,.96)); box-shadow: inset 8px 0 0 #fff; }
 #gstart .band.srvb.me::after { background: repeating-linear-gradient(-60deg, #fff 0 6px, var(--me-hi) 6px 9px); }
 #gstart .band.srvb.ai { background: linear-gradient(100deg, rgba(150,170,24,.97), rgba(201,224,58,.97)); box-shadow: inset 8px 0 0 #0f1b33; }
