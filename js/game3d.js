@@ -10,12 +10,13 @@ import { loadEquipment } from './assets/equipment.js?v=20261210k';
 import { G, COURT, HALF_W, NET_X, NET_H, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, LABEL_H, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261212g5d';
 import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planLate, liftShot } from './badminton/physics.js?v=20261215rm';
 import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTiming, aimFromTimingC, tiltNudge, aimMix, aimSide, aimLabel, aimTarget, AIM_CDEF, AIM_CMIN, AIM_CMAX } from './badminton/shots.js?v=20261216am';
-import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261219d';
+import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261219hm';
 import * as NM from './badminton/netmsg.js?v=20261217st';
 import { makeChat } from './badminton/chat.js?v=20261218u';
 import { makeDrill } from './badminton/drill.js?v=20261219r';
 import { makeRset } from './badminton/rset.js?v=20261217st';
-import { makeCareer, CAREER_N, persona, portrait } from './badminton/career.js?v=20261219me';
+import { makeCareer, CAREER_N, persona, portrait } from './badminton/career.js?v=20261219hm';
+import { makeHome } from './badminton/home.js?v=20261219hm';
 import { makeStory } from './badminton/story.js?v=20261219me';
 import { STORY_INTRO, STORY } from './badminton/story-lines.js?v=20261217st';
 import { makeTutorial } from './badminton/tutorial.js?v=20261219r';
@@ -1801,7 +1802,7 @@ function update(dt) {
       updateScoreEl(); room.lastRes = { winner: sh.matchWinner, games: mstat.games, stats: mstat }; emitUi('res', room.lastRes); room.rm = { me: false, ai: false };
       const cr = CAR() && careerUi ? careerUi.finish(car.p.n, sh.matchWinner === 'me') : null;   // 스토리 모드: 이기면 다음 상대가 열림 (저장)
       if (cr) resMain = cr.next ? () => carPick(persona(cr.next.n)) : cr.win ? () => { hideResult(); careerUi.showLadder(); } : () => carPick(car.p);   // 다음 상대, 다시 도전 = 대사부터
-      const showR = () => showResult({ winner: sh.matchWinner, names: { ...PNAME }, mp2: MP2, onl: !!ONL, games: mstat.games, stats: mstat, techNames: Object.fromEntries(Object.entries(TECH).map(([k, v]) => [k, v.name])), car: cr, diff: cr ? null : { cur: diffKey, list: DIFF_ORDER.map(k => [k, DIFF[k].name]) } }, () => ONL ? rematchVote('me') : resMain ? resMain() : restartMatch(), k => setDiff(k), () => { hideResult(); careerUi.showLadder(); });   // 결과 화면에서 다음 경기 난이도를 고름 (스토리 모드: 다음 상대·다시 도전 / 사다리로)
+      const showR = () => showResult({ winner: sh.matchWinner, names: { ...PNAME }, mp2: MP2, onl: !!ONL, games: mstat.games, stats: mstat, techNames: Object.fromEntries(Object.entries(TECH).map(([k, v]) => [k, v.name])), car: cr, up: cr ? null : MP2 ? '대전으로' : '연습으로', diff: cr ? null : { cur: diffKey, list: DIFF_ORDER.map(k => [k, DIFF[k].name]) } }, () => ONL ? rematchVote('me') : resMain ? resMain() : restartMatch(), k => setDiff(k), () => homeExit());   // 결과 화면에서 다음 경기 난이도를 고름 (스토리 모드: 다음 상대·다시 도전 / 사다리로)
       if (cr && story) carLines(car.p, cr.win ? 'win' : 'lose', showR); else showR();   // 스토리 모드: 경기 뒤 대사 → 결과 화면
       return;
     }
@@ -3038,7 +3039,7 @@ const PZ_TXT = {   // 띠는 상대 노트북에만 뜸 → 상대는 늘 '친�
 const PZ_CODES = Object.keys(PZ_TXT);
 function localHold() {
   const w = [];
-  if (helpPanel && !helpPanel.classList.contains('hidden')) w.push('m');
+  if ((helpPanel && !helpPanel.classList.contains('hidden')) || (home && home.on())) w.push('m');   // 홈 화면도 메뉴처럼 멈춤 (온라인 상대에겐 '메뉴')
   if (!pairEl.classList.contains('hidden') || rkWait.me || rkWait.ai || lostWait || quietSides().length || (uiReady && rkMiss())) w.push('q');   // QR 창, 새 라켓이 준비되길 기다림, 라켓 응답 없음·다시 연결 기다림, 라켓 없음
   if (calibEl && !calibEl.classList.contains('hidden')) w.push('c');
   if (!roomEl.classList.contains('hidden')) w.push('r');
@@ -3407,7 +3408,7 @@ function guestUi(f, a) {
     case 'res': {
       const r = NM.cleanResult(a, Object.keys(TECH)); if (!r) break;
       room.rm = { me: false, ai: false }; room._rmk = '';
-      showResult({ ...r, names: { ...PNAME }, mp2: true, onl: true, techNames: Object.fromEntries(Object.entries(TECH).map(([k, v]) => [k, v.name])), diff: { cur: diffKey, list: DIFF_ORDER.map(k => [k, DIFF[k].name]) } }, () => guestRematch(), () => guestOnly());
+      showResult({ ...r, names: { ...PNAME }, mp2: true, onl: true, up: '대전으로', techNames: Object.fromEntries(Object.entries(TECH).map(([k, v]) => [k, v.name])), diff: { cur: diffKey, list: DIFF_ORDER.map(k => [k, DIFF[k].name]) } }, () => guestRematch(), () => guestOnly(), () => homeExit('duel'));
       break;
     }
     case 'hres': hideResult(); room.hostOv = false; if (sh.state === 'over') sh.state = 'dead'; updateScoreEl(); break;   // 다시 하기: 점수판 머리글('경기 종료' → GAME 1 / 3)을 바로 다시 그림
@@ -3509,7 +3510,7 @@ function onlBoot() {
     if (code) startGuest(code); else { room.err = '초대 링크의 방 코드가 이상해요. 코드를 직접 입력해 주세요'; openRoom(); }
     return;
   }
-  if (vsMode !== 'on') return;
+  if (vsMode !== 'on' || (home && home.on())) return;
   pairEl.classList.add('hidden');
   let sv = null; try { sv = JSON.parse(SS.get('pbOnl') || 'null'); } catch (e) {}
   const code = sv && NM.normCode(sv.code);
@@ -3648,7 +3649,7 @@ if (!COLLECT && !RECORD) drill = makeDrill(drillG = {
     hideResult(); gsPend = false; gsT = 0; gsWait = false; gsSet = null; gsSetShown = null; gsFlash = null; sh.newGame = false;
     clearTimeout(gsEl._t); gsEl.classList.remove('on', 'wait', 'out', 'fl', 'gold', 'deu', 'gpt');
   },
-  finish: () => newMatch(),   // 끝내기: 보통 1인 경기 0 : 0부터
+  finish: () => { newMatch(); if (labHome && home && !car.on) home.open('prac'); labHome = false; },   // 끝내기: 보통 1인 경기 0 : 0부터. 홈 연습 화면에서 시작했으면 그 화면으로
   closeMenu: () => toggleHelp(false),
   log: e => glogPush(e), saveJson,
   env: () => ({ diff: diffKey, spd: SPD, hand: LS.get('pbHand') === 'left' ? 'left' : 'right', cam: camMode }),
@@ -3669,7 +3670,7 @@ let rkThen = null;   // 라켓이 연결되면 이어서 할 일 (QR 창을 라�
 function rkShow() { pairKey = ''; renderPair(); pairEl.classList.remove('hidden'); }
 function rkNeed(fn) { if (!rkMiss()) return false; rkThen = fn; rkShow(); return true; }
 // 경기 화면인지: 사다리, 이름, 대사, 결과, 메뉴, 방 창, 폰 안내가 없음
-function rkCtx() { return uiReady && !resultShown() && sh.state !== 'over' && !(careerUi && (careerUi.ladderOn() || careerUi.nameOn())) && !(story && story.on()) && roomEl.classList.contains('hidden') && helpPanel.classList.contains('hidden') && (!needEl || needEl.classList.contains('hidden')); }
+function rkCtx() { return uiReady && !(home && home.on()) && !resultShown() && sh.state !== 'over' && !(careerUi && (careerUi.ladderOn() || careerUi.nameOn())) && !(story && story.on()) && roomEl.classList.contains('hidden') && helpPanel.classList.contains('hidden') && (!needEl || needEl.classList.contains('hidden')); }
 function rkNudge() { if (uiReady && rkMiss() && rkCtx() && pairEl.classList.contains('hidden')) rkShow(); }
 { let k0 = null;
   setInterval(() => { const k = rkMiss(); if (k === k0) return; k0 = k; syncOverlayPause(); updServeHint(); if (!k && rkThen) { const f = rkThen; rkThen = null; f(); } }, 250);
@@ -3700,7 +3701,7 @@ function carPick(p) {   // 상대를 고름 → 0 : 0 새 경기를 준비하고
 }
 if (!COLLECT && !RECORD) {
   story = makeStory({ send: m => { if (slotOpen('me')) send(m, 'me'); }, now: () => performance.now() / 1000, meImg: () => careerUi && careerUi.meImg() });
-  careerUi = makeCareer({ LS, onPick: carPick, onFree: () => setVs('1p'), clean: v => NM.chatText(v) || '',
+  careerUi = makeCareer({ LS, onPick: carPick, onFree: () => { if (home) home.open('main'); else setVs('1p'); }, clean: v => NM.chatText(v) || '',
     onName: () => applyVs(), need: f => rkNeed(f),
     playIntro: done => story.play(STORY_INTRO, { name: '' }, careerUi.myName(), done),
     startTutorial: (done, skip) => { const f = window.__pb && window.__pb.startTutorial; if (typeof f !== 'function') return false; if (rkNeed(() => careerUi.act('tut'))) { careerUi.showLadder(); return true; } car.p = null; carLook(); carSend(); return !!f(done, skip); } });   // 튜토리얼(js/badminton/tutorial.js)이 붙으면 __pb.startTutorial
@@ -3857,8 +3858,54 @@ function aiReactTick() {
 }
 window.__pb.aiReact = aiReact;
 if (!RECORD) requestAnimationFrame(function fxLoop() { try { srvTick(); aiReactTick(); stamTick();   /* 12-12 사용자: 머리 위 '서브', '빈 곳!' 표시는 끔 (srvMarkTick, openMarkTick) */ } catch (e) { console.warn(e); } requestAnimationFrame(fxLoop); });
-uiReady = true; applyVs(); if (LOC2() && !bothOpen() && !RECORD) pairEl.classList.remove('hidden');
-if (careerUi && car.on && vsMode === '1p' && !WATCH && !ONL) careerUi.enter();   // 스토리 모드: 처음엔 이름, 첫 이야기, 사다리 (QR 창이 떠 있으면 그 밑에)
+uiReady = true; applyVs();
+// ---- 홈 화면 (js/badminton/home.js, 12-19 사용자): 처음 열면 늘 홈. 관전, 수집, 기록, 초대 링크(?join), 온라인 방 새로 고침(같은 탭)은 건너뜀 ----
+//   계층: 홈 → 모드 화면(스토리 사다리, 연습, 대전) → 경기. 나가기(메뉴 맨 위, 결과 화면)는 한 단계 위로
+var home = null, labHome = false;   // labHome: 튜토리얼, 라켓 시험을 홈 연습 화면에서 시작함 (끝나면 그 화면으로)
+function homeWhere() { return carHid || (careerUi && (careerUi.ladderOn() || careerUi.nameOn())) ? 'ladder' : vsMode !== '1p' ? 'duel' : car.on ? 'car' : 'prac'; }   // 튜토리얼도 사다리에서 시작했으면(car.on) 사다리로
+function homeExit(to = homeWhere()) {   // 한 단계 위로: 스토리 경기 → 사다리, 연습 경기 → 연습 화면, 대전 → 대전 화면, 사다리 → 홈
+  if (!home) { hideResult(); if (careerUi && to === 'car') careerUi.showLadder(); return; }
+  const live = !resultShown() && sh.state !== 'over' && !drillOn() && !(story && story.on()) && to !== 'ladder';
+  if (drill && drill.on) drill.stop(false); if (tut && tut.on) tut.stop(false);
+  hideResult(); if (story) story.cancel(); carHid = null; labHome = false;
+  toggleHelp(false); pairEl.classList.add('hidden'); roomEl.classList.add('hidden');
+  if (to === 'car' && careerUi) { home.close(); careerUi.showLadder(); return; }
+  if (careerUi) careerUi.hideAll();
+  home.open(to === 'ladder' ? 'main' : to, { resume: live });
+}
+function homeGo(k) {   // 홈에서 고름: 라켓이 없으면 QR 창(홈 위), 연결되면 이어서
+  const one = k === 'car' || k === '1p' || k === 'tut' || k === 'drill';
+  labHome = false;
+  if (one && (vsMode !== '1p' || ONL)) setVs('1p', false);
+  if (one && rkNeed(() => homeGo(k))) return;
+  if (k === 'car') { home.close(); setVs('car'); return; }
+  if (k === '1p') { home.close(); setVs('1p', false); const d = LS.get('pbDiff'); if (DIFF[d] && d !== diffKey) { diffKey = d; updateScoreEl(); } notice('컴퓨터와 경기', '0 : 0부터'); return; }
+  if (k === 'tut' || k === 'drill') {
+    if (car.on) setVs('1p', false);
+    home.close(); careerUi && careerUi.hideAll(); car.p = null; carLook(); carSend(); labHome = true;
+    if (k === 'drill') { if (drill) drill.start(); }
+    else { const d = () => careerUi && careerUi.tutMark(); window.__pb.startTutorial(d, d); }
+    return;
+  }
+  if (k === '2p') { setVs('2p'); if (rkNeed(() => home.close())) return; home.close(); return; }
+  if (k === 'on') { home.close(); if (vsMode === 'on' && ONL) openRoom(); else setVs('on'); }
+}
+if (!COLLECT && !RECORD) {
+  home = makeHome({ LS, menuEl: helpPanel, prog: () => careerUi ? careerUi.prog : null, DIFF, DIFF_ORDER, SPD_MIN, SPD_MAX,
+    diff: () => (DIFF[LS.get('pbDiff')] ? LS.get('pbDiff') : diffKey), setDiff: k => { if (!DIFF[k]) return; LS.set('pbDiff', k); if (!CAR() && ONL !== 'guest') { diffKey = k; updateScoreEl(); } },
+    spd: () => SPD, setSpd: v => { if (ONL !== 'guest') setSpeed(v); }, go: homeGo, where: homeWhere, exit: () => homeExit(),
+    menuState: () => ({ car: CAR(), guest: ONL === 'guest', mp2: MP2 }), onlCode: () => (ONL ? room.code : null) });
+  for (const f of [syncOverlayPause, syncModal]) new MutationObserver(f).observe(home.el, { attributes: true, attributeFilter: ['class'] });
+  MODALS.push({ el: home.el, dock: true, first: () => home.el.querySelector('.mc[data-go], [data-go]') });   // 메뉴, QR 창, 사다리보다 아래
+  window.__pb.home = { el: home.el, get view() { return home.view; }, on: home.on, open: home.open, close: home.close, go: homeGo, exit: homeExit, where: homeWhere };
+}
+{ let skip = !home || WATCH || new URLSearchParams(location.search).has('join');
+  if (!skip && vsMode === 'on') { try { const sv = JSON.parse(SS.get('pbOnl') || 'null'); if (sv && NM.normCode(sv.code)) skip = true; } catch (e) {} }   // 온라인 방 새로 고침: 같은 방으로
+  if (!skip) { pairEl.classList.add('hidden'); home.open('main'); }
+  else {
+    if (LOC2() && !bothOpen() && !RECORD) pairEl.classList.remove('hidden');
+    if (careerUi && car.on && vsMode === '1p' && !WATCH && !ONL) careerUi.enter();   // 스토리 모드: 처음엔 이름, 첫 이야기, 사다리 (QR 창이 떠 있으면 그 밑에)
+  } }   // 스토리 모드: 처음엔 이름, 첫 이야기, 사다리 (QR 창이 떠 있으면 그 밑에)
 if (PRE.adopt) { const [pp, H] = PRE.adopt; PRE.adopt = null; adoptPeer(pp, H); }   // 모델을 받는 동안 들어온 연결·메시지
 onlBoot();
 requestAnimationFrame(frame);

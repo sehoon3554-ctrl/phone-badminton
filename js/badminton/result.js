@@ -1,6 +1,7 @@
 // 경기 결과 화면 (3판 2선승이 끝나면): 큰 기울임 '승리/패배', 게임 수 2–1, 판별 점수표, 기록 카드, 다시 하기
 // data: { winner: 'me'|'ai', names: {me, ai}, games: [[me, ai], ...], stats: { hits, misses, longest, maxSpeed, techs: {tech: n} }, techNames: {tech: '이름'} }
-//   car: 스토리 모드 (career.js finish) { win, n, of, name, next: { n, name, stage, role, quote, img } | null, last } → 큰 버튼 '다음 상대' / '다시 도전', 옆에 '사다리로'(onLadder)
+//   car: 스토리 모드 (career.js finish) { win, n, of, name, next: { n, name, stage, role, quote, img } | null, last } → 큰 버튼 '다음 상대' / '다시 도전', 옆에 '스토리 모드로'(onLadder, 사다리)
+//   up: 스토리 모드가 아닐 때 한 단계 위로 가는 버튼 글('연습으로', '대전으로') → onLadder (12-19 사용자: 홈 → 모드 화면 → 경기)
 const CSS = `
 #result { position: fixed; inset: 0; z-index: 20; opacity: 0; transition: opacity .35s; font-family: var(--bc-kr, system-ui, sans-serif); color: #f3f5fa; overflow-y: auto; overflow-x: hidden;
   background: radial-gradient(ellipse at 28% 38%, rgba(18,34,80,.55), rgba(3,5,10,.92) 70%), linear-gradient(0deg, rgba(3,5,10,.9), rgba(3,5,10,.3)); }
@@ -156,8 +157,8 @@ export function showResult(data, onRestart, onDiff, onLadder) {
       ${techs.length ? `<div class="tech" style="margin-top:10px">${techs.map(([k, c]) => `<span>${esc(techNames[k] || k)} <b>${c}</b></span>`).join('')}</div>` : ''}
     </div>
     <div class="again">
-      <button type="button" class="go"><span class="ph">${PHONE}</span><span class="tx"><b>${car ? (car.next ? '다음 상대' : car.win ? '사다리로' : '다시 도전') : '다시 하기'}</b><small>${esc(HINT)}</small></span><span class="fill"></span></button>
-      ${car && (car.next || !car.win) ? '<button type="button" class="alt">사다리로</button>' : ''}
+      <button type="button" class="go"><span class="ph">${PHONE}</span><span class="tx"><b>${car ? (car.next ? '다음 상대' : car.win ? '스토리 모드로' : '다시 도전') : '다시 하기'}</b><small>${esc(HINT)}</small></span><span class="fill"></span></button>
+      ${car && (car.next || !car.win) ? '<button type="button" class="alt">스토리 모드로</button>' : !car && data.up && onLadder ? `<button type="button" class="alt">${esc(data.up)}</button>` : ''}
       ${diff ? `<div class="dif"><div class="dl"><span>${mp2 ? '판정' : '난이도'}</span><em>다음 경기</em></div><div class="ds" role="radiogroup" aria-label="다음 경기 난이도">${diff.list.map(([k, nm]) => `<button type="button" role="radio" data-d="${k}" aria-checked="${k === diff.cur}" class="${k === diff.cur ? 'on' : ''}">${esc(nm)}</button>`).join('')}</div></div>` : ''}
       <div class="meta"><span>총 득점</span><span><span class="num">${tot[0]}</span> : <span class="num">${tot[1]}</span></span></div>
     </div>

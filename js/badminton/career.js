@@ -143,7 +143,7 @@ div.car .me2 button:focus-visible { outline: 3px solid var(--me-hi); outline-off
 @media (prefers-reduced-motion: reduce) { div.car .in { animation: none; } div.car .cd { transition: none; } }
 `;
 
-// G: { LS, onPick(p) 이 상대와 경기(대사부터), onFree() 연습으로, startTutorial(done, skip) 있으면 튜토리얼, playIntro(done) 첫 이야기, clean(글) 이름 다듬기 }
+// G: { LS, onPick(p) 이 상대와 경기(대사부터), onFree() 홈으로, startTutorial(done, skip) 있으면 튜토리얼, playIntro(done) 첫 이야기, clean(글) 이름 다듬기 }
 export function makeCareer(G) {
   if (!document.getElementById('carCss')) { const st = document.createElement('style'); st.id = 'carCss'; st.textContent = CSS; document.head.append(st); }
   let prog = loadProg(G.LS);
@@ -170,7 +170,7 @@ export function makeCareer(G) {
       ${prog.tutDone ? '' : `<div class="tut"><div class="tx"><b>처음이라면 튜토리얼부터</b><small>라켓 휘두르는 법을 익혀요</small></div>
         <button type="button" class="btn pri" data-a="tut">튜토리얼 시작</button><button type="button" class="btn sm" data-a="skip">건너뛰기</button></div>`}
       <div class="grp">${grp('동네', 1, 3)}${grp('전국', 4, 7)}${grp('세계', 8, 10)}</div>
-      <div class="ft"><button type="button" class="btn sm" data-a="free">연습으로</button></div></div>`;
+      <div class="ft"><button type="button" class="btn sm" data-a="free">홈으로</button></div></div>`;
     ladder.querySelector('.me2 b').textContent = myName();
     wireFaces(ladder);
   }

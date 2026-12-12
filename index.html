@@ -71,18 +71,16 @@
   </div>
 </div>
 <div id="helpPanel" class="hidden">
-  <!-- 경기 고르기 (12-17 사용자): 스토리 모드(메인) / 연습(컴퓨터와, 튜토리얼, 라켓 시험) / 대전(친구와). 대전 줄은 나중에 '모르는 사람과'가 들어갈 자리 -->
-  <div class="seg" id="vsSeg"><button data-vs="car">스토리 모드<small>가상 선수 10명과 차례로</small></button></div>
-  <h4>연습</h4>
-  <div class="seg" id="pracSeg"><button data-vs="1p">컴퓨터와 연습<small>초보자, 중급자, 상급자</small></button></div>
-  <div id="pracTools"><button type="button" id="tutGo"><b>튜토리얼</b><small>라켓 휘두르는 법을 짧게 익혀요</small></button></div>
-  <h4>대전</h4>
-  <div class="seg" id="duelSeg"><button data-vs="2p">한 화면에서<small>라켓 두 개로 친구와</small></button><button data-vs="on">온라인<small>멀리 있는 친구와</small></button></div>
-  <p class="rule"><b>경기 규칙</b>11점 내기, 10:10이면 2점 차까지, 3게임 중 2게임 먼저</p>   <!-- 규칙 한 줄 (12-12 사용자: 21점인 줄 알았다가 11점에 끝나 당황) -->
+  <!-- 모드 고르기(스토리, 연습, 대전)는 홈 화면으로 (12-19 사용자, js/badminton/home.js). 메뉴는 나가기 + 지금 경기 설정 + 나머지 설정 -->
+  <button type="button" id="menuExit" class="hidden"><i aria-hidden="true"></i><b></b><small></small></button>
+  <div id="matchSet">
   <h4 id="diffHd">난이도</h4>
   <div class="seg" id="diffSeg"><button data-d="easy">초보자</button><button data-d="normal">중급자</button><button data-d="hard">상급자</button></div>
   <h4>공 속도</h4>
-  <label id="spdBox"><input id="spd" type="range" min="0.5" max="1.5" step="0.1" value="1.0"> <b id="spdVal">×1.0</b><em>×1.0 = 실제 프로</em></label>
+  <label id="spdBox"><input id="spd" type="range" min="0.5" max="1.5" step="0.1" value="1.0" aria-label="공 속도"> <b id="spdVal">×1.0</b><em>×1.0 = 실제 프로</em></label>
+  <p class="rule"><b>경기 규칙</b>11점 내기, 10:10이면 2점 차까지, 3게임 중 2게임 먼저</p>   <!-- 규칙 한 줄 (12-12 사용자: 21점인 줄 알았다가 11점에 끝나 당황) -->
+  </div>
+  <div id="pracTools" class="hidden"><button type="button" id="tutGo"><b>튜토리얼</b><small>라켓 휘두르는 법을 짧게 익혀요</small></button></div>   <!-- 튜토리얼, 라켓 시험 버튼은 홈 연습 화면에서 (이 자리는 두 모듈이 버튼을 만들지 않게 숨겨 둠) -->
   <!-- 설정은 종류별로 (12-12 사용자): 화면 · 소리·진동 · 연결·기록 -->
   <div class="more"><h4>화면</h4>
   <div class="rows">
@@ -168,6 +166,6 @@
   setTimeout(check, 12000);
 })();
 </script>
-<script type="module" src="js/game3d.js?v=20261219me"></script>
+<script type="module" src="js/game3d.js?v=20261219hm"></script>
 </body>
 </html>
