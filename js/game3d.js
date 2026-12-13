@@ -321,7 +321,7 @@ const score = { me: 0, ai: 0 }, games = { me: 0, ai: 0 };   // games: 이긴 판
 const newStats = () => ({ games: [], hits: 0, misses: 0, rally: 0, longest: 0, maxSpeed: 0, techs: {}, p: { me: { hits: 0, misses: 0, maxSpeed: 0 }, ai: { hits: 0, misses: 0, maxSpeed: 0 } } });   // p: 2인 대전 선수별
 let mstat = newStats(), overAt = 0, resArm = -1, resMain = null;   // resMain: 결과 화면 큰 버튼(두 번 휘두르기)이 할 일 — 스토리 모드는 다음 상대·다시 도전 (null = 다시 하기)
 function restartMatch() {
-  resArm = -1; resMain = null; matchFmt(); hideResult(); emitUi('hres'); room.rm = { me: false, ai: false }; games.me = games.ai = 0; score.me = score.ai = 0; mstat = newStats(); resetRally(); updateScoreEl(); gameStart();   // 점수판은 resetRally 뒤에: 그 전엔 sh.state가 아직 'over'라 머리글이 '경기 종료'로 남았음
+  resArm = -1; resMain = null; matchFmt(); hideResult(); emitUi('hres'); room.rm = { me: false, ai: false }; games.me = games.ai = 0; score.me = score.ai = 0; mstat = newStats(); stam.me = stam.ai = 1; resetRally(); updateScoreEl(); gameStart();   // 점수판은 resetRally 뒤에: 그 전엔 sh.state가 아직 'over'라 머리글이 '경기 종료'로 남았음
   syncOverlayPause();   // 결과 화면 동안 열린 QR 창·라켓 보정·메뉴(결과 화면 땐 안 멈춤)가 있으면 이제 멈추고 GAME START는 닫힌 뒤에
 }
 // GAME START (12-11 사용자): 0:0에서 시작할 때마다(첫 경기, 다시 하기, 다음 게임, 점수 초기화) 화면을 살짝 어둡게 하고
@@ -564,7 +564,7 @@ function planHuman(side, elapsed = 0) {
   // 내 캐릭터는 자동 이동. 수집 모드면 지시한 기술에 맞는 높이·손 쪽에서 치도록
   const want = COLLECT && prompt ? prompt : null;
   // 이동 모델(게임과 같음): 반응 시간 뒤 출발, 칠 시각에 맞춰 도착. 수집 지시가 있으면 그 기술 높이·손 쪽에서 치도록
-  const MM = side === 'me' ? meMv() : MOVE_ME, mvB = elapsed > 0 ? { ...MM, react: Math.max(0, MM.react - elapsed) } : MM;   // 12-16: 남색은 지친 만큼
+  const MM = meMv(side), mvB = elapsed > 0 ? { ...MM, react: Math.max(0, MM.react - elapsed) } : MM;   // 12-16: 남색은 지친 만큼
   const mvMe0 = mvAfterDive(o, mvB), sRec = srvRecT(side), mvMe = sRec > 0 ? { ...mvMe0, tMin: Math.max(mvMe0.tMin || 0, sRec) } : mvMe0;
   let p = want ? planIntercept(sh, side, o, mvMe, 0, BAND[TECH[want.tech].cat], want.side === 'back') : null;
   // 끊어 치는 높이 띠에서 제때 못 닿으면(reachable 아님) 그 계획은 버리고 아래 보통 계획으로 (g3a: 서브 뒤 뜬 리턴에 닿지도 못할 킬 높이를
@@ -756,11 +756,13 @@ const AI_TIRED_ERR = 1.3;   // AI 범실 배율 (1 + 1.3·지침) — 이전 0.5
 const stam = { me: 1, ai: 1 }, fatRev = { me: 0, ai: 0 };
 const lab = () => (drill && drill.on ? drill : tut && tut.on ? tut : null);   // 라켓 시험 또는 튜토리얼 (둘 다 공을 기계처럼 보내고 점수는 없음)
 const drillOn = () => !!lab();
-const fatOn = side => !!FATIGUE_SIDES[side] && !COLLECT && !drillOn() && (side === 'me' ? !MP2 : !isHuman(side));
-const tiredMe = () => fatOn('me') ? clamp((TIRED.full - stam.me) / TIRED.span, 0, 1) : 0;   // 0 쌩쌩 ~ 1 녹초
+// 12-13 사용자 "친구랑 할 때도 체력바, 체력 효과 똑같이": 같은 노트북 2인 대전은 두 사람 모두 지침 (온라인은 아직 안 함: 손님 화면에 체력을 보내지 않음)
+const fatOn = side => !!FATIGUE_SIDES[side] && !COLLECT && !drillOn() && (MP2 ? !ONL : side === 'me' || !isHuman(side));
+const tiredOf = side => isHuman(side) && fatOn(side) ? clamp((TIRED.full - stam[side]) / TIRED.span, 0, 1) : 0;   // 사람 선수: 0 쌩쌩 ~ 1 녹초
+const tiredMe = () => tiredOf('me');
 // 남색 이동 모델: 계획(planHuman), 닿는지 확인(reachFix), 실제 이동 모두 이것 하나 — 지쳐도 AI 공은 늘 원이 뜨고 닿음
-function meMv() {
-  const t = tiredMe(); if (!t) return MOVE_ME;
+function meMv(side = 'me') {   // 사람 선수 이동 (2인은 노랑도)
+  const t = tiredOf(side); if (!t) return MOVE_ME;
   const k = 1 - TIRED.mv * t;
   return { ...MOVE_ME, vF: MOVE_ME.vF * k, vB: MOVE_ME.vB * k, vS: MOVE_ME.vS * k, vRec: MOVE_ME.vRec * (1 - TIRED.rec * t), react: MOVE_ME.react + TIRED.react * t };
 }
@@ -770,7 +772,7 @@ function fatMv(side, mv) {   // 체력만큼 이동 능력: 1 → ×1.06(갓 시
   const st = stam[side], k = 0.82 + 0.24 * st;   // 12-13: 지친 AI는 더 느리고(0.3 → ×0.89) 첫발이 늦음(역동작)
   return { ...mv, vF: mv.vF * k, vB: mv.vB * k, vS: mv.vS * k, acc: mv.acc * k, dec: mv.dec * k, vMin: mv.vMin * k, vRec: mv.vRec * (0.5 + 0.55 * st), react: mv.react + (1 - st) * 0.12 };
 }
-function fatDrain(side, amt) { if (fatOn(side)) stam[side] = Math.max(0.1, stam[side] - amt * (side === 'me' ? FAT_ME.drain : FAT[diffKey].drain * ((PM() && PM().fat) || 1))); }
+function fatDrain(side, amt) { if (fatOn(side)) stam[side] = Math.max(0.1, stam[side] - amt * (isHuman(side) ? FAT_ME.drain : FAT[diffKey].drain * ((PM() && PM().fat) || 1))); }
 function fatTick(dt) {
   for (const side of ['me', 'ai']) {
     if (!fatOn(side)) { stam[side] = 1; continue; }
@@ -1569,8 +1571,8 @@ function swingCore(s, d, h, ago, meta = null, side = 'me') {
   // 타이밍이 어긋날수록 떨어지는 곳이 흩어짐 (수집 모드는 덜)
   // 게임 보정: 판정 창 안의 조금 이르고 늦은 스윙은 잘 맞은 것처럼. 많이 어긋날 때만 조금 흩어지고, 떨어지는 곳은 늘 코트 안쪽으로
   // 12-16 지침(남색): 칠 때마다 체력이 줄고, 지칠수록 더 흩어지고 리프트·클리어가 짧아짐 (판정 창은 그대로)
-  const tM = side === 'me' ? tiredMe() : 0;
-  if (side === 'me') fatDrain('me', FAT_ME.hit + (o.saveDive || o.forced ? FAT_ME.hard : 0));
+  const tM = tiredOf(side);
+  if (isHuman(side)) fatDrain(side, FAT_ME.hit + (o.saveDive || o.forced ? FAT_ME.hard : 0));
   const missK = (weakSw ? 0 : clamp((Math.abs(dtEff) - 0.08 * winK()) / 0.25, 0, 1) * ({ easy: 0.25, normal: 0.45, hard: 0.7 }[diffKey])) + TIRED.scatter * tM;
   if (tM && /lift|clear/.test(tech)) tgtL.x -= TIRED.short * tM;
   tgtL.x += rand(-1, 1) * missK; tgtL.z += rand(-1, 1) * missK;
@@ -1797,7 +1799,7 @@ function applyVs() {
 }
 function vsShown() { return WATCH || COLLECT ? '1p' : vsMode === '1p' && car.on ? 'car' : vsMode; }
 function newMatch() {   // 0:0 새 경기 (대전 모드를 바꿀 때·온라인 친구가 처음 들어왔을 때)
-  resMain = null; matchFmt(); hideResult(); emitUi('hres'); score.me = score.ai = 0; games.me = games.ai = 0; mstat = newStats(); sh.newGame = false; server = 'me'; sh.state = 'dead'; sh.timer = 0.3; pairLost = null;
+  resMain = null; matchFmt(); hideResult(); emitUi('hres'); score.me = score.ai = 0; games.me = games.ai = 0; mstat = newStats(); stam.me = stam.ai = 1; fatRev.me = fatRev.ai = 0; sh.newGame = false; server = 'me'; sh.state = 'dead'; sh.timer = 0.3; pairLost = null;
   room.rm = { me: false, ai: false };
   for (const s of ['me', 'ai']) { calibBy[s] = null; calibDone[s] = 0; } showCalib(null, 'me');
   updateScoreEl(); gameStart();
@@ -1898,7 +1900,7 @@ function update(dt) {
   fatTick(dt);
   for (const o of [me, ai]) if (o.pend && gameT >= o.pend.at) goTo(o, o.pend.x, o.pend.z, gameT, o.pend.arriveAt);   // 반응 시간이 지나면 출발
   if (!me.dive) moveToward(me, meMv(), dt);   // 12-16: 지친 만큼 (2인·온라인·라켓 시험은 meMv() = MOVE_ME)
-  if (!ai.dive) moveToward(ai, isHuman('ai') ? MOVE_ME : fatMv('ai', aiDiff().mv), dt);   // 2인: 노랑도 남색과 같은 사람 선수 이동
+  if (!ai.dive) moveToward(ai, isHuman('ai') ? meMv('ai') : fatMv('ai', aiDiff().mv), dt);   // 2인: 노랑도 남색과 같은 사람 선수 이동
   if (!isHuman('ai') && ai.diveAt !== null && gameT >= ai.diveAt) {
     ai.diveAt = null;
     // 몸을 던져도 못 닿는 거리(골반이 2m 날아가도 라켓 헤드가 셔틀까지 못 감: 3.1m 넘게 떨어짐)면 받아 내지 못하고 놓침.
