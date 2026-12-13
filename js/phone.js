@@ -178,10 +178,11 @@
   const POWER = { smash: 1.0, clear: 0.8, lift: 0.75, longServe: 0.75, drive: 0.55, push: 0.45, drop: 0.2, hairpin: 0.12, shortServe: 0.15 };
   let actx = null;
   function unlockAudio() {
+    try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {}   // iOS: 무음 모드여도 소리 나게
     try { if (!actx) { actx = new (window.AudioContext || window.webkitAudioContext)(); actx.onstatechange = updSndLock; } if (actx.state === 'suspended') actx.resume(); window.PBHitSound && PBHitSound.load(actx); window.PBSqueak && PBSqueak.load(actx); } catch (e) {}
     setTimeout(updSndLock, 100);
   }
-  addEventListener('touchstart', unlockAudio, { passive: true }); addEventListener('click', unlockAudio);
+  addEventListener('touchstart', unlockAudio, { passive: true }); addEventListener('touchend', unlockAudio, { passive: true }); addEventListener('click', unlockAudio);
   // 소리 나는 곳(경기장 메뉴, config로 받음): split 나눠서(내 타격음만) / racket 라켓에서만(경기장 소리도 {t:'snd'}로 받아서) / screen 화면에서만(소리 없음, 진동은 그대로)
   let sndAt = 'split', sndHere = true;
   // 라켓에서만인데 소리가 잠겨 있으면(iOS 등은 화면을 눌러야 소리가 남) 안내

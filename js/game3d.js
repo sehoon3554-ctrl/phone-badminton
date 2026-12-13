@@ -1016,9 +1016,19 @@ function setSndAt(v) {   // O 키·메뉴는 다음 것으로, 라켓 설정은 
 }
 function unlockSnd() {   // 브라우저는 클릭·키 입력 뒤에만 소리를 허용
   if (RECORD) return;
-  try { if (!sndCtx) sndCtx = new (window.AudioContext || window.webkitAudioContext)(); if (sndCtx.state === 'suspended') sndCtx.resume(); window.PBHitSound && PBHitSound.load(sndCtx); } catch (e) {}
+  try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {}   // iOS: 무음 모드여도 소리 나게
+  try {
+    if (!sndCtx) sndCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (sndCtx.state !== 'running') {
+      sndCtx.resume();
+      const b = sndCtx.createBufferSource(); b.buffer = sndCtx.createBuffer(1, 1, 22050); b.connect(sndCtx.destination); b.start(0);   // iOS: 손짓 안에서 소리를 한 번 내야 풀림
+    }
+    window.PBHitSound && PBHitSound.load(sndCtx);
+  } catch (e) {}
+  setTimeout(updSndOff, 100);
 }
-addEventListener('pointerdown', unlockSnd); addEventListener('keydown', unlockSnd);
+// iPad(사파리, 크롬 모두)는 손을 뗄 때(touchend, click)만 소리를 허락함. 누르는 순간(pointerdown)만으로는 안 풀림 (12-13 사용자 친구 아이패드)
+for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, unlockSnd, { passive: true });
 // 배경음악 (js/badminton/bgm.js): 홈, 사다리 = 홈 곡 / 스토리 대사 = 긴장 곡 / 경기 중 = 조용히 / 경기 끝 = 징글 (경기 뒤 대사 동안에도 이어서)
 const bgm = makeBgm({ ctx: () => sndCtx, base: new URL('../assets/bgm/', import.meta.url) }); window.PBBgm = bgm;   // 크기는 메뉴의 배경음악 (js/badminton/ui.js applyLv)
 // 관중 소리 (js/badminton/crowd.js, 12-13 사용자가 고름): 경기 중 웅성임 아주 작게, 점수 나면 박수, 긴 랠리나 게임을 따면 큰 환호
@@ -1061,7 +1071,7 @@ let updSndOff = () => {};
   const el = document.getElementById('sndOff');
   const upd = () => { if (el) el.classList.toggle('hidden', RECORD || !!(sndCtx && sndCtx.state === 'running') || sndAt() === 'racket'); };   // 라켓에서만: 노트북은 소리를 안 내니 표시도 없음
   updSndOff = upd;
-  if (el) { upd(); addEventListener('pointerdown', () => setTimeout(upd, 50)); addEventListener('keydown', () => setTimeout(upd, 50)); setInterval(upd, 1000); }
+  if (el) { upd(); for (const ev of ['pointerdown', 'pointerup', 'click', 'keydown']) addEventListener(ev, () => setTimeout(upd, 50)); el.addEventListener('click', unlockSnd); setInterval(upd, 1000); }
 }
 // ---- 범실 모델 (영상 26점: 위너 54% · 압박받은 리턴 범실 27% · 아웃 19%, 닿는 공을 그냥 놓친 점수 0) ----
 //  press: 스매시·킬을 받거나 늦게(다이빙·끝까지 뻗어) 받은 리턴, attack: 스매시·킬·드라이브·푸시, high: 리프트·클리어, touch: 네트샷·드롭·블록

@@ -62,7 +62,7 @@ canvas { display: block; }
 /* 소리 꺼짐: 브라우저는 노트북 화면을 한 번 클릭·키 입력해야 소리를 허용 (폰 스윙은 해당 안 됨) → 그 전까지 알려 줌 */
 #sndOff { display: inline-flex; align-items: center; gap: 8px; height: 30px; margin-top: 6px; padding: 0 14px 0 20px; border: 0; background: var(--panel); color: #ffd166; font: 800 13px var(--bc-kr); clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%); cursor: pointer; pointer-events: auto; }
 #sndOff svg { width: 17px; height: 17px; }
-#sndOff { position: fixed; right: 16px; bottom: 16px; margin-top: 0; z-index: 7; height: 38px; font-size: 14px; }   /* 12-13 사용자: 오른쪽 아래로 */
+#sndOff { position: fixed; right: 16px; bottom: 16px; margin-top: 0; z-index: 45; height: 38px; font-size: 14px; }   /* 12-13 사용자: 오른쪽 아래로. 홈 화면(30)보다 위, 창(50 이상)보다 아래 */
 #sndOff.hidden { display: none; }
 #watchChip { display: none !important; }
 /* 상태 정보 (H 키, 기본 숨김) */
