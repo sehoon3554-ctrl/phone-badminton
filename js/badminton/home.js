@@ -297,7 +297,7 @@ export function makeHome(G) {
         ${resume ? '<button type="button" class="btn res" data-a="resume">하던 경기로</button>' : ''}</div>
       <div class="cards" role="group" aria-label="모드">
         ${storyCard()}
-        <button type="button" class="mc prac" data-go="prac"><span class="tg">혼자</span><span class="art"><img alt="" src="assets/img/hero_racket.webp"></span>
+        <button type="button" class="mc prac" data-go="prac"><span class="tg">혼자</span><span class="art"><img alt="" src="assets/img/hero_racket.webp?v=2"></span>
           <span class="tx"><b>연습 모드</b></span><span class="fill"></span></button>
         <div class="dw"><button type="button" class="mc duo" data-go="duel"><span class="tg">둘이서</span><span class="art"><img class="l" alt="" src="assets/img/me/m.webp"><i class="vb"></i><img class="r" alt="" src="assets/img/me/f.webp"></span>
           <span class="tx"><b>대전 모드</b></span><span class="fill"></span></button>
@@ -314,7 +314,7 @@ export function makeHome(G) {
     root.innerHTML = `<div class="sl a"></div><div class="sl b"></div><div class="sl c"></div><div class="in sub">
       ${head('연습 모드')}
       <div class="pr">
-        <div class="mc box prac" role="group" aria-labelledby="hmVsT"><span class="tg">컴퓨터와</span><span class="art"><img alt="" src="assets/img/hero_racket.webp"></span>
+        <div class="mc box prac" role="group" aria-labelledby="hmVsT"><span class="tg">컴퓨터와</span><span class="art"><img alt="" src="assets/img/hero_racket.webp?v=2"></span>
           <span class="tx"><b id="hmVsT">컴퓨터와 경기</b><small>11점, 3판 2선승</small></span>
           <div class="set">
             <div class="f"><h4 id="hmDiffL">난이도</h4>
