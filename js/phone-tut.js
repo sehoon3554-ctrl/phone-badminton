@@ -2,7 +2,7 @@
 //   튜토리얼 중에는 평소 스윙 결과(큰 글씨, 세기 막대, 이전 스윙)를 숨겨 카드 결과와 섞이지 않게 함 (body.tut)
 //   받은 값은 netmsg.js의 cleanTut로 검사하고, 글은 정해진 말(TUT_L, TUT_WHY)로만 만들어 textContent로 씀. js/phone.js가 PBTut로 넘겨 줌
 //   라켓에서 '건너뛰기'(한 번 더 물어봄), '다음으로'(8번 넘게 못 했을 때만 보임)를 누르면 {t:'tut', k:'skip'|'next'}를 보냄
-import { cleanTut, TUT_IDS, TUT_L, TUT_ASK, TUT_ASK_SUB, TUT_WHY } from './badminton/netmsg.js?v=20261213t1';
+import { cleanTut, TUT_IDS, TUT_L, TUT_ASK, TUT_ASK_SUB, TUT_WHY } from './badminton/netmsg.js?v=20261213t2';
 
 const st = document.createElement('style');
 st.textContent = `

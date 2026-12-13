@@ -808,3 +808,16 @@ body:has(#result) #ptCard { visibility: hidden; }
 #score .tt { height: 28px; }
 #score .tt .g { font-size: 14px; }
 #score .tt .g b { font-size: 19px; }
+/* 12-13 사용자 (메뉴): 기본값 표시, 음악 출처는 눌러야 펼침(맨 아래), 연결 주소는 눌러야 보임 */
+#helpPanel .k.df span::after { content: '기본'; margin-left: 6px; padding: 1px 5px; font: 700 10px var(--bc-kr); color: #0a0e18; background: rgba(255,255,255,.7); vertical-align: 1px; }
+#helpPanel details.credit { margin: 14px 0 6px; }
+#helpPanel details.credit summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; font: 700 12px var(--bc-kr); color: var(--dim); list-style: none; }
+#helpPanel details.credit summary::before { content: '▸'; margin-right: 6px; }
+#helpPanel details.credit[open] summary::before { content: '▾'; }
+#helpPanel details.credit p { margin: 4px 0 0; }
+#pairUrlBtn { display: block; margin: 8px auto 0; min-height: 32px; padding: 0 12px; background: none; border: 0; color: var(--dim); font: 600 12px var(--bc-kr); text-decoration: underline; cursor: pointer; }
+#pair.mp2 #pairUrlBtn, #pair.swap #pairUrlBtn { display: none; }
+#pairUrl.hidden { display: none; }
+/* 12-13 사용자: 메뉴가 뜨면 뒤 화면을 어둡게 (겹쳐진 느낌) */
+body:has(#helpPanel:not(.hidden)) #home::after, body:has(#helpPanel:not(.hidden))::before { content: ''; position: fixed; inset: 0; z-index: 3; background: rgba(3,6,14,.55); pointer-events: none; }
+body:has(#helpPanel:not(.hidden)) #home::after { z-index: 50; }

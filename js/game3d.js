@@ -12,12 +12,12 @@ import { COURT, HALF_W, NET_X, NET_H, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HO
 import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planLate, liftShot } from './badminton/physics.js?v=20261213t1';
 import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTimingC, tiltNudge, aimMix, aimSide, aimLabel, aimTarget, AIM_CDEF, AIM_CMIN, AIM_CMAX } from './badminton/shots.js?v=20261213t1';
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261213t1';
-import * as NM from './badminton/netmsg.js?v=20261213t1';
-import { makeOnline } from './badminton/online.js?v=20261213t1';
+import * as NM from './badminton/netmsg.js?v=20261213t2';
+import { makeOnline } from './badminton/online.js?v=20261213t2';
 import { makeUi } from './badminton/ui.js?v=20261213t1';
-import { makeModes } from './badminton/modes.js?v=20261213t1';
-import { CAREER_N, persona } from './badminton/career.js?v=20261213t1';
-import { makeHome } from './badminton/home.js?v=20261213t1';
+import { makeModes } from './badminton/modes.js?v=20261213t2';
+import { CAREER_N, persona } from './badminton/career.js?v=20261213t2';
+import { makeHome } from './badminton/home.js?v=20261213t2';
 import { makeBgm } from './badminton/bgm.js?v=20261213s3';
 import { makeVoices, CHAR, ME_VOICE, OPP_DEFAULT } from './badminton/voices.js?v=20261213t1';
 
@@ -739,8 +739,8 @@ const FAT_ME = { drain: 0.45, hit: 0.015, hard: 0.04 }, FAT_IDLE = 0.06;
 // 지친 정도 t = (0.75 − 체력) / 0.5 를 0~1로. 남색이 지치면: 이동 ×(1 − 0.06t), 홈 복귀 ×(1 − 0.3t), 첫발 +0.04t초,
 //   '겨우 받음'(몰림) 기준 0.2 + 0.25t초(스매시·킬은 0.15t), 떨어지는 곳 흩어짐 +0.3t m, 리프트·클리어 0.8t m 짧게,
 //   범실(네트·아웃) 0.05·t·(0.6 + 0.8·타이밍 어긋남) — 판정 창은 그대로 (12-16 사용자)
-const TIRED = { full: 0.75, span: 0.5, mv: 0.06, rec: 0.3, react: 0.04, forced: 0.25, forcedAtk: 0.15, scatter: 0.3, short: 0.8, err: 0.05, errOut: 0.4 };
-const AI_TIRED_ERR = 0.8;   // AI 범실 배율 (1 + 0.8·지침) — 이전 0.5
+const TIRED = { full: 0.75, span: 0.5, mv: 0.1, rec: 0.4, react: 0.08, forced: 0.3, forcedAtk: 0.2, scatter: 0.35, short: 0.8, err: 0.08, errOut: 0.4 };   // 12-13 사용자: 지치면 랠리가 끝나게 (이동 0.06→0.1, 첫발 0.04→0.08, 범실 0.05→0.08)
+const AI_TIRED_ERR = 1.3;   // AI 범실 배율 (1 + 1.3·지침) — 이전 0.5, 0.8 (12-13 사용자: 둘 다 지치면 누군가 실수해야)
 const stam = { me: 1, ai: 1 }, fatRev = { me: 0, ai: 0 };
 const lab = () => (drill && drill.on ? drill : tut && tut.on ? tut : null);   // 라켓 시험 또는 튜토리얼 (둘 다 공을 기계처럼 보내고 점수는 없음)
 const drillOn = () => !!lab();
@@ -755,8 +755,8 @@ function meMv() {
 const stmPair = () => [+stam.me.toFixed(2), +stam.ai.toFixed(2)];   // 경기 기록용 [남색, AI]
 function fatMv(side, mv) {   // 체력만큼 이동 능력: 1 → ×1.06(갓 시작), 0.6 → ×0.99, 0.3 → ×0.93
   if (!fatOn(side) || !mv) return mv;
-  const st = stam[side], k = 0.88 + 0.18 * st;
-  return { ...mv, vF: mv.vF * k, vB: mv.vB * k, vS: mv.vS * k, acc: mv.acc * k, dec: mv.dec * k, vMin: mv.vMin * k, vRec: mv.vRec * (0.7 + 0.35 * st), react: mv.react + (1 - st) * 0.06 };
+  const st = stam[side], k = 0.82 + 0.24 * st;   // 12-13: 지친 AI는 더 느리고(0.3 → ×0.89) 첫발이 늦음(역동작)
+  return { ...mv, vF: mv.vF * k, vB: mv.vB * k, vS: mv.vS * k, acc: mv.acc * k, dec: mv.dec * k, vMin: mv.vMin * k, vRec: mv.vRec * (0.5 + 0.55 * st), react: mv.react + (1 - st) * 0.12 };
 }
 function fatDrain(side, amt) { if (fatOn(side)) stam[side] = Math.max(0.1, stam[side] - amt * (side === 'me' ? FAT_ME.drain : FAT[diffKey].drain * ((PM() && PM().fat) || 1))); }
 function fatTick(dt) {
@@ -773,7 +773,7 @@ function fatTick(dt) {
 }
 const fatRest = () => { for (const side of ['me', 'ai']) { stam[side] = Math.min(1, stam[side] + FAT[diffKey].rest); fatRev[side] = 0; } };   // 점수 사이
 // 짧은 공을 못 받을 확률 배율: 갓 시작한 랠리(체력 가득)는 0.3배, 체력 절반 1배, 지치면 1.3배까지
-const fatTouch = side => fatOn(side) ? clamp(0.3 + 1.4 * (1 - stam[side]), 0.3, 1.3) : 1;
+const fatTouch = side => fatOn(side) ? clamp(0.3 + 1.8 * (1 - stam[side]), 0.3, 1.6) : 1;   // 12-13: 지치면 1.6배까지
 
 // g5 AI가 사람의 버릇을 읽음 (사용자 "롱서브 하고 앞에 드롭샷 하면 무조건 이김 — 필승법은 막아야"): 비슷한 상황(내 타점 앞·미드·뒤 × 높이,
 //   내 서브 직후 첫 타구는 따로)에서 남색이 고른 구질(앞으로 떨어뜨림·높고 깊게·세게 내리침·납작하게)을 최근일수록 무겁게 기억하고(같은 상황 한 번마다 ×0.8,
@@ -956,6 +956,17 @@ function aiCanReach() {
 const AI_SND = { block: 'drop', looseBlock: 'drop', kill: 'push', net: 'hairpin', shortLift: 'lift' };
 const SND_POWER = { smash: 1.0, clear: 0.8, lift: 0.75, longServe: 0.75, drive: 0.55, push: 0.45, drop: 0.2, hairpin: 0.12, shortServe: 0.15 };
 let sndCtx = null;
+// 라켓 보정 중 스윙 소리 '휙' (12-13 사용자): 거른 잡음이 낮은 데서 높은 데로 지나감
+const calWhooshI = { me: -1, ai: -1 };
+function calWhoosh() {
+  const c = sndCtx; if (!c || c.state !== 'running') return;
+  const t = c.currentTime, len = 0.32, buf = c.createBuffer(1, Math.floor(c.sampleRate * len), c.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+  s.buffer = buf; f.type = 'bandpass'; f.Q.value = 1.4; f.frequency.setValueAtTime(500, t); f.frequency.exponentialRampToValueAtTime(2600, t + len * 0.7);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + len * 0.45); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  s.connect(f); f.connect(g); g.connect(c.destination); s.start(t); s.stop(t + len);
+}
 // ---- 소리 나는 곳 (메뉴 O, 12-12 사용자: 이어폰을 폰에 꽂거나 노트북 소리를 못 낼 때) ----
 //  split  나눠서(기본): 내 타격음은 내 라켓(폰)에서, 상대 타격음과 발소리는 화면(노트북)에서
 //  racket 라켓에서만: 모든 게임 소리를 이 노트북에 연결된 라켓에서 (2인이면 두 라켓 모두, 온라인이면 이 노트북의 라켓). 노트북은 무음
@@ -2699,7 +2710,7 @@ function onData(m, side = 'me') {
   } else if (m.t === 'calib') {   // 폰 정면 보정 중 → '라켓 보정 중' 카드 + 경기 멈춤
     slots[side].go = m.go;   // 라켓 화면에서 '시작하기'를 눌렀는지 (GAME START 안내 글)
     if (WATCH) { if (m.on && !watchCalTold) { watchCalTold = true; notice('관전 중이에요', '메뉴에서 관전 모드를 끄면 라켓으로 경기해요', 4); } }   // 관전 경기를 멈추지 않음(보정 창 안 띄움)
-    else if (isHuman(side)) showCalib(m, side);
+    else if (isHuman(side)) { showCalib(m, side); if ((m.on && calWhooshI[side] >= 0 && m.i > calWhooshI[side]) || (!m.on && m.end === 'done' && calWhooshI[side] >= 0)) calWhoosh(); calWhooshI[side] = m.on ? m.i : -1; }   // 12-13 사용자: 보정 스윙마다 '휙' 소리
   } else if (m.t === 'pause') {   // 폰의 타임 버튼 (Esc와 같음: 메뉴 열고 멈춤 / 닫고 계속)
     if (isHuman(side)) pauseKey();
   } else if (m.t === 'raw') {
@@ -2957,13 +2968,15 @@ const QL = [
   { name: '최저', pr: 0.4, shadow: 'off', crowd: false },
 ];
 const Q_MODES = ['auto', 1, 2, 3, 4], Q_MODE_NAME = { auto: '자동', 1: '높음', 2: '중간', 3: '낮음', 4: '최저' };
-const quality = { level: -1, mode: Q_MODES.includes(LS.get('pbQual')) ? LS.get('pbQual') : 'auto', bad: new Set(), lowFor: 0, goodFor: 0, worst: 0, worstShown: 0, pr: 1, gpu: '-', soft: false };
+const quality = { level: -1, mode: Q_MODES.includes(LS.get('pbQual')) ? LS.get('pbQual') : 1,   // 12-13 사용자: 화질 기본은 높음 (그래픽 가속이 꺼진 컴퓨터만 자동, 아래)
+  bad: new Set(), lowFor: 0, goodFor: 0, worst: 0, worstShown: 0, pr: 1, gpu: '-', soft: false };
 if (Q_MODES.includes(+LS.get('pbQual'))) quality.mode = +LS.get('pbQual');
 { // 그래픽 칩 이름: 소프트웨어 렌더링이면(하드웨어 가속 꺼짐) 아무리 낮춰도 느림 → 알려 줌
   const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
   quality.gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
   quality.soft = /swiftshader|llvmpipe|software|basic render/i.test(quality.gpu);
 }
+if (quality.soft && LS.get('pbQual') == null) quality.mode = 'auto';
 function setQuality(lv) {
   lv = clamp(lv, 0, QL.length - 1); if (lv === quality.level) return; const q = QL[lv], prev = QL[quality.level] || {};
   quality.level = lv; quality.pr = q.pr; renderer.setPixelRatio(q.pr); renderer.setSize(innerWidth, innerHeight);
@@ -3099,3 +3112,13 @@ if (!COLLECT && !RECORD) {
 if (PRE.adopt) { const [pp, H] = PRE.adopt; PRE.adopt = null; adoptPeer(pp, H); }   // 모델을 받는 동안 들어온 연결·메시지
 onlBoot();
 requestAnimationFrame(frame);
+
+// 12-13 사용자 (메뉴): 기본값이면 값 옆에 '기본' 표시, 연결 주소는 '주소 보기'를 눌러야 보임
+{
+  const DEF = { c: '1인칭', g: '높음', f: '켬', h: '끔', e: '켬', o: '나눠서' };
+  const hp = document.getElementById('helpPanel');
+  const mark = () => { if (!hp) return; for (const k in DEF) { const b = hp.querySelector(`[data-key="${k}"]`), sp = b && b.querySelector('span'); if (sp) b.classList.toggle('df', sp.textContent.trim() === DEF[k]); } };
+  if (hp) { new MutationObserver(mark).observe(hp, { subtree: true, childList: true, characterData: true }); mark(); }
+  const ub = document.getElementById('pairUrlBtn'), uu = document.getElementById('pairUrl');
+  if (ub && uu) ub.addEventListener('click', () => { const on = uu.classList.toggle('hidden'); ub.setAttribute('aria-expanded', String(!on)); ub.textContent = on ? '주소 보기' : '주소 숨기기'; });
+}

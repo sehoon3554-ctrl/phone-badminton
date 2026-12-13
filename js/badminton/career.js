@@ -54,7 +54,7 @@ export const PERSONAS = [
     { job: '세계 챔피언', trait: '냉정하고 빈틈없음', cm: 188, kg: 86, best: '약점 없음', learn: '모든 기술' }),
 ];
 export const persona = n => PERSONAS[n - 1] || null;
-export const portrait = n => `assets/img/opp/${String(n).padStart(2, '0')}.webp`;
+export const portrait = n => `assets/img/opp/${String(n).padStart(2, '0')}.webp?v=20261213t1`;   // 12-13 고화질 768
 export const meImg = look => look === 'm' || look === 'f' ? `assets/img/me/${look}.webp` : null;   // 스토리 모드 내 그림 (닉네임 정할 때 고른 성별)
 export const silhouette = n => `assets/img/opp/sil${String(n).padStart(2, '0')}.webp`;   // 아직 못 만난 선수 (같은 자세의 흰 실루엣)
 

@@ -4,7 +4,7 @@
 //   메뉴(#helpPanel)의 나가기 버튼(#menuExit)과 '지금 경기' 설정 묶음(#matchSet)도 여기서 맞춤
 // G: { LS, prog() 스토리 진행|null, diff(), setDiff(k), DIFF, DIFF_ORDER, spd(), setSpd(v), SPD_MIN, SPD_MAX,
 //      go(k) k = car | 1p | tut | drill | 2p | on, where() 'car'|'prac'|'duel'|'ladder', exit() 메뉴 나가기, menuState() { car, guest, mp2 }, onlCode() }
-import { CAREER_N, persona, portrait, meImg } from './career.js?v=20261213t1';
+import { CAREER_N, persona, portrait, meImg } from './career.js?v=20261213t2';
 
 const CSS = `
 #home { position: fixed; inset: 0; z-index: 4; overflow-y: auto; overflow-x: hidden; font-family: var(--bc-kr); color: var(--ink);
@@ -51,6 +51,7 @@ const CSS = `
 #home .mc .tx .nx { align-self: flex-start; padding: 2px 14px 2px 10px; background: var(--op); color: #0f1b33; font: 900 14px var(--bc-kr); clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
 #home .mc .fill { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; z-index: 3; background: repeating-linear-gradient(-60deg, var(--me) 0 6px, var(--me-hi) 6px 9px); background-size: 18px 100%; }
 #home .mc.story .fill { background: repeating-linear-gradient(-60deg, var(--hot) 0 6px, #ff8a6e 6px 9px); background-size: 18px 100%; animation: eaStripe 1.2s linear infinite; }
+#home .cards .mc.prac .fill, #home .cards .mc.duo .fill { animation: eaStripe 1.2s linear infinite; }   /* 12-13 사용자: 연습, 대전 카드도 파란 막대가 움직임 */
 #home button.mc:hover .fill, #home button.mc:focus-visible .fill { animation: eaStripe 1.2s linear infinite; }
 /* 버튼 (사다리와 같은 모양) */
 #home .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 26px; border: 0; background: rgba(255,255,255,.12); color: #fff; font: 800 16px var(--bc-kr); cursor: pointer; clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
@@ -104,6 +105,69 @@ const CSS = `
 #home .scr { position: absolute; top: 26%; width: 30%; height: 38%; background: linear-gradient(90deg, transparent 49%, rgba(255,255,255,.3) 49% 51%, transparent 51%), repeating-linear-gradient(-60deg, transparent 0 6px, rgba(255,255,255,.05) 6px 8px), rgba(8,11,20,.9); box-shadow: inset 0 -6px 0 var(--me); clip-path: polygon(10% 0, 100% 0, 90% 100%, 0 100%); z-index: 1; }
 #home .scr.l { left: 12%; } #home .scr.r { right: 12%; box-shadow: inset 0 -6px 0 var(--op); }
 #home .lnk { position: absolute; left: 40%; right: 40%; top: 45%; height: 6px; z-index: 1; background: repeating-linear-gradient(90deg, #fff 0 8px, transparent 8px 14px); opacity: .7; background-size: 28px 100%; animation: eaStripe 1.2s linear infinite; }
+/* 홈 첫 화면 제목 (12-13 사용자: 작은 태그를 없애고 큰 제목을 '2026 폰민턴 오픈'으로) */
+#home h2.ttl span { display: inline-block; white-space: nowrap; } #home h2.ttl .yr { color: var(--hot); margin-right: .22em; }
+/* 대전 카드 위 i 버튼 + 안내 창 */
+#home .dw { position: relative; display: flex; min-width: 0; } #home .dw > .mc { flex: 1 1 auto; }
+#home .ib { position: absolute; right: 0; bottom: calc(100% + 12px); z-index: 5; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 2px solid rgba(255,255,255,.7); border-radius: 50%; background: rgba(16,21,36,.92); color: #fff; font: italic 900 24px/1 Georgia, "Times New Roman", serif; cursor: pointer; transition: background .15s, transform .15s; }
+#home .ib:hover { background: var(--me); transform: scale(1.06); }
+#home .ib:focus-visible { outline: 3px solid var(--me-hi); outline-offset: 3px; }
+#home .ib.pulse { animation: hiPulse 1.8s ease-out .7s 1 both; }
+@keyframes hiPulse { 0% { box-shadow: 0 0 0 0 rgba(111,151,255,.9); background: rgba(16,21,36,.92); } 20% { background: var(--me); } 45% { box-shadow: 0 0 0 18px rgba(111,151,255,0); } 50% { box-shadow: 0 0 0 0 rgba(111,151,255,.9); } 70% { background: var(--me); } 95%, 100% { box-shadow: 0 0 0 18px rgba(111,151,255,0); background: rgba(16,21,36,.92); } }
+@media (min-width: 1001px) { #home .hrow.ih { padding-right: 64px; } }
+@media (max-width: 1000px) { #home .ib { top: 12px; right: 12px; bottom: auto; width: 44px; height: 44px; font-size: 22px; } }
+#home .hib { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px; background: rgba(3,5,10,.72); }
+#home .hib[hidden] { display: none; }
+body:has(#home:not(.hidden) .hib:not([hidden])) #dock { visibility: hidden; }
+#home .hi { position: relative; box-sizing: border-box; display: flex; flex-direction: column; width: min(620px, 100%); min-height: min(530px, calc(100vh - 32px)); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 22px 28px 24px; background: #101524; color: #fff; word-break: keep-all;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%); animation: eaIn .25s cubic-bezier(.2,.8,.2,1); }
+#home .hi::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: var(--me); }
+#home .hi .hc { flex: 1 0 auto; }
+#home .hi .ht { display: flex; align-items: center; gap: 12px; }
+#home .hi .dots { display: flex; gap: 5px; flex: 1; }
+#home .hi .dots i { width: 26px; height: 6px; background: rgba(255,255,255,.16); transform: skewX(-30deg); } #home .hi .dots i.on { background: var(--me-hi); }
+#home .hi .btn.sk { min-height: 44px; padding: 0 18px; font-size: 15px; background: none; color: var(--dim); }
+#home .hi .btn.sk:hover { color: #fff; background: rgba(255,255,255,.08); }
+#home .hi h3 { margin: 10px 0 0; font: italic 900 clamp(30px, 4.4vw, 40px)/1.1 var(--bc-kr); letter-spacing: -.05em; transform: skewX(-7deg); padding-right: .2em; }
+#home .hi .lead { margin: 8px 0 0; font: 700 17px/1.5 var(--bc-kr); color: rgba(220,228,245,.85); }
+#home .hi .pic { display: flex; align-items: center; justify-content: center; height: 220px; margin: 16px 0 4px; background: radial-gradient(ellipse at 50% 55%, rgba(61,111,214,.32), rgba(16,21,36,0) 70%); }
+#home .hi .pic svg { display: block; height: 100%; width: 100%; overflow: visible; }
+#home .hi .lst { display: grid; gap: 10px; margin: 16px 0 0; padding: 0; list-style: none; }
+#home .hi .lst li { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 4px 16px; padding: 12px 14px; background: rgba(255,255,255,.05); border-left: 4px solid var(--me); }
+#home .hi .lst li.st { border-color: var(--hot); } #home .hi .lst li.du { border-color: var(--op); }
+#home .hi .lst b { font: italic 900 22px/1.1 var(--bc-kr); letter-spacing: -.03em; }
+#home .hi .lst span { font: 700 15px/1.45 var(--bc-kr); color: rgba(220,228,245,.85); }
+#home .hi .lst .ic { grid-row: span 2; display: flex; align-items: center; justify-content: center; height: 64px; }
+#home .hi .lst .ic svg { display: block; width: 100%; height: 100%; overflow: visible; }
+#home .hi .lst.k3 li { grid-template-columns: 96px 1fr; }
+#home .hi .lst.md li { grid-template-columns: 1fr; }
+#home .hi .ft { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 20px; }
+#home .hi .ft .btn.pri { min-height: 56px; font-size: 21px; margin-left: auto; }
+#home .hi .ft .btn.prev::before { content: ''; width: 0; height: 0; border-right: 9px solid currentColor; border-top: 6px solid transparent; border-bottom: 6px solid transparent; }
+#home .hi .btn:focus-visible { outline: 3px solid var(--me-hi); outline-offset: -3px; clip-path: none; }
+/* 그림: 휘두르기, 세기, 링, 체력 */
+#home .hi .sw { transform-origin: 120px 150px; animation: hiSwing 1.8s cubic-bezier(.5,0,.3,1) infinite; }
+@keyframes hiSwing { 0%, 12% { transform: rotate(-70deg); } 42% { transform: rotate(38deg); } 56%, 100% { transform: rotate(-70deg); } }
+#home .hi .trail { stroke-dasharray: 210; animation: hiTrail 1.8s cubic-bezier(.5,0,.3,1) infinite; }
+@keyframes hiTrail { 0%, 12% { stroke-dashoffset: 210; opacity: 0; } 20% { opacity: .9; } 42% { stroke-dashoffset: 0; opacity: .9; } 60%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+#home .hi .shu { animation: hiShu 1.8s cubic-bezier(.4,0,.6,1) infinite; }
+@keyframes hiShu { 0% { transform: translate(-90px, -40px); opacity: 0; } 10% { opacity: 1; } 40% { transform: translate(0, 0); } 44% { transform: translate(0, 0); opacity: 1; } 70% { transform: translate(80px, -46px); opacity: 0; } 100% { transform: translate(80px, -46px); opacity: 0; } }
+#home .hi .rg { transform-box: fill-box; transform-origin: center; animation: hiRing 1.6s ease-in infinite; }
+@keyframes hiRing { 0% { transform: scale(2.2); opacity: 0; } 15% { opacity: .9; } 70% { transform: scale(1); opacity: 1; } 80%, 100% { transform: scale(1); opacity: 0; } }
+#home .hi .sb { animation: hiStm 3.2s ease-in-out infinite; transform-box: fill-box; transform-origin: left center; }
+@keyframes hiStm { 0%, 10% { transform: scaleX(1); } 55% { transform: scaleX(.3); fill: var(--hot); } 70% { transform: scaleX(.3); fill: var(--hot); } 100% { transform: scaleX(1); } }
+#home .hi .pw rect { animation: eaPulse 1.6s infinite; } #home .hi .pw rect:nth-child(2) { animation-delay: .2s; } #home .hi .pw rect:nth-child(3) { animation-delay: .4s; }
+#home .hi .wv { animation: eaPulse 1.2s infinite; } #home .hi .wv + .wv { animation-delay: .3s; }
+@media (max-width: 600px) { #home .hi { padding: 18px 18px 20px; } #home .hi .pic { height: 150px; } #home .hi .lead { font-size: 16px; } #home .hi .lst li { grid-template-columns: 72px 1fr; padding: 10px; gap: 2px 12px; } #home .hi .lst .ic { height: 54px; } #home .hi .lst b { font-size: 20px; } #home .hi .lst span { font-size: 14px; } }
+@media (max-height: 600px) { #home .hi .pic { height: 120px; margin-top: 10px; } #home .hi .lst .ic { height: 48px; } #home .hi .lst li { padding: 8px 12px; } }
+/* 라켓 연결 말풍선 (연결 버튼 왼쪽, 꼬리가 버튼을 가리킴) */
+#home .hbub { position: fixed; z-index: 9; padding: 10px 18px; background: #fff; color: #0a0e18; font: 900 16px var(--bc-kr); white-space: nowrap; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.35); transform: translateY(-50%); cursor: pointer; animation: hiBob 1.6s ease-in-out infinite; }
+#home .hbub[hidden] { display: none; }
+#home .hbub::after { content: ''; position: absolute; top: 50%; left: 100%; margin-top: -8px; border: 8px solid transparent; border-left: 10px solid #fff; border-right: 0; }
+#home .hbub.nr { padding: 8px 12px; font-size: 14px; line-height: 1.3; text-align: center; } #home .hbub.nr span { display: block; }
+#home .hbub.dn { transform: none; animation-name: hiBobV; }
+#home .hbub.dn::after { top: auto; bottom: 100%; left: auto; right: var(--tx, 30px); margin: 0 -8px 0 0; border: 8px solid transparent; border-bottom: 10px solid #fff; border-top: 0; }
+@keyframes hiBob { 50% { margin-left: -6px; } } @keyframes hiBobV { 50% { margin-top: 5px; } }
 /* 홈이 떠 있는 동안 점수판, 서브 안내, 자막은 감춤 (뒤 경기장만 어둡게) */
 body:has(#home:not(.hidden)) :is(#score, #serveHint, #toast, #toastR, #watchChip, #netMsg, #rotate, #chat, #chatOpen, #chatHeads, #gstart) { visibility: hidden; }
 @media (max-width: 1000px) { #home .cards { grid-template-columns: 1fr 1fr; } #home .mc.story { grid-column: 1 / -1; min-height: 300px; } #home .pr { grid-template-columns: 1fr; } }
@@ -124,7 +188,7 @@ body:has(#home:not(.hidden)) :is(#score, #serveHint, #toast, #toastR, #watchChip
 @media (max-height: 560px) and (min-width: 601px) { #home .cards { grid-template-columns: 1.3fr 1fr 1fr; } #home .mc.story { grid-column: auto; } #home .mc .tx { padding: 10px 14px 18px; } #home .mc .tx > b { font-size: 28px; } #home .mc .tx > small { font-size: 14px; } #home .in { padding-top: 56px; gap: 12px; } #home h2 { font-size: 40px; } #home .hd p, #home .hd .kick { display: none; } #home .mc { min-height: 0; } #home .mc .art { flex: none; height: clamp(70px, 24vh, 130px); min-height: 0; } #home .mc.box .art { height: 80px; } #home .mc.row { min-height: 110px; } }
 @media (orientation: portrait) and (pointer: coarse) and (max-width: 700px) { #home .in { padding-top: 206px; } }   /* 폰 세로: 연결 버튼이 점수판 자리 아래로 내려감 */
 @media (min-width: 1600px) and (min-height: 900px) { #home .in { zoom: 1.15; } }
-@media (prefers-reduced-motion: reduce) { #home .in { animation: none; } #home .mc { transition: none; } #home .mc .fill, #home .lnk { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { #home .in { animation: none; } #home .mc { transition: none; } #home .mc .fill, #home .lnk, #home .ib, #home .hi, #home .hi *, #home .hbub { animation: none !important; } }
 /* 메뉴: 나가기 줄(맨 위) */
 #menuExit { position: relative; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 12px; row-gap: 2px; width: 100%; min-height: 56px; margin: 0 0 20px; padding: 8px 14px; box-sizing: border-box; border: 0; border-left: 3px solid var(--me-hi); background: rgba(61,111,214,.14); color: var(--ink); text-align: left; cursor: pointer; font-family: var(--bc-kr); }
 #menuExit i { grid-row: 1 / span 2; width: 0; height: 0; border-right: 11px solid #fff; border-top: 8px solid transparent; border-bottom: 8px solid transparent; }
@@ -138,6 +202,36 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const GL_TUT = '<svg viewBox="0 0 120 120" aria-hidden="true"><path d="M20 96 L62 20 L104 96 Z" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round" opacity=".18"/><g fill="#fff"><rect x="22" y="78" width="20" height="10" transform="skewX(-20)"/><rect x="46" y="62" width="20" height="26" transform="skewX(-20)" opacity=".8"/><rect x="70" y="44" width="20" height="44" transform="skewX(-20)" fill="#6f97ff"/></g></svg>';
 const GL_DRILL = '<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="42" fill="none" stroke="#ff4d2e" stroke-width="7"/><circle cx="60" cy="60" r="24" fill="none" stroke="#ff4d2e" stroke-width="5" opacity=".6"/><circle cx="60" cy="60" r="8" fill="#ff4d2e"/><path d="M60 8v18M60 94v18M8 60h18M94 60h18" stroke="#fff" stroke-width="5"/></svg>';
+const INFO_KEY = 'pbHomeInfo';   // 홈 i 버튼을 한 번 반짝였는지
+const C_ME = '#3d6fd6', C_HI = '#6f97ff', C_HOT = '#ff4d2e', C_OP = '#c9e03a', C_OK = '#2ad07c', C_RING = '#ffd166';
+// 휴대폰이 라켓, 이 화면이 경기장
+const PIC_LINK = `<svg viewBox="0 0 320 190"><rect x="14" y="26" width="208" height="128" rx="6" fill="#0a0e18" stroke="#fff" stroke-width="5"/>
+  <path d="M44 134 L76 50 H160 L192 134 Z" fill="${C_ME}" opacity=".35"/><path d="M44 134 L76 50 H160 L192 134 Z M118 50 V134 M60 92 H176" fill="none" stroke="#fff" stroke-width="2.5" opacity=".7"/>
+  <rect x="98" y="154" width="40" height="10" fill="#fff"/><rect x="78" y="164" width="80" height="6" fill="#fff"/>
+  <path class="wv" d="M232 72 q12 18 0 36" fill="none" stroke="${C_HI}" stroke-width="5" stroke-linecap="round"/><path class="wv" d="M244 62 q20 28 0 56" fill="none" stroke="${C_HI}" stroke-width="5" stroke-linecap="round"/>
+  <rect x="262" y="48" width="46" height="86" rx="8" fill="#0a0e18" stroke="#fff" stroke-width="5"/><rect x="270" y="58" width="30" height="58" rx="2" fill="${C_ME}"/><circle cx="285" cy="125" r="3.5" fill="#fff"/></svg>`;
+// 휘두르기: 손에 쥔 휴대폰이 호를 그리며 휘둘리고 공이 맞고 날아감
+const PIC_SWING = `<svg viewBox="28 8 204 156"><path class="trail" d="M40 121 A85 85 0 0 1 172 83" fill="none" stroke="${C_HI}" stroke-width="10" stroke-linecap="round" opacity=".9"/>
+  <g transform="translate(150 60)"><g class="shu"><path d="M-3 -2 L-16 -14 L-6 -18 L3 -6 Z" fill="#fff" opacity=".85"/><circle cx="0" cy="0" r="6" fill="${C_RING}"/></g></g>
+  <g class="sw"><rect x="107" y="58" width="26" height="80" rx="6" fill="#0a0e18" stroke="#fff" stroke-width="5"/><rect x="113" y="66" width="14" height="54" rx="2" fill="${C_ME}"/>
+    <path d="M104 128 h32 a8 8 0 0 1 0 16 h-32 a8 8 0 0 1 0 -16 Z" fill="#f2c9a6"/><path d="M106 136 h28" stroke="#c99878" stroke-width="2"/></g>
+  <circle cx="120" cy="150" r="3" fill="#fff" opacity=".5"/></svg>`;
+const IC_POW = `<svg viewBox="0 0 96 64"><g class="pw"><rect x="8" y="34" width="20" height="16" fill="${C_HI}" transform="skewX(-12)"/><rect x="38" y="22" width="20" height="28" fill="${C_HI}" transform="skewX(-12)"/><rect x="68" y="6" width="20" height="44" fill="${C_HOT}" transform="skewX(-12)"/></g>
+  <g fill="#fff" font-size="12" font-weight="800" text-anchor="middle" font-family="sans-serif"><text x="12" y="63">약</text><text x="42" y="63">중</text><text x="72" y="63">강</text></g></svg>`;
+const IC_RING = `<svg viewBox="0 0 96 64"><circle cx="48" cy="32" r="22" fill="none" stroke="${C_RING}" stroke-width="3" opacity=".35"/><circle class="rg" cx="48" cy="32" r="22" fill="none" stroke="${C_RING}" stroke-width="4"/><circle cx="48" cy="32" r="6" fill="#fff"/></svg>`;
+const IC_STM = `<svg viewBox="0 0 96 64"><rect x="6" y="22" width="84" height="20" fill="none" stroke="#fff" stroke-width="3" transform="skewX(-14)"/><rect class="sb" x="11" y="27" width="74" height="10" fill="${C_OK}"/></svg>`;
+const INFO = [
+  { t: '휴대폰이 라켓, 이 화면이 경기장', lead: '휴대폰으로 QR을 찍어 라켓을 연결하세요. 경기는 이 화면에서 봐요.', pic: PIC_LINK },
+  { t: '라켓을 휘두르세요', lead: '라켓을 손에 쥐고 진짜 배드민턴처럼 휘두르세요. 휘두른 대로 공이 날아가요.', pic: PIC_SWING },
+  { t: '세 가지를 보세요', cls: 'k3', list: [
+    { ic: IC_POW, b: '세기', s: '살살 휘두르면 약, 세게 휘두르면 강. 세기에 따라 샷이 달라져요.' },
+    { ic: IC_RING, b: '타이밍', s: '공이 링 안에 들어올 때 휘두르세요.' },
+    { ic: IC_STM, b: '체력', s: '많이 뛰고 세게 치면 지쳐요. 점수 사이에 다시 차요.' }] },
+  { t: '모드를 고르세요', cls: 'md', list: [
+    { c: 'st', b: '스토리 모드', s: `가상 선수 ${CAREER_N}명을 차례로 이기세요.` },
+    { c: 'pr', b: '연습 모드', s: '컴퓨터와 경기하거나 튜토리얼로 익히세요.' },
+    { c: 'du', b: '대전 모드', s: '친구와 한 화면이나 온라인으로 겨루세요.' }] },
+];
 const EXIT = { car: ['스토리 모드로 나가기', '사다리에서 상대를 다시 골라요'], prac: ['연습으로 나가기', '연습 고르는 화면으로 가요'], duel: ['대전으로 나가기', '대전 고르는 화면으로 가요'], ladder: ['홈으로', '스토리 모드, 연습 모드, 대전 모드를 골라요'] };
 
 export function makeHome(G) {
@@ -153,26 +247,27 @@ export function makeHome(G) {
     const nextN = !pr ? 1 : Math.min(CAREER_N, Math.max(1, [...Array(CAREER_N)].map((_, i) => i + 1).find(n => n <= pr.unlocked && !pr.beaten.includes(n)) || pr.unlocked || 1));
     const p = persona(nextN), first = !pr || pr.name === null, all = won >= CAREER_N;
     const mi = pr && meImg(pr.look);
-    const sub = first ? '이름과 그림을 정하고 가상 선수 10명에게 차례로 도전해요' : all ? '10명을 모두 이겼어요. 다시 겨뤄 볼 수 있어요' : '가상 선수 10명을 차례로 이겨요';
     return `<button type="button" class="mc story" data-go="car">
       <span class="tg">메인 모드</span>
       <span class="art"><img class="op" alt="" src="${esc(portrait(p.n))}">${mi ? `<img class="mi" alt="" src="${esc(mi)}"><i class="vb"></i>` : ''}</span>
-      <span class="tx"><b>스토리 모드</b><small>${sub}</small>
+      <span class="tx"><b>스토리 모드</b>
         ${first ? '' : `<span class="pg"><span>이긴 상대</span><b>${won}</b><em>/ ${CAREER_N}</em></span>`}
         ${!first && !all ? `<span class="nx">다음 상대 ${esc(p.name)}</span>` : ''}</span>
       <span class="fill"></span></button>`;
   }
   function renderMain() {
+    // 12-13 사용자: 처음 오면 i 버튼이 한 번 반짝임 (한 번 보여 주면 기억)
+    let pulse = false; try { pulse = !G.LS.get(INFO_KEY); if (pulse) G.LS.set(INFO_KEY, '1'); } catch (e) {}
     root.innerHTML = `<div class="sl a"></div><div class="sl b"></div><div class="sl c"></div><div class="in">
-      <div class="hrow"><div class="hd"><div class="kick"><i></i><span>2026 폰민턴 오픈</span></div><h2 id="homeT">폰민턴</h2>
-        <p>휴대폰이 라켓, 이 화면이 경기장이에요. 무엇을 할까요?</p></div>
+      <div class="hrow ih"><div class="hd"><h2 id="homeT" class="ttl"><span class="yr">2026</span> <span>폰민턴 오픈</span></h2></div>
         ${resume ? '<button type="button" class="btn res" data-a="resume">하던 경기로</button>' : ''}</div>
       <div class="cards" role="group" aria-label="모드">
         ${storyCard()}
         <button type="button" class="mc prac" data-go="prac"><span class="tg">혼자</span><span class="art"><img alt="" src="assets/img/hero_racket.webp"></span>
-          <span class="tx"><b>연습 모드</b><small>컴퓨터와 경기, 튜토리얼, 라켓 시험</small></span><span class="fill"></span></button>
-        <button type="button" class="mc duo" data-go="duel"><span class="tg">둘이서</span><span class="art"><img class="l" alt="" src="assets/img/me/m.webp"><i class="vb"></i><img class="r" alt="" src="assets/img/me/f.webp"></span>
-          <span class="tx"><b>대전 모드</b><small>한 화면에서 또는 온라인으로 친구와</small></span><span class="fill"></span></button>
+          <span class="tx"><b>연습 모드</b></span><span class="fill"></span></button>
+        <div class="dw"><button type="button" class="mc duo" data-go="duel"><span class="tg">둘이서</span><span class="art"><img class="l" alt="" src="assets/img/me/m.webp"><i class="vb"></i><img class="r" alt="" src="assets/img/me/f.webp"></span>
+          <span class="tx"><b>대전 모드</b></span><span class="fill"></span></button>
+          <button type="button" class="ib${pulse ? ' pulse' : ''}" data-a="info" aria-label="폰민턴 하는 법 보기" aria-haspopup="dialog">i</button></div>
       </div></div>`;
   }
   function head(kick, title, sub) {
@@ -221,13 +316,80 @@ export function makeHome(G) {
   function render() {
     if (view === 'prac') renderPrac(); else if (view === 'duel') renderDuel(); else renderMain();
     root.querySelectorAll('img').forEach(im => im.addEventListener('error', () => im.remove(), { once: true }));
+    root.append(hib, bub); if (!hib.hidden) closeInfo(false);
+    updBub();
   }
+
+  // ---- 하는 법 안내 창 (12-13 사용자): i 버튼 → 가운데 창, 뒤는 어둡게. 이전, 다음, 건너뛰기, Esc 닫기 ----
+  const hib = el('div', 'hib'); hib.hidden = true;
+  hib.innerHTML = `<div class="hi" role="dialog" aria-modal="true" aria-labelledby="hiT">
+    <div class="ht"><div class="dots" aria-hidden="true">${INFO.map(() => '<i></i>').join('')}</div><button type="button" class="btn sk" data-a="hskip">건너뛰기</button></div>
+    <div class="hc" aria-live="polite"></div>
+    <div class="ft"><button type="button" class="btn prev" data-a="hprev">이전</button><button type="button" class="btn pri hn" data-a="hnext">다음</button></div></div>`;
+  let ip = 0;
+  function paintInfo() {
+    const P = INFO[ip], last = ip === INFO.length - 1;
+    hib.querySelector('.hc').innerHTML = `<h3 id="hiT">${P.t}</h3>${P.lead ? `<p class="lead">${P.lead}</p>` : ''}${P.pic ? `<div class="pic" aria-hidden="true">${P.pic}</div>` : ''}${P.list ? `<ul class="lst ${P.cls}">${P.list.map(r => `<li class="${r.c || ''}">${r.ic ? `<span class="ic" aria-hidden="true">${r.ic}</span>` : ''}<b>${r.b}</b><span>${r.s}</span></li>`).join('')}</ul>` : ''}`;
+    hib.querySelectorAll('.dots i').forEach((d, i) => d.classList.toggle('on', i <= ip));
+    const pv = hib.querySelector('[data-a="hprev"]'), nx = hib.querySelector('.hn');
+    pv.style.visibility = ip ? '' : 'hidden';
+    nx.textContent = last ? '시작하기' : '다음'; nx.dataset.a = last ? 'hstart' : 'hnext';
+    hib.querySelector('[data-a="hskip"]').style.visibility = last ? 'hidden' : '';
+    hib.querySelector('.hi').scrollTop = 0;
+  }
+  function openInfo() {
+    ip = 0; paintInfo(); hib.hidden = false; bub.hidden = true;
+    const ib = root.querySelector('.ib'); if (ib) ib.classList.remove('pulse');
+    hib.querySelector('.btn.pri').focus({ preventScroll: true });
+  }
+  function closeInfo(back = true) {
+    if (hib.hidden) return;
+    hib.hidden = true;
+    if (back) { const ib = root.querySelector('.ib'); if (ib) ib.focus({ preventScroll: true }); }
+    updBub();
+  }
+  function infoDone() {   // 시작하기: 라켓이 없으면 라켓 연결(QR 창)로 이어 줌
+    closeInfo();
+    if (!rkNeedConn()) return;
+    if (typeof G.pair === 'function') G.pair(); else { const c = document.getElementById('conn'); if (c) c.click(); }
+  }
+  // ---- 라켓 연결 말풍선 (12-13 사용자): 라켓이 없으면 '라켓 연결하기' 버튼(#conn) 왼쪽에 띄움, 연결되면 숨김 ----
+  //   연결 상태는 ui.js가 #conn에 다는 클래스로 봄: need = 연결 필요, on = 연결됨
+  const bub = el('div', 'hbub'); bub.innerHTML = '<span>라켓을 </span><span>연결하세요</span>'; bub.hidden = true; bub.setAttribute('aria-hidden', 'true');
+  bub.addEventListener('click', () => { const c = document.getElementById('conn'); if (c) c.click(); });
+  function rkNeedConn() { const c = document.getElementById('conn'); return !!c && c.classList.contains('need') && !c.classList.contains('hidden') && /라켓/.test(c.textContent); }
+  function updBub() {
+    const c = document.getElementById('conn'), pair = document.getElementById('pair');
+    const r = c && c.getBoundingClientRect();
+    const want = on() && hib.hidden && rkNeedConn() && r.width > 0 && !(pair && !pair.classList.contains('hidden'));
+    if (!want) { if (!bub.hidden) bub.hidden = true; return; }
+    bub.hidden = false; bub.classList.remove('nr', 'dn');
+    const gap = 14; let bw = bub.offsetWidth;
+    if (r.left - bw - gap < 8) { bub.classList.add('nr'); bw = bub.offsetWidth; }   // 좁은 화면: 두 줄로
+    if (r.left - bw - gap >= 8) { bub.style.left = Math.round(r.left - gap - bw) + 'px'; bub.style.top = Math.round(r.top + r.height / 2) + 'px'; }
+    else {   // 그래도 자리가 없으면 연결 버튼 묶음(#event) 아래, 꼬리는 위로
+      bub.classList.remove('nr'); bw = bub.offsetWidth;
+      const ev = document.getElementById('event'), eb = ev ? Math.max(r.bottom, ev.getBoundingClientRect().bottom) : r.bottom;
+      const L = Math.max(8, Math.min(innerWidth - bw - 8, r.right - bw));
+      bub.classList.add('dn'); bub.style.left = Math.round(L) + 'px'; bub.style.top = Math.round(eb + 12) + 'px';
+      bub.style.setProperty('--tx', Math.round(Math.max(12, Math.min(bw - 12, L + bw - (r.left + r.width / 2)))) + 'px');
+    }
+  }
+  setInterval(() => { if (on()) updBub(); }, 250);
+  addEventListener('resize', updBub);
+  { const c = document.getElementById('conn'); if (c) new MutationObserver(updBub).observe(c, { attributes: true, attributeFilter: ['class'] }); }
   function show(v, focus = true) {
     view = v; render(); root.scrollTop = 0;
     if (focus) setTimeout(() => { const f = root.querySelector('.mc[data-go], [data-go]'); if (f && !root.classList.contains('hidden') && !root.inert) f.focus({ preventScroll: true }); }, 30);
   }
   root.addEventListener('click', e => {
+    if (e.target === hib) { closeInfo(); return; }   // 어두운 바깥을 누르면 닫힘
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.a === 'info') { openInfo(); return; }
+    if (b.dataset.a === 'hskip') { closeInfo(); return; }
+    if (b.dataset.a === 'hprev') { if (ip > 0) { ip--; paintInfo(); } return; }
+    if (b.dataset.a === 'hnext') { if (ip < INFO.length - 1) { ip++; paintInfo(); } if (!hib.querySelector('.hi').contains(document.activeElement)) b.focus(); return; }
+    if (b.dataset.a === 'hstart') { infoDone(); return; }
     if (b.dataset.d) { G.setDiff(b.dataset.d); root.querySelectorAll('[data-d]').forEach(x => { const on = x.dataset.d === b.dataset.d; x.classList.toggle('on', on); x.setAttribute('aria-checked', String(on)); }); return; }
     if (b.dataset.a === 'back') { show('main'); return; }
     if (b.dataset.a === 'resume') { close(); return; }
@@ -235,10 +397,20 @@ export function makeHome(G) {
     if (g === 'prac' || g === 'duel') { show(g); return; }
     G.go(g);
   });
+  // 안내 창: Esc 닫기, Tab은 창 안에서만 돎 (ui.js의 Tab 가두기보다 먼저)
+  addEventListener('keydown', e => {
+    if (hib.hidden || !on()) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeInfo(); return; }
+    if (e.key === 'Tab') {
+      const f = [...hib.querySelectorAll('button')].filter(b => b.style.visibility !== 'hidden'); if (!f.length) return;
+      const i = f.indexOf(document.activeElement), n = e.shiftKey ? (i <= 0 ? f.length - 1 : i - 1) : (i < 0 || i === f.length - 1 ? 0 : i + 1);
+      e.preventDefault(); e.stopImmediatePropagation(); f[n].focus();
+    }
+  }, true);
   // Esc: 연습, 대전 화면이면 뒤로 (홈 첫 화면이면 메뉴가 열림)
   addEventListener('keydown', e => { if (e.key === 'Escape' && on() && view !== 'main' && G.menuEl && G.menuEl.classList.contains('hidden') && !document.querySelector('#pair:not(.hidden), #room:not(.hidden)')) { e.preventDefault(); e.stopImmediatePropagation(); show('main'); } }, true);
   function open(v = 'main', opt = {}) { resume = !!opt.resume; root.classList.remove('hidden'); show(v); }
-  function close() { root.classList.add('hidden'); resume = false; }
+  function close() { closeInfo(false); root.classList.add('hidden'); resume = false; bub.hidden = true; }
   const on = () => !root.classList.contains('hidden');
 
   // ---- 메뉴: 맨 위 나가기 줄, 지금 경기 설정 묶음 ----
