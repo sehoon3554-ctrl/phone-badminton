@@ -7,7 +7,7 @@
 // G: { LS, prog() 스토리 진행|null, diff(), setDiff(k), DIFF, DIFF_ORDER, spd(), setSpd(v), SPD_MIN, SPD_MAX,
 //      go(k) k = car | 1p | tut | drill | 2p | on, where() 'car'|'prac'|'duel'|'ladder', exit() 메뉴 나가기, menuState() { car, guest, mp2 }, onlCode(),
 //      watch(on)?, watching()? (있으면 씀. 없으면 window.__pb.setWatch와 관전 표시(#watchChip)로) }
-import { CAREER_N, persona, portrait, meImg } from './career.js?v=20261213t3';
+import { CAREER_N, persona, portrait, meImg } from './career.js?v=20261213t6';
 
 const CSS = `
 #home { position: fixed; inset: 0; z-index: 4; overflow-y: auto; overflow-x: hidden; font-family: var(--bc-kr); color: var(--ink);
@@ -30,9 +30,9 @@ const CSS = `
 #home .mc::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: var(--me); z-index: 3; }
 #home .mc.story::before { background: var(--hot); }
 #home .mc.duo::before { background: linear-gradient(90deg, var(--me) 50%, var(--op) 50%); }
-#home button.mc:hover, #home button.mc:focus-visible { transform: translateY(-3px); background: rgba(30,40,66,.95); }
+#home button.mc:hover, #home button.mc:not(.af):focus-visible { transform: translateY(-3px); background: rgba(30,40,66,.95); }
 #home button.mc:focus-visible { outline: none; }
-#home button.mc:focus-visible::after { content: ''; position: absolute; inset: 0; z-index: 4; box-shadow: inset 0 0 0 3px var(--me-hi); pointer-events: none; }
+#home button.mc:not(.af):focus-visible::after { content: ''; position: absolute; inset: 0; z-index: 4; box-shadow: inset 0 0 0 3px var(--me-hi); pointer-events: none; }
 #home .mc .tg { position: absolute; left: 0; top: 18px; z-index: 3; padding: 5px 22px 5px 16px; background: #fff; color: #0a0e18; font: 900 13px var(--bc-kr); clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
 #home .mc .art { position: relative; flex: 1 1 auto; min-height: 140px; overflow: hidden; background: linear-gradient(180deg, #24304f, #121828); }
 #home .mc .art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 55%, rgba(16,21,36,.95)); pointer-events: none; }
@@ -55,7 +55,7 @@ const CSS = `
 #home .mc .fill { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; z-index: 3; background: repeating-linear-gradient(-60deg, var(--me) 0 6px, var(--me-hi) 6px 9px); background-size: 18px 100%; }
 #home .mc.story .fill { background: repeating-linear-gradient(-60deg, var(--hot) 0 6px, #ff8a6e 6px 9px); background-size: 18px 100%; animation: eaStripe 1.2s linear infinite; }
 #home .cards .mc.prac .fill, #home .cards .mc.duo .fill { animation: eaStripe 1.2s linear infinite; }   /* 12-13 사용자: 연습, 대전 카드도 파란 막대가 움직임 */
-#home button.mc:hover .fill, #home button.mc:focus-visible .fill { animation: eaStripe 1.2s linear infinite; }
+#home button.mc:hover .fill, #home button.mc:not(.af):focus-visible .fill { animation: eaStripe 1.2s linear infinite; }
 /* 버튼 (사다리와 같은 모양) */
 #home .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 26px; border: 0; background: rgba(255,255,255,.12); color: #fff; font: 800 16px var(--bc-kr); cursor: pointer; clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
 #home .btn:hover { background: rgba(255,255,255,.18); }
@@ -409,8 +409,10 @@ export function makeHome(G) {
   { const c = document.getElementById('conn'); if (c) new MutationObserver(updBub).observe(c, { attributes: true, attributeFilter: ['class'] }); }
   function show(v, focus = true) {
     view = v; render(); root.scrollTop = 0;
-    if (focus) setTimeout(() => { const f = root.querySelector('.mc[data-go], [data-go], [data-les]'); if (f && !root.classList.contains('hidden') && !root.inert) f.focus({ preventScroll: true }); }, 30);
+    if (focus) setTimeout(() => { const f = root.querySelector('.mc[data-go], [data-go], [data-les]'); if (f && !root.classList.contains('hidden') && !root.inert) f.classList.add('af'); f.focus({ preventScroll: true }); }, 30);   // 12-13 사용자: 처음 들어왔을 때 첫 카드에 파란 테두리가 안 보이게 (키를 누르면 다시 보임)
   }
+  const clearAf = () => root.querySelectorAll('.af').forEach(e => e.classList.remove('af'));
+  addEventListener('keydown', clearAf, true); root.addEventListener('focusout', e => e.target.classList && e.target.classList.remove('af'));
   root.addEventListener('click', e => {
     if (e.target === hib) { closeInfo(); return; }   // 어두운 바깥을 누르면 닫힘
     const b = e.target.closest('button'); if (!b) return;

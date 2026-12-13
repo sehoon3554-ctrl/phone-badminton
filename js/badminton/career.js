@@ -12,6 +12,10 @@ export const CAREER_N = 10;
 //   mod.lt: 이 상대에게 배울 내 기술(그 기술로 친 공은 지쳐도 범실이 덜 남), mod.feed: [종류, 확률] 그 기술을 칠 수 있는 공을 조금 더 줌 (game3d.js pmFeed)
 //   rank: 실력 단계 (12-13 사용자 "국내 1등, 세계 1등처럼 단계가 보이게"). '동네, 전국, 세계' 같은 묶음 말은 안 씀
 const P = (n, name, age, rank, role, quote, style, diff, mod, look, info) => ({ n, id: n, name, age, rank, stage: rank, role, quote, style, diff, mod, look, ...info });
+// 선수 화면 버튼 그림 (12-13 사용자: 튜토리얼, 닉네임 앞에 기호, 홈으로는 왼쪽 아래 크게)
+const IC_HELP = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M9.2 9.3a2.9 2.9 0 1 1 4.2 2.6c-.9.5-1.4 1.1-1.4 2.1v.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.5" fill="currentColor"/></svg>';
+const IC_PEN = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.6L15.6 4.8a2 2 0 0 1 2.8 0l.8.8a2 2 0 0 1 0 2.8L8.6 19 4 20z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><path d="M13.8 6.6l3.6 3.6" stroke="currentColor" stroke-width="2.3"/></svg>';
+const IC_BACK = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 export const PERSONAS = [
   P(1, '박만석', 58, '체육관 터줏대감', '새벽 클럽 회장', '새벽 6시 체육관 열쇠는 내가 갖고 있지', ['높고 긴 클리어', '발이 느림', '범실 많음'], 'easy',
     { err: 1.15, spd: 0.9, rt: 0.05, reach: -0.1, def: 1.4, oh: [0, 4, 96], w: { clear: 2.5, lift: 1.8, drop: 0.25, net: 0.5, push: 0.5, drive: 0.5 }, aim: 1.4, fav: ['clear', 0.8], lt: 'clear' },
@@ -105,6 +109,12 @@ div.car .btn.pri { min-height: 64px; padding: 0 40px 0 34px; background: #fff; c
 div.car .btn.pri:hover { background: #eef2fb; }
 div.car .btn.pri[disabled] { background: rgba(255,255,255,.14); color: rgba(255,255,255,.45); cursor: default; }
 div.car .btn.sm { min-height: 44px; padding: 0 18px; font-size: 15px; }
+div.car .btn .ic { width: 20px; height: 20px; flex: none; }
+#carLadder .btn.tl { background: rgba(255,255,255,.18); min-height: 48px; padding: 0 20px 0 18px; font-size: 16px; gap: 8px; }
+#carLadder .btn.tl:hover { background: rgba(255,255,255,.28); }
+#carLadder .btn.back { position: absolute; left: 32px; bottom: 26px; z-index: 3; min-height: 60px; padding: 0 32px 0 24px; gap: 10px; background: rgba(255,255,255,.18); font: italic 900 22px var(--bc-kr); letter-spacing: -.03em; }
+#carLadder .btn.back .ic { width: 24px; height: 24px; }
+#carLadder .btn.back:hover { background: rgba(255,255,255,.28); }
 div.car .btn:focus-visible { outline: 3px solid var(--me-hi); outline-offset: -3px; clip-path: none; }
 /* 선수 화면: 한 명씩 */
 #carLadder .top { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; }
@@ -197,7 +207,8 @@ export function makeCareer(G) {
     const sub = !prog.tutDone && cur === 1 ? '처음이면 치는 법부터 익혀요' : '';
     ladder.innerHTML = `<div class="sl a"></div><div class="sl b"></div><div class="in">
       <div class="top"><h2>스토리 모드</h2><span class="cnt">이긴 상대<b>${prog.beaten.length}</b>/ ${CAREER_N}</span><span class="sp"></span>
-        <button type="button" class="btn sm" data-a="tut">튜토리얼</button><button type="button" class="btn sm" data-a="name">닉네임 바꾸기</button><button type="button" class="btn sm" data-a="free">홈으로</button></div>
+        <button type="button" class="btn sm tl" data-a="tut">${IC_HELP}튜토리얼</button><button type="button" class="btn sm tl" data-a="name">${IC_PEN}닉네임 바꾸기</button></div>
+      <button type="button" class="btn back" data-a="free">${IC_BACK}홈으로</button>
       <div class="stage">
         <button type="button" class="ar" data-a="prev" aria-label="이전 선수"${cur > 1 ? '' : ' disabled'}>‹</button>
         <div class="pic${won ? ' won' : open ? '' : ' lk'}"><span class="no">${cur}</span>${pic}</div>

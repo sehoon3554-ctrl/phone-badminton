@@ -90,10 +90,13 @@
     } else if (!peer.disconnected) openConn();
     else { try { peer.reconnect(); } catch (e) {} retry(); }
   }
+  function freshPeer() { try { peer && peer.destroy(); } catch (e) {} peer = null; nlog('중계 연결을 새로 만듦'); }   // 반쯤 끊긴 중계 연결(폰이 잠들었다 깸 등)을 버림
   function openConn() {
     if (isOpen() || stopped) return;
     const c = peer.connect(hostId, { serialization: 'json', reliable: false, metadata: { pid, p: wantSlot } });
     conn = c;
+    // 12-13 사용자 "끊긴 뒤 '여기서 쓰기'를 눌렀는데 연결이 안 됨": 연결 시도가 열리지도 닫히지도 않으면 영원히 기다렸음 → 8초 안에 안 열리면 닫고 다시 시도
+    setTimeout(() => { if (conn === c && !c.open && !stopped) { nlog('8초 동안 연결 안 됨 → 다시 시도'); conn = null; try { c.close(); } catch (e) {} if (tries >= 3) freshPeer(); setConn(started ? 'lost' : 'wait'); retry(); } }, 8000);
     c.on('open', () => {
       tries = 0; lastRecv = performance.now(); nlog('경기장 화면과 연결됨');
       msg.textContent = '';
@@ -141,7 +144,7 @@
   const claim = () => { try { bc && bc.postMessage({ t: 'claim', tab: tabId, host: hostId, pid }); } catch (e) {} };
   if (bc) bc.onmessage = e => { const m = e.data; if (m && m.t === 'claim' && m.tab !== tabId && m.host === hostId && m.pid === pid && !(stopped && gateKey === 'dup')) { nlog('다른 탭이 이 라켓을 씀'); stopLink('dup'); } };
   function useHere() {   // '여기서 쓰기': 이 탭에서 다시 연결 (보정·시작 상태는 그대로)
-    nlog('여기서 쓰기 누름'); claim(); stopped = false; gate(null); clearTimeout(retryTimer); tries = 0; setConn(started ? 'lost' : 'wait'); connect();
+    nlog('여기서 쓰기 누름'); claim(); stopped = false; gate(null); clearTimeout(retryTimer); tries = 0; setConn(started ? 'lost' : 'wait'); const c0 = conn; conn = null; try { c0 && c0.close(); } catch (e) {} freshPeer(); connect();   // 처음부터 새로 연결
   }
   function stopLink(why) {   // 다시 연결하지 않음 (이전: 끊기면 1초 뒤 다시 연결해 다른 폰과 자리를 뺏고 뺏겼음)
     stopped = true; pendingSwap = false; clearTimeout(retryTimer); nlog('연결 끝: ' + (why || 'self'));
@@ -266,12 +269,11 @@
   function setPaused(on, why = '') {
     paused = !!on; pauseWhy = paused ? why : '';
     // 멈춘 이유가 있으면(상대 라켓·노트북을 기다림) '눌러서 계속해요' 대신 이유 (눌러도 안 풀리니까)
-    capK.lastChild.textContent = pauseWhy ? '잠깐 멈춤' : '타임아웃'; capV.textContent = pauseWhy || '계속하기';
+    capV.textContent = pauseWhy;   // 타임아웃은 위 버튼(작은 '타임아웃' + '계속')이 알림. 눌러도 안 풀리는 멈춤만 이유를 보여 줌
     $('pauseCap').classList.toggle('why', !!pauseWhy);
     document.body.classList.toggle('paused', paused);
     pauseBtn.classList.toggle('on', paused); pauseBtn.setAttribute('aria-pressed', paused);
-    pauseBtn.firstElementChild.textContent = paused ? '계속' : '타임';
-    $('resumeBtn').setAttribute('aria-disabled', !!pauseWhy);
+    pauseBtn.querySelector('b').textContent = paused ? '계속' : '타임'; pauseBtn.setAttribute('aria-label', paused ? '타임아웃 중, 계속' : '타임');
     if (!paused) { voxStop(); vox(null); chatNoteEl.textContent = ''; if (document.activeElement === $('chatIn')) $('chatIn').blur(); $('pauseCap').style.paddingBottom = ''; $('pauseCap').scrollTop = 0; }   // 타임이 끝나면 말로 입력을 멈추고 자판을 닫음 (적던 말은 칸에 남김)
     try { updLock(); } catch (e) {}   // 타임 화면은 눌러야 하는 화면 → 터치 잠금을 잠깐 풂
   }
@@ -280,7 +282,6 @@
   const askPause = () => { send({ t: 'pause' }); buzz(20); };
   pauseBtn.addEventListener('click', askPause);
   // 타임 화면에는 채팅, 정면 보정 다시가 같이 있어서 화면 아무 데나 누르면 계속되던 것을 '계속' 버튼으로만
-  $('resumeBtn').addEventListener('click', () => { if (paused && !pauseWhy) askPause(); });
 
   // 노트북 판정 결과 (맞힘·빠름·늦음·헛스윙): 화면 색 번쩍 + 결과 표시
   const TECH_NAME = { clear: '클리어', drop: '드롭', smash: '스매시', drive: '드라이브', push: '푸시', kill: '네트 킬', hairpin: '헤어핀', lift: '리프트', shortServe: '숏 서브', longServe: '롱 서브' };

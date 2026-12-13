@@ -62,6 +62,7 @@ canvas { display: block; }
 /* 소리 꺼짐: 브라우저는 노트북 화면을 한 번 클릭·키 입력해야 소리를 허용 (폰 스윙은 해당 안 됨) → 그 전까지 알려 줌 */
 #sndOff { display: inline-flex; align-items: center; gap: 8px; height: 30px; margin-top: 6px; padding: 0 14px 0 20px; border: 0; background: var(--panel); color: #ffd166; font: 800 13px var(--bc-kr); clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%); cursor: pointer; pointer-events: auto; }
 #sndOff svg { width: 17px; height: 17px; }
+#sndOff { position: fixed; right: 16px; bottom: 16px; margin-top: 0; z-index: 7; height: 38px; font-size: 14px; }   /* 12-13 사용자: 오른쪽 아래로 */
 #sndOff.hidden { display: none; }
 #watchChip { display: none !important; }
 /* 상태 정보 (H 키, 기본 숨김) */
@@ -184,6 +185,7 @@ kbd.__unused { display: inline-grid; place-items: center; min-width: 24px; heigh
 #pair .rec b { color: #fff; font-weight: 800; }
 #qrRec { background: #fff; padding: 4px; line-height: 0; flex: none; }
 #qrRec svg { width: 52px; height: 52px; }
+#pair .foot:empty { display: none; }
 #pair .foot { margin-top: 14px; font-size: 13px; line-height: 1.6; color: var(--dim); word-break: keep-all; }
 #pair .foot kbd { height: 19px; font-size: 12px; vertical-align: -4px; }
 /* 메뉴 왼쪽 파란 사선: 그라디언트 경계는 세로로 긴 사선에서 계단이 져서 SVG로 그림(가장자리 매끈) */
@@ -704,7 +706,7 @@ body:has(#gstart.on) #rotate { visibility: hidden; }   /* 결과 화면 숨김�
 @media (max-width: 400px) { #score .tag { gap: 6px; padding: 0 14px 0 15px; } }
 /* #3 '잠시 멈춤' 띠: 멈춘 동안엔 서브 안내를 숨김(띠와 겹쳤음). 폰 세로는 메뉴 줄 아래, 폰 가로는 화면 가운데 높이 */
 body:has(#netMsg.on) #serveHint { visibility: hidden; }
-@media (orientation: portrait) and (pointer: coarse) and (max-width: 700px) { #netMsg { top: 206px; } body:has(#sndOff:not(.hidden)) #netMsg { top: 246px; } }   /* '누르면 소리 켜짐'이 메뉴 줄 아래에 떠 있으면 그 아래 */
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 700px) { #netMsg { top: 206px; } }   /* '누르면 소리 켜짐'이 메뉴 줄 아래에 떠 있으면 그 아래 */
 @media (max-height: 500px) { #netMsg { top: 0; bottom: 0; margin: auto; height: max-content; } }
 /* #5 '가로로 돌리면' 안내: 모달 창(QR, 방, 보정, 메뉴, 방장 끊김, 화면 안내)과 '잠시 멈춤' 띠 뒤로 비쳤음 → 그동안 숨김 */
 body:has(:is(#pair, #room, #calib, #onlGone, #needScreen, #helpPanel):not(.hidden)) #rotate, body:has(#netMsg.on) #rotate { visibility: hidden; }

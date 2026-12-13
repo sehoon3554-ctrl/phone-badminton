@@ -90,6 +90,14 @@
   #pauseBtn.on::before { width: 0; height: 0; background: none; border-left: 14px solid #fff; border-top: 9px solid transparent; border-bottom: 9px solid transparent; transform: none; }
   #pauseBtn.on::after { content: ''; position: absolute; inset: 0; background: var(--stripe); background-size: 18px 100%; opacity: .6; animation: stripe 1.2s linear infinite; pointer-events: none; }
   #pauseBtn span { position: relative; }
+  /* 12-13 사용자: 타임 화면의 큰 '타임아웃'과 '계속하기'를 없애고 위 버튼 하나로 (작은 '타임아웃' + 큰 '계속') */
+  #pauseBtn small { display: none; }
+  #pauseBtn.on { min-height: 62px; padding-right: 30px; }
+  #pauseBtn.on span { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; font-size: 24px; }
+  #pauseBtn.on small { display: block; font: 800 12px/1 var(--kr); letter-spacing: 0; opacity: .85; }
+  #pauseCap .k, #pauseCap .v { display: none !important; }
+  #pauseCap.why .k { display: flex !important; font-size: 30px; padding: 12px 40px 12px 24px; }
+  #pauseCap.why .v { display: flex !important; }
   /* 경기 화면에서는 이름 태그 대신 타임 버튼 */
   body.live #brand { display: none; }
 
@@ -168,7 +176,7 @@
   #cal::-webkit-scrollbar { display: none; }
   #cal > * { flex-shrink: 0; }
   #calStep { align-self: flex-start; }
-  #calFoot { position: sticky; bottom: 0; z-index: 1; margin: 0 -18px -12px; padding: 4px 18px 12px; background: linear-gradient(rgba(12,17,31,0), #0c111f 10px); }
+  #calFoot { position: sticky; bottom: 0; z-index: 1; margin: 0 -18px -12px; padding: 16px 18px 12px; background: linear-gradient(rgba(12,17,31,0), #0c111f 10px); }
   #calNote { min-width: 0; word-break: keep-all; }
   #calSkip { flex: none; min-height: 52px; padding: 0 22px; background: #fff; color: var(--navy); font: italic 900 17px var(--kr); letter-spacing: -.03em; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
   #calSkip:active { filter: brightness(.88); }
@@ -468,7 +476,7 @@
 <body class="busy">
 <div id="top">
   <div id="brand"><b>폰민턴</b><span>라켓</span></div>
-  <button id="pauseBtn" class="hidden" aria-pressed="false"><span>타임</span></button>
+  <button id="pauseBtn" class="hidden" aria-pressed="false"><span><small>타임아웃</small><b>타임</b></span></button>
   <!-- 터치 잠금 (12-15 사용자: 치다가 라켓 화면이 눌리지 않게). 잠그면 화면 터치를 다 무시하고, 자물쇠를 1초 길게 눌러야 풀림. 스윙 감지는 그대로 -->
   <button id="lockBtn" class="hidden" type="button" aria-pressed="false" aria-label="터치 잠금"><svg class="ring" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="19"/></svg><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="sh" d="M8 11V8a4 4 0 0 1 8 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path class="shc" d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/></svg></button>
   <div id="lockHint" role="status" aria-live="polite"></div>
@@ -504,8 +512,8 @@
     <div id="swing">
       <!-- 타임 화면 (12-15 사용자: 경기 중에 필요한 것과 타임에서 필요한 것을 나눔). 계속하기 + 글로 보내기 + 설정 + 정면 보정 다시 (+ 개발용 진단). 짧은 말과 이모지는 아래 바로 보내기 줄 하나만 -->
       <div id="pauseCap" role="region" aria-label="타임">
-        <div class="k">타임아웃</div>
-        <button id="resumeBtn" class="v" type="button">계속하기</button>
+        <div class="k">잠깐 멈춤</div>
+        <div class="v" role="status"></div>
         <div id="chatPanel" role="group" aria-labelledby="chatT">
           <h3 id="chatT">친구에게 보내기</h3>
           <!-- 글로 보내기 (12-19 사용자): 타임 화면에서만 (경기 중 라켓 화면을 보며 치지 않게). 마이크는 칸 끝: 들은 말을 칸에 넣고, 보내기는 직접 -->
@@ -560,7 +568,7 @@
 <script src="js/hitsound.js?v=20261215qa"></script>
 <script src="js/squeak.js?v=20261215sd"></script>
 <script src="js/phone-drill.js?v=20261213t5"></script>
-<script src="js/phone.js?v=20261213t1"></script>
+<script src="js/phone.js?v=20261213t6"></script>
 <script type="module" src="js/racket-settings.js?v=20261213t5"></script>
 <script type="module" src="js/phone-tut.js?v=20261213t5"></script>
 <!-- 음성 피드백, 진단: 개발용. 주소에 ?dev가 있거나 라켓 설정의 '개발자 모드'를 켰을 때만 버튼을 보이고 js/voice.js를 불러옴 (12-12 사용자: 일반 사용자에게 마이크 권한 요청이 뜨지 않게, 12-13 사용자: 설정에서 켜는 개발자 모드) -->

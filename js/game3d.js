@@ -15,9 +15,9 @@ import { showResult, hideResult, resultShown, setResultHint, setResultDiff } fro
 import * as NM from './badminton/netmsg.js?v=20261213t5';
 import { makeOnline } from './badminton/online.js?v=20261213t5';
 import { makeUi } from './badminton/ui.js?v=20261213t4';
-import { makeModes } from './badminton/modes.js?v=20261213t5';
-import { CAREER_N, persona } from './badminton/career.js?v=20261213t3';
-import { makeHome } from './badminton/home.js?v=20261213t5';
+import { makeModes } from './badminton/modes.js?v=20261213t6';
+import { CAREER_N, persona } from './badminton/career.js?v=20261213t6';
+import { makeHome } from './badminton/home.js?v=20261213t6';
 import { makeBgm } from './badminton/bgm.js?v=20261213s3';
 import { makeCrowd } from './badminton/crowd.js?v=20261213t4';
 import { makeVoices, CHAR, ME_VOICE, OPP_DEFAULT } from './badminton/voices.js?v=20261213t4';
@@ -2632,7 +2632,7 @@ function renderPair() {
   if (swapPend) { if (ttl) ttl.textContent = '새 라켓이 들어왔어요'; if (sub) sub.textContent = '방금 다른 휴대폰이 QR을 찍었어요'; return; }   // 묻는 동안 제목은 하나만 (이전: '라켓 연결됨' + '새 라켓이 들어왔어요')
   if (ONL) { if (ttl) ttl.textContent = `QR을 찍어 내 라켓(${SLOT_NAME[MYSIDE()]})을 연결해요`; if (sub) sub.textContent = '이 화면에는 내 라켓 하나만 연결해요'; if (foot && PAIR_TXT.foot != null) foot.innerHTML = PAIR_TXT.foot; return; }
   if (!MP2) { const on = slotOpen('me'), qt = st('me') === 'quiet'; if (ttl) ttl.textContent = qt ? '라켓 응답 없음' : on ? '라켓 연결됨' : PAIR_TXT.ttl; if (sub) sub.textContent = qt ? '라켓 화면을 켜 주세요. 다른 휴대폰으로 QR을 찍으면 그 휴대폰이 라켓이 돼요' : on ? '라켓을 바꾸려면 다른 휴대폰으로 QR을 찍어요' : PAIR_TXT.sub; if (foot && PAIR_TXT.foot != null) foot.innerHTML = PAIR_TXT.foot; return; }
-  if (foot) foot.innerHTML = '이 창이 떠 있는 동안 경기는 멈춰 있어요.';
+  if (foot) foot.innerHTML = '';
   if (ttl) ttl.textContent = pairLost ? `${SLOT_NAME[pairLost]} 라켓 연결이 끊겼어요` : '각자 자기 QR을 찍어 라켓을 연결해요';
   if (sub) sub.textContent = pairLost ? '라켓 화면을 다시 켜면 저절로 다시 연결돼요. 안 되면 아래 자기 QR을 다시 찍으세요. 그동안 경기는 멈춰요.' : 'P1은 앞쪽 남색, P2는 먼 쪽 라임 선수예요. 둘 다 연결되면 창이 닫혀요.';
   for (const side of ['me', 'ai']) {
@@ -3097,7 +3097,7 @@ function homeGo(k) {   // 홈에서 고름: 라켓이 없으면 QR 창(홈 위),
   const one = k === 'car' || k === '1p' || k === 'tut' || k === 'drill';
   labHome = false;
   if (one && (vsMode !== '1p' || ONL)) setVs('1p', false);
-  if (one && rkNeed(() => homeGo(k))) return;
+  if (one && k !== 'car' && rkNeed(() => homeGo(k))) return;   // 스토리 모드는 라켓 없이 들어감, 대결과 튜토리얼을 시작할 때 QR (career.js act, 12-13 사용자)
   if (k === 'car') { home.close(); setVs('car'); return; }
   if (k === '1p') { home.close(); setVs('1p', false); const d = LS.get('pbDiff'); if (DIFF[d] && d !== diffKey) { diffKey = d; updateScoreEl(); } notice('컴퓨터와 경기', '0 : 0부터'); return; }
   if (k === 'tut' || k === 'drill') {
