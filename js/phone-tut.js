@@ -7,38 +7,39 @@ import { cleanTut, TUT_IDS, TUT_L, TUT_ASK, TUT_ASK_SUB, TUT_WHY, lesText } from
 
 const st = document.createElement('style');
 st.textContent = `
-#tutCard { position: relative; align-self: stretch; word-break: keep-all; padding: 12px 16px 14px 16px; background: var(--panel, #121a2e); border-left: 5px solid var(--ok, #2ad07c); }
-#tutCard .k { display: flex; align-items: center; gap: 8px; font: 800 14px var(--kr, sans-serif); color: var(--dim, #ccd); }
-#tutCard .k b { color: #fff; }
-#tutCard .k .n { font: italic 800 17px var(--num, sans-serif); color: #fff; }
-#tutCard .k .pg { display: flex; gap: 2px; flex: 1; height: 5px; margin-left: 6px; }
-#tutCard .k .pg i { flex: 1; background: rgba(255,255,255,.16); transform: skewX(-30deg); }
-#tutCard .k .pg i.d { background: var(--ok, #2ad07c); } #tutCard .k .pg i.c { background: #fff; }
-#tutCard .h { margin-top: 6px; font: italic 900 32px/1.1 var(--kr, sans-serif); letter-spacing: -.04em; color: #fff; }
+#tutCard { position: relative; align-self: stretch; flex-shrink: 0; margin-top: 14px; word-break: keep-all; padding: 12px 14px 14px;
+  background: repeating-linear-gradient(-60deg, transparent 0 7px, rgba(255,255,255,.025) 7px 9px), #0f1426; border-bottom: 3px solid var(--ic, #3fa6ff); }
+#tutCard .k { display: flex; align-items: center; gap: 8px; font: 900 12px var(--kr, sans-serif); color: var(--icl, #cfeeff); }
+#tutCard .k b { color: var(--icl, #cfeeff); }
+#tutCard .k .n { font: italic 800 20px var(--num, sans-serif); color: #fff; }
+#tutCard .k .pg { display: flex; gap: 3px; flex: 1; height: 5px; margin-left: 6px; }
+#tutCard .k .pg i { flex: 1; background: rgba(255,255,255,.15); }
+#tutCard .k .pg i.d { background: var(--icb, #2f62e0); } #tutCard .k .pg i.c { background: #5fe0ff; }
+#tutCard .h { display: inline-block; margin-top: 8px; padding-right: .12em; font: italic 900 32px/1.1 var(--kr, sans-serif); letter-spacing: -.04em; color: #fff; transform: skewX(-4deg); transform-origin: left; }
 #tutCard .h.ok { color: var(--ok, #2ad07c); }
-#tutCard .l { margin-top: 6px; font: 800 18px/1.4 var(--kr, sans-serif); color: #f3f5fa; }
-#tutCard .a { display: inline-block; margin-top: 8px; padding: 4px 14px 5px; background: #fff; color: #0a0e18; font: italic 900 24px var(--kr, sans-serif); letter-spacing: -.03em; }
-#tutCard .a small { margin-left: 8px; font: 800 15px var(--kr, sans-serif); font-style: normal; color: #39425a; letter-spacing: 0; }
-#tutCard .p { display: flex; align-items: center; gap: 6px; margin-top: 10px; font: 800 17px var(--kr, sans-serif); }
-#tutCard .p i { width: 24px; height: 10px; background: rgba(255,255,255,.18); transform: skewX(-30deg); }
-#tutCard .p i.on { background: var(--ok, #2ad07c); }
+#tutCard .l { margin-top: 6px; font: 700 17px/1.4 var(--kr, sans-serif); color: var(--dim, rgba(220,228,245,.7)); }
+#tutCard .a { display: inline-block; margin-top: 8px; padding: 4px 14px 5px; background: var(--icb, #2f62e0); color: #fff; font: italic 900 24px var(--kr, sans-serif); letter-spacing: -.03em; }
+#tutCard .a small { margin-left: 8px; font: 800 15px var(--kr, sans-serif); font-style: normal; color: #dbe8ff; letter-spacing: 0; }
+#tutCard .p { display: flex; align-items: center; gap: 7px; margin-top: 10px; font: 800 17px var(--kr, sans-serif); }
+#tutCard .p i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); }
+#tutCard .p i.on { background: var(--icb, #2f62e0); border-color: #4f9bff; }
 #tutCard .p span { margin-left: 6px; } #tutCard .p small { margin-left: auto; font: 700 14px var(--kr, sans-serif); color: var(--dim, #ccd); }
 #tutCard .f { margin-top: 10px; }
 #tutCard .f:empty { display: none; }
-#tutCard .f b { display: block; font: italic 900 34px/1.1 var(--kr, sans-serif); letter-spacing: -.04em; }
+#tutCard .f b { display: inline-block; padding-right: .12em; font: italic 900 34px/1.1 var(--kr, sans-serif); letter-spacing: -.04em; transform: skewX(-4deg); }
 #tutCard .f.y b { color: var(--ok, #2ad07c); } #tutCard .f.x b { color: #ff6b4f; }
 #tutCard .f span { display: block; margin-top: 3px; font: 800 17px/1.35 var(--kr, sans-serif); color: #f3f5fa; }
-#tutCard .g { margin-top: 10px; font: 800 18px var(--kr, sans-serif); color: #ffd166; }
+#tutCard .g { margin-top: 10px; font: 800 17px var(--kr, sans-serif); color: #5fe0ff; }
 #tutCard .bt { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
-#tutCard .bt button { min-height: 48px; padding: 0 18px; border: 0; background: rgba(255,255,255,.12); color: #fff; font: 800 16px var(--kr, sans-serif); }
-#tutCard .bt button.pri { background: #fff; color: #0a0e18; font-weight: 900; }
+#tutCard .bt button { min-height: 46px; padding: 0 18px; border: 1px solid rgba(63,166,255,.6); background: transparent; color: #e2f4ff; font: 800 16px var(--kr, sans-serif); }
+#tutCard .bt button.pri { background: var(--icb, #2f62e0); border-color: transparent; color: #fff; font-weight: 900; }
 #tutCard .bt .q { flex-basis: 100%; font: 800 17px var(--kr, sans-serif); }
 #tutCard .lc { display: flex; align-items: baseline; gap: 14px; margin-top: 10px; }
-#tutCard .lc b { font: italic 900 38px/1 var(--num, sans-serif); color: var(--ok, #2ad07c); }
+#tutCard .lc b { font: italic 900 40px/1 var(--num, sans-serif); color: #5fe0ff; }
 #tutCard .lc b small { margin-left: 6px; font: 800 16px var(--kr, sans-serif); font-style: normal; color: #f3f5fa; }
 #tutCard .lc span { font: 700 15px var(--kr, sans-serif); color: var(--dim, #ccd); }
 #tutCard .bt button:focus-visible { outline: 3px solid var(--me-hi, #6f97ff); outline-offset: -3px; }
-body.tut #result, body.tut #big, body.tut #chips, body.tut #str, body.tut #meter, body.tut #hist { display: none !important; }
+body.tut #result, body.tut #big, body.tut #chips, body.tut #str, body.tut #meter, body.tut #hist, body.tut #head, body.tut #kmhBox, body.tut #gauge, body.tut #mvRow { display: none !important; }
 @media (max-height: 560px) { #tutCard .h { font-size: 24px; } #tutCard .l { font-size: 15px; } #tutCard .f b { font-size: 26px; } }`;
 document.head.append(st);
 

@@ -29,17 +29,17 @@
   // 연결 상태 표시: 위쪽 알약 + 시작 전 큰 제목
   function setConn(state) {
     const S = {
-      wait: { cls: 'busy', tag: 'PHONE RACKET', pill: '연결 중', head: '연결 중…', sub: '' },
-      ok:   { cls: 'ok', tag: 'READY', pill: '연결됨', head: '연결됨', sub: '라켓을 쥐고 시작해요' },
-      lost: { cls: 'lost busy', tag: 'PHONE RACKET', pill: '다시 연결 중', head: '다시 연결 중…', sub: '' },
-      off:  { cls: 'lost', tag: 'PHONE RACKET', pill: '연결 끊김', head: '연결 끊김', sub: '' },
-      noid: { cls: 'lost', tag: 'NO LINK', pill: '연결 안 됨', head: '경기장 QR을 찍어 주세요', sub: '노트북이나 TV에 뜬 QR 코드를 카메라로 찍으면 연결돼요' },
+      wait: { cls: 'busy', tag: '라켓', pill: '연결 중', head: '연결 중…', sub: '' },
+      ok:   { cls: 'ok', tag: '준비 끝', pill: '연결됨', head: '연결됨', sub: '라켓을 쥐고 시작해요' },
+      lost: { cls: 'lost busy', tag: '라켓', pill: '다시 연결 중', head: '다시 연결 중…', sub: '' },
+      off:  { cls: 'lost', tag: '라켓', pill: '연결 끊김', head: '연결 끊김', sub: '' },
+      noid: { cls: 'lost', tag: '연결 안 됨', pill: '연결 안 됨', head: '경기장 QR을 찍어 주세요', sub: '노트북이나 TV에 뜬 QR 코드를 카메라로 찍으면 연결돼요' },
       // 경기장 화면을 못 찾음 (12-12 사용자: 제목은 '연결 중…', 버튼은 회색 '시작하기'로 어긋났음)
-      nohost: { cls: 'lost', tag: 'NO SIGNAL', pill: '못 찾음', head: '경기장 화면을 못 찾았어요', sub: '노트북의 경기장 화면이 켜져 있는지 확인하고 다시 연결을 눌러 주세요. 그동안 계속 찾고 있어요.' },
+      nohost: { cls: 'lost', tag: '못 찾음', pill: '못 찾음', head: '경기장 화면을 못 찾았어요', sub: '노트북의 경기장 화면이 켜져 있는지 확인하고 다시 연결을 눌러 주세요. 그동안 계속 찾고 있어요.' },
       // 연결 서버(PeerJS)에 못 닿음 (12-12 QA: '연결 오류: network'처럼 영어 오류 이름이 그대로 보였음)
-      neterr: { cls: 'lost', tag: 'NO SIGNAL', pill: '연결 안 됨', head: '연결 서버에 닿지 못했어요', sub: '인터넷 연결을 확인하고 다시 연결을 눌러 주세요. 그동안 계속 시도하고 있어요.' },
+      neterr: { cls: 'lost', tag: '연결 안 됨', pill: '연결 안 됨', head: '연결 서버에 닿지 못했어요', sub: '인터넷 연결을 확인하고 다시 연결을 눌러 주세요. 그동안 계속 시도하고 있어요.' },
       // 연결에 필요한 파일(peerjs)을 못 받음: 다시 시도해도 소용없으니 새로고침
-      nofile: { cls: 'lost', tag: 'NO LINK', pill: '연결 안 됨', head: '필요한 파일을 받지 못했어요', sub: '인터넷 연결을 확인하고 새로고침을 눌러 주세요.' },
+      nofile: { cls: 'lost', tag: '연결 안 됨', pill: '연결 안 됨', head: '필요한 파일을 받지 못했어요', sub: '인터넷 연결을 확인하고 새로고침을 눌러 주세요.' },
     }[state];
     // 연결 상태 클래스만 바꿈 (live·paused 같은 다른 상태는 그대로)
     document.body.classList.remove('busy', 'ok', 'lost'); document.body.classList.add(...S.cls.split(' '));
@@ -392,7 +392,7 @@
     document.body.classList.add('live'); showPauseBtn(); draw();   // draw: 시작했다는 것(go)을 경기장 화면에 바로 알림
     hero.classList.add('hidden'); live.classList.remove('hidden');
     keepAwake();
-    setTimeout(() => { if (!samples) msg.textContent = '센서 값이 안 들어와요. HTTPS 주소인지, 폰 브라우저인지 확인하세요.'; }, 1500);
+    setTimeout(() => { if (!samples) msg.textContent = '센서 값이 안 들어와요. HTTPS 주소인지, 휴대폰 브라우저인지 확인하세요.'; }, 1500);
   });
 
   let wakeLock = null;
@@ -546,6 +546,33 @@
   const LSTR = { weak: '약', mid: '중', strong: '강' }, LD = { up: '언더핸드 ↑', down: '오버헤드 ↓' }, LH = { left: '← 왼쪽', center: '가운데', right: '오른쪽 →' };
   const LR = { paused: '타임 중 (멈춤)', wait: '제자리로 가는 중', early: '빨랐어요', late: '늦었어요', none: '헛스윙' };
   const strEls = [...document.querySelectorAll('#str > div')];
+  const DIR_PATH = { right: 'M4 12h15M13 6l6 6-6 6', left: 'M20 12H5M11 6l-6 6 6 6', center: 'M12 20V5M6 11l6-6 6 6' };   // 방향 칩 화살표
+  const HJ = { hit: '맞힘', early: '빠름', late: '늦음', wait: '이동 중', paused: '타임' };   // 스윙 기록의 판정 칩
+  // ---------- 파워 게이지 (시안 2): 사선 막대 12개가 세기만큼 차오름. 약 1~4칸, 중 5~8칸, 강 9~12칸 (세기값으로 칸 안에서 더 나눔) ----------
+  const gaugeEl = $('gauge'), gBars = [...gaugeEl.querySelectorAll('.fl rect')];
+  let gaugeSw = null;
+  function barsOf(d) {
+    const o = det.o.strength, p = d.peak, lv = ['weak', 'mid', 'strong'].indexOf(d.s);
+    if (lv < 0) return 0;
+    if (typeof p !== 'number' || !Number.isFinite(p)) return (lv + 1) * 4;
+    const f = lv === 0 ? p / o[0] : lv === 1 ? (p - o[0]) / (o[1] - o[0]) : (p - o[1]) / (o[1] * 0.4);
+    return lv * 4 + 1 + Math.max(0, Math.min(3, Math.floor(f * 4)));
+  }
+  function drawPower(hitNow) {
+    const show = !!last && !cal && game !== 'pingpong' ? last : null;
+    const n = show ? barsOf(show) : 0;
+    gBars.forEach((r, i) => r.classList.toggle('on', i < n));
+    gaugeEl.classList.toggle('hot', hitNow && n > 0);
+    gaugeEl.setAttribute('aria-label', show && has(LSTR, show.s) ? `세기 ${LSTR[show.s]}` : '세기');
+    if (show !== gaugeSw) { gaugeSw = show; gaugeEl.classList.remove('go'); if (n) { void gaugeEl.offsetWidth; gaugeEl.classList.add('go'); } }
+    document.body.classList.toggle('hitOn', hitNow);
+    // 타구 속도: 맞혔고 속도가 왔으면 큰 숫자, 아니면 윤곽만 있는 000. 옆에는 직전에 맞힌 속도
+    const kb = $('kmhBox'), kn = $('kmhNum'), kv = hitNow && lastResult.kmh != null ? lastResult.kmh : null;
+    kb.classList.toggle('hidden', game === 'pingpong');
+    if (kb.classList.contains('on') !== (kv != null) || kn.textContent !== (kv != null ? String(kv) : '000')) { kb.classList.toggle('on', kv != null); kn.textContent = kv != null ? String(kv) : '000'; }
+    const pk = hist.find(e => e.sw !== last && e.kmh != null), lastTxt = pk ? String(pk.kmh) : '';
+    const lb = $('kmhLast'); if (lb.dataset.v !== lastTxt) { lb.dataset.v = lastTxt; lb.replaceChildren(...(pk ? [document.createTextNode('직전'), Object.assign(document.createElement('b'), { textContent: lastTxt })] : [])); }
+  }
   // 보정 상태를 경기장 화면에도 알림 → 경기장 화면에 '라켓 보정 중' 카드가 뜨고 경기가 멈춤 (바뀔 때만 보냄)
   let calSent = null;
   function sendCal() {
@@ -590,14 +617,16 @@
       const r = lastResult.r;
       res.className = r === 'hit' ? 'hit' : r === 'none' ? 'none' : 'miss';
       res.textContent = r === 'hit' ? (game === 'pingpong' && has(TECH_NAME, lastResult.tech) ? '맞힘 ' + TECH_NAME[lastResult.tech] : '맞힘') : has(LR, r) ? LR[r] : '헛스윙';   // 배드민턴은 기술 이름을 아래 큰 글씨로
-      if (r === 'hit' && /[?&]dev\b/.test(location.search) && window.PBHitSound && PBHitSound.last) res.textContent += ' · 🔊' + PBHitSound.last + (PBHitSound.failed.length ? ` · 실패 ${PBHitSound.failed.length}` : '');
+      if (r === 'hit' && /[?&]dev\b/.test(location.search) && window.PBHitSound && PBHitSound.last) res.textContent += ', 🔊' + PBHitSound.last + (PBHitSound.failed.length ? `, 실패 ${PBHitSound.failed.length}` : '');
       if (r === 'hit' && lastResult.kmh != null && game !== 'pingpong') { const k = document.createElement('span'), u = document.createElement('em'); k.className = 'kmh'; u.textContent = 'km/h'; k.append(String(lastResult.kmh), u); res.append(k); }   // 타구 속도
     } else res.className = 'wait';
     if (overHint && performance.now() < overHint.until && !cal) { res.className = 'none'; res.textContent = overHint.text; }   // 경기 끝 결과 화면
-    big.className = last ? '' : 'idle';
+    const hitNow = !cal && !!last && !!lastResult && lastResult.r === 'hit' && !(overHint && performance.now() < overHint.until);
     // 12-11 사용자: '방금 뭘로 인식됐는지 라켓(폰)에서도 보고 싶다' → 맞히면 큰 글씨가 기술 이름(스매시·헤어핀…), 스윙 방향은 아래 칩으로
     const hitTech = game !== 'pingpong' && !cal && last && lastResult && lastResult.r === 'hit' && has(TECH_NAME, lastResult.tech) && TECH_NAME[lastResult.tech];
     big.textContent = !last ? '휘둘러 보세요' : hitTech ? hitTech : game === 'pingpong' ? LSIDE[last.side] || '-' : LD[last.d] || '-';
+    big.className = !last ? 'idle' : hitTech ? 'tech' : '';
+    drawPower(hitNow);
     // 칩·기록은 DOM으로 만들고 글자는 textContent로만 넣음 (innerHTML에 값을 넣지 않음)
     const el = (tag, text, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
     const chips = [];
@@ -605,7 +634,14 @@
       if (game === 'pingpong') chips.push(el('span', last.d === 'up' ? '드라이브 ↑' : '커트 ↓'));
       else { if (hitTech && has(LD, last.d)) chips.push(el('span', LD[last.d])); }
       if (game !== 'pingpong' && has(LSIDE, last.side)) chips.push(el('span', LSIDE[last.side], last.side));
-      if (has(LH, last.h)) chips.push(el('span', LH[last.h]));
+      if (has(LH, last.h)) {   // 방향: 글자 대신 화살표 (오른쪽 →, 왼쪽 ←, 가운데 ↑ 앞으로). 화면 읽기용 이름은 aria-label
+        const d = el('span', null, 'dir'), name = LH[last.h].replace(/ ?[←→] ?/g, '');
+        d.setAttribute('role', 'img'); d.setAttribute('aria-label', name); d.title = name;
+        const NS = 'http://www.w3.org/2000/svg', sv = document.createElementNS(NS, 'svg'), pa = document.createElementNS(NS, 'path');
+        sv.setAttribute('viewBox', '0 0 24 24'); sv.setAttribute('aria-hidden', 'true');
+        pa.setAttribute('d', DIR_PATH[last.h]); pa.setAttribute('fill', 'none'); pa.setAttribute('stroke', 'currentColor'); pa.setAttribute('stroke-width', '3'); pa.setAttribute('stroke-linecap', 'round'); pa.setAttribute('stroke-linejoin', 'round');
+        sv.append(pa); d.append(sv); chips.push(d);
+      }
     }
     $('chips').replaceChildren(...chips);
     // 이전 스윙 목록: 방금 것([0])은 위 큰 글씨에 있으니 그 앞의 것들만. 목록 칸 안에서 스크롤
@@ -618,9 +654,14 @@
     histShown = histKey; histTop = prev.length ? prev[0].id : 0;
     $('histN').textContent = prev.length > 1 ? prev.length : '';
     histList.replaceChildren(...prev.map(e => {
-      const name = e.r === 'hit' ? (has(TECH_NAME, e.tech) ? TECH_NAME[e.tech] : '맞힘') : has(LR, e.r) ? LR[e.r] : '헛스윙';
-      const how = [[LD, e.d], [LSIDE, e.side], [LH, e.h], [LSTR, e.s]].filter(([o, k]) => has(o, k)).map(([o, k]) => o[k].replace(/ ?[↑↓←→] ?/g, '')).join(', ');
-      const li = el('li', null, e.r === 'hit' ? 'hit' : 'miss'); li.append(el('b', name)); if (e.kmh != null) li.append(el('em', e.kmh + ' km/h')); li.append(el('span', how)); return li;
+      // 판정 칩(맞힘, 빠름, 늦음) + 이름(맞힌 기술, 못 맞히면 스윙 방향) + 어떻게 인식됐는지 + 타구 속도
+      const dirName = has(LD, e.d) ? LD[e.d].replace(/ ?[↑↓←→] ?/g, '') : '-';
+      const name = e.r === 'hit' ? (has(TECH_NAME, e.tech) ? TECH_NAME[e.tech] : '맞힘') : (e.r === 'early' || e.r === 'late') ? dirName : has(LR, e.r) ? LR[e.r] : '헛스윙';
+      const how = [[e.r === 'hit' ? LD : {}, e.d], [LSIDE, e.side], [LH, e.h], [LSTR, e.s]].filter(([o, k]) => has(o, k)).map(([o, k]) => o[k].replace(/ ?[↑↓←→] ?/g, '')).join(', ');
+      const li = el('li', null, e.r === 'hit' ? 'hit' : 'miss');
+      li.append(el('i', HJ[e.r] || '헛스윙', 'j'), el('b', name), el('span', how));
+      if (e.kmh != null) { const k = el('em', String(e.kmh)); k.append(el('small', 'km/h')); li.append(k); }
+      return li;
     }));
     if (newTop) histList.scrollTop = 0;   // 새 스윙이 들어오면 맨 위(최신)로
     histMore();
@@ -633,11 +674,11 @@
     $('calState').textContent = !calibrated() ? '보정 안 됨 → 좌우는 항상 가운데' :
       `보정됨: ${G.steps.map(k => G.name[k] + ' ' + c[k].toFixed(0) + '°').join(', ')}`;
     info.textContent = (!last || last.peak == null ? '아직 스윙 없음\n' :
-      `세기 ${LSTR[last.s] || '-'} · 세기값 ${last.peak.toFixed(0)}${last.powK && last.powK < 0.999 ? ` (실제 ${last.peakRaw.toFixed(0)} × 힘 보정 ${(1 / last.powK).toFixed(2)})` : ''}  (기준 ${det.o.strength[0]} / ${det.o.strength[1]})\n` +
+      `세기 ${LSTR[last.s] || '-'}, 세기값 ${last.peak.toFixed(0)}${last.powK && last.powK < 0.999 ? ` (실제 ${last.peakRaw.toFixed(0)} × 힘 보정 ${(1 / last.powK).toFixed(2)})` : ''}  (기준 ${det.o.strength[0]} / ${det.o.strength[1]})\n` +
       `수직속도 ${last.vUp.toFixed(2)} m/s   회전z ${last.side === 'fore' ? '+' : '−'}   좌우각 ${last.lat == null ? '-' : last.lat.toFixed(0) + '°'}\n` +
       `꼭짓점→전송 ${last.lagMs}ms\n`) +
       `센서 ${hz || '-'}Hz (${samples}개)   방향센서 ${orientCount ? '○ ' + orientSrc : '× (좌우 판정 불가)'}`;
-    $('dev').textContent = `경기장 ID  ${hostId}\n내 ID      ${peer && peer.id || '-'}\n연결       ${isOpen() ? '열림' : '닫힘'}\n게임       ${game} · 판정 ${det.o.mode}\n화면       ${screen.width}×${screen.height} @${devicePixelRatio}\n${navigator.userAgent}`;
+    $('dev').textContent = `경기장 ID  ${hostId}\n내 ID      ${peer && peer.id || '-'}\n연결       ${isOpen() ? '열림' : '닫힘'}\n게임       ${game}, 판정 ${det.o.mode}\n화면       ${screen.width}×${screen.height} @${devicePixelRatio}\n${navigator.userAgent}`;
   }
   // ---------- 터치 잠금 (12-15 사용자: 치다가 라켓 화면이 눌리지 않게) ----------
   //   잠그면 화면 터치(버튼, 메뉴, 채팅, 스크롤, 확대, 길게 누르기)를 다 무시함. 센서(스윙 감지)는 그대로.
