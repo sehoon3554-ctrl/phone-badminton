@@ -41,6 +41,8 @@ const CSS = `
 #home .mc.prac .art::before, #home .mc.duo .art::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(-60deg, transparent 0 10px, rgba(255,255,255,.05) 10px 12px); }
 #home .mc.prac .art img { inset: 8% 10% 4%; width: 80%; height: 88%; object-fit: contain; object-position: center; filter: drop-shadow(0 14px 22px rgba(0,0,0,.5)); }
 #home .mc.duo .art img { width: 56%; } #home .mc.duo .art img.r { left: auto; right: 0; }
+/* 12-13 사용자: 두 사람이 붙는 카드라 오른쪽 사람을 좌우로 뒤집어 서로 마주 보게 */
+#home .mc.duo .art img.r, #home .mc.story .art img.op { transform: scaleX(-1); }
 #home .mc.duo .art img.l { clip-path: polygon(0 0, 100% 0, 82% 100%, 0 100%); z-index: 1; }
 #home .mc.duo .art .vb { position: absolute; left: 47%; top: -10%; bottom: -10%; width: 3%; transform: skewX(-18deg); background: linear-gradient(90deg, var(--me) 50%, var(--op) 50%); z-index: 2; }
 #home .mc .tx { position: relative; z-index: 2; display: flex; flex-direction: column; gap: 6px; padding: 14px 22px 26px; }
