@@ -68,7 +68,7 @@ const KEY = 'pbCareer';
 // 닉네임 (12-13 사용자, 다른 게임 조사 뒤): 한글 2칸, 영어와 숫자 1칸, 20칸까지 (한글 10자, 영어 20자). 한글, 영어, 숫자만
 export const NAME_UNITS = 20;
 export const nameUnits = v => Array.from(String(v)).reduce((a, c) => a + (/[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(c) ? 2 : 1), 0);
-export const nameBad = v => !/^[가-힣a-zA-Z0-9]+$/.test(v);
+export const nameBad = v => !/^[가-힣a-zA-Z0-9]+( [가-힣a-zA-Z0-9]+)*$/.test(v);   // 12-13 사용자: 사이 띄어쓰기 한 칸 허용
 const trimName = v => { let out = '', u = 0; for (const c of Array.from(String(v))) { const k = /[가-힣]/.test(c) ? 2 : 1; if (u + k > NAME_UNITS) break; out += c; u += k; } return out; };
 export function loadProg(LS) {
   let o = null; try { o = JSON.parse(LS.get(KEY) || 'null'); } catch (e) { o = null; }
@@ -85,11 +85,11 @@ export function loadProg(LS) {
 export const saveProg = (LS, p) => LS.set(KEY, JSON.stringify({ unlocked: p.unlocked, beaten: p.beaten, lost: p.lost, tutDone: p.tutDone, introSeen: p.introSeen, name: p.name, look: p.look }));
 
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-// 초상: 그림(assets/img/opp/NN.webp)이 없으면 실루엣 + 이름 첫 글자
+// 초상: 그림(assets/img/opp/NN.webp)이 없으면 실루엣만 (12-13 사용자: 이름 첫 글자는 뺌)
 const SIL = '<svg class="sil" viewBox="0 0 60 80" aria-hidden="true"><circle cx="30" cy="27" r="13"/><path d="M6 80c0-17 10-30 24-30s24 13 24 30z"/></svg>';
 export function faceHtml(p, locked = false) {
-  return locked ? `<span class="face lk"><img class="sh" alt="" src="${silhouette(p.n)}" loading="lazy"><b class="ini">?</b></span>`
-    : `<span class="face">${SIL}<b class="ini">${esc(p.name[0])}</b><img alt="" src="${portrait(p.n)}" loading="lazy"></span>`;
+  return locked ? `<span class="face lk"><img class="sh" alt="" src="${silhouette(p.n)}" loading="lazy"></span>`
+    : `<span class="face">${SIL}<img alt="" src="${portrait(p.n)}" loading="lazy"></span>`;
 }
 // 그림을 받으면 실루엣 위에 덮고, 못 받으면 그대로 둠
 export function wireFaces(root) { root.querySelectorAll('.face img').forEach(im => { const on = () => im.classList.add('vis'); if (im.complete && im.naturalWidth) on(); else { im.addEventListener('load', on, { once: true }); im.addEventListener('error', () => im.remove(), { once: true }); } }); }
@@ -171,6 +171,7 @@ ${Array.from({ length: 12 }, (_, i) => `#carLadder.fresh dl > :nth-child(${i + 1
 #carName .lk button { min-width: 120px; min-height: 56px; padding: 0 26px; border: 0; background: rgba(16,21,36,.95); color: rgba(255,255,255,.7); font: 900 22px var(--bc-kr); cursor: pointer; box-shadow: inset 0 0 0 2px rgba(255,255,255,.12); clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
 #carName .lk button:hover { color: #fff; }
 #carName .lk button[aria-checked="true"] { background: var(--me); color: #fff; box-shadow: none; }
+#carName .ft .btn[aria-disabled="true"] { background: rgba(255,255,255,.08); color: rgba(255,255,255,.35); box-shadow: none; filter: none; cursor: not-allowed; }
 #carName .lk button:focus-visible { outline: 3px solid var(--me-hi); outline-offset: -3px; clip-path: none; }
 #carName .err { min-height: 1.5em; margin: 14px 0 0; font: 800 16px var(--bc-kr); color: #ffb4a3; }
 #carName .ft { margin-top: 8px; }
@@ -277,7 +278,7 @@ export function makeCareer(G) {
   // 닉네임 (12-13 사용자): 한글 10자, 영어 20자까지, 특수 기호 없이. 성별을 고르고 '다음'
   function showName(then) {
     nameEl.innerHTML = `<div class="sl a"></div><div class="sl b"></div><div class="in"><div class="kick"><i></i><span>스토리 모드</span></div><h2>닉네임을 적어주세요</h2>
-      <label for="carNameIn">특수 기호 없이 한글 10자, 영어 20자까지</label><input id="carNameIn" maxlength="${NAME_UNITS}" autocomplete="off" spellcheck="false" placeholder="닉네임">
+      <label for="carNameIn">특수 기호 없이 한글 10자, 영어 20자까지. 띄어쓰기 가능</label><input id="carNameIn" maxlength="${NAME_UNITS}" autocomplete="off" spellcheck="false" placeholder="닉네임">
       <p class="lkq" id="carLkQ">성별</p><div class="lk" role="radiogroup" aria-labelledby="carLkQ">${[['m', '남자'], ['f', '여자']].map(([k, t]) => `<button type="button" role="radio" data-k="${k}">${t}</button>`).join('')}</div>
       <p class="err" role="alert"></p><div class="ft"><button type="button" class="btn pri" data-a="ok">다음</button></div></div>`;
     const inp = nameEl.querySelector('input'), err = nameEl.querySelector('.err'); inp.value = prog.name || '';
@@ -285,9 +286,12 @@ export function makeCareer(G) {
     const marks = () => nameEl.querySelectorAll('.lk button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.k === look)));
     nameEl.querySelectorAll('.lk button').forEach(b => b.addEventListener('click', () => { look = b.dataset.k; marks(); if (err.textContent.includes('성별')) err.textContent = ''; })); marks();
     const check = v => !v ? '닉네임을 적어 주세요' : nameBad(v) ? '한글, 영어, 숫자만 쓸 수 있어요' : nameUnits(v) > NAME_UNITS ? '조금 짧게 해 주세요 (한글 10자, 영어 20자까지)' : !look ? '성별을 골라 주세요' : '';
-    inp.addEventListener('input', () => { const v = inp.value.trim(); err.textContent = v && (nameBad(v) || nameUnits(v) > NAME_UNITS) ? check(v) : ''; });
-    const ok = () => { const v = inp.value.trim(), e = check(v); if (e) { err.textContent = e; (e.includes('성별') ? nameEl.querySelector('.lk button') : inp).focus(); return; } prog.name = v; prog.look = look; save(); G.onName && G.onName(prog.name); then(); };   // 이름 카드는 then이 닫음
-    nameEl.querySelector('[data-a="ok"]').addEventListener('click', ok);
+    inp.addEventListener('input', () => { const v = inp.value.trim().replace(/\s+/g, ' '); err.textContent = v && (nameBad(v) || nameUnits(v) > NAME_UNITS) ? check(v) : ''; });
+    const ok = () => { const v = inp.value.trim().replace(/\s+/g, ' '), e = check(v); if (e) { err.textContent = e; (e.includes('성별') ? nameEl.querySelector('.lk button') : inp).focus(); return; } prog.name = v; prog.look = look; save(); G.onName && G.onName(prog.name); then(); };   // 이름 카드는 then이 닫음
+    // 12-13 사용자: 닉네임과 성별이 다 되기 전엔 '다음'이 눌리지 않을 것처럼 흐리게 (눌러도 무엇이 빠졌는지 안내)
+    const okBtn = nameEl.querySelector('[data-a="ok"]'), updOk = () => okBtn.setAttribute('aria-disabled', String(!!check(inp.value.trim().replace(/\s+/g, ' '))));
+    inp.addEventListener('input', updOk); nameEl.querySelectorAll('.lk button').forEach(b => b.addEventListener('click', updOk)); updOk();
+    okBtn.addEventListener('click', ok);
     inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); ok(); } });
     ladder.classList.add('hidden'); nameEl.classList.remove('hidden');
     setTimeout(() => inp.focus(), 30);

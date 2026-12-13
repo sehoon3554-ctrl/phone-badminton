@@ -285,6 +285,7 @@
   const calDoneOn = () => !!calDoneAt && performance.now() - calDoneAt < CAL_DONE_MS;
   function showPauseBtn() { pauseBtn.classList.toggle('hidden', !started || game !== 'badminton' || !!cal || calDoneOn()); if (game !== 'badminton') setPaused(false); }   // 보정 중엔 숨김: 눌러도 경기장 화면이 보정 때문에 멈춰 있어 아무 일도 없었음 (12-12 플레이테스트)
   const askPause = () => { send({ t: 'pause' }); buzz(20); };
+  $('navBack').addEventListener('click', () => { send({ t: 'navBack' }); buzz(15); });
   pauseBtn.addEventListener('click', askPause);
   // 타임 화면에는 채팅, 정면 보정 다시가 같이 있어서 화면 아무 데나 누르면 계속되던 것을 '계속' 버튼으로만
 
@@ -838,6 +839,7 @@
   function extData(d) {
     if (!d || typeof d !== 'object' || typeof d.t !== 'string') return;
     const now = performance.now();
+    if (d.t === 'nav') { document.body.classList.toggle('nav', d.on === true); return; }   // 경기장 화면에 고를 창이 떴는지 (12-13 사용자: 라켓으로 화면 조종)
     if (d.t === 'chatOn') {   // mode는 정해진 값만 (없으면 예전 경기장 = 온라인), 모르는 값이면 메시지를 버림
       const mode = d.mode === undefined ? 'onl' : CHAT_MODES.includes(d.mode) ? d.mode : null;
       if (mode) setChatOn(d.on === true, mode);

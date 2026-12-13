@@ -11,14 +11,14 @@ import { loadEquipment } from './assets/equipment.js?v=20261210k';
 import { COURT, HALF_W, NET_X, NET_H, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261212g5d';
 import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planLate, liftShot } from './badminton/physics.js?v=20261213t1';
 import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTimingC, tiltNudge, aimMix, aimSide, aimLabel, aimTarget, AIM_CDEF, AIM_CMIN, AIM_CMAX } from './badminton/shots.js?v=20261213t1';
-import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261213t1';
+import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261213t9';
 import * as NM from './badminton/netmsg.js?v=20261213t5';
-import { makeOnline } from './badminton/online.js?v=20261213t5';
-import { makeUi } from './badminton/ui.js?v=20261213t4';
-import { makeModes } from './badminton/modes.js?v=20261213t6';
-import { CAREER_N, persona } from './badminton/career.js?v=20261213t6';
-import { makeHome } from './badminton/home.js?v=20261213t8';
-import { makeBgm } from './badminton/bgm.js?v=20261213s3';
+import { makeOnline } from './badminton/online.js?v=20261213t9';
+import { makeUi } from './badminton/ui.js?v=20261213t9';
+import { makeModes } from './badminton/modes.js?v=20261213t9';
+import { CAREER_N, persona } from './badminton/career.js?v=20261213t9';
+import { makeHome } from './badminton/home.js?v=20261213t9';
+import { makeBgm } from './badminton/bgm.js?v=20261213t9';
 import { makeCrowd } from './badminton/crowd.js?v=20261213t4';
 import { makeVoices, CHAR, ME_VOICE, OPP_DEFAULT } from './badminton/voices.js?v=20261213t4';
 
@@ -1020,6 +1020,7 @@ function bgmScene() {
   if (bgmRes) { if (res || talk) return 'res'; bgmRes = false; }
   const stg = n => 'st' + (n <= 3 ? 1 : n <= 7 ? 2 : 3);   // 스토리 모드 단계 음악 (12-13 사용자가 고른 세 곡)
   if (talk) return car.on && car.p ? stg(car.p.n) : careerUi && car.on ? stg(careerUi.cur()) : 'story';
+  if (lab()) return 'tut';   // 12-13 사용자: 튜토리얼, 레슨, 라켓 시험에도 연습 곡을 작게 (타격음보다 낮게)
   if (home && home.on() && home.view === 'prac') return 'prac';
   if (home && home.on() && home.view === 'duel') return 'duel';   // 대전 선택 화면 (12-13 사용자: Bgm Blues Guitar Loop)   // 연습 선택 화면 (12-13 사용자: Funky Menu Loop, 경기 시작하면 꺼짐)
   if (careerUi && (careerUi.ladderOn() || careerUi.nameOn())) return stg(careerUi.cur());
@@ -1395,8 +1396,63 @@ function resultTick() {
   else if (!WATCH && resArm < 0) setResultHint(null);
 }
 // side: 휘두른 선수 ('me' = 남색 P1, 'ai' = 노랑 P2 — 2인 대전에서만)
+// ---------- 라켓으로 화면 조종 (12-13 사용자): 버튼이 있는 창이 떠 있으면 좌우 스윙 = 포커스 이동, 앞으로 스윙 = 선택, 라켓의 '뒤로' = 닫기 ----------
+//   경기 중 스윙은 그대로 타격. 맨 위 창(대화창)만 대상. QR 창과 스토리 대사(휘두르면 다음 줄)는 뺌
+const NAV_SKIP = '#pair, #story';
+const navShown = e => e.getClientRects().length > 0 && !e.closest('.hidden') && getComputedStyle(e).visibility !== 'hidden';
+function navLayer() {
+  const ds = [...document.querySelectorAll('[role="dialog"]')].filter(e => !e.matches(NAV_SKIP) && navShown(e));
+  for (let i = ds.length - 1; i >= 0; i--) {
+    const r = ds[i].getBoundingClientRect(), x = Math.min(innerWidth - 2, Math.max(1, r.left + r.width / 2)), y = Math.min(innerHeight - 2, Math.max(1, r.top + r.height / 2));
+    const top = document.elementFromPoint(x, y);
+    if (top && (ds[i].contains(top)) && navItems(ds[i]).length) return ds[i];
+  }
+  return null;
+}
+function navItems(root) {
+  const its = [...root.querySelectorAll('button, a[href], [role="button"], [role="radio"]')].filter(e => !e.disabled && navShown(e) && !e.closest('[aria-hidden="true"], [inert]'));
+  const rc = new Map(its.map(e => [e, e.getBoundingClientRect()]));
+  return its.sort((a, b) => { const A = rc.get(a), B = rc.get(b); return Math.abs(A.top - B.top) > Math.min(A.height, B.height) / 2 ? A.top - B.top : A.left - B.left; });   // 줄 순서, 줄 안에선 왼쪽부터
+}
+let navEl = null;
+function navSet(e) {
+  if (navEl && navEl !== e) navEl.classList.remove('rkf');
+  navEl = e; if (!e) return;
+  e.classList.add('rkf'); try { e.focus({ preventScroll: true }); } catch (x) {}
+  try { e.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); } catch (x) {}
+}
+addEventListener('pointerdown', () => navSet(null), true);   // 마우스로 누르면 라켓 포커스 표시를 지움
+// 스윙 하나를 화면 조종으로 썼으면 true
+function racketNav(h, meta) {
+  if (meta && (meta.soft || meta.kb)) return false;
+  const root = navLayer(); if (!root) return false;
+  const its = navItems(root); if (!its.length) return false;
+  let i = navEl ? its.indexOf(navEl) : -1;
+  if (i < 0) {   // 처음 스윙: 고를 곳만 보여 줌 (바로 누르지 않음)
+    const a = document.activeElement, d = its.includes(a) ? a : root.querySelector('.af, .pri, .btn.pri') ;
+    navSet(its.includes(d) ? d : its[0]); return true;
+  }
+  if (h === 'left' || h === 'right') { navSet(its[(i + (h === 'right' ? 1 : -1) + its.length) % its.length]); return true; }
+  const el = navEl; navSet(null); el.click(); return true;
+}
+function racketBack() {
+  const root = navLayer(); if (!root) return;
+  const b = [...root.querySelectorAll('[data-a="back"], [data-a="free"], .back, [aria-label*="닫기"], [aria-label*="뒤로"]')].find(navShown)
+    || navItems(root).find(e => /^(닫기|뒤로|취소|홈으로)$/.test(e.textContent.trim()));
+  navSet(null);
+  if (b) b.click(); else document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+}
+// 라켓에 알림: 조종할 창이 떠 있으면 '뒤로' 버튼과 안내를 보여 줌
+const navTold = { me: '', ai: '' };
+setInterval(() => {
+  const on = !!navLayer();
+  if (navEl && !on) navSet(null);
+  for (const side of ['me', 'ai']) { const c = slots[side].conn, k = String(on); if (!(c && c.open)) { navTold[side] = ''; continue; } if (!isHuman(side) || navTold[side] === k) continue; navTold[side] = k; send({ t: 'nav', on }, side); }   // 새로 연결되면 다시 알림
+}, 300);
+
 function onSwing(s, d, h = 'center', ago = 0, meta = null, side = 'me') {
   if (side === 'me' && story && story.on() && !modalOver()) { if (!(meta && meta.soft)) story.gate(); return 'ready'; }   // 스토리 대사: 휘두르면 다음 줄 (랠리, GAME START로 안 넘어감)
+  if (isHuman(side) && racketNav(h, meta)) return 'ready';
   if (side === 'me' && careerUi && careerUi.ladderOn() && !modalOver()) { if (!(meta && meta.soft)) careerUi.swing(); return 'ready'; }   // 스토리 선수 화면: 두 번 휘두르면 대결 또는 다음 선수 (12-13 사용자)
   if (paused) return 'paused';
   if (!isHuman(side)) return 'ignored';   // 1인 모드: 쉬고 있는 두 번째 폰
@@ -2706,6 +2762,7 @@ function onData(m, side = 'me') {
   if (m.t === 'tut') { if (tut && side === 'me') tut.fromPhone(m); return; }   // 튜토리얼: 라켓의 건너뛰기, 다음으로 (검사는 netmsg.js cleanTutUp)
   if (m.t === 'lineSkip') { if (side === 'me' && story && NM.cleanLineSkip(m)) story.skip(); return; }   // 라켓의 대사 '건너뛰기'
   if (m.t === 'cfgSet') { if (rset) rset.fromPhone(m, side); return; }
+  if (m.t === 'navBack') { if (isHuman(side)) racketBack(); return; }   // 라켓의 '뒤로' (12-13 사용자)
   if (m.t === 'dev') {   // 라켓 개발자 모드 → 짧은 경기 (내 라켓만, 온라인 손님은 방장이 정함)
     const on = m.on === true, pts = m.pts === 1 ? 1 : 3; if (side !== 'me' || ONL === 'guest' || (on === devShort && (!on || pts === DEV_PTS))) return;
     devShort = on; DEV_PTS = pts; glogPush({ ev: 'dev', short: on, pts });

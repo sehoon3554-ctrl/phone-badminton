@@ -80,6 +80,9 @@ body.tut #score, body.tut #serveHint { visibility: hidden; }
 #tut .nx button, #tut .cf button, #tut .dn button { min-height: 52px; padding: 0 28px; background: #fff; color: #0a0e18; font: italic 900 20px var(--bc-kr); clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
 #tut .quit { position: absolute; left: 22px; top: 18px; min-height: 48px; padding: 0 24px; background: rgba(8,11,20,.86); color: #f3f5fa; font: 800 16px var(--bc-kr); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
 #tut .quit:hover { background: rgba(40,50,80,.95); }
+/* 12-13 사용자: 건너뛰기는 메뉴 아래 하나만 (스토리 대사의 건너뛰기와 같은 자리, 대사가 떠 있으면 그쪽만) */
+#tut .quit { left: auto; right: clamp(16px, 3vw, 40px); top: clamp(70px, 11vh, 110px); }
+body:has(#story:not(.hidden)) #tut .quit { display: none; }
 #tut .cf { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: auto; background: rgba(3,5,10,.6); }
 #tut .cf > div { padding: 26px 34px 28px; background: rgba(12,17,32,.97); border-top: 5px solid #ffd166; }
 #tut .cf h2 { margin: 0 0 6px; font: italic 900 34px var(--bc-kr); letter-spacing: -.03em; }

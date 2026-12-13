@@ -48,7 +48,7 @@ const CPS = 55, GUARD = 0.35;   // 글자 찍는 속도(초당), 넘긴 뒤 스�
 export function makeStory(G) {
   if (!document.getElementById('storyCss')) { const st = document.createElement('style'); st.id = 'storyCss'; st.textContent = CSS; document.head.append(st); }
   const el = document.createElement('div'); el.id = 'story'; el.className = 'hidden'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', '이야기');
-  el.innerHTML = `<button type="button" class="sk">건너뛰기</button><div class="wrap"><span class="pf op">${SIL}<b></b><img alt=""></span>
+  el.innerHTML = `<button type="button" class="sk">건너뛰기</button><div class="wrap"><span class="pf op">${SIL}<img alt=""></span>
     <div class="box"><span class="nm"></span><span class="cnt"></span><p class="tx" aria-live="polite"></p><span class="nx">라켓을 휘두르면 다음<i></i></span></div><span class="pf mine none"><img alt=""></span></div>`;
   document.body.append(el);
   const $ = s => el.querySelector(s), img = $('.pf.op img'), mine = $('.pf.mine'), mineImg = mine.querySelector('img');
@@ -100,7 +100,7 @@ export function makeStory(G) {
       if (!lines || !lines.length) { if (done) done(); return; }
       S = { lines, i: 0, op: op || { name: '' }, me: me || '나', done, shown: 0, full: '', at: 0, hid: !!(op && op.sil), opSeen: 0 };
       $('.pf.op').classList.remove('rev');
-      const pf = $('.pf'); pf.querySelector('b').textContent = (S.op.name || '?')[0];
+      const pf = $('.pf');
       const mi = G.meImg && G.meImg();
       mine.classList.toggle('none', !mi); if (mi && mineImg.getAttribute('src') !== mi) mineImg.src = mi;
       $('.pf.op').classList.toggle('none', !S.op.name); $('.pf.op').classList.toggle('on', !!S.op.name);
