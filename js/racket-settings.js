@@ -56,6 +56,14 @@ const confirmOn = on => { cf.classList.toggle('hidden', !on); rstBtn.classList.t
 rstBtn.addEventListener('click', () => { if (cfg && cfg.keys.includes('reset')) confirmOn(true); });
 cfNo.addEventListener('click', () => confirmOn(false));
 cfGo.addEventListener('click', () => { confirmOn(false); set('reset', true); if (cfg && cfg.keys.includes('reset')) sayNote('0 : 0부터 다시 해요'); });
+// 개발자 모드 (12-13 사용자: 플레이하면서 피드백할 버튼): 이 라켓에만 저장. 켜면 음성 피드백 버튼이 라켓 화면 아래에 나옴 (phone.html PBDev)
+const devRow = el('div', 'rw'); devRow.dataset.k = 'dev'; devRow.append(el('b', null, '개발자 모드'));
+{ const g = el('div', 'sg'); g.setAttribute('role', 'group'); g.setAttribute('aria-label', '개발자 모드');
+  for (const [v, name] of [[false, '끔'], [true, '켬']]) { const b = el('button', null, name); b.type = 'button'; b._v = v; b.addEventListener('click', () => { if (window.PBDev) window.PBDev(v); drawDev(); if (v) sayNote('아래 음성 피드백 버튼을 눌러 말하면 기록돼요'); }); g.append(b); }
+  devRow.append(g); }
+rows.append(devRow);
+function drawDev() { const on = !!(window.PBDev && window.PBDev()); for (const b of devRow.querySelectorAll('button')) { b.classList.toggle('on', b._v === on); b.setAttribute('aria-pressed', b._v === on); } }
+drawDev();
 
 function draw() {
   const on = !!(cfg && cfg.on && cfg.keys.length);
