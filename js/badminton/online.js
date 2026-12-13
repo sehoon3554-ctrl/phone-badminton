@@ -7,14 +7,14 @@
 
 import { G, COURT, TECH, DIFF, DIFF_ORDER, clamp } from './config.js?v=20261212g5d';
 import { showResult, hideResult, resultShown, setResultHint } from './result.js?v=20261213t12';
-import * as NM from './netmsg.js?v=20261213t12';
+import * as NM from './netmsg.js?v=20261213t23';
 
 export function makeOnline(ctx) {
   const {
     SS, COLLECT, RECORD, MYSIDE, room, roomEl, netMsgEl, goneEl, netChipEl, emitUi, emitScore, sendL, other, sh, me, ai, score, games, restartMatch, gsEl,
     showSetEnd, showFlash, showGameStart, updReady, gsReadySwing, gsGo, PNAME, nameSwap, notice, showToast, tickToast, updateScoreEl, sndHit, unlockSnd,
     timeEl, togglePause, onSwing, applyVs, newMatch, setVs, render, pairEl, slots, SLOT_NAME, slotOpen, rkWait, nlog, quietSides, send, helpPanel, calibEl,
-    syncOverlayPause, updServeHint, connEl, med, homeExit
+    syncOverlayPause, updServeHint, connEl, med, homeExit, stam
   } = ctx;
   // 손님: 방장이 사라짐(탭 닫힘 등)·방을 닫음 → 눈에 띄는 카드와 버튼
   let goneKind = null;   // 'wait' = 방장이 안 보임 / 'closed' = 방장이 방을 닫음
@@ -379,7 +379,7 @@ export function makeOnline(ctx) {
       case 'nq': room.rttMed = NM.numOrNull(d.r, 0, 60000); if (!roomEl.classList.contains('hidden')) renderRoom(); break;   // 방 창의 핑 줄도 갱신
       case 'ph': room.remPhone = NM.bool(d.on); renderRoom(); maybeCloseRoom(); break;
       case 'hi': { const df = NM.oneOf(d.df, DIFF_ORDER, null); if (df) ctx.diffKey = df; updateScoreEl(); break; }
-      case 's': { const sn = viewSnap(NM.cleanSnap(d)); sn.rt = performance.now(); const S = room.snaps; if (S.length && sn.g < S[S.length - 1].g - 0.5) S.length = 0; if (!S.length || sn.g >= S[S.length - 1].g) S.push(sn); if (S.length > 90) S.splice(0, S.length - 90); break; }
+      case 's': { const sn = viewSnap(NM.cleanSnap(d)); sn.rt = performance.now(); const S = room.snaps; if (S.length && sn.g < S[S.length - 1].g - 0.5) S.length = 0; if (!S.length || sn.g >= S[S.length - 1].g) S.push(sn); if (S.length > 90) S.splice(0, S.length - 90); if (sn.fa) { stam.me = sn.fa[0]; stam.ai = sn.fa[1]; } break; }
       case 'sc': {
         const c = NM.cleanScore(d, DIFF_ORDER);
         score.me = c.s[0]; score.ai = c.s[1]; games.me = c.gm[0]; games.ai = c.gm[1]; ctx.server = c.sv; ctx.mstat.games = c.mg; ctx.mstat.rally = c.r; sh.newGame = c.ng; room.hostOv = c.ov; if (c.df) ctx.diffKey = c.df;
@@ -439,7 +439,7 @@ export function makeOnline(ctx) {
   }
   function hostSnap() {
     const run = !ctx.paused && !(ctx.gsT > 0 || ctx.gsWait);   // 방장 경기 시각이 흐르는 중
-    return { t: 's', g: r3(ctx.gameT), n: room.hitN, st: sh.state, run, pz: ctx.paused, sh: [r3(sh.x), r3(sh.y), r3(sh.z), r3(sh.vx), r3(sh.vy), r3(sh.vz)], id: sh.idealT == null ? null : r3(sh.idealT), le: sh.lateEnd == null ? null : r3(sh.lateEnd), ou: sh.ouT == null ? null : r3(Math.max(sh.ouT, ctx.gameT - 5)), rd: sh.ready ? 1 : 0, ls: sh.landSide, ss: ctx.serveSign, me: poseOf(me), ai: poseOf(ai) };
+    return { t: 's', g: r3(ctx.gameT), n: room.hitN, st: sh.state, run, pz: ctx.paused, sh: [r3(sh.x), r3(sh.y), r3(sh.z), r3(sh.vx), r3(sh.vy), r3(sh.vz)], id: sh.idealT == null ? null : r3(sh.idealT), le: sh.lateEnd == null ? null : r3(sh.lateEnd), ou: sh.ouT == null ? null : r3(Math.max(sh.ouT, ctx.gameT - 5)), rd: sh.ready ? 1 : 0, ls: sh.landSide, ss: ctx.serveSign, me: poseOf(me), ai: poseOf(ai), fa: [r3(stam.me), r3(stam.ai)] };   // fa: 체력 [방장, 손님]
   }
   function onlTick(dt) {
     if (!ctx.ONL) return;
@@ -464,7 +464,7 @@ export function makeOnline(ctx) {
   function viewSnap(sn) {
     const m = p => ({ ...p, x: COURT - p.x, z: -p.z, tx: COURT - p.tx, tz: -p.tz, h: p.h ? { x: COURT - p.h.x, y: p.h.y, z: -p.h.z } : null, d: p.d ? { ...p.d, sx: COURT - p.d.sx, sz: -p.d.sz, dx: -p.d.dx, dz: -p.d.dz } : null });
     const S = sn.sh;
-    return { ...sn, st: SWAP_ST[sn.st] || sn.st, ls: other(sn.ls), ss: -sn.ss, sh: { x: COURT - S.x, y: S.y, z: -S.z, vx: -S.vx, vy: S.vy, vz: -S.vz }, me: m(sn.ai), ai: m(sn.me) };
+    return { ...sn, st: SWAP_ST[sn.st] || sn.st, ls: other(sn.ls), ss: -sn.ss, sh: { x: COURT - S.x, y: S.y, z: -S.z, vx: -S.vx, vy: S.vy, vz: -S.vz }, me: m(sn.ai), ai: m(sn.me), fa: sn.fa ? [sn.fa[1], sn.fa[0]] : null };
   }
   function setPt(o, h) { if (!h) { o.hitPt = null; return; } if (!o.hitPt || o.hitPt.x !== h.x || o.hitPt.y !== h.y || o.hitPt.z !== h.z) o.hitPt = h; }   // 같은 타점이면 같은 객체(스윙 종류를 한 번만 정함)
   function applyPose(o, pa, pb, f, dt) {

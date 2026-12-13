@@ -4,8 +4,8 @@
 //   라켓 화면에도 같은 카드와 결과를 보냄 ({t:'tut'}, 모양과 검사는 netmsg.js cleanTut). 라켓의 건너뛰기, 다음으로는 cleanTutUp
 //   레슨 (연습 모드의 '레슨'): 같은 엔진으로 기술 하나만 끝없이. 홈이 want(기술, 끝나면 할 일)를 걸어 두고 튜토리얼 시작 길(G.go('tut'))로 들어오면
 //   start가 그것을 보고 레슨으로 시작함 (2분 안에만). 설명 카드 → 공 받기 반복, 성공과 시도 수만 셈. '그만하기'로 나감 (라켓에선 skip)
-import { TUT_IDS, TUT_L, TUT_ASK, TUT_ASK_SUB, TUT_WHY, cleanTutUp, LES_IDS, lesText } from './netmsg.js?v=20261213t12';
-import { makeFeeder, FEED } from './drill.js?v=20261213t12';
+import { TUT_IDS, TUT_L, TUT_ASK, TUT_ASK_SUB, TUT_WHY, cleanTutUp, LES_IDS, lesText } from './netmsg.js?v=20261213t23';
+import { makeFeeder, FEED } from './drill.js?v=20261213t23';
 
 // fo: 보내는 공(over 높은 공 = 초록, under 네트 앞 낮은 공 = 주황), tech: 성공으로 치는 기술, asks: 성공할 때마다 바뀌는 지시
 const LESSONS = [

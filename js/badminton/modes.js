@@ -7,14 +7,14 @@ import { COURT, HALF_W, NET_X, ME_HOME, MOVE_ME, clamp } from './config.js?v=202
 import { solveShot, planIntercept } from './physics.js?v=20261213t1';
 import { aimLabel, aimTarget } from './shots.js?v=20261213t1';
 import { hideResult, resultShown } from './result.js?v=20261213t12';
-import * as NM from './netmsg.js?v=20261213t12';
-import { makeChat } from './chat.js?v=20261213t12';
-import { makeDrill } from './drill.js?v=20261213t12';
-import { makeRset } from './rset.js?v=20261213t12';
+import * as NM from './netmsg.js?v=20261213t23';
+import { makeChat } from './chat.js?v=20261213t23';
+import { makeDrill } from './drill.js?v=20261213t23';
+import { makeRset } from './rset.js?v=20261213t23';
 import { makeCareer, CAREER_N, persona, portrait, silhouette } from './career.js?v=20261213t12';
 import { makeStory } from './story.js?v=20261213t13';
 import { STORY_INTRO, STORY } from './story-lines.js?v=20261213t3';
-import { makeTutorial } from './tutorial.js?v=20261213t12';
+import { makeTutorial } from './tutorial.js?v=20261213t23';
 import { makeAiReact } from './aireact.js?v=20261213t2';
 import { makeOcclude } from './occlude.js?v=20261219c2';
 
@@ -210,7 +210,7 @@ export function makeModes(ctx) {
   // 12-16 체력 막대 갱신 (값이 바뀔 때만 DOM을 건드림. 보이고 숨는 것만 점수판을 다시 그림)
   function stamTick() {
     for (const w of ['me', 'ai']) {
-      const v = fatOn(w) && !ctx.ONL ? Math.round(stam[w] * 100) / 100 : null;
+      const v = fatOn(w) ? Math.round(stam[w] * 100) / 100 : null;
       if (v === stmUi[w]) continue;
       const was = stmUi[w]; stmUi[w] = v;
       const el = v !== null && was !== null && document.querySelector(`#score .row.${w} .stm`);

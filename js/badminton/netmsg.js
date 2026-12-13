@@ -68,6 +68,7 @@ export function cleanSnap(m) {
     sh: { x: P(s[0]), y: num(s[1], -1, 40, 0), z: P(s[2], -20, 20), vx: num(s[3], -150, 150), vy: num(s[4], -150, 150), vz: num(s[5], -150, 150) },
     id: numOrNull(m.id, g - 60, g + 60), le: numOrNull(m.le, g - 60, g + 60), ou: numOrNull(m.ou, g - 60, g + 60), rd: bool(m.rd), ls: side(m.ls, 'me'), ss: m.ss === -1 ? -1 : 1,
     me: cleanPose(m.me, g), ai: cleanPose(m.ai, g),
+    fa: Array.isArray(m.fa) && m.fa.length === 2 ? [num(m.fa[0], 0, 1, 1), num(m.fa[1], 0, 1, 1)] : null,
   };
 }
 

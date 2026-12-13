@@ -12,10 +12,10 @@ import { COURT, HALF_W, NET_X, NET_H, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HO
 import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planLate, liftShot } from './badminton/physics.js?v=20261213t1';
 import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTimingC, tiltNudge, aimMix, aimSide, aimLabel, aimTarget, AIM_CDEF, AIM_CMIN, AIM_CMAX } from './badminton/shots.js?v=20261213t1';
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261213t12';
-import * as NM from './badminton/netmsg.js?v=20261213t12';
-import { makeOnline } from './badminton/online.js?v=20261213t12';
+import * as NM from './badminton/netmsg.js?v=20261213t23';
+import { makeOnline } from './badminton/online.js?v=20261213t23';
 import { makeUi } from './badminton/ui.js?v=20261213t12';
-import { makeModes } from './badminton/modes.js?v=20261213t13';
+import { makeModes } from './badminton/modes.js?v=20261213t23';
 import { CAREER_N, persona } from './badminton/career.js?v=20261213t12';
 import { makeHome } from './badminton/home.js?v=20261213t18';
 import { makeBgm } from './badminton/bgm.js?v=20261213t12';
@@ -757,7 +757,7 @@ const stam = { me: 1, ai: 1 }, fatRev = { me: 0, ai: 0 };
 const lab = () => (drill && drill.on ? drill : tut && tut.on ? tut : null);   // 라켓 시험 또는 튜토리얼 (둘 다 공을 기계처럼 보내고 점수는 없음)
 const drillOn = () => !!lab();
 // 12-13 사용자 "친구랑 할 때도 체력바, 체력 효과 똑같이": 같은 노트북 2인 대전은 두 사람 모두 지침 (온라인은 아직 안 함: 손님 화면에 체력을 보내지 않음)
-const fatOn = side => !!FATIGUE_SIDES[side] && !COLLECT && !drillOn() && (MP2 ? !ONL : side === 'me' || !isHuman(side));
+const fatOn = side => !!FATIGUE_SIDES[side] && !COLLECT && !drillOn() && (MP2 || side === 'me' || !isHuman(side));   // 온라인: 방장이 계산해서 손님에게 보냄 (fatTick은 손님에선 안 돎)
 const tiredOf = side => isHuman(side) && fatOn(side) ? clamp((TIRED.full - stam[side]) / TIRED.span, 0, 1) : 0;   // 사람 선수: 0 쌩쌩 ~ 1 녹초
 const tiredMe = () => tiredOf('me');
 // 남색 이동 모델: 계획(planHuman), 닿는지 확인(reachFix), 실제 이동 모두 이것 하나 — 지쳐도 AI 공은 늘 원이 뜨고 닿음
@@ -774,6 +774,7 @@ function fatMv(side, mv) {   // 체력만큼 이동 능력: 1 → ×1.06(갓 시
 }
 function fatDrain(side, amt) { if (fatOn(side)) stam[side] = Math.max(0.1, stam[side] - amt * (isHuman(side) ? FAT_ME.drain : FAT[diffKey].drain * ((PM() && PM().fat) || 1))); }
 function fatTick(dt) {
+  if (ONL === 'guest') return;   // 손님: 방장이 보낸 체력(snap.fa)을 그대로 씀
   for (const side of ['me', 'ai']) {
     if (!fatOn(side)) { stam[side] = 1; continue; }
     const o = P(side), v = Math.hypot(o.vx || 0, o.vz || 0), live = sh.state === 'toMe' || sh.state === 'toAI';
@@ -3076,7 +3077,7 @@ const {
   SS, COLLECT, RECORD, MYSIDE, room, roomEl, netMsgEl, goneEl, netChipEl, emitUi, emitScore, sendL, other, sh, me, ai, score, games, restartMatch, gsEl,
   showSetEnd, showFlash, showGameStart, updReady, gsReadySwing, gsGo, PNAME, nameSwap, notice, showToast, tickToast, updateScoreEl, sndHit, unlockSnd,
   timeEl, togglePause, onSwing, applyVs, newMatch, setVs, render, pairEl, slots, SLOT_NAME, slotOpen, rkWait, nlog, quietSides, send, helpPanel, calibEl,
-  syncOverlayPause, updServeHint, connEl, med, homeExit, get vsMode() { return vsMode; }, set vsMode(v) { vsMode = v; },
+  syncOverlayPause, updServeHint, connEl, med, homeExit, stam, get vsMode() { return vsMode; }, set vsMode(v) { vsMode = v; },
   get ONL() { return ONL; }, set ONL(v) { ONL = v; }, get uiReady() { return uiReady; },
   get diffKey() { return diffKey; }, set diffKey(v) { diffKey = v; }, get arena() { return arena; },
   get serveSign() { return serveSign; }, set serveSign(v) { serveSign = v; }, get mstat() { return mstat; }, get overAt() { return overAt; },
