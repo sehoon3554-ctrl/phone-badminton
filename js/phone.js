@@ -523,13 +523,16 @@
   //   이 폰으로 친 최근 스윙 80개(살짝 민 것 빼고)의 상위 15% 세기가 그보다 낮으면 세기값을 그 비율만큼 키워서 보냄.
   //   힘센 사람은 그대로(키우기만, 줄이지 않음). 최대 1/0.6배. 처음 몇 번은 조금만 적용(표본 12개에서 전부).
   //   폰마다 저장(localStorage) → 다음에 같은 폰으로 하면 바로 맞음. 탁구는 해당 없음
-  const POW_REF = 195, POW_MIN = 0.6, POW_N = 80;
+  // 12-13 친구 아이폰: 세게 휘둘러도 '강'이 거의 안 나옴 → iOS 웹은 가속도 값이 약 8g에서 잘리고 초당 60번이라 정점을 놓침(세기값이 100 안팎에서 막힘).
+  //   iOS는 최대 1/0.4배까지 키우고, 표본이 적을 때도 0.55배(약 1.8배 키움)에서 시작. 다른 폰도 최대 1/0.5배(이전 1/0.6)
+  const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const POW_REF = 195, POW_MIN = IOS ? 0.4 : 0.5, POW_N = 80, POW_START = IOS ? 0.55 : 1;
   let powHist = []; { const v = LS.json('pbPow', []); if (Array.isArray(v)) powHist = v.filter(Number.isFinite).slice(-POW_N); }
   const powK = () => {
-    if (powHist.length < 4) return 1;
+    if (powHist.length < 4) return POW_START;
     const a = powHist.slice().sort((x, y) => x - y), p85 = a[Math.min(a.length - 1, Math.floor(0.85 * (a.length - 1) + 0.5))];
     const raw = Math.max(POW_MIN, Math.min(1, p85 / POW_REF));
-    return 1 - (1 - raw) * Math.min(1, powHist.length / 12);
+    return POW_START - (POW_START - raw) * Math.min(1, powHist.length / 12);
   };
   function powAdapt(d) {
     if (game === 'pingpong' || d.peak == null) return;
