@@ -17,7 +17,7 @@ function techFromSwing(s, d, y, x, f = null) {
 //   내가 이미 그쪽에 있으면 거기서 2.2m 더 옆(직선 공), 코트 안 ±2.6m(헤어핀·숏 서브는 0.8배 폭, ±2.3m)
 function techTarget(tech, s, h, fromZ = null) {
   const [a, b] = TECH[tech].zone, k = { weak: 0.4, mid: 0.5, strong: 0.65 }[s];   // 게임: 세기가 약해도 거의 제대로 날아가게 보정
-  const n = tech === 'hairpin' || tech === 'shortServe' ? 0.8 : 1, lim = n < 1 ? 2.3 : 2.6;
+  const n = tech === 'hairpin' || tech === 'shortServe' ? 0.8 : 1, lim = n < 1 ? 2.1 : 2.3;   // 단식 옆 안쪽 선(2.59) 안 (12-13: 이전 2.3, 2.6은 옆 바깥 선 기준)
   let z;
   if (fromZ == null) z = LAT[h] * n;
   else if (h === 'left') z = Math.min(fromZ - 2.2 * n, -2.1 * n);   // 반대쪽 끝에서 쳐도 옆줄 가까이까지 꺾음(12-12 사용자 "오른쪽에서 왼쪽을 확 꺾고 싶은데 안 됨": 이전 −1.5m)
@@ -66,7 +66,7 @@ const aimLabel = a => a >= 0.5 ? 'cross' : a <= -0.5 ? 'straight' : 'center';
 //   코트 가운데(±0.5m 안)에서 치면 직선 쪽은 포핸드면 라켓 쪽(오른손 = 오른쪽), 백핸드면 반대쪽. 정타는 가운데에서 약간 크로스
 function aimTarget(tech, s, aim, fromZ, back = false, lefty = false) {
   const [a, b] = TECH[tech].zone, k = { weak: 0.4, mid: 0.5, strong: 0.65 }[s] ?? 0.5;
-  const n = tech === 'hairpin' || tech === 'shortServe' ? 0.8 : 1, lim = n < 1 ? 2.3 : 2.6;
+  const n = tech === 'hairpin' || tech === 'shortServe' ? 0.8 : 1, lim = n < 1 ? 2.1 : 2.3;   // 단식 옆 안쪽 선(2.59) 안 (12-13: 이전 2.3, 2.6은 옆 바깥 선 기준)
   const rs = lefty ? -1 : 1, ss = Math.abs(fromZ) > 0.5 ? Math.sign(fromZ) : back ? -rs : rs;
   const zS = ss * Math.max(1.6, Math.min(2.2, Math.abs(fromZ) + 0.5)) * n, zX = -ss * 2.2 * n, zC = -ss * 0.45 * n;
   const z = aim >= 0 ? zC + (zX - zC) * aim : zC + (zS - zC) * -aim;

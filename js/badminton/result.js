@@ -181,7 +181,7 @@ export function showResult(data, onRestart, onDiff, onLadder) {
 // 스토리 모드: 이기면 '이번 상대' 카드 (12-13 사용자: 다음 상대 열림 대신 이번 상대 이야기. 마지막 상대면 스토리 완료)
 const SIL = '<svg viewBox="0 0 60 80" aria-hidden="true"><circle cx="30" cy="27" r="13"/><path d="M6 80c0-17 10-30 24-30s24 13 24 30z"/></svg>';
 function nextHtml(c) {
-  return `<div class="nx${c.last ? ' champ' : ''}"><span class="fc">${SIL}<b>${esc(c.name[0])}</b><img alt="" src="${esc(c.img)}"></span><div class="tx"><span class="tgx">${c.last ? `${c.of}명을 모두 이겼어요` : '이번 상대'}</span><span class="nm2">${esc(c.name)}</span><span class="rl2">${esc(c.rank)}, ${esc(c.role)}</span><q>${esc(c.quote)}</q>${c.learn ? `<span class="rl2">배운 기술: ${esc(c.learn)}</span>` : ''}</div></div>`;
+  return `<div class="nx${c.last ? ' champ' : ''}"><span class="fc">${SIL}<b>${esc(c.name[0])}</b><img alt="" src="${esc(c.img)}"></span><div class="tx"><span class="tgx">${c.last ? `${c.of}명을 모두 이겼어요` : '이번 상대'}</span><span class="nm2">${esc(c.name)}</span><span class="rl2">${esc(c.rank)}, ${esc(c.role)}</span><q>${esc(c.quote)}</q></div></div>`;
 }
 export function hideResult() { if (root) { root.remove(); root = null; } }
 // 다시 하기 버튼 아래 글 바꾸기 (null이면 기본 안내). 폰 스윙 확인·관전 모드 남은 시간 표시용

@@ -780,3 +780,31 @@ body:has(#helpPanel:not(.hidden)) #dock { filter: none; }
 #score .stm.vlow b { background: var(--hot); animation: stmBreath 1.1s ease-in-out infinite; }
 @keyframes stmBreath { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { #score .stm b { animation: none !important; } }
+/* 12-13 사용자: 득점 카드. 원이 퍼질 때 화면 위쪽 가운데에 크게 '인/아웃/네트' + 몇 대 몇, 딴 선수 색을 강조 */
+#ptCard { position: fixed; left: 0; right: 0; top: 17vh; z-index: 4; display: none; justify-content: center; pointer-events: none; }
+#ptCard.on { display: flex; animation: ptIn 1.9s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes ptIn { 0% { opacity: 0; transform: translateY(-14px) scale(.96); } 10% { opacity: 1; transform: none; } 82% { opacity: 1; } 100% { opacity: 0; transform: translateY(-6px); } }
+#ptCard .pcd { display: grid; justify-items: center; gap: 6px; padding: 14px 44px 16px; background: rgba(8,12,24,.86); clip-path: polygon(18px 0, 100% 0, calc(100% - 18px) 100%, 0 100%); filter: drop-shadow(0 12px 28px rgba(0,0,0,.5)); }
+#ptCard small { font: 800 18px/1 var(--bc-kr); padding: 4px 12px; background: var(--me); color: #fff; }
+#ptCard small.ai { background: var(--op); color: #0f1b33; }
+#ptCard b { font: italic 900 64px/1 var(--bc-kr); letter-spacing: .02em; color: #fff; text-shadow: 0 4px 18px rgba(0,0,0,.5); }
+#ptCard .in b { color: #6ea2ff; } #ptCard :is(.out, .net, .fault) b { color: #ff5a4a; }
+#ptCard .sc { display: flex; align-items: center; gap: 16px; }
+#ptCard .p { display: flex; align-items: center; gap: 10px; opacity: .55; }
+#ptCard .p:first-child { flex-direction: row; } #ptCard .p:last-child { flex-direction: row-reverse; }
+#ptCard .p i { font: 800 20px/1 var(--bc-kr); color: #fff; font-style: normal; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ptCard .p em { font: italic 900 48px/1 var(--bc-num); color: #fff; font-style: italic; min-width: 1.2em; text-align: center; }
+#ptCard .p.win { opacity: 1; }
+#ptCard .p.win.me em { color: #6ea2ff; } #ptCard .p.win.ai em { color: var(--op); }
+#ptCard .p.win i { padding: 3px 10px; background: var(--me); } #ptCard .p.win.ai i { background: var(--op); color: #0f1b33; }
+#ptCard .c { font: italic 900 36px/1 var(--bc-num); color: rgba(255,255,255,.6); font-style: normal; }
+#ptCard p { margin: 0; font: 700 15px/1 var(--bc-kr); color: rgba(255,255,255,.75); }
+body:has(#result) #ptCard { visibility: hidden; }
+@media (max-width: 700px) { #ptCard { top: 23vh; } #ptCard b { font-size: 44px; } #ptCard .p em { font-size: 34px; } #ptCard .p i { font-size: 15px; max-width: 6em; } #ptCard .pcd { padding: 10px 26px 12px; } }
+/* 12-13 사용자: 체력바를 줄 전체 길이로(점수 칸 아래까지), 줄어드는 것과 색이 잘 보이게. 'GAME n / N' 글씨 키움 */
+#score .nm { position: static; }
+#score .stm { left: 6px; right: 0; bottom: 0; width: auto; height: 5px; transform: none; background: rgba(255,255,255,.12); }
+#score .stm b { background: #5fd98a; transition: width .35s linear, background-color .4s; }
+#score .tt { height: 28px; }
+#score .tt .g { font-size: 14px; }
+#score .tt .g b { font-size: 19px; }

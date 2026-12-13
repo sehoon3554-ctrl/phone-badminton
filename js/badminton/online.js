@@ -6,8 +6,8 @@
 //   방 상태(room)와 방 창, 멈춤 띠, 핑 칩 DOM은 game3d.js가 만들어 넘김
 
 import { G, COURT, TECH, DIFF, DIFF_ORDER, clamp } from './config.js?v=20261212g5d';
-import { showResult, hideResult, resultShown, setResultHint } from './result.js?v=20261213s3';
-import * as NM from './netmsg.js?v=20261219cl';
+import { showResult, hideResult, resultShown, setResultHint } from './result.js?v=20261213t1';
+import * as NM from './netmsg.js?v=20261213t1';
 
 export function makeOnline(ctx) {
   const {
@@ -405,6 +405,7 @@ export function makeOnline(ctx) {
       case 'toast': { const x = NM.cleanToast(a); if (x) { const w = { me: 'P1', ai: 'P2' }; x[0] = nameSwap(x[0], w, PNAME); x[2] = nameSwap(x[2], w, PNAME); showToast(...x); } break; }
       case 'set': { const r = NM.cleanSet(a); if (r) { showSetEnd(r); ctx.gsSet = null; } break; }
       case 'flash': { const x = NM.cleanFlash(a); if (x) { showFlash(x); ctx.gsFlash = null; } break; }
+      case 'pt': { const x = NM.cleanPt(a); if (x) ctx.showPoint(x); break; }   // 득점 카드
       case 'srv': { const x = NM.cleanFlash(a); if (x && x.srv) ctx.showServe(x); break; }   // 다음 서브 띠
       case 'gs': ctx.gsAuto = !!(a && a.a); ctx.gsKind = 'x'; showGameStart(); ctx.gsPend = false; break;
       case 'rdy': ctx.gsReady = { me: !!(a && a.me), ai: !!(a && a.ai) }; updReady(); break;

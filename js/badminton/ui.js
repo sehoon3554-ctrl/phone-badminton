@@ -3,7 +3,7 @@
 // makeUi(ctx): ctx는 game3d.js의 상태와 함수. 바뀌는 값은 ctx.이름(getter/setter)으로 그때그때 읽고 씀
 
 import { LABEL_S, LABEL_D, LABEL_H, TECH } from './config.js?v=20261212g5d';
-import { resultShown } from './result.js?v=20261213s3';
+import { resultShown } from './result.js?v=20261213t1';
 
 export function makeUi(ctx) {
   const {
@@ -23,7 +23,7 @@ export function makeUi(ctx) {
   }
   roomRow(); sndAtRow();
   // 소리·진동 크기 (12-12 사용자: 신발 소리·폰 진동을 싫어하는 사람도 있으니): 신발 소리·타격음 0 끔·1 작게·2 보통·3 크게, 폰 진동 0 끔·1 약하게·2 보통. 기억하고 폰에도 알림
-  const LV_VOL = [0, 0.5, 1, 1.5], LV_NAME = { shoe: ['끔', '작게', '보통', '크게'], hit: ['끔', '작게', '보통', '크게'], vib: ['끔', '약하게', '보통', '강하게'], bgm: ['끔', '작게', '보통', '크게'], voice: ['끔', '작게', '보통', '크게'] };
+  const LV_VOL = [0, 0.5, 1, 1.5], LV_NAME = { shoe: ['끔', '작게', '기본', '크게'], hit: ['끔', '작게', '기본', '크게'], vib: ['끔', '약하게', '기본', '강하게'], bgm: ['끔', '작게', '기본', '크게'], voice: ['끔', '작게', '기본', '크게'] };
   const LV_TITLE = { shoe: '신발 소리', hit: '타격음', vib: '라켓 진동', bgm: '배경음악', voice: '선수 목소리' }, LV_KEY = { shoe: 'pbVolShoe', hit: 'pbVolHit', vib: 'pbVib', bgm: 'pbVolBgm', voice: 'pbVolVoice' };
   const lv = {}; for (const k in LV_KEY) lv[k] = Math.min(LV_NAME[k].length - 1, +(LS.get(LV_KEY[k]) ?? 2));
   function lvConfig() { return Object.assign({ hitVol: LV_VOL[lv.hit], vib: lv.vib }, sndConfig()); }   // 소리 나는 곳, 신발 소리 크기도 같이 (라켓에서만일 때 폰이 발소리를 냄)

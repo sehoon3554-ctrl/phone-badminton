@@ -689,12 +689,16 @@
 
   // ---------- 온라인 대전 채팅 (12-12 사용자) ----------
   //   경기장 화면(노트북)이 {t:'chatOn', on, mode}로 켬/끔. mode: 'onl' 온라인 대전 · 'ai' 컴퓨터와 · '2p' 한 화면 2인 (없으면 'onl', 예전 경기장)
-  //   12-15 사용자: 경기 중(랠리 중)에는 아래 '바로 보내기' 줄(기본 말 3개 + 이모지 6개, 한 번 누르면 감)만,
-  //     나머지 말, 이모지 전부, 말로 보내기는 타임 화면 안에
+  //   아래 '바로 보내기' 두 줄(짧은 말, 이모지. 가로로 밀어 더 봄, 한 번 누르면 감)은 경기 중과 타임 화면 모두. 글로 보내기, 말로 보내기는 타임 화면 안에
   //   보내기: {t:'chat', k:'text', v:'글'} · {t:'chat', k:'emo', v: 번호}. 받기: 친구가 보낸 말 {t:'chat', k, v} → 아래 한 줄
   //   말로 보내기: Web Speech API(구글·애플 서버에서 글자로 바꿈). 처음 한 번 동의를 받고 기억함. 녹음 파일은 만들지 않음 (개발용 voice.js와 별개)
   const CHAT_EMO = ['👍', '👎', '😄', '😢', '😠', '😮'], CHAT_EMO_NAME = ['좋아요', '별로예요', '웃음', '슬픔', '화남', '놀람'];
-  const CHAT_QUICK = ['나이스!', '한 판 더?', '잠깐만', '좋은 경기!', 'ㅋㅋㅋ', '아깝다'], CHAT_QUICK_PLAY = 3;   // 앞 3개는 경기 중 줄, 뒤 3개는 타임 화면
+  // 12-13 사용자: 바로 보내기는 가로로 미는 두 줄 (윗줄 짧은 말, 아랫줄 이모지). 경기 중과 타임 화면에 같은 한 벌만
+  const CHAT_QUICK = ['나이스!', '한 판 더?', '잠깐만', '좋은 경기!', 'ㅋㅋㅋ', '아깝다', '파이팅!', '미안!'];
+  // 이모지 줄: [글자, 화면 읽기 이름]. 경기장 목록(netmsg.js CHAT_EMO)에 있는 것은 번호(k:'emo')로 보내 크게 뜨고,
+  //   없는 것은 글(k:'text')로 보냄 (netmsg.js chatText가 그대로 통과시킴, 경기장에서는 글 말풍선으로 뜸)
+  const CHAT_EMO_ROW = [['👍', '좋아요'], ['😂', '빵 터짐'], ['🔥', '불타요'], ['👏', '박수'], ['🎉', '축하'], ['😎', '여유'], ['💩', '똥'], ['😵', '어질어질'], ['😭', '엉엉'], ['😤', '씩씩'], ['🙏', '부탁해요'], ['😮', '놀람']];
+  const EMO_ONLY = /^(\p{Extended_Pictographic}|️|‍)+$/u;   // 받은 글이 이모지 하나뿐이면 크게
   const CHAT_MODES = ['onl', 'ai', '2p'], CHAT_TITLE = { onl: '친구에게 보내기', ai: '상대에게 보내기', '2p': '친구에게 보내기' };
   // 제어문자·방향 바꾸는 보이지 않는 문자 빼고 40자까지 (경기장 화면 netmsg.js chatText와 같은 규칙)
   const CHAT_BAD = new RegExp('[' + [[0, 31], [127, 159], [0x200b, 0x200f], [0x2028, 0x202e], [0x2060, 0x2069], [0xfeff, 0xfeff], [0xfff9, 0xfffb]].map(([a, b]) => String.fromCharCode(a) + '-' + String.fromCharCode(b)).join('') + ']', 'g');
@@ -712,7 +716,7 @@
   function chatShow(who, k, v) {
     const b = document.createElement('b'), s = document.createElement('span');
     b.textContent = who === 'op' ? '친구' : '나'; if (who === 'op') b.className = 'op';
-    if (k === 'emo') { s.className = 'emo'; s.textContent = CHAT_EMO[v]; s.setAttribute('aria-label', CHAT_EMO_NAME[v]); } else s.textContent = v;
+    if (k === 'emo') { s.className = 'emo'; s.textContent = CHAT_EMO[v]; s.setAttribute('aria-label', CHAT_EMO_NAME[v]); } else { s.textContent = v; if (EMO_ONLY.test(v)) s.className = 'emo'; }
     chatLine.replaceChildren(b, s); chatLine.classList.remove('dim');
     clearTimeout(chatLine._t); chatLine._t = setTimeout(() => chatLine.classList.add('dim'), 9000);
   }
@@ -727,8 +731,10 @@
     return true;
   }
   const chatBtnMk = (box, text, label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (label) b.setAttribute('aria-label', label); b.addEventListener('click', () => { if (fn()) chatFlash(b); }); $(box).append(b); };
-  CHAT_QUICK.forEach((t, i) => chatBtnMk(i < CHAT_QUICK_PLAY ? 'chatQuickP' : 'chatQuick', t, null, () => chatSend('text', t)));
-  CHAT_EMO.forEach((g, i) => { for (const box of ['chatEmoP', 'chatEmo']) chatBtnMk(box, g, CHAT_EMO_NAME[i] + ' 보내기', () => chatSend('emo', i)); });
+  CHAT_QUICK.forEach(t => chatBtnMk('chatQuickP', t, null, () => chatSend('text', t)));
+  CHAT_EMO_ROW.forEach(([g, name]) => { const i = CHAT_EMO.indexOf(g); chatBtnMk('chatEmoP', g, name + ' 보내기', () => i >= 0 ? chatSend('emo', i) : chatSend('text', g)); });
+  // 가로 줄 끝까지 밀면 오른쪽 흐림을 뺌 (끝 버튼이 흐리게 남지 않게)
+  for (const id of ['chatQuickP', 'chatEmoP']) { const r = $(id), upd = () => r.classList.toggle('end', r.scrollLeft + r.clientWidth >= r.scrollWidth - 4); r.addEventListener('scroll', upd, { passive: true }); if (window.ResizeObserver) new ResizeObserver(upd).observe(r); else addEventListener('resize', upd); }
   setInterval(() => { if (chatOn && !conn) setChatOn(false); }, 1000);   // 연결이 닫히면 끔 (다시 연결되면 경기장 화면이 다시 켬)
 
   // ---------- 글로 보내기 (12-19 사용자): 타임 화면의 입력칸. 보내기 버튼 또는 휴대폰 자판의 보내기(Enter) ----------

@@ -116,6 +116,7 @@ export function cleanToast(a) {
 }
 export const cleanSet = r => (r && typeof r === 'object' ? { winner: side(r.winner, 'me'), me: int(r.me, 0, 99), ai: int(r.ai, 0, 99), gme: int(r.gme, 0, 3), gai: int(r.gai, 0, 3), n: int(r.n, 1, 3, 1) } : null);
 // srv: 다음 서브를 넣는 선수 (점수 알림 띠 안의 'P1 서브' 줄, 서브 띠 {t:'ui', f:'srv'}에도 같은 검사를 씀)
+export const cleanPt = d => (d && typeof d === 'object' ? { me: int(d.me, 0, 99), ai: int(d.ai, 0, 99), who: oneOf(d.who, ['me', 'ai'], 'me'), by: oneOf(d.by, ['me', 'ai'], null), why: oneOf(d.why, ['in', 'out', 'net', 'fault'], 'in'), rl: str(d.rl, 40) } : null);   // 득점 카드 (12-13)
 export const cleanFlash = f => (f && typeof f === 'object' ? { me: int(f.me, 0, 99), ai: int(f.ai, 0, 99), gold: bool(f.gold), pt: oneOf(f.pt, ['gp', 'mp'], null), who: oneOf(f.who, ['me', 'ai'], 'me'), srv: oneOf(f.srv, ['me', 'ai'], null) } : null);
 
 // 결과 화면: 이름·기술 이름·난이도 목록은 손님 쪽 것을 씀. 숫자만 받음

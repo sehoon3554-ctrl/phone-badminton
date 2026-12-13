@@ -4,17 +4,17 @@
 
 import * as THREE from 'three';
 import { COURT, HALF_W, NET_X, ME_HOME, MOVE_ME, clamp } from './config.js?v=20261212g5d';
-import { solveShot, planIntercept } from './physics.js?v=20261215rm';
-import { aimLabel, aimTarget } from './shots.js?v=20261219cl';
-import { hideResult, resultShown } from './result.js?v=20261213s3';
-import * as NM from './netmsg.js?v=20261219cl';
-import { makeChat } from './chat.js?v=20261219cl';
-import { makeDrill } from './drill.js?v=20261219cl';
-import { makeRset } from './rset.js?v=20261219cl';
-import { makeCareer, CAREER_N, persona, portrait, silhouette } from './career.js?v=20261213s4';
+import { solveShot, planIntercept } from './physics.js?v=20261213t1';
+import { aimLabel, aimTarget } from './shots.js?v=20261213t1';
+import { hideResult, resultShown } from './result.js?v=20261213t1';
+import * as NM from './netmsg.js?v=20261213t1';
+import { makeChat } from './chat.js?v=20261213t1';
+import { makeDrill } from './drill.js?v=20261213t1';
+import { makeRset } from './rset.js?v=20261213t1';
+import { makeCareer, CAREER_N, persona, portrait, silhouette } from './career.js?v=20261213t1';
 import { makeStory } from './story.js?v=20261213s3';
 import { STORY_INTRO, STORY } from './story-lines.js?v=20261213s3';
-import { makeTutorial } from './tutorial.js?v=20261219cl';
+import { makeTutorial } from './tutorial.js?v=20261213t1';
 import { makeAiReact } from './aireact.js?v=20261215em';
 import { makeOcclude } from './occlude.js?v=20261219c2';
 
@@ -150,7 +150,7 @@ export function makeModes(ctx) {
     if (!w || c.void || !c.feed) { drillTgt.visible = false; return; }
     const fromZ = c.feed.to ? c.feed.to.z : 0;
     const t = aimTarget(w.tech, w.pw, DRILL_AIM[w.dir] ?? 0, fromZ, w.side === 'back', LS.get('pbHand') === 'left');
-    drillTgt.position.x = clamp(t.x, NET_X + 0.5, COURT - 0.45); drillTgt.position.z = clamp(t.z, -HALF_W + 0.35, HALF_W - 0.35);
+    drillTgt.position.x = clamp(t.x, NET_X + 0.5, COURT - 0.45); drillTgt.position.z = clamp(t.z, -2.59 + 0.3, 2.59 - 0.3);   // 단식 안쪽 선 안
     const k = 1 + 0.06 * Math.sin(ctx.gameT * 6); drillTgt.scale.set(k, 1, k); drillTgt.visible = true;
   }
 
@@ -191,9 +191,8 @@ export function makeModes(ctx) {
     if (gsEl.classList.contains('on') && ctx.gsKind !== 'srv') return false;   // 다른 띠(GAME START·세트 카드·점수 알림)가 떠 있으면 안 띄움
     emitUi('srv', { me: f.me, ai: f.ai, srv: f.srv });
     const col = LOC2() ? `<i class="sep"></i>${f.srv === 'me' ? '남색' : '라임'}` : '';   // 한 화면 2인: P1·P2가 어느 색인지
-    const a = MYSIDE(), o2 = other(a);   // 점수는 이 화면 점수판 순서(내 선수 먼저)로: 온라인 손님은 거꾸로
-    // 12-19 사용자 "점수 안내가 너무 작아서 잘 안 보여": 점수를 '누구 서브'보다 크게, 한 줄에 (좁은 화면은 두 줄)
-    gsEl.innerHTML = `<div class="band srvb ${f.srv}">${col ? `<small>${col.replace('<i class="sep"></i>', '')}</small>` : ''}<div class="sl"><span class="ssc" aria-label="점수 ${f[a]} 대 ${f[o2]}">${f[a]}<i>:</i>${f[o2]}</span><b>${escH(srvName(f.srv))}</b></div><i class="sw"></i></div>`;
+    // 12-13 사용자: 점수는 득점 때 띄우니 서브 띠에는 '누구 서브'만
+    gsEl.innerHTML = `<div class="band srvb ${f.srv}">${col ? `<small>${col.replace('<i class="sep"></i>', '')}</small>` : ''}<div class="sl"><b>${escH(srvName(f.srv))}</b></div><i class="sw"></i></div>`;
     gsEl.classList.remove('on', 'wait', 'out', 'lose', 'gold', 'deu', 'p2w', 'gpt'); void gsEl.offsetWidth; gsEl.classList.add('on', 'fl');
     ctx.gsKind = 'srv'; clearTimeout(gsEl._t);   // 다른 띠가 뜨면 그쪽이 이 타이머를 지움
     gsEl._t = setTimeout(() => { if (ctx.gsKind !== 'srv') return; gsEl.classList.add('out'); gsEl._t = setTimeout(() => { if (ctx.gsKind === 'srv') gsEl.classList.remove('on', 'out', 'fl'); }, 450); }, 1100);

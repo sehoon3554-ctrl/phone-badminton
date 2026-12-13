@@ -8,7 +8,7 @@
 //       clear 머리 위 공은 클리어, 낮은 공은 리프트 / drop 머리 위 공은 드롭, 네트 앞 낮은 공은 헤어핀 / smash 머리 위 공은 스매시, 네트 위로 뜬 공은 킬
 //       net 네트 앞 낮은 공은 헤어핀, 머리 위 공은 드롭 / drive 가슴 높이 공과 미드 코트 어깨 위 공은 드라이브, 네트 앞 공은 푸시 / lift 낮은 공은 리프트, 머리 위 공은 클리어
 export const CAREER_N = 10;
-// 12-13 사용자: 선수 화면은 한 명씩. 정보(단계, 직업, 성격, 키, 몸무게, 주특기)는 이긴 뒤 도감처럼 공개. 상대마다 배울 기술 하나(learn)
+// 12-13 사용자: 선수 화면은 한 명씩. 정보(단계, 직업, 성격, 키, 몸무게, 주특기)는 이긴 뒤 도감처럼 공개. 배운 기술 줄은 12-13 사용자 요청으로 뺌 (learn 값은 남김)
 //   rank: 실력 단계 (12-13 사용자 "국내 1등, 세계 1등처럼 단계가 보이게"). '동네, 전국, 세계' 같은 묶음 말은 안 씀
 const P = (n, name, age, rank, role, quote, style, diff, mod, look, info) => ({ n, id: n, name, age, rank, stage: rank, role, quote, style, diff, mod, look, ...info });
 export const PERSONAS = [
@@ -203,7 +203,7 @@ export function makeCareer(G) {
         <div class="info">${tag}<span class="rank">${esc(p.rank)}</span>
           <h3 class="nm">${won ? esc(p.name) : '???'}</h3>
           ${won ? `<span class="rl">${esc(p.role)}</span>` : ''}
-          <dl>${row('나이', `${p.age}세`)}${row('직업', p.job)}${row('성격', p.trait)}${row('키', `${p.cm}cm`)}${row('몸무게', `${p.kg}kg`)}${row('주특기', p.best)}${row('배운 기술', p.learn)}</dl>
+          <dl>${row('나이', `${p.age}세`)}${row('직업', p.job)}${row('성격', p.trait)}${row('키', `${p.cm}cm`)}${row('몸무게', `${p.kg}kg`)}${row('주특기', p.best)}</dl>
           ${won ? `<blockquote>${esc(p.quote)}</blockquote>` : ''}
           <div class="go"><button type="button" class="btn pri" data-a="main"${m.a ? '' : ' disabled'}>${m.label}</button>
             ${m.a ? `<span class="hint">${RACKET}<span>클릭하거나 라켓을 두 번 휘두르세요</span></span>` : ''}${sub ? `<span class="hint">${esc(sub)}</span>` : ''}${won ? '<button type="button" class="btn sm" data-a="again">다시 대결</button>' : ''}</div>

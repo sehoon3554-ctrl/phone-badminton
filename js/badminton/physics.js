@@ -11,6 +11,7 @@ function step(b, dt) {
   b.vz += -DRAG * v * b.vz * dt;
   b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
 }
+const SGL_W = 2.59;   // 단식 옆 안쪽 선 (game3d.js와 같음)
 const hitsNet = (px, b) => (px - NET_X) * (b.x - NET_X) <= 0 && b.y < NET_H && Math.abs(b.z) <= HALF_W + 0.3;
 const copy = b => ({ x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz });
 
@@ -72,7 +73,7 @@ function solveShot(from, target, ang, clear = 0.15, v = 0) {
     const s = mkA(sp, a), p = predictLand(s);
     if (p.net || !(p.crossY >= NET_H + clr2)) continue;
     const inX = sideX > 0 ? p.x > NET_X + 0.3 && p.x < COURT - 0.2 : p.x < NET_X - 0.3 && p.x > 0.2;
-    if (!inX || Math.abs(p.z) > HALF_W - 0.2) continue;
+    if (!inX || Math.abs(p.z) > SGL_W - 0.2) continue;
     const sc = Math.abs(along(p) - d) + 3 * Math.max(0, p.top - 4.5);
     if (sc < bestS) { bestS = sc; best = s; }
   }
@@ -204,7 +205,7 @@ function liftShot(from, target, ang, clear = 0.15) {
   let best = null, bt = Infinity;
   for (let a = 40; a <= 80; a += 2) for (let sp = 8; sp <= 36; sp += 0.5) {
     const r = a * Math.PI / 180, q = { x: from.x, y: from.y, z: from.z, vx: sp * Math.cos(r) * hx, vy: sp * Math.sin(r), vz: sp * Math.cos(r) * hz }, p = predictLand(q);
-    if (p.net || !(p.crossY >= NET_H + 0.1) || (p.x - NET_X) * sx < LIFT_MIN_D || (p.x - NET_X) * sx > COURT / 2 - 0.3 || Math.abs(p.z) > HALF_W - 0.2 || p.top > LIFT_TOP_MAX) continue;
+    if (p.net || !(p.crossY >= NET_H + 0.1) || (p.x - NET_X) * sx < LIFT_MIN_D || (p.x - NET_X) * sx > COURT / 2 - 0.3 || Math.abs(p.z) > SGL_W - 0.2 || p.top > LIFT_TOP_MAX) continue;
     if (p.top < bt) { bt = p.top; best = q; }
   }
   return best || s;

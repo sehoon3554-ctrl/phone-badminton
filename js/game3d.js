@@ -9,17 +9,17 @@ import { loadVenue } from './assets/venue.js?v=20261210j';
 import { makeShuttle } from './models.js?v=20261210h';
 import { loadEquipment } from './assets/equipment.js?v=20261210k';
 import { COURT, HALF_W, NET_X, NET_H, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261212g5d';
-import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planLate, liftShot } from './badminton/physics.js?v=20261215rm';
-import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTimingC, tiltNudge, aimMix, aimSide, aimLabel, aimTarget, AIM_CDEF, AIM_CMIN, AIM_CMAX } from './badminton/shots.js?v=20261219cl';
-import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261213s3';
-import * as NM from './badminton/netmsg.js?v=20261219cl';
-import { makeOnline } from './badminton/online.js?v=20261213s3';
-import { makeUi } from './badminton/ui.js?v=20261213s3';
-import { makeModes } from './badminton/modes.js?v=20261213s4';
-import { CAREER_N, persona } from './badminton/career.js?v=20261213s4';
-import { makeHome } from './badminton/home.js?v=20261213s4';
+import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planLate, liftShot } from './badminton/physics.js?v=20261213t1';
+import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTimingC, tiltNudge, aimMix, aimSide, aimLabel, aimTarget, AIM_CDEF, AIM_CMIN, AIM_CMAX } from './badminton/shots.js?v=20261213t1';
+import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261213t1';
+import * as NM from './badminton/netmsg.js?v=20261213t1';
+import { makeOnline } from './badminton/online.js?v=20261213t1';
+import { makeUi } from './badminton/ui.js?v=20261213t1';
+import { makeModes } from './badminton/modes.js?v=20261213t1';
+import { CAREER_N, persona } from './badminton/career.js?v=20261213t1';
+import { makeHome } from './badminton/home.js?v=20261213t1';
 import { makeBgm } from './badminton/bgm.js?v=20261213s3';
-import { makeVoices, CHAR, ME_VOICE, OPP_DEFAULT } from './badminton/voices.js?v=20261213vo3';
+import { makeVoices, CHAR, ME_VOICE, OPP_DEFAULT } from './badminton/voices.js?v=20261213t1';
 
 // ---------- 저장소 (localStorage·sessionStorage) ----------
 // 쿠키 차단·사생활 보호 모드·용량 초과면 저장소에 손대기만 해도 오류가 나서 페이지가 아예 안 떴음 → 실패하면 이 탭 메모리에만 둠
@@ -277,10 +277,12 @@ const me = { x: ME_HOME.x, z: 0, tx: ME_HOME.x, tz: 0, swingT: 1, swingDir: 'up'
 const ai = { x: AI_HOME.x, z: 0, tx: AI_HOME.x, tz: 0, swingT: 1, swingDir: 'down', swingH: 'center', hitAt: null, willHit: false, pre: null, killAt: null, reactAt: 0, contactAt: null, hitPt: null, dive: null, diveAt: null, diveTo: null, jumpy: false };
 let arena = null, serveSign = 1;
 // 서브가 떨어져야 하는 곳(단식): 숏 서비스 라인 ~ 뒤 경계선, 센터 라인 ~ 단식 옆줄, 서버의 대각선 쪽
+// 단식 라인 (12-13 사용자 '단식 라인 판정 확인'): 옆은 안쪽 선(폭 5.18m), 뒤는 바깥 선. 이전엔 옆을 복식 바깥 선(HALF_W 3.05)으로 판정했음
+const SGL_W = 2.59;
 function inServiceCourt(x, z, by) {
   const zs = -serveSign;   // 대각선 = 서버 쪽 z 부호의 반대
   const xOk = by === 'me' ? x >= NET_X + 1.98 && x <= COURT : x <= NET_X - 1.98 && x >= 0;
-  return xOk && z * zs >= 0 && Math.abs(z) <= 2.59;
+  return xOk && z * zs >= 0 && Math.abs(z) <= SGL_W;
 }
 // 내가 친 공 자막: 기술 이름(영어) + 첫 속도(km/h). 긴 랠리면 타 수, 경기 최고 속도면 표시
 // 상대(AI)만 쓰는 타구 이름 → 자막 기술 (블록은 따로 이름)
@@ -318,6 +320,7 @@ let gsT = 0, gsPend = !GS_OFF, gsWait = false;
 let gsKind = 'start', gsSet = null, gsSetShown = null, gsAuto = false, gsFlash = null, gsReady = { me: false, ai: false };   // gsFlash: 듀스·골든 포인트 (스윙 없이 잠깐 보여 주고 지나감)
 // GAME START: 띠가 들어온 뒤(1초, 이때 스윙은 무시) '준비되면 라켓을 한 번 휘두르세요'에서 기다림 → 스윙(또는 Space·Enter·클릭)하면 띠가 빠지며 경기 시작
 function gameStart() { if (!GS_OFF) gsPend = true; setTimeout(rkNudge); }   // 라켓이 없으면 QR 창 (rkNudge)
+const srvBandOn = () => gsEl.classList.contains('on') && gsKind === 'srv' && !gsEl.classList.contains('out');   // '누구 서브' 띠
 const gsEl = document.createElement('div'); gsEl.id = 'gstart'; gsEl.setAttribute('aria-live', 'polite'); document.body.append(gsEl);
 function showSetEnd(r) {
   emitUi('set', r);
@@ -330,8 +333,20 @@ function showSetEnd(r) {
   gsKind = 'set'; gsSetShown = r; gsT = 1.0; gsWait = false; clearTimeout(gsEl._t);
 }
 let deuceTold = false;   // 첫 듀스 설명을 이미 보여 줬는지 (페이지마다 한 번)
-const RULE_LINE = '11점 내기, 10:10이면 2점 차까지, 3게임 중 2게임 먼저', RULE_CAR = '11점 1게임, 10:10이면 2점 차까지';
-const ruleLine = () => (CAR() ? RULE_CAR : RULE_LINE);   // 경기 규칙 한 줄: 첫 GAME START 띠와 메뉴 (12-12 사용자)
+const RULE_LINE = '11점 3게임, 2게임 먼저 이기면 승리, 듀스 있음', RULE_CAR1 = '11점 1게임, 듀스 있음';   // 12-13 사용자 문구
+const RULE_CAR = RULE_CAR1;
+const ruleLine = () => (CAR() ? (GAMES_WIN > 1 ? RULE_LINE : RULE_CAR1) : RULE_LINE);   // 스토리 마지막 판은 3게임   // 경기 규칙 한 줄: 첫 GAME START 띠와 메뉴 (12-12 사용자)
+// 득점 카드 (12-13 사용자): 떨어진 자리에 파란(인)/빨간(아웃) 원이 퍼질 때 화면 위쪽에 크게 '인'·'아웃'·'네트' + 몇 대 몇. 누가 땄는지 선수 색으로
+const ptEl = document.createElement('div'); ptEl.id = 'ptCard'; ptEl.setAttribute('aria-live', 'polite'); document.body.append(ptEl);
+const PT_WORD = { in: '인', out: '아웃', net: '네트', fault: '서비스 폴트' };
+function showPoint(d) {
+  if (ONL === 'host') emitUi('pt', d);
+  const a = MYSIDE(), o2 = other(a), side = w => `<span class="p ${w}${d.who === w ? ' win' : ''}"><i>${escH(PNAME[w])}</i><em>${d[w]}</em></span>`;
+  const who = (d.why === 'net' || d.why === 'fault') && d.by ? `<small class="${d.by}">${escH(PNAME[d.by])}</small>` : '';   // 네트, 폴트: 누가 걸렸는지
+  ptEl.innerHTML = `<div class="pcd ${d.why} ${d.who}">${who}<b>${PT_WORD[d.why] || ''}</b><div class="sc">${side(a)}<i class="c">:</i>${side(o2)}</div>${d.rl ? `<p>${escH(d.rl)}</p>` : ''}</div>`;
+  ptEl.classList.remove('on'); void ptEl.offsetWidth; ptEl.classList.add('on');
+  clearTimeout(ptEl._t); ptEl._t = setTimeout(() => ptEl.classList.remove('on'), 1900);
+}
 function showFlash(f) {
   if (ONL !== 'guest' && !f.srv) f.srv = server; srvSeen = srvKey();   // 다음 서브를 띠 안에 같이 (따로 서브 띠를 띄우지 않음)
   emitUi('flash', f);
@@ -556,7 +571,7 @@ function planHuman(side, elapsed = 0) {
     const M = { ...mvMe, tMin: Math.max(mvMe.tMin || 0, tm) }, q = (FLAT.has(opp.shotKind) && okP(planIntercept(sh, side, o, M, 0, FLAT_BAND))) || planIntercept(sh, side, o, M, 0);
     if (q && q.reachable) { p = q; break; }
   }
-  if (p && WATCH && !COLLECT) { const L = mir(side, predictLand(sh)); if (L.net || L.x < -0.15 || Math.abs(L.z) > HALF_W + 0.15) p = null; }   // 관전: 네트에 걸리거나 나가는 공은 그냥 둠 (AI와 같음)
+  if (p && WATCH && !COLLECT) { const L = mir(side, predictLand(sh)); if (L.net || L.x < -0.15 || Math.abs(L.z) > SGL_W + 0.15) p = null; }   // 관전: 네트에 걸리거나 나가는 공은 그냥 둠 (AI와 같음)
   // AI 짧은 공·스매시: 남색 형편(남는 시간·자세)에 따라 겨우 받아 공격 못 함(me.forced). AI 타구에만 (2인 대전은 두 사람 다 자기 스윙 타이밍으로만 승부)
   // 12-15 rc 사용자 "받을 수 없는 공은 그냥 없게": 원을 지우는 '뚫림'(beat)은 없앰 — AI 공은 늘 원이 뜨고(aiShot이 사람이 닿는 공만 보냄),
   //   제때 휘두르면 맞음. 형편이 나쁘면(남는 시간 < 0.2초, 스매시·킬은 < 0) 겨우 받아 공격 못 함(me.forced: 올리거나 네트로 버팀)만 남김
@@ -798,7 +813,7 @@ function planAI(elapsed = 0) {
   const ownAt = ai.contactAt, ownJump = ai.jumpy;   // 방금 AI가 친 공(스매시 뒤 자세 회복)
   ai.hitAt = null; ai.contactAt = null; ai.diveAt = null; ai.jumpy = false; ai.pre = null; ai.killAt = null; ai.diveMin = 0; ai.leap = null; ai.saveDive = false; ai.stretch = 0; ai.late = false; ai.reachAdd = 0; ai.lateHit = false;
   if (land.net || land.x < NET_X) return;
-  if (!COLLECT && (land.x > COURT + 0.15 || Math.abs(land.z) > HALF_W + 0.15 || (sh.isServe && !inServiceCourt(land.x, land.z, 'me')))) { ai.tx = AI_HOME.x; ai.tz = 0; return; } // 아웃은 그냥 둠 (수집 모드는 계속 받아 줌)
+  if (!COLLECT && (land.x > COURT + 0.15 || Math.abs(land.z) > SGL_W + 0.15 || (sh.isServe && !inServiceCourt(land.x, land.z, 'me')))) { ai.tx = AI_HOME.x; ai.tz = 0; return; } // 아웃은 그냥 둠 (수집 모드는 계속 받아 줌)
   // elapsed: 폰 스윙이 늦게 도착해 셔틀을 앞으로 돌린 시간 — AI는 실제 타구 순간부터 반응한 것으로 침
   // 내 드롭: 예전엔 대부분(63/78) 아예 못 받아 드롭이 그냥 득점이었음 → 몸을 뻗어 겨우 받게(대개 짧게 뜸) 해서 '드롭 → 짧은 공 → 빈 곳에 스매시' 흐름을 만듦
   // 서브 받기: 상대가 서브를 못 받는 건 말이 안 됨 (12-11 사용자) → 리시브는 손이 더 닿고 놓치지 않음 (자체 대전: 내 서브 69개 중 14개를 못 받음)
@@ -893,7 +908,7 @@ function aiDiveSave(p) {
 }
 // 못 받는 공: 떨어지기 직전에 몸을 던짐 (너무 멀면 포기)
 function planDive(land) {
-  if (ai.dive || COLLECT || land.x > COURT + 0.3 || Math.abs(land.z) > HALF_W + 0.3) return;
+  if (ai.dive || COLLECT || land.x > COURT + 0.3 || Math.abs(land.z) > SGL_W + 0.3) return;
   ai.diveAt = gameT + Math.max(0.05, land.t - 0.42); ai.diveTo = { x: land.x, z: land.z };
 }
 // 못 받는 공에 대한 반응: 1~3.2m 떨어졌을 때만 30% 확률로 몸을 던지고, 아니면 팔을 뻗어 닿으려다 놓침
@@ -1008,15 +1023,10 @@ function vChoice(who) {   // → [목소리 세트, 높이]
 }
 function voice(who, kind, amt) { if (RECORD || COLLECT) return; try { const f = voices.play(who, vChoice(who), kind, amt); if (f) glogPush({ ev: 'voice', who, kind, f }); } catch (e) {} }   // 낸 목소리도 경기 기록에
 const vHit = (side, tech) => { if (tech === 'smash') voice(side === 'me' ? 'me' : 'ai', 'kiai'); };
-// 숨소리: 체력 0.5 아래부터. 지칠수록 자주, 크고 가쁘게 (조금 지치면 작고 느리게). 경기 중에만
+// 목소리 파일 미리 불러오기 (숨소리는 뺌)
 setInterval(() => {
   if (RECORD || COLLECT || paused || !sndCtx || sh.state === 'over') return;
   voices.preload([vChoice('me')[0], vChoice('ai')[0]]);
-  for (const side of ['me', 'ai']) {
-    if (!fatOn(side)) continue;
-    const t = clamp((0.5 - stam[side]) / 0.35, 0, 1); if (!t) continue;
-    if (Math.random() < 0.05 + 0.25 * t) voice(side, 'breath', t);   // 세기와 쉬는 시간은 voices.js breathShape
-  }
 }, 700);
 let updSndOff = () => {};
 // 소리 꺼짐 표시: 소리가 막혀 있는 동안만 (사용자 12-11: 시작 버튼 대신 표시만)
@@ -1040,7 +1050,7 @@ function errPick(kind, pressed, k = 1) {
 // 아웃: 목표를 라인 밖으로. high는 길게, 나머지는 옆으로. toMe: AI → 내 코트(끝선 x=0), 아니면 AI 코트(끝선 x=COURT)
 function errTarget(tgt, kind, toMe) {
   if (/lift|clear|shortLift/.test(kind)) return { x: toMe ? rand(-0.6, -0.15) : COURT + rand(0.15, 0.6), z: tgt.z };
-  return { x: tgt.x, z: (tgt.z >= 0 ? 1 : -1) * (HALF_W + rand(0.15, 0.55)) };
+  return { x: tgt.x, z: (tgt.z >= 0 ? 1 : -1) * (SGL_W + rand(0.15, 0.55)) };
 }
 // 네트: 제대로 친 공의 속도를 조금씩 줄여 네트에 걸리는 궤적을 찾음 (solveShot은 늘 네트를 넘기므로)
 function netErr(s0) {
@@ -1097,7 +1107,7 @@ function reachFix(shot, kind, from, tx, tz, ang, clr, vel) {
   const fast = kind === 'smash' || FLAT.has(kind), short = /^(net|drop|block|looseBlock)$/.test(kind);
   const tMin = kind === 'smash' ? FT_SMASH[diffKey] : kind === 'kill' ? FT_KILL[diffKey] : FLAT.has(kind) ? RT_ME_MIN : FT_ME;
   const L0 = predictLand(shot);
-  if (L0.net || L0.x < -0.1 || L0.x > NET_X || Math.abs(L0.z) > HALF_W + 0.1) return shot;   // 아웃·네트 공은 그대로 (범실)
+  if (L0.net || L0.x < -0.1 || L0.x > NET_X || Math.abs(L0.z) > SGL_W + 0.1) return shot;   // 아웃·네트 공은 그대로 (범실)
   if (meReachQ(shot, tMin)) return shot;
   const mx = clamp(me.x, 0.6, 5.2);
   for (let k = 1; k <= 10; k++) {
@@ -1108,7 +1118,7 @@ function reachFix(shot, kind, from, tx, tz, ang, clr, vel) {
     if (kind === 'kill') tx = Math.min(tx + 0.2, 4.2);
     const s = kind === 'net' ? solveShot(from, { x: tx, z: tz }, 20, 0.04) : solveShot(from, { x: tx, z: tz }, ang, clr, fast ? vel : 0);
     const L = predictLand(s);
-    if (L.net || L.x < 0 || Math.abs(L.z) > HALF_W - 0.1) continue;
+    if (L.net || L.x < 0 || Math.abs(L.z) > SGL_W - 0.1) continue;
     shot = s;
     if (meReachQ(s, tMin)) return s;
   }
@@ -1118,7 +1128,7 @@ function reachFix(shot, kind, from, tx, tz, ang, clr, vel) {
   { const dx = me.x - from.x, dz = me.z - from.z, dd = Math.hypot(dx, dz) || 1; let best = null, bt = Infinity;
     for (let a = 30; a <= 80; a += 5) for (let sp = 6; sp <= 30; sp += 2) {
       const r = a * Math.PI / 180, s = { ...from, vx: sp * Math.cos(r) * dx / dd, vy: sp * Math.sin(r), vz: sp * Math.cos(r) * dz / dd }, L = predictLand(s);
-      if (L.net || L.x < 0.3 || L.x > NET_X - 0.5 || Math.abs(L.z) > HALF_W - 0.2 || L.top >= bt || !meReachQ(s, tMin)) continue;
+      if (L.net || L.x < 0.3 || L.x > NET_X - 0.5 || Math.abs(L.z) > SGL_W - 0.2 || L.top >= bt || !meReachQ(s, tMin)) continue;
       bt = L.top; best = s;
     }
     if (best) return best; }
@@ -1366,6 +1376,7 @@ function onSwing(s, d, h = 'center', ago = 0, meta = null, side = 'me') {
   if (!isHuman(side)) return 'ignored';   // 1인 모드: 쉬고 있는 두 번째 폰
   if (lab()) { const g = lab().gate(meta); if (g) return g; }   // 라켓 시험, 튜토리얼: 시작 스윙, 공 사이 스윙은 여기서 끝
   if (gsT > 0) return 'ignored';   // GAME START 띠가 들어오는 동안은 스윙 무시
+  if (sh.state === srvSt(side) && srvBandOn()) return 'wait';   // 12-13 사용자: '누구 서브' 띠가 떠 있는 동안은 서브가 절대 안 나감 (띠에 가려 공을 못 봄)
   if (gsWait) { if (meta && meta.soft) return 'ignored'; return gsReadySwing(side); }   // '준비되면 휘두르세요' → 이 스윙은 시작 신호(치는 스윙 아님)
   // 스윽 민 약한 스윙(soft): 칠 공이 판정 창 안이거나 내 서브일 때만 받음. 아니면 손이 흔들린 것으로 보고 조용히 무시
   if (meta && meta.soft) {
@@ -1515,7 +1526,7 @@ function swingCore(s, d, h, ago, meta = null, side = 'me') {
   const missK = (weakSw ? 0 : clamp((Math.abs(dtEff) - 0.08 * winK()) / 0.25, 0, 1) * ({ easy: 0.25, normal: 0.45, hard: 0.7 }[diffKey])) + TIRED.scatter * tM;
   if (tM && /lift|clear/.test(tech)) tgtL.x -= TIRED.short * tM;
   tgtL.x += rand(-1, 1) * missK; tgtL.z += rand(-1, 1) * missK;
-  tgtL.x = clamp(tgtL.x, NET_X + 0.5, COURT - 0.45); tgtL.z = clamp(tgtL.z, -HALF_W + 0.35, HALF_W - 0.35);
+  tgtL.x = clamp(tgtL.x, NET_X + 0.5, COURT - 0.45); tgtL.z = clamp(tgtL.z, -SGL_W + 0.3, SGL_W - 0.3);
   const tgt = mir(side, tgtL);
   const from = { x: past.x, y: past.y, z: past.z };
   const forcedIn = o.saveDive || o.forced;
@@ -1553,7 +1564,7 @@ function swingCore(s, d, h, ago, meta = null, side = 'me') {
   // 12-12 사용자(온라인 친구전 "갑자기 공이 날아와서 낮은 공은 못 받음"): 늦게 도착한 스윙(손님 0.3~0.5초)만큼 셔틀을 앞으로 돌리면
   //   받는 사람의 반응 시간이 그만큼 사라짐 → 받는 쪽이 사람이면 앞으로 돌리는 건 FF_HUMAN초까지만 (판정은 그대로 되돌린 시각으로)
   const ff = Math.min(Math.max(0, gameT - past.t), isHuman(other(side)) ? FF_HUMAN : 1);
-  for (let t = 0; t < ff; t += 1 / 240) { const px = sh.x; step(sh, 1 / 240); if (!sh.netted && hitsNet(px, sh)) { sh.netted = true; sh.vx = sh.vz = 0; sh.vy = Math.min(sh.vy, 0); } if (sh.y <= 0) { sh.y = 0.01; break; } }
+  for (let t = 0; t < ff; t += 1 / 240) { const px = sh.x; step(sh, 1 / 240); if (!sh.netted && hitsNet(px, sh)) { sh.netted = true; sh.netHit = { y: sh.y, z: sh.z }; sh.vx = sh.vz = 0; sh.vy = Math.min(sh.vy, 0); } if (sh.y <= 0) { sh.y = 0.01; break; } }
   if (side === 'me' && !isHuman('ai') && !COLLECT) readNote(readKey(from, mstat.rally === 3 && server === 'me'), tech);   // g5: 버릇 기억 (launch 뒤라 랠리 수 +1)
   lastTech = tech;   // planAI가 이번 타구 종류를 보게 먼저 (이전: 지난 타구로 판단 → 드롭·납작한 공 대응이 한 박자 늦음)
   if (isHuman(other(side))) planHuman(other(side), ff); else planAI(ff);   // 받는 쪽은 실제 타구 시각부터 반응
@@ -1571,7 +1582,7 @@ function resolvePoint() {
   let winner, why;
   if (sh.netted) { winner = other; why = 'NET'; }
   else if (sh.isServe && !inServiceCourt(sh.x, sh.z, h)) { winner = other; why = 'SERVICE FAULT'; }
-  else if (sh.x >= lo && sh.x <= hi && Math.abs(sh.z) <= HALF_W) { winner = h; why = h === 'me' ? 'WINNER' : 'MISS'; }
+  else if (sh.x >= lo && sh.x <= hi && Math.abs(sh.z) <= SGL_W) { winner = h; why = h === 'me' ? 'WINNER' : 'MISS'; }
   else { winner = other; why = 'OUT'; }
   score[winner]++; server = winner; updateScoreEl(); mstat.lastWhy = why;
   if (SIMH) simLog.push({ e: 'pt', winner, why, rally: mstat.rally, diff: diffKey, st: +stam.ai.toFixed(2), stm: +stam.me.toFixed(2) });   // 측정용(g5)
@@ -1582,7 +1593,9 @@ function resolvePoint() {
   glogPush({ ev: 'point', winner, why, by: h, last: h === 'me' ? lastTech : ai.shotKind, rally: rallyN, score: [score.me, score.ai], games: [games.me, games.ai], stm: ptStm });
   const WHY = { NET: '네트에 걸림', OUT: '아웃', 'SERVICE FAULT': '서비스 폴트' };
   const rl = mstat.longest === rallyN && rallyN >= 12 ? `랠리 ${rallyN}타, 오늘 최장` : rallyN >= 10 ? `랠리 ${rallyN}타` : '';
-  showToast(PNAME[winner], null, WHY[why] || rl, 1.6, { k: 'POINT', who: winner });   // 아웃·네트·폴트면 이유, 아니면 긴 랠리 타 수
+  if (sh.netted && sh.netHit) netMarkShow(sh.netHit.z, sh.netHit.y);
+  if (COLLECT) showToast(PNAME[winner], null, WHY[why] || rl, 1.6, { k: 'POINT', who: winner });
+  else showPoint({ who: winner, by: h, why: why === 'NET' ? 'net' : why === 'OUT' ? 'out' : why === 'SERVICE FAULT' ? 'fault' : 'in', me: score.me, ai: score.ai, rl });   // 12-13 사용자: 원 → '인/아웃' + 몇 대 몇 (크게, 누가 땄는지) → 서브 자리 → '누구 서브'
   // 듀스 알림 (12-12 사용자): 10:10부터 동점이 되면 DEUCE(2점 앞서야 이김), 14:14면 GOLDEN POINT(듀스 없이 다음 1점이 이김, 15점 상한)
   //   GAME START처럼 화면 가운데 크게, 스윙 없이 1.7초 보여 주고 지나감
   if (!COLLECT && !GS_OFF && score.me === score.ai && score.me >= GAME_PTS - 1) gsFlash = { me: score.me, ai: score.ai, gold: score.me === GAME_CAP - 1 };
@@ -1867,7 +1880,7 @@ function update(dt) {
       sh.ready = true; me.walkBack = ai.walkBack = false;
       // 위쪽 서브 안내가 뜨는 서브(2인·온라인 전부, 1인 내 서브)는 같은 말이 겹치니 SERVE 자막을 띄우지 않음
       if (!MP2 && (sh.state === 'serveAI' || WATCH || COLLECT) && (GS_OFF || drillOn())) showToast(sh.state === 'serveMe' ? (WATCH ? '남색 선수 서브' : '내 서브') : (WATCH ? '라임 선수 서브' : '상대 서브'), null, '', 1.4, { k: 'SERVE', who: sh.state === 'serveMe' ? 'me' : 'ai' });   // 서브하는 선수 쪽 아래 모서리 (12-11 사용자: 상대 서브도 표시)
-      if (sh.state === 'serveAI') sh.timer = WATCH || GS_OFF || drillOn() ? 0.9 : 1.2;   // 12-19: 서브 안내 띠를 본 뒤에 서브 (이 순간 띠가 뜸)
+      if (sh.state === 'serveAI') sh.timer = WATCH || GS_OFF || drillOn() ? 0.9 : 0.6;   // 서브 안내 띠가 사라진 뒤 0.6초 (띠가 떠 있는 동안은 시간이 안 감, 12-13 사용자)
     }
   }
   autoPlay();
@@ -1888,7 +1901,7 @@ function update(dt) {
     if (sh.newGame) { sh.newGame = false; score.me = score.ai = 0; updateScoreEl(); gameStart(); } resetRally(); } return; }
   if (sh.state === 'serveMe') { Object.assign(sh, servePt(me, true)); return; }
   if (sh.state === 'landing') { sh.timer -= dt; if (sh.timer <= 0) resolvePoint(); return; }
-  if (sh.state === 'serveAI') { Object.assign(sh, servePt(ai, false)); if (isHuman('ai')) return; if (sh.ready) sh.timer -= dt; if (sh.timer <= 0) aiServe(); return; }   // 2인: P2 폰 스윙을 기다림
+  if (sh.state === 'serveAI') { Object.assign(sh, servePt(ai, false)); if (isHuman('ai')) return; if (sh.ready && !srvBandOn()) sh.timer -= dt; if (sh.timer <= 0) aiServe(); return; }   // 2인: P2 폰 스윙을 기다림
 
   if (sh.state === 'toAI' && !isHuman('ai') && !COLLECT && ai.hitAt !== null && ai.willHit && !ai.pre && gameT >= ai.hitAt - KILL_WARN) aiPreKind();   // 12-16 K3
   if (sh.state === 'toAI' && ai.hitAt !== null && gameT >= ai.hitAt) {
@@ -1911,7 +1924,7 @@ function update(dt) {
   const nSub = Math.max(1, Math.round(dt * 240));
   for (let i = 0; i < nSub; i++) {
     const px = sh.x; step(sh, dt / nSub);
-    if (!sh.netted && hitsNet(px, sh)) { sh.netted = true; sh.x = NET_X + (sh.vx > 0 ? -0.05 : 0.05); sh.vx = 0; sh.vz = 0; sh.vy = Math.min(sh.vy, 0); }
+    if (!sh.netted && hitsNet(px, sh)) { sh.netted = true; sh.netHit = { y: sh.y, z: sh.z }; sh.x = NET_X + (sh.vx > 0 ? -0.05 : 0.05); sh.vx = 0; sh.vz = 0; sh.vy = Math.min(sh.vy, 0); }
     if (sh.y <= 0) break;
   }
   sh.trail.push({ x: sh.x, y: sh.y, z: sh.z }); if (sh.trail.length > 40) sh.trail.shift();
@@ -2047,16 +2060,26 @@ const shMesh = equip ? equip.makeShuttle() : makeShuttle(); shMesh.scale.setScal
 // 셔틀 그림자: 가장자리가 부드럽게 퍼지는 점 (공이 어디 떨어질지 읽는 단서)
 const shadowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   gr.addColorStop(0, 'rgba(0,0,0,.75)'); gr.addColorStop(0.45, 'rgba(0,0,0,.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
-// 12-19 떨어진 자리 표시: 점수가 난 뒤 셔틀이 바닥에 있는 동안 둘레에 고리 (코트 안 흰색, 밖 빨강)
+// 12-19 떨어진 자리 표시: 점수가 난 뒤 셔틀이 바닥에 있는 동안 둘레에 고리 (코트 안 파랑, 밖 빨강)
 const landRing = new THREE.Mesh(new THREE.RingGeometry(0.17, 0.24, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
 landRing.rotation.x = -Math.PI / 2; landRing.visible = false; landRing.renderOrder = 2; scene.add(landRing);
 let landRingT = 0;
 function landRingTick(dt) {
   const on = sh.state === 'dead' && sh.y < 0.05 && !sh.netted;   // 늦은 스윙을 기다리는 동안(landing)은 아직 점수 전이라 안 띄움
   if (!on) { landRing.visible = false; landRingT = 0; return; }
-  if (!landRing.visible) { landRing.visible = true; landRingT = 0; landRing.material.color.set(sh.x < -0.02 || sh.x > COURT + 0.02 || Math.abs(sh.z) > HALF_W + 0.02 ? 0xff5a5a : 0xffffff); }
+  if (!landRing.visible) { landRing.visible = true; landRingT = 0; landRing.material.color.set(sh.x < -0.02 || sh.x > COURT + 0.02 || Math.abs(sh.z) > SGL_W + 0.02 ? 0xff5a5a : 0x4f8dff); }   // 12-13 사용자: 인은 파란 원, 아웃은 빨간 원
   landRingT += dt; const k = (landRingT % 0.9) / 0.9;
   landRing.position.set(sh.x, 0.012, sh.z); landRing.scale.setScalar(1 + 0.7 * k); landRing.material.opacity = Math.min(1, landRingT / 0.15) * (0.95 - 0.6 * k);
+}
+// 12-13 사용자 '네트에도 맞은 표시': 네트에 걸린 자리에 빨간 고리 (네트 면에 세워서)
+const netMark = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.23, 40), new THREE.MeshBasicMaterial({ color: 0xff4a3a, transparent: true, opacity: 0, depthWrite: false, depthTest: false, side: THREE.DoubleSide }));
+netMark.rotation.y = Math.PI / 2; netMark.visible = false; netMark.renderOrder = 3; scene.add(netMark);
+let netMarkT = -1;
+function netMarkShow(z, y) { netMark.position.set(NET_X, clamp(y, 0.45, NET_H - 0.1), clamp(z, -HALF_W, HALF_W)); netMarkT = 0; netMark.visible = true; }
+function netMarkTick(dt) {
+  if (netMarkT < 0) return;
+  netMarkT += dt; if (netMarkT > 2.2 || ((sh.state === 'serveMe' || sh.state === 'serveAI') && sh.ready)) { netMark.visible = false; netMarkT = -1; return; }
+  const k = (netMarkT % 0.9) / 0.9; netMark.scale.setScalar(1 + 0.8 * k); netMark.material.opacity = Math.min(1, netMarkT / 0.12) * (0.95 - 0.6 * k);
 }
 const shadow = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
 shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
@@ -2257,7 +2280,7 @@ function render(dt, draw = true) {
     shMesh.lookAt(tmpV.set(shMesh.position.x - 0.45 * f, shMesh.position.y - 1, shMesh.position.z));
   } else if (sh.vx || sh.vy || sh.vz) shMesh.lookAt(tmpV.set(sh.x + sh.vx, sh.y + sh.vy, sh.z + sh.vz));
   else shMesh.lookAt(tmpV.set(sh.x, sh.y - 1, sh.z));   // 바닥에 멈춘 셔틀: 코르크가 아래
-  shadow.position.set(sh.x, 0.01, sh.z); landRingTick(dt);
+  shadow.position.set(sh.x, 0.01, sh.z); landRingTick(dt); netMarkTick(dt);
   const sc = clamp(1 - sh.y * 0.08, 0.5, 1); shadow.scale.set(sc, sc, 1);
   sh.trail.forEach((v, i) => trailPos.setXYZ(i, v.x, v.y, v.z));
   trailPos.needsUpdate = true; trailGeo.setDrawRange(0, sh.trail.length);
@@ -2910,7 +2933,7 @@ const {
   get lastTech() { return lastTech; }, set lastTech(v) { lastTech = v; }, get sndCtx() { return sndCtx; }, get paused() { return paused; },
   get WATCH() { return WATCH; }, get peerOpenId() { return peerOpenId; }, get lostWait() { return lostWait; },
   get ovPause() { return ovPause; }, set ovPause(v) { ovPause = v; }, get chat() { return chat; }, get rkMiss() { return rkMiss; },
-  get careerUi() { return careerUi; }, get story() { return story; }, get showServe() { return showServe; }, get home() { return home; }
+  get careerUi() { return careerUi; }, get story() { return story; }, get showServe() { return showServe; }, get showPoint() { return showPoint; }, get home() { return home; }
 });
 
 window.__pb = { get lastTech() { return lastTech; }, test: { launch, swingCore: (...a) => swingCore(...a), hostSnap: () => hostSnap() }, startDive, resetRally, get net() { return net; }, slots, setVs: v => setVs(v), get MP2() { return MP2; }, get ONL() { return ONL; }, room, get glog() { return glog; }, stam, startHost, startGuest, onlLeave, remLag, sh, me, ai, score, games, setWatch, mstat: () => mstat, onSwing, rec, TECH, predictLand, solveShot, planIntercept, MOVE, get prompt() { return prompt; }, saveRecording, dbg: { renderer, camera, scene }, get gameT() { return gameT; }, get conn() { return conn; } };
