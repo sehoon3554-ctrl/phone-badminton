@@ -250,6 +250,8 @@ const MIS_UP_Y = 1.9, MIS_DN_Y = 1.1, MIS_VUP = 1.0, MIS_VDN = 1.5;
 // 원 색: 초록은 그대로, 주황은 HUD 주황(#ffa64d)보다 조금 진하게 — 색약이어도 밝기로 구분되게(상대 휘도 0.78 / 0.40)
 const RING_OVER = new THREE.Color('#7dff9a'), RING_UNDER = new THREE.Color('#ff8a2a'), RING_WHITE = new THREE.Color('#ffffff'), RING_FADE = 0.12;
 const zoneUnderAt = t => sh.ouT != null && t >= sh.ouT;
+// 12-13 사용자 "친구가 주황일 때 휘둘러 스매시가 안 됨": 주황으로 바뀐 직후 GREEN_GRACE초 안에 오버헤드로 친 스윙은 초록(오버헤드)으로 쳐 줌 (늦은 만큼 lateShot이 약하게)
+const GREEN_GRACE = 0.15;
 // 컴퓨터(그리고 관전 모드 남색)가 물러나 칠 확률: 영상 비율. 여유 있게 셔틀 뒤로 들어간 공은 LATE_P_CALM, 몰려서(가위차기로 물러나야 하거나
 //   셔틀 앞에 서야 하거나 끝까지 뻗어야 닿는) 공은 LATE_P_PRESS
 const LATE_P_CALM = 0.04, LATE_P_PRESS = 0.3;
@@ -1540,7 +1542,7 @@ function swingCore(s, d, h, ago, meta = null, side = 'me') {
   const baseY = sh.late && o.planPt ? o.planPt.y : o.hitPt ? o.hitPt.y : past.y, yEff = lateHit ? baseY + (past.y - baseY) * lw : baseY, techY = yEff;
   // 12-15 rg 원 색 = 구간: 초록(오버헤드) 구간은 예전처럼 앞 타점 높이로 고른 기술을 실제 높이에 맞게(lateShot), 주황(언더) 구간에서 늦게 친 공은
   //   그 높이의 언더 기술(리프트·헤어핀·낮은 드라이브·푸시)로. 멈춤 모드(수집)는 앞 타점 그대로
-  const under = !frozenHit && !COLLECT && zoneUnderAt(swingT);
+  const under = !frozenHit && !COLLECT && zoneUnderAt(swingT) && !(d === 'down' && swingT < sh.ouT + GREEN_GRACE);
   let tech = COLLECT && prompt && labelOn ? prompt.tech : techFromSwing(s, d, under && lateHit ? yEff : baseY, pastL.x, f);
   const lateK = lateHit && !under ? lateShot(tech, yEff) : null;
   if (lateK && lateK.tech === 'smash') lateK.vK = 1 - 0.4 * clamp((baseY - yEff) / Math.max(0.3, baseY - 1.75), 0, 1);   // 앞 타점 높이에서 ×1.0, 1.75m까지 내려오면 ×0.6

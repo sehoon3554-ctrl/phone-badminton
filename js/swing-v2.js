@@ -144,6 +144,15 @@
       if (r[0] >= tp - 300 && r[0] <= tp + 150 && am > 30) dur += dtm;
       if (r[0] >= tp - 80 && r[0] <= tp + 30) gyroPk = Math.max(gyroPk, Math.hypot(r[4], r[5], r[6]));
     }
+    // 12-13 친구 아이폰 "화면을 왼쪽으로 두고 내려치면 스매시가 됨": 기울기 각도(deviceorientation)는 폰을 세워 들면(beta≈90°) 값이 튀어
+    //   위아래가 쥐는 방향에 따라 바뀌었음 → 위쪽 방향은 폰이 주는 중력 방향(중력 포함 가속도 − 가속도)으로 바로 잼. 각도·부호 차이(iOS)와 무관
+    let vG = 0, nG = 0, up = null;
+    for (let i = 1; i < this.rows.length; i++) {
+      const r = this.rows[i]; if (r[0] < tp - 150 || r[0] > Math.min(tp + 30, now)) continue;
+      const gm = Math.hypot(r[7], r[8], r[9]);
+      if (gm > 6 && gm < 13) up = [r[7] / gm, r[8] / gm, r[9] / gm];   // 센서가 꽉 찬 순간은 앞의 방향을 그대로
+      if (up) { vG += (r[1] * up[0] + r[2] * up[1] + r[3] * up[2]) * (r[0] - this.rows[i - 1][0]) / 1000; nG++; }
+    }
     for (let i = 1; i < this.rows.length; i++) {
       const r = this.rows[i]; if (r[0] < tp - 150 || r[0] > Math.min(tp + 30, now)) continue;
       const o = this._orientAt(r[0]); if (!o) continue;
@@ -164,7 +173,7 @@
     for (const r of this.rows) if (r[0] > tp - 60 && r[0] <= tp + 20) { gs[0] += r[4]; gs[1] += r[5]; gs[2] += r[6]; }
     const gz = gs[2] / (Math.hypot(gs[0], gs[1], gs[2]) || 1);
     const gpost = gpN >= 3 && now >= tp + 215 ? gpS / gpN : null;   // 빨리 판정하는 모드에선 아직 없음
-    return { vUp: v[2], vH: Math.hypot(v[0], v[1]), vMag: Math.hypot(v[0], v[1], v[2]), pre, dur: Math.round(dur), gyroPk, pkG: Math.round(pkG), gpost: gpost == null ? null : Math.round(gpost * 1000) / 1000, scrH, dh600, dh100, hasOrient: !!o, gz, side: gz >= 0 ? 'fore' : 'back' };
+    return { vUp: nG >= 3 ? vG : v[2], vUpO: o ? v[2] : null, vH: Math.hypot(v[0], v[1]), vMag: Math.hypot(v[0], v[1], v[2]), pre, dur: Math.round(dur), gyroPk, pkG: Math.round(pkG), gpost: gpost == null ? null : Math.round(gpost * 1000) / 1000, scrH, dh600, dh100, hasOrient: !!o, gz, side: gz >= 0 ? 'fore' : 'back' };
   };
 
   // 배드민턴 기술: 게임이 아는 타점 높이 + 스윙 특징 (2026-12-10 실전 기록 3개, 멈춤 모드 314번)
