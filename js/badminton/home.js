@@ -42,7 +42,7 @@ const CSS = `
 #home .mc.prac .art img { inset: 8% 10% 4%; width: 80%; height: 88%; object-fit: contain; object-position: center; filter: drop-shadow(0 14px 22px rgba(0,0,0,.5)); }
 #home .mc.duo .art img { width: 56%; } #home .mc.duo .art img.r { left: auto; right: 0; }
 /* 12-13 사용자: 두 사람이 붙는 카드라 오른쪽 사람을 좌우로 뒤집어 서로 마주 보게 */
-#home .mc.duo .art img.r, #home .mc.story .art img.op { transform: scaleX(-1); }
+#home .mc.duo .art img.r, #home .mc.story .art img.op { transform: translate(7%, 6%) scale(-1.14, 1.14); }   /* 뒤집으면 얼굴이 가운데 사선에 잘려서 오른쪽 아래로 내림 (위가 비지 않게 조금 키움) */
 #home .mc.duo .art img.l { clip-path: polygon(0 0, 100% 0, 82% 100%, 0 100%); z-index: 1; }
 #home .mc.duo .art .vb { position: absolute; left: 47%; top: -10%; bottom: -10%; width: 3%; transform: skewX(-18deg); background: linear-gradient(90deg, var(--me) 50%, var(--op) 50%); z-index: 2; }
 #home .mc .tx { position: relative; z-index: 2; display: flex; flex-direction: column; gap: 6px; padding: 14px 22px 26px; }
@@ -287,8 +287,7 @@ export function makeHome(G) {
       <span class="tg">메인 모드</span>
       <span class="art"><img class="op" alt="" src="${esc(portrait(p.n))}">${mi ? `<img class="mi" alt="" src="${esc(mi)}"><i class="vb"></i>` : ''}</span>
       <span class="tx"><b>스토리 모드</b>
-        ${first ? '' : `<span class="pg"><span>이긴 상대</span><b>${won}</b><em>/ ${CAREER_N}</em></span>`}
-        ${!first && !all ? `<span class="nx">다음 상대 ${esc(p.name)}</span>` : ''}</span>
+        ${first ? '' : `<span class="pg"><span>이긴 상대</span><b>${won}</b><em>/ ${CAREER_N}</em></span>`}</span>
       <span class="fill"></span></button>`;
   }
   function renderMain() {
