@@ -15,9 +15,9 @@ import { showResult, hideResult, resultShown, setResultHint, setResultDiff } fro
 import * as NM from './badminton/netmsg.js?v=20261213t2';
 import { makeOnline } from './badminton/online.js?v=20261213t2';
 import { makeUi } from './badminton/ui.js?v=20261213t1';
-import { makeModes } from './badminton/modes.js?v=20261213t2';
-import { CAREER_N, persona } from './badminton/career.js?v=20261213t2';
-import { makeHome } from './badminton/home.js?v=20261213t2';
+import { makeModes } from './badminton/modes.js?v=20261213t3';
+import { CAREER_N, persona } from './badminton/career.js?v=20261213t3';
+import { makeHome } from './badminton/home.js?v=20261213t3';
 import { makeBgm } from './badminton/bgm.js?v=20261213s3';
 import { makeVoices, CHAR, ME_VOICE, OPP_DEFAULT } from './badminton/voices.js?v=20261213t1';
 
@@ -1175,6 +1175,17 @@ function pmFav(kind, c) {
   if (k === 'smash' && (c.isServe || aiLv() === 0 && !PM()?.oh?.[0])) return kind;   // 서브 리턴은 스매시로 바꾸지 않음
   return k;
 }
+// 스토리 모드 배울 기술(12-13 사용자 "기능은 두고 표시만 빼기"): 내가 그 기술을 칠 만한 공을 확률 feed[1]로 줌
+//   deep: 뒤로 높게(내 드롭), short: 미드 코트에 짧고 높게(내 스매시), drive: 가슴 높이로 납작하게(내 드라이브), loose: 네트 위로 살짝 뜨게(내 푸시)
+function pmFeed(kind, c) {
+  const f = PM()?.feed; if (!f || COLLECT || kind === 'kill' || kind === 'smash' || Math.random() >= f[1]) return kind;
+  const front = c.x < 8.9, under = c.y < 1.8;
+  if (f[0] === 'deep') return under ? 'lift' : front ? kind : 'clear';
+  if (f[0] === 'short') return under ? 'shortLift' : kind;
+  if (f[0] === 'drive') return !front && c.y >= 0.9 && c.y < 2.1 ? 'drive' : kind;
+  if (f[0] === 'loose') return front && c.y < NET_H + 0.25 && /^(net|lift|block)$/.test(kind) ? 'looseBlock' : kind;
+  return kind;
+}
 function aiPickKind(c) {
   const mix = mixPick, lv = aiLv();
   // 물러나 늦게 친 높은 공(planAI): 타점 높이로 — 머리 높이면 느린 스매시·드롭·클리어, 어깨~가슴이면 드롭·클리어, 허리 아래면 리프트성 클리어 (shots.js lateShot과 같은 기준)
@@ -1199,7 +1210,7 @@ function aiPickKind(c) {
   // 공격할 기회(12-12 사용자 "때릴 기회를 안 줬어", "푸시할 공을 안 준다"): 리프트·클리어·네트 위로 뜬 공을 조금 더 (실전: 보통 27%·어려움 15% → 30~35%·20% 이상)
   else if (c.x < 8.9) kind = mix([[[47, 42, 42][lv], 'net'], [[48, 34, 38][lv], 'lift'], [[5, 24, 24][lv], 'push'], [[0, 5, 6][lv], 'looseBlock']]);
   else kind = mix([[MID_DRIVE[lv], 'drive'], [[35, 25, 28][lv], 'drop'], [[55, 27, 30][lv], 'clear']]);
-  if (!forced && lateY === null) kind = pmFav(kind, c);   // 스토리 모드 주무기
+  if (!forced && lateY === null) kind = pmFeed(pmFav(kind, c), c);   // 스토리 모드 주무기, 배울 기술 공
   // 납작한 주고받기(푸시·드라이브)가 길어지면 끊음(12-12 g2 "상급자는 랠리는 길게, 결정구는 날카롭게": 어려움 타구의 절반이 푸시·드라이브라 랠리 17타):
   //   FLAT_BREAK.n번째 이후 AI 차례에 FLAT_BREAK.p 확률 — 높으면 내리꽂고(네트 앞) 아니면 짧게 떨어뜨림(블록·헤어핀)
   flatRun = !forced && FLAT.has(lastTech) && FLAT.has(kind) ? flatRun + 1 : 0;
@@ -1546,13 +1557,14 @@ function swingCore(s, d, h, ago, meta = null, side = 'me') {
   // 관전 모드만: 남색도 AI와 같은 범실 모델·뜬 리턴 (사람이 칠 땐 자기 스윙이 결과를 만듦)
   const inFast = Math.hypot(sh.vx, sh.vy, sh.vz) > 14 && sh.vy < 0;   // AI와 같은 기준: 빠르게 내려오는 공을 받음
   // 12-16 지쳐서 나는 범실(남색): 0.05·t·(0.6 + 0.8·타이밍 어긋남), 리프트·클리어는 40% 아웃, 나머지는 네트
-  const tiredErr = tM > 0 && !COLLECT && Math.random() < TIRED.err * tM * (0.6 + 0.8 * clamp(Math.abs(dtEff) / 0.1, 0, 1)) ? (/lift|clear/.test(tech) && Math.random() < TIRED.errOut ? 'out' : 'net') : null;
+  const ltK = PM()?.lt === tech ? 0.5 : 1;   // 스토리 모드 배울 기술은 조금 너그럽게
+  const tiredErr = tM > 0 && !COLLECT && Math.random() < ltK * TIRED.err * tM * (0.6 + 0.8 * clamp(Math.abs(dtEff) / 0.1, 0, 1)) ? (/lift|clear/.test(tech) && Math.random() < TIRED.errOut ? 'out' : 'net') : null;
   if (tiredErr && SIMH) simLog.push({ e: 'terr', st: +stam.me.toFixed(2) });
   const wErr = tiredErr || (watchModel() && !COLLECT && !weakSw ? errPick(tech, opp.shotKind === 'smash' || opp.shotKind === 'kill' || inFast || Math.abs(dtEff) > 0.12) : null);
   //   사람(관전 모드 아님): 뜬 헤어핀은 타이밍이 0.1초 넘게 어긋난 헤어핀만(스매시·킬을 받을 때 55%, 아니면 35%) — 이전엔 사람에겐 뜬 리턴이 없었지만
   //   AI가 1.5m 넘는 헤어핀을 거의 다 킬해서 같은 결과였음(12-12 실전 "헤어핀을 스매시 때리는 빈도가 너무 높다"). 잘 친 헤어핀은 뜨지 않음
   const pressIn = opp.shotKind === 'smash' || opp.shotKind === 'kill';
-  const wLoose = !COLLECT && !wErr && !weakSw && tech === 'hairpin' && (watchModel() ? (pressIn || o.forced) && Math.random() < LOOSE_P : (o.forced || Math.abs(dtEff) > 0.1) && Math.random() < (pressIn || o.forced ? 0.55 : 0.35));
+  const wLoose = !COLLECT && !wErr && !weakSw && tech === 'hairpin' && ltK === 1 && (watchModel() ? (pressIn || o.forced) && Math.random() < LOOSE_P : (o.forced || Math.abs(dtEff) > 0.1) && Math.random() < (pressIn || o.forced ? 0.55 : 0.35));
   const tgt2 = wErr === 'out' ? errTarget(tgt, tech, side !== 'me') : tgt;
   // 헤어핀: 보통은 네트 0.8~1.3m 너머로 낮게(netShot), 타이밍이 좋고(0.06초 안) 몰리지 않았는데 상대가 자리를 비웠으면 70% 네트에 바짝
   const oppAway = (opp.x - NET_X) * fs;   // 상대가 네트에서 얼마나 물러나 있나

@@ -9,23 +9,24 @@
 //       net 네트 앞 낮은 공은 헤어핀, 머리 위 공은 드롭 / drive 가슴 높이 공과 미드 코트 어깨 위 공은 드라이브, 네트 앞 공은 푸시 / lift 낮은 공은 리프트, 머리 위 공은 클리어
 export const CAREER_N = 10;
 // 12-13 사용자: 선수 화면은 한 명씩. 정보(단계, 직업, 성격, 키, 몸무게, 주특기)는 이긴 뒤 도감처럼 공개. 배운 기술 줄은 12-13 사용자 요청으로 뺌 (learn 값은 남김)
+//   mod.lt: 이 상대에게 배울 내 기술(그 기술로 친 공은 지쳐도 범실이 덜 남), mod.feed: [종류, 확률] 그 기술을 칠 수 있는 공을 조금 더 줌 (game3d.js pmFeed)
 //   rank: 실력 단계 (12-13 사용자 "국내 1등, 세계 1등처럼 단계가 보이게"). '동네, 전국, 세계' 같은 묶음 말은 안 씀
 const P = (n, name, age, rank, role, quote, style, diff, mod, look, info) => ({ n, id: n, name, age, rank, stage: rank, role, quote, style, diff, mod, look, ...info });
 export const PERSONAS = [
   P(1, '박만석', 58, '체육관 터줏대감', '새벽 클럽 회장', '새벽 6시 체육관 열쇠는 내가 갖고 있지', ['높고 긴 클리어', '발이 느림', '범실 많음'], 'easy',
-    { err: 1.15, spd: 0.9, rt: 0.05, reach: -0.1, def: 1.4, oh: [0, 4, 96], w: { clear: 2.5, lift: 1.8, drop: 0.25, net: 0.5, push: 0.5, drive: 0.5 }, aim: 1.4, fav: ['clear', 0.6] },
+    { err: 1.15, spd: 0.9, rt: 0.05, reach: -0.1, def: 1.4, oh: [0, 4, 96], w: { clear: 2.5, lift: 1.8, drop: 0.25, net: 0.5, push: 0.5, drive: 0.5 }, aim: 1.4, fav: ['clear', 0.8], lt: 'clear' },
     { height: 1.68, build: 'heavy', hair: 'thin_short', hairColor: '#4a4a4a', skin: 'medium', shirt: '#e8772e', trim: '#ffffff', shorts: '#2a3550', acc: ['headband'] },
     { job: '철물점 사장', trait: '호탕하고 잔소리가 많음', cm: 168, kg: 78, best: '높고 긴 클리어', learn: '클리어' }),
   P(2, '한유진', 21, '대학 동아리 에이스', '대학 배드민턴 동아리 에이스', '드롭 하나는 자신 있어요', ['드롭', '짧은 공'], 'easy',
-    { err: 1.25, spd: 0.92, rt: 0.04, def: 1.25, oh: [0, 70, 30], w: { drop: 2.2, net: 1.8, lift: 0.7 }, fav: ['drop', 0.55] },
+    { err: 1.25, spd: 0.92, rt: 0.04, def: 1.25, oh: [0, 70, 30], w: { drop: 2.2, net: 1.8, lift: 0.7 }, fav: ['drop', 0.55], lt: 'drop', feed: ['deep', 0.25] },
     { height: 1.63, build: 'slim', hair: 'ponytail', hairColor: '#6b4226', skin: 'light', shirt: '#59b7e8', trim: '#ffffff', shorts: '#eeeeee', acc: [] },
     { job: '체육교육과 3학년', trait: '밝고 승부욕이 강함', cm: 163, kg: 52, best: '얄미운 드롭', learn: '드롭' }),
   P(3, '오태풍', 34, '직장인 리그 1등', '직장인 리그 스매시 맨', '올라오면 무조건 때린다', ['스매시 많음', '수비 약함'], 'easy',
-    { err: 0.6, spd: 1.05, def: 0.8, oh: [72, 6, 22], jump: 0.25, w: { kill: 1.5, push: 1.3, block: 0.7 }, fav: ['smash', 0.55] },
+    { err: 0.6, spd: 1.05, def: 0.8, oh: [72, 6, 22], jump: 0.25, w: { kill: 1.5, push: 1.3, block: 0.7 }, fav: ['smash', 0.55], lt: 'smash', feed: ['short', 0.22] },
     { height: 1.80, build: 'muscle', hair: 'buzz', hairColor: '#111111', skin: 'medium', shirt: '#d9363e', trim: '#1c1c22', shorts: '#1c1c22', acc: ['wristband'] },
     { job: '회사원 (영업팀)', trait: '단순하고 화끈함', cm: 180, kg: 82, best: '쉬지 않는 스매시', learn: '스매시' }),
   P(4, '서하늘', 27, '구청장배 우승', '구청장배 대회 우승자', '네트 앞은 내 구역', ['헤어핀', '네트 플레이', '짧게 끊음'], 'normal',
-    { err: 3.0, spd: 0.9, def: 2.6, oh: [15, 55, 30], w: { net: 2.4, drop: 1.6, lift: 0.6, clear: 0.7 }, fav: ['net', 0.7] },
+    { err: 3.0, spd: 0.9, def: 2.6, oh: [15, 55, 30], w: { net: 2.4, drop: 1.6, lift: 0.6, clear: 0.7 }, fav: ['net', 0.7], lt: 'hairpin' },
     { height: 1.66, build: 'avg', hair: 'bob', hairColor: '#111111', skin: 'light', shirt: '#3cc7a6', trim: '#ffffff', shorts: '#eeeeee', acc: ['hairpin'] },
     { job: '초등학교 교사', trait: '침착하고 꼼꼼함', cm: 166, kg: 55, best: '네트 앞 헤어핀', learn: '헤어핀' }),
   P(5, '강철민', 31, '시 대표', '시 대표 선수', '한 번 더 넘기면 돼', ['수비 벽', '긴 랠리'], 'normal',
@@ -33,11 +34,11 @@ export const PERSONAS = [
     { height: 1.85, build: 'big', hair: 'crew', hairColor: '#111111', skin: 'medium', shirt: '#8a93a3', trim: '#1c1c22', shorts: '#1c1c22', acc: ['kneepad'] },
     { job: '소방관', trait: '묵묵하고 끈질김', cm: 185, kg: 90, best: '벽 같은 수비', learn: '긴 랠리' }),
   P(6, '윤미르', 24, '실업팀 신인왕', '실업팀 신인', '빠른 게 좋아요', ['빠른 드라이브', '푸시', '납작한 랠리'], 'normal',
-    { err: 1.05, spd: 1.04, fast: 1.08, def: 0.95, oh: [20, 25, 55], w: { drive: 2.4, push: 2.0, kill: 1.3, lift: 0.6, clear: 0.7, drop: 0.6 }, fav: ['drive', 0.75] },
+    { err: 1.05, spd: 1.04, fast: 1.08, def: 0.95, oh: [20, 25, 55], w: { drive: 2.4, push: 2.0, kill: 1.3, lift: 0.6, clear: 0.7, drop: 0.6 }, fav: ['drive', 0.75], lt: 'drive', feed: ['drive', 0.3] },
     { height: 1.74, build: 'slim', hair: 'fringe', hairColor: '#e6cf8f', skin: 'light', shirt: '#d8f03a', trim: '#1c1c22', shorts: '#1c1c22', acc: [] },
     { job: '실업팀 선수', trait: '성격 급하고 자신감 넘침', cm: 174, kg: 66, best: '빠른 드라이브', learn: '드라이브' }),
   P(7, '최다온', 29, '국내 1등', '전국체전 금메달', '빈 곳은 꼭 찾아요', ['올라운더', '빈 곳 공략'], 'hard',
-    { err: 3.4, spd: 0.92, def: 2.8, aim: 0.9 },
+    { err: 3.4, spd: 0.92, def: 2.8, aim: 0.9, lt: 'push', feed: ['loose', 0.18] },
     { height: 1.70, build: 'avg', hair: 'high_ponytail', hairColor: '#111111', skin: 'medium', shirt: '#7a4fd6', trim: '#ffffff', shorts: '#eeeeee', acc: ['headband'] },
     { job: '국가대표 후보', trait: '차분하고 눈치가 빠름', cm: 170, kg: 60, best: '빈 곳 찌르기', learn: '푸시' }),
   P(8, '마테오 리바스', 26, '국제 오픈 우승', '국제 오픈 대회 단골', '점프는 높을수록 좋지', ['점프 스매시', '강한 공격'], 'hard',

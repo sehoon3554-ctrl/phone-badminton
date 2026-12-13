@@ -4,7 +4,7 @@
 //   메뉴(#helpPanel)의 나가기 버튼(#menuExit)과 '지금 경기' 설정 묶음(#matchSet)도 여기서 맞춤
 // G: { LS, prog() 스토리 진행|null, diff(), setDiff(k), DIFF, DIFF_ORDER, spd(), setSpd(v), SPD_MIN, SPD_MAX,
 //      go(k) k = car | 1p | tut | drill | 2p | on, where() 'car'|'prac'|'duel'|'ladder', exit() 메뉴 나가기, menuState() { car, guest, mp2 }, onlCode() }
-import { CAREER_N, persona, portrait, meImg } from './career.js?v=20261213t2';
+import { CAREER_N, persona, portrait, meImg } from './career.js?v=20261213t3';
 
 const CSS = `
 #home { position: fixed; inset: 0; z-index: 4; overflow-y: auto; overflow-x: hidden; font-family: var(--bc-kr); color: var(--ink);
