@@ -179,7 +179,7 @@
   let actx = null;
   function unlockAudio() {
     try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {}   // iOS: 무음 모드여도 소리 나게
-    try { if (!actx) { actx = new (window.AudioContext || window.webkitAudioContext)(); actx.onstatechange = updSndLock; } if (actx.state === 'suspended') actx.resume(); window.PBHitSound && PBHitSound.load(actx); window.PBSqueak && PBSqueak.load(actx); } catch (e) {}
+    try { if (!actx) { actx = new (window.AudioContext || window.webkitAudioContext)(); actx.onstatechange = updSndLock; } if (actx.state !== 'running') { actx.resume(); const b = actx.createBufferSource(); b.buffer = actx.createBuffer(1, 1, 22050); b.connect(actx.destination); b.start(0); } window.PBHitSound && PBHitSound.load(actx); window.PBSqueak && PBSqueak.load(actx); } catch (e) {}
     setTimeout(updSndLock, 100);
   }
   addEventListener('touchstart', unlockAudio, { passive: true }); addEventListener('touchend', unlockAudio, { passive: true }); addEventListener('click', unlockAudio);
