@@ -921,3 +921,4 @@
 - t18 (12-13 사용자): 홈 카드 얼굴-사선 간격 넉넉히
 - t19 (12-13 사용자): 친구 아이패드(사파리, 크롬)에서 소리 켜기 안 됨 → touchend/click에서도 풀기, 무음 버퍼, audioSession playback, 버튼 z-index 45
 - t20 (12-13 사용자): 친구 아이폰 라켓 소리 안 남 → phone.js도 state!=='running'이면 resume + 무음 버퍼 (t19에서 audioSession playback, touchend 이미 추가)
+- t21 (12-13 사용자): 친구 스매시/드라이브 안 되고 늦게 맞음 → LATE_A/B 0.05/0.35 → 0.2/0.5 (늦은 타구 기술 강등을 늦춤). 원인 확정은 친구 경기 기록 필요
