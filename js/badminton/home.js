@@ -34,17 +34,25 @@ const CSS = `
 #home .mc .art { position: relative; flex: 1 1 auto; min-height: 140px; overflow: hidden; background: linear-gradient(180deg, #24304f, #121828); }
 #home .mc .art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 55%, rgba(16,21,36,.95)); pointer-events: none; }
 #home .mc .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; }
-#home .mc.story .art img.op { left: auto; width: 78%; }
-#home .mc.story .art img.mi { width: 46%; object-position: center 15%; clip-path: polygon(0 0, 100% 0, 82% 100%, 0 100%); z-index: 1; }
-#home .mc.story .art .vb { position: absolute; left: 38.5%; top: -10%; bottom: -10%; width: 3%; transform: skewX(-18deg); background: var(--hot); z-index: 2; opacity: .9; }
 #home .mc.prac .art { background: radial-gradient(ellipse at 60% 40%, rgba(61,111,214,.55), #121828 70%); }
 #home .mc.prac .art::before, #home .mc.duo .art::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(-60deg, transparent 0 10px, rgba(255,255,255,.05) 10px 12px); }
 #home .mc.prac .art img { inset: 8% 10% 4%; width: 80%; height: 88%; object-fit: contain; object-position: center; filter: drop-shadow(0 14px 22px rgba(0,0,0,.5)); }
-#home .mc.duo .art img { width: 56%; } #home .mc.duo .art img.r { left: auto; right: 0; }
-/* 12-13 사용자: 두 사람이 붙는 카드라 오른쪽 사람을 좌우로 뒤집어 서로 마주 보게 */
-#home .mc.duo .art img.r, #home .mc.story .art img.op { transform: translate(7%, 6%) scale(-1.14, 1.14); }   /* 뒤집으면 얼굴이 가운데 사선에 잘려서 오른쪽 아래로 내림 (위가 비지 않게 조금 키움) */
-#home .mc.duo .art img.l { clip-path: polygon(0 0, 100% 0, 82% 100%, 0 100%); z-index: 1; }
-#home .mc.duo .art .vb { position: absolute; left: 47%; top: -10%; bottom: -10%; width: 3%; transform: skewX(-18deg); background: linear-gradient(90deg, var(--me) 50%, var(--op) 50%); z-index: 2; }
+/* 두 사람 카드 (12-13 사용자): 사선(.vb)을 경계로 왼쪽 그림은 .hl, 오른쪽 그림은 .hr 안에서만 보임 (서로 넘어가지 않음).
+   오른쪽 사람은 좌우로 뒤집어 마주 보게 하고, 얼굴이 사선에 안 걸리게 오른쪽 아래로 내림. --a 사선 위 끝, --b 아래 끝, --w 사선 굵기 */
+#home .mc.story .art { --a: 47%; --b: 35%; --w: 3%; }
+#home .mc.duo .art { --a: 55%; --b: 43%; --w: 3%; }
+#home .mc .art .hl, #home .mc .art .hr { position: absolute; inset: 0; }
+#home .mc .art .hl { clip-path: polygon(0 0, var(--a) 0, var(--b) 100%, 0 100%); z-index: 1; }
+#home .mc .art .hr { clip-path: polygon(calc(var(--a) + var(--w)) 0, 100% 0, 100% 100%, calc(var(--b) + var(--w)) 100%); }
+#home .mc .art .vb { position: absolute; inset: 0; z-index: 2; clip-path: polygon(var(--a) 0, calc(var(--a) + var(--w)) 0, calc(var(--b) + var(--w)) 100%, var(--b) 100%); }
+#home .mc.story .art .vb { background: var(--hot); opacity: .9; }
+#home .mc.duo .art .vb { background: var(--op); }
+#home .mc.duo .art .vb::before { content: ''; position: absolute; inset: 0; background: var(--me); clip-path: polygon(var(--a) 0, calc(var(--a) + var(--w) / 2) 0, calc(var(--b) + var(--w) / 2) 100%, var(--b) 100%); }
+#home .mc.story .art img.mi { width: 56%; object-position: center 15%; }
+#home .mc.story .art img.op { left: auto; right: 0; width: 72%; transform: translate(4%, 6%) scale(-1.14, 1.14); }
+#home .mc.story .art img.op.solo { width: 100%; transform: none; }
+#home .mc.duo .art img.l { width: 60%; transform: translateX(4%) scale(1.06); }
+#home .mc.duo .art img.r { left: auto; right: 0; width: 60%; transform: translate(11%, 6%) scale(-1.14, 1.14); }
 #home .mc .tx { position: relative; z-index: 2; display: flex; flex-direction: column; gap: 6px; padding: 14px 22px 26px; }
 #home .mc .tx > b { font: italic 900 clamp(30px, 3.2vw, 48px)/1 var(--bc-kr); letter-spacing: -.05em; transform: skewX(-7deg); padding-right: .2em; }
 #home .mc .tx > small { font: 700 16px/1.4 var(--bc-kr); color: var(--dim); }
@@ -285,7 +293,7 @@ export function makeHome(G) {
     const mi = pr && meImg(pr.ch);
     return `<button type="button" class="mc story" data-go="car">
       <span class="tg">메인 모드</span>
-      <span class="art"><img class="op" alt="" src="${esc(portrait(p.n))}">${mi ? `<img class="mi" alt="" src="${esc(mi)}"><i class="vb"></i>` : ''}</span>
+      <span class="art">${mi ? `<span class="hl"><img class="mi" alt="" src="${esc(mi)}"></span><i class="vb"></i><span class="hr"><img class="op" alt="" src="${esc(portrait(p.n))}"></span>` : `<img class="op solo" alt="" src="${esc(portrait(p.n))}">`}</span>
       <span class="tx"><b>스토리 모드</b>
         ${first ? '' : `<span class="pg"><span>이긴 상대</span><b>${won}</b><em>/ ${CAREER_N}</em></span>`}</span>
       <span class="fill"></span></button>`;
@@ -300,7 +308,7 @@ export function makeHome(G) {
         ${storyCard()}
         <button type="button" class="mc prac" data-go="prac"><span class="tg">혼자</span><span class="art"><img alt="" src="assets/img/hero_racket.webp?v=2"></span>
           <span class="tx"><b>연습 모드</b></span><span class="fill"></span></button>
-        <div class="dw"><button type="button" class="mc duo" data-go="duel"><span class="tg">둘이서</span><span class="art"><img class="l" alt="" src="assets/img/me/m.webp"><i class="vb"></i><img class="r" alt="" src="assets/img/me/f.webp"></span>
+        <div class="dw"><button type="button" class="mc duo" data-go="duel"><span class="tg">둘이서</span><span class="art"><span class="hl"><img class="l" alt="" src="assets/img/me/m.webp"></span><i class="vb"></i><span class="hr"><img class="r" alt="" src="assets/img/me/f.webp"></span></span>
           <span class="tx"><b>대전 모드</b></span><span class="fill"></span></button>
           <button type="button" class="ib${pulse ? ' pulse' : ''}" data-a="info" aria-label="폰민턴 하는 법 보기" aria-haspopup="dialog">i</button></div>
       </div></div>`;
@@ -347,7 +355,7 @@ export function makeHome(G) {
     root.innerHTML = `<div class="sl a"></div><div class="sl b"></div><div class="sl c"></div><div class="in sub">
       ${head('대전 모드')}
       <div class="du" role="group" aria-label="대전">
-        <button type="button" class="mc duo" data-go="2p"><span class="tg">한 화면 대전</span><span class="art"><img class="l" alt="" src="assets/img/me/m.webp"><i class="vb"></i><img class="r" alt="" src="assets/img/me/f.webp"></span>
+        <button type="button" class="mc duo" data-go="2p"><span class="tg">한 화면 대전</span><span class="art"><span class="hl"><img class="l" alt="" src="assets/img/me/m.webp"></span><i class="vb"></i><span class="hr"><img class="r" alt="" src="assets/img/me/f.webp"></span></span>
           <span class="tx"><b>한 화면 대전</b><small>이 화면 하나로 둘이 같이 봐요</small><span class="rk"><span><i></i>P1 남색 라켓</span><span><i class="o"></i>P2 라임 라켓</span></span></span><span class="fill"></span></button>
         <button type="button" class="mc duo onl" data-go="on"><span class="tg">온라인</span><span class="art"><i class="scr l"></i><i class="lnk"></i><i class="scr r"></i></span>
           <span class="tx"><b>온라인</b><small>${code ? `방 ${esc(code)}로 돌아가요` : '멀리 있는 친구와 방 코드로 만나요'}</small><span class="rk"><span><i></i>화면과 라켓 하나씩</span></span></span><span class="fill"></span></button>
