@@ -70,6 +70,19 @@
   // t: ms(단조 증가), a: 중력 뺀 가속도(없으면 null), g: 중력 포함, r: 회전속도 [beta, gamma, alpha] = 기기 x,y,z축
   SwingV2.prototype.motion = function (t, a, g, r) {
     const o = this.o;
+    // 12-13 친구 아이폰: 오버헤드 스윙이 늘 '언더'로 잡힘 → 가속도 부호가 표준(안드로이드 크롬)과 반대인 기기가 있음(iOS 사파리).
+    //   가만히 있을 때 중력 포함 가속도를 지구 기준으로 돌린 위쪽 성분은 표준이면 +9.8. 이게 계속 음수면 가속도 부호를 뒤집어 씀
+    if (this.flip == null) { this.flip = 1; this.fz = 0; }
+    const oq = this._orientAt(t), gm = Math.hypot(g[0], g[1], g[2]);
+    if (oq && Math.abs(oq[0] - t) < 80 && gm > 8 && gm < 11.5) {   // 거의 가만히 있을 때만
+      const ez = rotM(oq[1], oq[2], oq[3])[2], up = ez[0] * g[0] + ez[1] * g[1] + ez[2] * g[2];
+      if (Math.abs(up) > 6) {
+        this.fz = this.fz * 0.97 + 0.03 * Math.sign(up);
+        const nf = this.fz < -0.5 ? -1 : this.fz > 0.5 ? 1 : this.flip;
+        if (nf !== this.flip) { this.flip = nf; this.rows = []; this.grav = null; }
+      }
+    }
+    if (this.flip < 0) { g = g.map(x => -x); if (a && a[0] != null) a = a.map(x => -x); }
     if (!this.grav) this.grav = g.slice();
     if (!a || a[0] == null) { const k = 0.08; this.grav = this.grav.map((x, i) => x + (g[i] - x) * k); a = g.map((x, i) => x - this.grav[i]); }
     this.rows.push([t, a[0], a[1], a[2], r[0], r[1], r[2], g[0] - a[0], g[1] - a[1], g[2] - a[2]]);   // 끝 3개 = 중력 방향(폰 기울기)
