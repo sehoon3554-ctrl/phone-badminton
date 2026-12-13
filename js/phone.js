@@ -269,14 +269,19 @@
   function setPaused(on, why = '') {
     paused = !!on; pauseWhy = paused ? why : '';
     // 멈춘 이유가 있으면(상대 라켓·노트북을 기다림) '눌러서 계속해요' 대신 이유 (눌러도 안 풀리니까)
-    capV.textContent = pauseWhy;   // 타임아웃은 위 버튼(작은 '타임아웃' + '계속')이 알림. 눌러도 안 풀리는 멈춤만 이유를 보여 줌
+    capV.textContent = pauseWhy; capK.textContent = pauseWhy ? '잠깐 멈춤' : '타임아웃';   // 타임아웃은 위 버튼(작은 '타임아웃' + '계속')이 알림. 눌러도 안 풀리는 멈춤만 이유를 보여 줌
     $('pauseCap').classList.toggle('why', !!pauseWhy);
     document.body.classList.toggle('paused', paused);
     pauseBtn.classList.toggle('on', paused); pauseBtn.setAttribute('aria-pressed', paused);
     pauseBtn.querySelector('b').textContent = paused ? '계속' : '타임'; pauseBtn.setAttribute('aria-label', paused ? '타임아웃 중, 계속' : '타임');
-    if (!paused) { voxStop(); vox(null); chatNoteEl.textContent = ''; if (document.activeElement === $('chatIn')) $('chatIn').blur(); $('pauseCap').style.paddingBottom = ''; $('pauseCap').scrollTop = 0; }   // 타임이 끝나면 말로 입력을 멈추고 자판을 닫음 (적던 말은 칸에 남김)
+    if (!paused) $('pauseCap').scrollTop = 0;
+    else rsetFold(true);   // 12-13 사용자: 타임마다 설정이 펼쳐져 있으면 볼 게 많음 → 접어 둠
     try { updLock(); } catch (e) {}   // 타임 화면은 눌러야 하는 화면 → 터치 잠금을 잠깐 풂
   }
+  // 설정 (12-13 사용자): '설정'을 누르면 아래에 펼침. 타임마다 접힌 채로 시작
+  function rsetFold(shut) { const t = $('tmSet'), open = shut === true ? false : t.getAttribute('aria-expanded') !== 'true'; t.setAttribute('aria-expanded', open); $('tmSetBox').classList.toggle('hidden', !open); $('pauseCap').classList.toggle('set', open); }
+  $('tmSet').addEventListener('click', () => rsetFold());
+  $('tmGo').addEventListener('click', () => { if (paused && !pauseWhy) askPause(); });
   const calDoneOn = () => !!calDoneAt && performance.now() - calDoneAt < CAL_DONE_MS;
   function showPauseBtn() { pauseBtn.classList.toggle('hidden', !started || game !== 'badminton' || !!cal || calDoneOn()); if (game !== 'badminton') setPaused(false); }   // 보정 중엔 숨김: 눌러도 경기장 화면이 보정 때문에 멈춰 있어 아무 일도 없었음 (12-12 플레이테스트)
   const askPause = () => { send({ t: 'pause' }); buzz(20); };
@@ -690,17 +695,16 @@
 
   // ---------- 온라인 대전 채팅 (12-12 사용자) ----------
   //   경기장 화면(노트북)이 {t:'chatOn', on, mode}로 켬/끔. mode: 'onl' 온라인 대전 · 'ai' 컴퓨터와 · '2p' 한 화면 2인 (없으면 'onl', 예전 경기장)
-  //   아래 '바로 보내기' 두 줄(짧은 말, 이모지. 가로로 밀어 더 봄, 한 번 누르면 감)은 경기 중과 타임 화면 모두. 글로 보내기, 말로 보내기는 타임 화면 안에
+  //   12-13 사용자: 맨 아래 한 줄(입력칸 + 가 + 이모지 + 마이크)을 경기 중과 타임 모두. 가, 이모지는 위로 고르는 창을 열고 한 번 누르면 감. 마이크는 들은 말을 바로 보냄
   //   보내기: {t:'chat', k:'text', v:'글'} · {t:'chat', k:'emo', v: 번호}. 받기: 친구가 보낸 말 {t:'chat', k, v} → 아래 한 줄
   //   말로 보내기: Web Speech API(구글·애플 서버에서 글자로 바꿈). 처음 한 번 동의를 받고 기억함. 녹음 파일은 만들지 않음 (개발용 voice.js와 별개)
   const CHAT_EMO = ['👍', '👎', '😄', '😢', '😠', '😮'], CHAT_EMO_NAME = ['좋아요', '별로예요', '웃음', '슬픔', '화남', '놀람'];
-  // 12-13 사용자: 바로 보내기는 가로로 미는 두 줄 (윗줄 짧은 말, 아랫줄 이모지). 경기 중과 타임 화면에 같은 한 벌만
   const CHAT_QUICK = ['나이스!', '한 판 더?', '잠깐만', '좋은 경기!', 'ㅋㅋㅋ', '아깝다', '파이팅!', '미안!'];
   // 이모지 줄: [글자, 화면 읽기 이름]. 경기장 목록(netmsg.js CHAT_EMO)에 있는 것은 번호(k:'emo')로 보내 크게 뜨고,
   //   없는 것은 글(k:'text')로 보냄 (netmsg.js chatText가 그대로 통과시킴, 경기장에서는 글 말풍선으로 뜸)
   const CHAT_EMO_ROW = [['👍', '좋아요'], ['😂', '빵 터짐'], ['🔥', '불타요'], ['👏', '박수'], ['🎉', '축하'], ['😎', '여유'], ['💩', '똥'], ['😵', '어질어질'], ['😭', '엉엉'], ['😤', '씩씩'], ['🙏', '부탁해요'], ['😮', '놀람']];
   const EMO_ONLY = /^(\p{Extended_Pictographic}|️|‍)+$/u;   // 받은 글이 이모지 하나뿐이면 크게
-  const CHAT_MODES = ['onl', 'ai', '2p'], CHAT_TITLE = { onl: '친구에게 보내기', ai: '상대에게 보내기', '2p': '친구에게 보내기' };
+  const CHAT_MODES = ['onl', 'ai', '2p'];
   // 제어문자·방향 바꾸는 보이지 않는 문자 빼고 40자까지 (경기장 화면 netmsg.js chatText와 같은 규칙)
   const CHAT_BAD = new RegExp('[' + [[0, 31], [127, 159], [0x200b, 0x200f], [0x2028, 0x202e], [0x2060, 0x2069], [0xfeff, 0xfeff], [0xfff9, 0xfffb]].map(([a, b]) => String.fromCharCode(a) + '-' + String.fromCharCode(b)).join('') + ']', 'g');
   const chatClean = v => typeof v === 'string' ? Array.from(v.slice(0, 400).replace(CHAT_BAD, ' ').replace(/\s+/g, ' ').trim()).slice(0, 40).join('').trim() : '';
@@ -710,7 +714,7 @@
   let chatOn = false, chatMode = 'onl';
   function setChatOn(on, mode = 'onl') {
     chatOn = !!on; chatMode = mode; document.body.classList.toggle('chat', chatOn);
-    $('chatT').textContent = CHAT_TITLE[chatMode];
+    chatPop(null);
     voxStop(); vox(null);   // 말로 보내기: 모든 모드 (12-12 사용자)
     if (!chatOn) { chatLine.replaceChildren(); const ci = $('chatIn'); if (ci) { if (document.activeElement === ci) ci.blur(); ci.value = ''; ci.dispatchEvent(new Event('input')); } }
   }
@@ -721,8 +725,8 @@
     chatLine.replaceChildren(b, s); chatLine.classList.remove('dim');
     clearTimeout(chatLine._t); chatLine._t = setTimeout(() => chatLine.classList.add('dim'), 9000);
   }
-  // 안내: 타임 화면이면 채팅 칸 아래, 경기 중이면 위쪽 작은 띠
-  function chatNote(t) { if (!paused) { hint(t); return; } chatNoteEl.textContent = t; clearTimeout(chatNoteEl._t); chatNoteEl._t = setTimeout(() => { chatNoteEl.textContent = ''; }, 2500); }
+  // 안내: 입력 줄 바로 위
+  function chatNote(t) { chatNoteEl.textContent = t; clearTimeout(chatNoteEl._t); chatNoteEl._t = setTimeout(() => { chatNoteEl.textContent = ''; }, 2500); }
   const chatFlash = b => { if (!b) return; b.classList.remove('sent'); void b.offsetWidth; b.classList.add('sent'); clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('sent'), 500); };
   function chatSend(k, v) {
     if (!chatOn || !isOpen()) { chatNote('경기장 화면과 연결돼야 보낼 수 있어요'); return false; }
@@ -731,21 +735,30 @@
     send({ t: 'chat', k, v }); buzz(12); chatShow('me', k, v);
     return true;
   }
-  const chatBtnMk = (box, text, label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (label) b.setAttribute('aria-label', label); b.addEventListener('click', () => { if (fn()) chatFlash(b); }); $(box).append(b); };
+  const chatBtnMk = (box, text, label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (label) b.setAttribute('aria-label', label); b.addEventListener('click', () => { if (fn()) { chatFlash(b); setTimeout(() => chatPop(null), 180); } }); $(box).append(b); };
+  // 고르는 창: 'qk' 짧은 말, 'emo' 이모지, null 닫기. 같은 버튼을 다시 누르거나 바깥을 누르면 닫힘
+  let popK = null;
+  function chatPop(k) {
+    popK = k; const pop = $('chatPop');
+    pop.classList.toggle('hidden', !k); pop.className = k ? k : 'hidden';
+    $('chatQk').setAttribute('aria-expanded', k === 'qk'); $('chatEmo').setAttribute('aria-expanded', k === 'emo');
+  }
+  $('chatQk').addEventListener('click', () => { voxStop(); chatPop(popK === 'qk' ? null : 'qk'); });
+  $('chatEmo').addEventListener('click', () => { voxStop(); chatPop(popK === 'emo' ? null : 'emo'); });
+  document.addEventListener('pointerdown', e => { if (popK && !e.target.closest('#chatPop, #chatQk, #chatEmo')) chatPop(null); }, true);
   CHAT_QUICK.forEach(t => chatBtnMk('chatQuickP', t, null, () => chatSend('text', t)));
   CHAT_EMO_ROW.forEach(([g, name]) => { const i = CHAT_EMO.indexOf(g); chatBtnMk('chatEmoP', g, name + ' 보내기', () => i >= 0 ? chatSend('emo', i) : chatSend('text', g)); });
-  // 가로 줄 끝까지 밀면 오른쪽 흐림을 뺌 (끝 버튼이 흐리게 남지 않게)
-  for (const id of ['chatQuickP', 'chatEmoP']) { const r = $(id), upd = () => r.classList.toggle('end', r.scrollLeft + r.clientWidth >= r.scrollWidth - 4); r.addEventListener('scroll', upd, { passive: true }); if (window.ResizeObserver) new ResizeObserver(upd).observe(r); else addEventListener('resize', upd); }
   setInterval(() => { if (chatOn && !conn) setChatOn(false); }, 1000);   // 연결이 닫히면 끔 (다시 연결되면 경기장 화면이 다시 켬)
 
-  // ---------- 글로 보내기 (12-19 사용자): 타임 화면의 입력칸. 보내기 버튼 또는 휴대폰 자판의 보내기(Enter) ----------
+  // ---------- 글로 보내기: 맨 아래 입력칸 (12-13 사용자: 경기 중에도). 글이 있으면 마이크 자리에 보내기, 또는 휴대폰 자판의 보내기(Enter) ----------
   //   보내는 길은 빠른 말과 같은 {t:'chat', k:'text', v} (경기장 화면이 netmsg.js chatText로 다시 검사, 빈도 제한도 같음)
   //   입력칸을 쓰는 동안(+ 놓은 뒤 잠깐)은 스윙을 보내지 않음: 글자를 치며 흔들린 휴대폰이 스윙으로 읽히지 않게 (det.onSwing 맨 앞)
   const chatIn = $('chatIn'), chatSendBtn = $('chatSend'), chatMic = $('chatMic');
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   let typeOffAt = 0;
   const TYPE_QUIET = 900;   // 입력칸을 놓은 뒤 스윙을 무시하는 시간(ms)
   window.__pbTyping = () => document.activeElement === chatIn || !!rec || performance.now() - typeOffAt < TYPE_QUIET;
-  const updSendBtn = () => chatSendBtn.setAttribute('aria-disabled', !chatClean(chatIn.value));
+  const updSendBtn = () => { const has = !!chatClean(chatIn.value); chatSendBtn.classList.toggle('hidden', !has && !!SpeechRec); chatSendBtn.setAttribute('aria-disabled', !has); chatMic.classList.toggle('hidden', has || !SpeechRec); };
   function typedSend() {
     const v = chatClean(chatIn.value);
     if (!v) { chatNote('보낼 말을 적어 주세요'); return; }
@@ -759,35 +772,24 @@
   });
   $('chatType').addEventListener('submit', e => { e.preventDefault(); typedSend(); });   // 휴대폰 자판의 보내기 키
   // 보내기, 마이크를 누를 때 입력칸 포커스를 그대로: 자판이 닫히며 화면이 움직여 누른 자리가 어긋나지 않게 (보내기는 이어서 더 보낼 수 있게)
-  for (const b of [chatSendBtn, chatMic]) b.addEventListener('pointerdown', e => { if (document.activeElement === chatIn) e.preventDefault(); });
+  for (const b of [chatSendBtn, chatMic, $('chatQk'), $('chatEmo')]) b.addEventListener('pointerdown', e => { if (document.activeElement === chatIn) e.preventDefault(); });
   chatSendBtn.addEventListener('click', typedSend);
-  // 휴대폰 자판이 칸을 가리지 않게: 자판 높이만큼 타임 화면 아래를 띄우고 칸을 가운데로
-  const vv = window.visualViewport;
-  function keepInView() {
-    if (document.activeElement !== chatIn) return;
-    const kb = vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0;
-    $('pauseCap').style.paddingBottom = kb > 40 ? kb + 'px' : '';
-    try { chatIn.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { chatIn.scrollIntoView(); }
-  }
-  chatIn.addEventListener('focus', () => { document.body.classList.add('typing'); voxStop(); if (voxState === 'ask' || voxState === 'err') vox(null); setTimeout(keepInView, 300); });
-  chatIn.addEventListener('blur', () => { document.body.classList.remove('typing'); typeOffAt = performance.now(); $('pauseCap').style.paddingBottom = ''; });
-  if (vv) vv.addEventListener('resize', keepInView);
-  updSendBtn();
+  chatIn.addEventListener('focus', () => { document.body.classList.add('typing'); chatPop(null); voxStop(); if (voxState === 'ask' || voxState === 'err') vox(null); });
+  chatIn.addEventListener('blur', () => { document.body.classList.remove('typing'); typeOffAt = performance.now(); });
 
-  // 말로 입력: 칸 끝 마이크. 듣고(ko-KR) 글자로 바뀐 것을 칸에 넣음. 보내기는 직접 눌러야 감 (잘못 알아들은 말이 바로 가지 않게)
-  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  // 말로 보내기 (12-13 사용자: 누르고 말하면 바로 보냄). 듣고(ko-KR) 글자로 바뀐 것을 그대로 보냄. 듣는 동안 위 칸에 들은 말이 보이고 '취소'로 멈출 수 있음
   const STT_OK = 'pbSttOk';
   let rec = null, voxText = '', voxState = null, voxPrev = '';
   const VOX = {
     ask: ['말한 소리는 글자로 바꾸기 위해 구글이나 애플 서버로 전송돼요. 녹음 파일은 이 라켓에 저장하지 않아요.', '동의하고 말하기', '안 할래요'],
-    listen: ['듣고 있어요. 말해 보세요', '그만 듣기', '취소'],
+    listen: ['듣고 있어요. 말하면 바로 보내요', '지금 보내기', '취소'],
     err: ['', '다시 말하기', '닫기'],
   };
   function vox(state, text) {
     voxState = state;
     $('chatVox').classList.toggle('hidden', !state);
-    chatMic.classList.toggle('hidden', !SpeechRec); $('chatType').classList.toggle('nomic', !SpeechRec);
-    chatMic.setAttribute('aria-pressed', state === 'listen'); chatMic.setAttribute('aria-label', state === 'listen' ? '그만 듣기' : '말로 입력');
+    updSendBtn();
+    chatMic.setAttribute('aria-pressed', state === 'listen'); chatMic.setAttribute('aria-label', state === 'listen' ? '지금 보내기' : '말로 보내기');
     if (!state) return;
     const [t, a, b] = VOX[state];
     $('chatVox').className = state;
@@ -796,7 +798,7 @@
   }
   function voxStop() { if (rec) { const r = rec; rec = null; r._quit = true; typeOffAt = performance.now(); try { r.abort(); } catch (e) {} } if (voxState === 'listen') vox(null); }
   function voxStart() {
-    voxStop(); voxText = ''; voxPrev = chatIn.value;
+    voxStop(); chatPop(null); voxText = ''; voxPrev = chatIn.value;
     if (document.activeElement === chatIn) chatIn.blur();   // 듣는 동안 자판은 닫음
     let r; try { r = new SpeechRec(); } catch (e) { vox('err', '이 브라우저에서는 말로 입력할 수 없어요'); return; }
     rec = r; r.lang = 'ko-KR'; r.interimResults = true; r.maxAlternatives = 1; r.continuous = false;
@@ -804,11 +806,7 @@
     r.onerror = e => { r._err = e && e.error; };
     r.onend = () => {
       if (r._quit) return; if (rec === r) rec = null; typeOffAt = performance.now();
-      if (voxText) {   // 들은 말을 칸에 넣고 끝. 고치거나 보내기를 누르는 건 사람이
-        vox(null); chatIn.value = voxText; updSendBtn();
-        chatIn.classList.remove('heard'); void chatIn.offsetWidth; chatIn.classList.add('heard');
-        chatNote('들은 말을 확인하고 보내기를 눌러요');
-      }
+      if (voxText) { vox(null); if (chatSend('text', voxText)) chatFlash(chatMic); }   // 들은 말을 바로 보냄
       else vox('err', r._err === 'not-allowed' || r._err === 'service-not-allowed' ? '마이크를 쓸 수 없어요. 브라우저 설정에서 마이크를 허용해 주세요' : r._err === 'network' ? '글자로 바꾸는 서버에 닿지 못했어요' : '말소리를 못 들었어요. 다시 말해 보세요');
     };
     vox('listen');
