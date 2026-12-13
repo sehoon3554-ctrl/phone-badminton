@@ -57,15 +57,15 @@ rstBtn.addEventListener('click', () => { if (cfg && cfg.keys.includes('reset')) 
 cfNo.addEventListener('click', () => confirmOn(false));
 cfGo.addEventListener('click', () => { confirmOn(false); set('reset', true); if (cfg && cfg.keys.includes('reset')) sayNote('0 : 0부터 다시 해요'); });
 // 개발자 모드 (12-13 사용자: 플레이하면서 피드백할 버튼): 이 라켓에만 저장. 켜면 음성 피드백 버튼이 라켓 화면 아래에 나오고 (phone.html PBDev)
-//   짧은 경기 (3점) 줄이 나옴. 짧은 경기를 켜면 스토리, 연습, 대전 모두 한 게임 3점이면 끝남 (phone.html PBDevShort → 경기장 {t:'dev'})
+//   짧은 경기 (끔, 1점, 3점) 줄이 나옴. 짧은 경기를 켜면 스토리, 연습, 대전 모두 한 게임 3점이면 끝남 (phone.html PBDevShort → 경기장 {t:'dev'})
 const devRow = el('div', 'rw'), shortRow = el('div', 'rw');
-const onOff = (r, title, get, set) => {
+const onOff = (r, title, get, set, opts = [[false, '끔'], [true, '켬']]) => {
   r.append(el('b', null, title)); const g = el('div', 'sg'); g.setAttribute('role', 'group'); g.setAttribute('aria-label', title);
-  for (const [v, name] of [[false, '끔'], [true, '켬']]) { const b = el('button', null, name); b.type = 'button'; b._v = v; b.addEventListener('click', () => set(v)); g.append(b); }
+  for (const [v, name] of opts) { const b = el('button', null, name); b.type = 'button'; b._v = v; b.addEventListener('click', () => set(v)); g.append(b); }
   r.append(g); r._get = get;
 };
 onOff(devRow, '개발자 모드', () => !!(window.PBDev && window.PBDev()), v => { if (window.PBDev) window.PBDev(v); drawDev(); if (v) sayNote('아래에 음성 피드백 버튼이 나와요'); });
-onOff(shortRow, '짧은 경기 (3점)', () => !!(window.PBDevShort && window.PBDevShort()), v => { if (window.PBDevShort) window.PBDevShort(v); drawDev(); sayNote(v ? '한 게임 3점이면 끝나요' : '원래 규칙으로 해요'); });
+onOff(shortRow, '짧은 경기', () => (window.PBDevShort ? window.PBDevShort() : 0), v => { if (window.PBDevShort) window.PBDevShort(v); drawDev(); sayNote(v ? `한 게임 ${v}점이면 끝나요` : '원래 규칙으로 해요'); }, [[0, '끔'], [1, '1점'], [3, '3점']]);
 rows.append(devRow, shortRow);
 function drawDev() {
   for (const r of [devRow, shortRow]) { const on = r._get(); for (const b of r.querySelectorAll('button')) { b.classList.toggle('on', b._v === on); b.setAttribute('aria-pressed', b._v === on); } }

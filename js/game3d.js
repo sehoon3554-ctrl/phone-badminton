@@ -297,8 +297,7 @@ function hitCaption(tech, who = 'me', late = false, note = null) {
 }
 const GAME_PTS = 11, GAME_CAP = 15;   // 한 판 점수, 듀스 상한
 let GAMES_WIN = 2;   // 이기는 판 수: 3판 2선승, 스토리 모드는 1게임 (새 경기를 시작할 때 matchFmt가 정함)
-let devShort = false;   // 개발자용 짧은 경기 (12-13 사용자): 라켓 개발자 모드를 켜면 모든 모드가 한 게임 3점, 듀스 없음
-const DEV_PTS = 3;
+let devShort = false, DEV_PTS = 3;   // 개발자용 짧은 경기 (12-13 사용자): 라켓 개발자 모드를 켜면 모든 모드가 한 게임 3점(또는 1점, 12-13 사용자: 스토리 끝까지 빨리 보게), 듀스 없음
 const matchFmt = () => { GAMES_WIN = devShort || CAR() ? 1 : 2; };
 const GAMES_N = () => GAMES_WIN * 2 - 1;   // 점수판 'GAME 1 / 3'의 3
 // 듀스(12-11 사용자): 10:10부터는 2점 차로 이겨야 함. 14:14면 다음 1점(15점)을 낸 쪽이 이김 (실제 21점·30점 상한을 11점에 맞춤)
@@ -2654,10 +2653,10 @@ function onData(m, side = 'me') {
   if (m.t === 'lineSkip') { if (side === 'me' && story && NM.cleanLineSkip(m)) story.skip(); return; }   // 라켓의 대사 '건너뛰기'
   if (m.t === 'cfgSet') { if (rset) rset.fromPhone(m, side); return; }
   if (m.t === 'dev') {   // 라켓 개발자 모드 → 짧은 경기 (내 라켓만, 온라인 손님은 방장이 정함)
-    const on = m.on === true; if (side !== 'me' || ONL === 'guest' || on === devShort) return;
-    devShort = on; glogPush({ ev: 'dev', short: on });
+    const on = m.on === true, pts = m.pts === 1 ? 1 : 3; if (side !== 'me' || ONL === 'guest' || (on === devShort && (!on || pts === DEV_PTS))) return;
+    devShort = on; DEV_PTS = pts; glogPush({ ev: 'dev', short: on, pts });
     if (score.me === 0 && score.ai === 0 && games.me === 0 && games.ai === 0) { matchFmt(); updateScoreEl(); }
-    notice(on ? '짧은 경기 (3점)' : '원래 규칙', on ? '개발자 모드: 한 게임 3점이면 이겨요' : '개발자 모드를 껐어요', 2.2);
+    notice(on ? `짧은 경기 (${pts}점)` : '원래 규칙', on ? `개발자 모드: 한 게임 ${pts}점이면 이겨요` : '개발자 모드를 껐어요', 2.2);
     return;
   }   // 라켓 타임 화면의 설정 (검사는 rset.js → netmsg.js)
   const now = Date.now(), nt = slots[side].net;
