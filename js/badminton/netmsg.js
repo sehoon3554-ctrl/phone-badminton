@@ -232,13 +232,37 @@ export const TUT_WHY = {
   toDrop: '너무 약해서 드롭이 됐어요', toLift: '너무 세서 리프트가 됐어요. 살짝만', toHairpin: '너무 약해서 헤어핀이 됐어요. 크게 퍼 올려요',
   other: '다른 기술이 됐어요. 원 색을 보고 다시', srvLong: '너무 세서 롱 서브가 됐어요. 살짝 툭', srvShort: '너무 약해서 숏 서브가 됐어요. 크게 올려요',
   centerE: '가운데로 갔어요. 조금 더 일찍', centerL: '가운데로 갔어요. 조금 더 늦게', straightE: '직선으로 갔어요. 더 일찍 쳐요', crossL: '크로스로 갔어요. 더 늦게 쳐요',
+  toPush: '약해서 푸시가 됐어요. 더 세게', midDown: '내리치지 말고 앞으로 밀어 쳐요',   // 레슨 드라이브
 };
+// 레슨 (연습 모드의 '레슨'): 기술 하나를 골라 그 공만 계속 받음. 튜토리얼 엔진을 그대로 쓰고 끝이 없음 (그만하기로 나감)
+//   경기장 → 라켓: { t:'tut', k:'card', ls, ph, ask, ok, n }, { t:'tut', k:'fb', ls, good, why, ok, n }. ls가 있으면 레슨 (l, L, need, more 없음)
+//     ph: 'ex' 설명(휘두르면 시작) | 'go' 공 받기. 라켓의 '그만하기'는 튜토리얼 건너뛰기와 같은 { t:'tut', k:'skip' }
+export const LES_IDS = ['clear', 'drop', 'smash', 'hairpin', 'lift', 'drive', 'serve'];
+export const LES_PH = ['ex', 'go'];
+// 튜토리얼에 없는 기술의 글 (나머지는 TUT_L 그대로)
+export const LES_L = {
+  drive: { name: '드라이브', line: '가슴 높이로 빠르게 오는 공을 앞으로 세게 밀어 쳐요', go: '가슴 높이에서 세게 밀기' },
+};
+export const lesText = id => LES_L[id] || TUT_L[id];
+const lesNo = v => (Number.isInteger(v) && v >= 0 && v <= 9999 ? v : null);
+function cleanLes(m, k) {
+  const ls = oneOf(m.ls, LES_IDS), ok = lesNo(m.ok), n = lesNo(m.n);
+  if (!ls || ok === null || n === null || ok > n) return null;
+  const base = { t: 'tut', k, ls, ok, n };
+  if (k === 'card') {
+    const ph = oneOf(m.ph, LES_PH), ask = m.ask === null || m.ask === undefined ? null : Object.keys(TUT_ASK).includes(m.ask) ? m.ask : undefined;
+    return ph && ask !== undefined ? { ...base, ph, ask } : null;
+  }
+  const why = m.why === null || m.why === undefined ? null : Object.keys(TUT_WHY).includes(m.why) ? m.why : undefined;
+  return why !== undefined && typeof m.good === 'boolean' && !(m.good && why) ? { ...base, good: m.good, why } : null;
+}
 const tutNo = (v, lo, hi) => (Number.isInteger(v) && v >= lo && v <= hi ? v : null);
 export function cleanTut(m) {
   if (!m || typeof m !== 'object' || Array.isArray(m) || m.t !== 'tut') return null;
   const k = oneOf(m.k, TUT_K);
   if (!k) return null;
   if (k === 'off') return { t: 'tut', k };
+  if (m.ls !== undefined) return k === 'card' || k === 'fb' ? cleanLes(m, k) : null;   // 레슨
   if (k === 'end') { const pass = tutNo(m.pass, 0, TUT_IDS.length); return pass === null ? null : { t: 'tut', k, done: m.done === true, pass }; }
   const L = tutNo(m.L, 1, TUT_IDS.length), l = L && tutNo(m.l, 1, L), need = tutNo(m.need, 1, 9), ok = need && tutNo(m.ok, 0, need), n = tutNo(m.n, 0, 999);
   if (!l || ok === null || n === null) return null;

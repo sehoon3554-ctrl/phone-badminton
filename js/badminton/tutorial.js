@@ -2,8 +2,10 @@
 //   단계마다 설명 카드(휘두르면 시작) → 원 색 보여 주기(필요한 단계만) → 공 받기. 3번 성공하면 통과, 8번 해도 못 하면 '다음으로'를 띄움
 //   공 보내기, 원 색, 판정은 라켓 시험(drill.js)과 같은 것을 씀 (makeFeeder). 게임(js/game3d.js)이 넘겨 준 G로만 경기 상태를 만짐
 //   라켓 화면에도 같은 카드와 결과를 보냄 ({t:'tut'}, 모양과 검사는 netmsg.js cleanTut). 라켓의 건너뛰기, 다음으로는 cleanTutUp
-import { TUT_IDS, TUT_L, TUT_ASK, TUT_ASK_SUB, TUT_WHY, cleanTutUp } from './netmsg.js?v=20261213t2';
-import { makeFeeder, FEED } from './drill.js?v=20261213t2';
+//   레슨 (연습 모드의 '레슨'): 같은 엔진으로 기술 하나만 끝없이. 홈이 want(기술, 끝나면 할 일)를 걸어 두고 튜토리얼 시작 길(G.go('tut'))로 들어오면
+//   start가 그것을 보고 레슨으로 시작함 (2분 안에만). 설명 카드 → 공 받기 반복, 성공과 시도 수만 셈. '그만하기'로 나감 (라켓에선 skip)
+import { TUT_IDS, TUT_L, TUT_ASK, TUT_ASK_SUB, TUT_WHY, cleanTutUp, LES_IDS, lesText } from './netmsg.js?v=20261213t5';
+import { makeFeeder, FEED } from './drill.js?v=20261213t5';
 
 // fo: 보내는 공(over 높은 공 = 초록, under 네트 앞 낮은 공 = 주황), tech: 성공으로 치는 기술, asks: 성공할 때마다 바뀌는 지시
 const LESSONS = [
@@ -16,14 +18,20 @@ const LESSONS = [
   { id: 'lift', need: 3, kind: 'rally', fo: 'under', tech: 'lift' },
   { id: 'dir', need: 3, kind: 'rally', fo: 'over', tech: 'clear', asks: ['cross', 'straight', 'cross'], tgt: true },
 ];
+// 레슨에만 있는 공: 드라이브 (가슴 높이로 빠르게). 피더(drill.js)의 높은 공, 낮은 공과 달리 여기서 직접 고르고 보냄
+const LES_EXTRA = { drive: { id: 'drive', need: Infinity, kind: 'rally', fo: 'mid', tech: 'drive' } };
+//   [상대 자리 x, 치는 높이, 떨어질 x, 첫 속도]. 홈(2.7, 0)에서 앞으로 나가 1.1~1.5m 높이(주황 원)에서 닿는 것을 차례로 찾음 (12-13 실측 0.6~0.7초)
+const MID_TRY = [[10.8, 1.0, 3.0, 14], [10.8, 1.0, 3.4, 12], [10.8, 1.0, 2.6, 14], [9.6, 1.4, 3.0, 12], [9.6, 1.0, 3.4, 10], [8.6, 1.4, 3.0, 10]];
+const MID_Y = [1.12, 1.5];
+const WANT_MS = 120000;   // 홈에서 고른 레슨을 기다리는 시간 (라켓 연결 QR 창을 거치는 동안)
 const MORE_AT = 8;   // 이만큼 해도 통과 못 하면 '다음으로'
 const EX_MIN = 1.2, CARD_T = 1.2, CARD_MAX = 4.0, GAP_T = 1.5, PASS_T = 2.2, AFTER_HIT = 1.4, BALL_MAX = 6, SRV_MAX = 3, DONE_MIN = 1.5;
 // 바란 기술 → 실제로 나온 기술 → 이유
 const WHY_TECH = {
   clear: { smash: 'toSmash', drop: 'toDrop' }, drop: { clear: 'hardClear', smash: 'toSmash' }, smash: { clear: 'softClear', drop: 'toDrop' },
-  hairpin: { lift: 'toLift', drop: 'other' }, lift: { hairpin: 'toHairpin' },
+  hairpin: { lift: 'toLift', drop: 'other' }, lift: { hairpin: 'toHairpin' }, drive: { push: 'toPush', kill: 'midDown', smash: 'midDown' },
 };
-const TECH_NM = { clear: '클리어', drop: '드롭', smash: '스매시', hairpin: '헤어핀', lift: '리프트', shortServe: '숏 서브', longServe: '롱 서브' };
+const TECH_NM = { clear: '클리어', drop: '드롭', smash: '스매시', hairpin: '헤어핀', lift: '리프트', drive: '드라이브', shortServe: '숏 서브', longServe: '롱 서브' };
 
 const CSS = `
 body.tut #score, body.tut #serveHint { visibility: hidden; }
@@ -52,6 +60,11 @@ body.tut #score, body.tut #serveHint { visibility: hidden; }
 #tut .pr i { width: 30px; height: 12px; background: rgba(255,255,255,.16); transform: skewX(-30deg); }
 #tut .pr i.on { background: #2ad07c; }
 #tut .pr span { margin-left: 6px; } #tut .pr small { margin-left: auto; font: 700 16px var(--bc-kr); color: rgba(220,228,245,.7); }
+#tut .lc { display: flex; align-items: baseline; gap: 18px; margin-top: 12px; }
+#tut .lc b { font: italic 900 44px/1 var(--bc-num, sans-serif); color: #2ad07c; }
+#tut .lc b small { margin-left: 8px; font: 800 18px var(--bc-kr); font-style: normal; color: #f3f5fa; }
+#tut .lc span { font: 700 17px var(--bc-kr); color: rgba(220,228,245,.75); }
+#tut .ch.m i { background: #ff8a2a; box-shadow: 0 0 0 3px rgba(255,255,255,.35); }
 #tut .fb { margin-top: 12px; min-height: 0; }
 #tut .fb:empty { display: none; }
 #tut .fb b { display: block; font: italic 900 40px/1.1 var(--bc-kr); letter-spacing: -.03em; }
@@ -103,10 +116,11 @@ export function makeTutorial(G) {
   const root = el('div', 'hidden'); root.id = 'tut'; root.setAttribute('role', 'region'); root.setAttribute('aria-label', '튜토리얼');
   document.body.append(root);
   const K = makeFeeder(G);
-  const S = { on: false, li: 0, phase: null, t: 0, ok: 0, n: 0, more: false, res: [], cur: null, cbDone: null, cbSkip: null, conf: false, fb: null };
+  const S = { on: false, li: 0, phase: null, t: 0, ok: 0, n: 0, more: false, res: [], cur: null, cbDone: null, cbSkip: null, conf: false, fb: null, lo: null, onEnd: null, want: null };
   let fbEl = null;
-  const L = () => LESSONS[S.li];
-  const ask = () => { const l = L(); return l.asks ? l.asks[Math.min(S.ok, l.asks.length - 1)] : null; };
+  const L = () => S.lo || LESSONS[S.li];   // S.lo: 레슨 중이면 고른 기술 하나
+  const ask = () => { const l = L(); return l.asks ? l.asks[S.lo ? S.ok % l.asks.length : Math.min(S.ok, l.asks.length - 1)] : null; };
+  const txt = id => (S.lo ? lesText(id) : TUT_L[id]);
 
   // ---------- 메뉴 입구: '라켓 시험' 바로 아래 (다시 해 볼 수 있게) ----------
   if (!document.getElementById('tutGo')) {   // 메뉴 '연습'에 이미 튜토리얼 버튼이 있으면(스토리 모드, game3d.js) 따로 만들지 않음
@@ -123,11 +137,13 @@ export function makeTutorial(G) {
   }
 
   // ---------- 라켓에 보내기 ----------
-  const base = () => ({ t: 'tut', l: S.li + 1, L: LESSONS.length, ok: S.ok, need: L().need, n: S.n, more: S.more });
-  const sendCard = () => G.send({ ...base(), k: 'card', ph: S.phase === 'ex' ? 'ex' : S.phase === 'demo' || (S.cur && S.cur.demo) ? 'demo' : S.phase === 'pass' ? 'pass' : 'go', ask: S.phase === 'ex' || S.phase === 'demo' || (S.cur && S.cur.demo) ? null : ask() });
+  const base = () => (S.lo ? { t: 'tut', ls: S.lo.id, ok: S.ok, n: S.n } : { t: 'tut', l: S.li + 1, L: LESSONS.length, ok: S.ok, need: L().need, n: S.n, more: S.more });
+  const sendCard = () => G.send(S.lo ? { ...base(), k: 'card', ph: S.phase === 'ex' ? 'ex' : 'go', ask: S.phase === 'ex' ? null : ask() }
+    : { ...base(), k: 'card', ph: S.phase === 'ex' ? 'ex' : S.phase === 'demo' || (S.cur && S.cur.demo) ? 'demo' : S.phase === 'pass' ? 'pass' : 'go', ask: S.phase === 'ex' || S.phase === 'demo' || (S.cur && S.cur.demo) ? null : ask() });
 
   // ---------- 화면 ----------
   function kick() {
+    if (S.lo) return el('div', 'kk', null, [el('b', null, '레슨')]);
     const pg = el('div', 'pg');
     for (let i = 0; i < LESSONS.length; i++) pg.append(el('i', S.res[i] === 'pass' ? 'd' : S.res[i] === 'skip' ? 's' : i === S.li ? 'c' : ''));
     return el('div', 'kk', null, [el('b', null, '튜토리얼'), el('span', 'n', `${S.li + 1} / ${LESSONS.length}`), pg]);
@@ -136,9 +152,11 @@ export function makeTutorial(G) {
     if (l.fo === 'over' && !l.tgt) return el('div', 'rw', null, [el('span', 'ch g', null, [el('i'), document.createTextNode('초록 원'), el('small', null, '머리 위에서 쳐요')])]);
     if (l.fo === 'under') return el('div', 'rw', null, [el('span', 'ch o', null, [el('i'), document.createTextNode('주황 원'), el('small', null, '아래에서 쳐요')])]);
     if (l.tgt) return el('div', 'rw', null, [el('span', 'ch tg', null, [el('i'), document.createTextNode('빨간 원'), el('small', null, '상대 코트 바닥, 보낼 곳')])]);
+    if (l.fo === 'mid') return el('div', 'rw', null, [el('span', 'ch m', null, [el('i'), document.createTextNode('주황 원'), el('small', null, '가슴 높이에서 쳐요')])]);
     return null;
   }
   function progress() {
+    if (S.lo) return el('div', 'lc', null, [el('b', null, String(S.ok), [el('small', null, '성공')]), el('span', null, `시도 ${S.n}`)]);
     const l = L(), pr = el('div', 'pr');
     for (let i = 0; i < l.need; i++) pr.append(el('i', i < S.ok ? 'on' : ''));
     pr.append(el('span', null, `성공 ${S.ok} / ${l.need}`), el('small', null, `시도 ${S.n}`));
@@ -148,7 +166,7 @@ export function makeTutorial(G) {
     root.replaceChildren(); fbEl = null;
     if (!S.on) return;
     if (S.phase === 'done') { root.append(donePanel()); return; }
-    const l = L(), T = TUT_L[l.id], cd = el('div', 'cd' + (anim ? ' in' : '')); cd.setAttribute('role', 'status'); cd.setAttribute('aria-live', 'polite');
+    const l = L(), T = txt(l.id), cd = el('div', 'cd' + (anim ? ' in' : '')); cd.setAttribute('role', 'status'); cd.setAttribute('aria-live', 'polite');
     cd.append(kick());
     if (S.phase === 'pass') {
       cd.append(el('div', 'hd ok', `${T.name} 통과!`), el('div', 'ln', S.li + 1 < LESSONS.length ? `다음은 ${TUT_L[LESSONS[S.li + 1].id].name}` : '마지막 단계까지 했어요'));
@@ -167,6 +185,7 @@ export function makeTutorial(G) {
       if (S.more) cd.append(el('div', 'nx', null, [btn('다음으로', null, () => nextLesson(true)), el('span', null, '어려우면 넘어가도 돼요')]));
     }
     root.append(cd);
+    if (S.lo) { root.append(btn('그만하기', 'quit', () => skip())); return; }   // 레슨: 묻지 않고 바로 나감 (지울 진행이 없음)
     root.append(btn('건너뛰기', 'quit', () => { S.conf = true; render(false); }));
     if (S.conf) {
       const cf = el('div', 'cf', null, [el('div', null, null, [el('h2', null, '튜토리얼을 건너뛸까요?'), el('p', null, '메뉴에서 언제든 다시 할 수 있어요'),
@@ -207,12 +226,26 @@ export function makeTutorial(G) {
   // ---------- 진행 ----------
   function start(onDone, onSkip) {
     if (G.why()) return false;
+    const w = S.want && Date.now() - S.want.at < WANT_MS ? S.want : null;
+    S.want = null;
     G.prep();
-    Object.assign(S, { on: true, li: 0, res: [], cbDone: typeof onDone === 'function' ? onDone : null, cbSkip: typeof onSkip === 'function' ? onSkip : null, conf: false });
-    document.body.classList.add('tut'); root.classList.remove('hidden');
+    if (w) {   // 레슨: 튜토리얼 끝 콜백(스토리 모드 튜토리얼 표시)은 부르지 않음
+      const lo = LES_EXTRA[w.id] || { ...LESSONS.find(l => l.id === w.id), need: Infinity, demo: false };
+      Object.assign(S, { on: true, li: 0, res: [], cbDone: null, cbSkip: null, conf: false, lo, onEnd: w.onEnd });
+      document.body.classList.add('tut'); root.classList.remove('hidden'); root.setAttribute('aria-label', '레슨');
+      lesson(0);
+      G.log({ ev: 'les', k: 'start', id: lo.id });
+      return true;
+    }
+    Object.assign(S, { on: true, li: 0, res: [], cbDone: typeof onDone === 'function' ? onDone : null, cbSkip: typeof onSkip === 'function' ? onSkip : null, conf: false, lo: null, onEnd: null });
+    document.body.classList.add('tut'); root.classList.remove('hidden'); root.setAttribute('aria-label', '튜토리얼');
     lesson(0);
     G.log({ ev: 'tut', k: 'start' });
     return true;
+  }
+  // 홈의 레슨 고르기: 다음 start를 이 기술의 레슨으로 (id가 없으면 취소). onEnd: 레슨이 어떻게든 끝나면 (다음 틱에) 부름
+  function want(id, onEnd) {
+    S.want = id && LES_IDS.includes(id) ? { id, onEnd: typeof onEnd === 'function' ? onEnd : null, at: Date.now() } : null;
   }
   function lesson(i) {
     Object.assign(S, { li: i, phase: 'ex', t: 0, ok: 0, n: 0, more: false, cur: null, fb: null });
@@ -221,8 +254,29 @@ export function makeTutorial(G) {
   }
   function placeFor(l) {
     if (l.kind === 'serve') { const p = srvSpot(); G.goTo(G.me, p.me.x, p.me.z); G.goTo(G.ai, p.ai.x, p.ai.z); }
-    else K.walkHome(FEED[l.fo || 'over'].ai);
+    else K.walkHome(l.fo === 'mid' ? midAi() : FEED[l.fo || 'over'].ai);
   }
+  // ---- 드라이브 공 (레슨만): 가슴 높이로 빠르게 ----
+  const midAi = () => (S.cur && S.cur.feed && S.cur.feed.ai) || { x: MID_TRY[0][0], z: 0 };
+  function pickMid(i) {
+    const h = K.home(), at = { x: h.x, z: h.z, vx: 0, vz: 0 }, zs = G.lefty() ? -1 : 1;
+    for (let k = 0; k < MID_TRY.length; k++) {
+      const [ax, fy, tx, v] = MID_TRY[(i + k) % MID_TRY.length], from = { x: ax - 0.4, y: fy, z: 0 }, to = { x: tx, z: zs };
+      const shot = G.solveShot(from, to, 20, 0.12, v), p = G.dry(shot, at);
+      if (p && p.reachable && p.y >= MID_Y[0] && p.y < MID_Y[1]) return { fo: 'mid', from, to, ang: 20, clr: 0.12, v, ai: { x: ax, z: 0 }, y: +p.y.toFixed(2), t: +p.t.toFixed(3) };
+    }
+    return null;
+  }
+  function launchMid(pk) {
+    const { sh, me, ai } = G, h = K.home();
+    if (!K.near(me, h.x, h.z)) K.put(me, h.x, h.z);
+    if (!K.near(ai, pk.ai.x, pk.ai.z)) K.put(ai, pk.ai.x, pk.ai.z);
+    Object.assign(ai, { shotKind: 'feed', contactAt: G.t, hitPt: { ...pk.from }, hitKind: 'serve', swingT: 0, swingDir: 'up', lateShot: false, weakShot: false });
+    G.launch(G.solveShot(pk.from, pk.to, pk.ang, pk.clr, pk.v));
+    G.snd('drive');
+    return sh.idealT == null ? 'none' : sh.ouT == null ? 'g' : sh.ouT <= sh.idealT ? 'o' : 'go';
+  }
+  const atHomeFor = l => { if (l.fo !== 'mid') return K.atHome(l.fo); const h = K.home(), a = midAi(); return K.near(G.me, h.x, h.z) && K.near(G.ai, a.x, a.z); };
   // 서브 자리: 숏 서비스 라인 1m 뒤 (게임의 resetRally와 같은 자리, 오른쪽/왼쪽은 지난 점수대로)
   const srvSpot = () => { const s = G.srvSign || 1; return { me: { x: G.NET_X - 2.98, z: s * 0.48 }, ai: { x: G.NET_X + 3.6, z: -s * 0.64 } }; };
   function holdServe(ready) {
@@ -236,9 +290,9 @@ export function makeTutorial(G) {
     S.phase = 'card'; S.t = 0;
     S.cur = { demo, judged: false, early: false, hitAt: null, t0: null, feed: null, tech: null, want: null, void: false };
     if (l.kind === 'rally') {
-      const pk = K.pick(l.fo, 'fore', S.n + (demo ? 1 : 0));
+      const pk = l.fo === 'mid' ? pickMid(S.n) : K.pick(l.fo, 'fore', S.n + (demo ? 1 : 0));
       S.cur.feed = pk; S.cur.void = !pk;
-      S.cur.want = { side: 'fore', ou: l.fo, tech: l.tech, pw: l.tech === 'smash' || l.tech === 'lift' ? 'strong' : l.tech === 'clear' ? 'mid' : 'weak', dir: l.tgt ? ask() : 'center' };
+      S.cur.want = { side: 'fore', ou: l.fo, tech: l.tech, pw: l.tech === 'smash' || l.tech === 'lift' || l.tech === 'drive' ? 'strong' : l.tech === 'clear' ? 'mid' : 'weak', dir: l.tgt ? ask() : 'center' };
     }
     if (l.kind === 'serve') holdServe(false); else K.hold();
     placeFor(l);
@@ -248,7 +302,7 @@ export function makeTutorial(G) {
     const c = S.cur, l = L();
     if (l.kind === 'serve') { holdServe(true); S.phase = 'play'; c.t0 = G.t; return; }
     if (!c.feed) { S.phase = 'gap'; S.t = 0; return; }   // 고를 공이 없음(있을 수 없지만): 다음으로
-    const act = K.launch(c.feed);
+    const act = c.feed.fo === 'mid' ? launchMid(c.feed) : K.launch(c.feed);
     c.t0 = G.t; c.ring = act;
     K.stance('fore');
     S.phase = c.demo ? 'demo' : 'play';
@@ -258,7 +312,7 @@ export function makeTutorial(G) {
     const c = S.cur; if (!c || c.judged) return;
     c.judged = true; S.n++;
     if (good) S.ok++;
-    if (!good && S.n >= MORE_AT && S.ok < L().need && !S.more) S.more = true;
+    if (!S.lo && !good && S.n >= MORE_AT && S.ok < L().need && !S.more) S.more = true;
     showFb(good, why);   // '다음으로'도 여기서 보임
   }
   function ballEnd() {
@@ -270,7 +324,7 @@ export function makeTutorial(G) {
     K.hold(); S.phase = 'gap'; S.t = 0;
   }
   function afterTry() {
-    if (S.ok >= L().need) { S.res[S.li] = 'pass'; S.phase = 'pass'; S.t = 0; S.fb = null; K.hold(); render(); sendCard(); return; }
+    if (!S.lo && S.ok >= L().need) { S.res[S.li] = 'pass'; S.phase = 'pass'; S.t = 0; S.fb = null; K.hold(); render(); sendCard(); return; }
     nextBall(false);
   }
   function nextLesson(moveOn = false) {
@@ -284,10 +338,12 @@ export function makeTutorial(G) {
   }
   function stop(toMatch = true) {
     if (!S.on) return;
-    S.on = false; S.phase = null; S.cur = null; S.conf = false;
+    const les = S.lo, end = S.onEnd;
+    S.on = false; S.phase = null; S.cur = null; S.conf = false; S.lo = null; S.onEnd = null;
     document.body.classList.remove('tut'); root.classList.add('hidden'); root.replaceChildren();
     G.send({ t: 'tut', k: 'off' });
     if (toMatch) G.finish();
+    if (les) { G.log({ ev: 'les', k: 'end', id: les.id, ok: S.ok, n: S.n }); if (end) setTimeout(() => end({ id: les.id, ok: S.ok, n: S.n }), 0); }   // 메뉴 나가기(홈이 연습 화면을 연 뒤)에도 불리게 다음 틱에
   }
   const summary = () => ({ done: S.res.length === LESSONS.length && S.res.every(Boolean), pass: S.res.filter(r => r === 'pass').length, res: LESSONS.map((l, i) => [l.id, S.res[i] || null]) });
   function close() {   // 끝 화면에서 '경기하러 가기' (홈 연습 화면에서 시작했으면 '연습으로', G.doneLabel) (또는 스윙)
@@ -296,6 +352,7 @@ export function makeTutorial(G) {
   }
   function skip() {
     if (!S.on) return;
+    if (S.lo) { stop(); return; }   // 레슨: 그만하기
     const cb = S.cbSkip, r = summary();
     G.log({ ev: 'tut', k: 'skip', at: TUT_IDS[S.li] });
     G.send({ t: 'tut', k: 'end', done: false, pass: r.pass });
@@ -321,7 +378,7 @@ export function makeTutorial(G) {
       }
       if (l.kind === 'free') { K.hold(); if (S.t >= 0.3) { S.phase = 'play'; S.t = 0; } return true; }
       K.hold();
-      if (S.t >= CARD_MAX || (S.t >= CARD_T && K.atHome(l.fo))) { launch(); return S.phase !== 'play' && S.phase !== 'demo'; }
+      if (S.t >= CARD_MAX || (S.t >= CARD_T && atHomeFor(l))) { launch(); return S.phase !== 'play' && S.phase !== 'demo'; }
       return true;
     }
     // play / demo
@@ -341,7 +398,7 @@ export function makeTutorial(G) {
     if (!S.on) return null;
     const soft = !!(meta && meta.soft), l = L();
     if (S.conf) return 'ignored';
-    if (S.phase === 'ex') { if (soft || S.t < EX_MIN) return 'ignored'; nextBall(!!l.demo); return 'ready'; }
+    if (S.phase === 'ex') { if (soft || S.t < EX_MIN) return 'ignored'; nextBall(!S.lo && !!l.demo); return 'ready'; }
     if (S.phase === 'done') { if (soft || S.t < DONE_MIN) return 'ignored'; close(); return 'ready'; }
     if (S.phase !== 'play') return 'ignored';
     const c = S.cur;
@@ -368,7 +425,7 @@ export function makeTutorial(G) {
         judge(d === a, d === a ? null : a === 'cross' ? (d === 'straight' ? 'straightE' : 'centerE') : (d === 'cross' ? 'crossL' : 'centerL'));
         return;
       }
-      if (r.weak) { judge(false, l.fo === 'over' ? 'needOver' : 'needUnder'); return; }
+      if (r.weak) { judge(false, l.fo === 'over' ? 'needOver' : l.fo === 'mid' ? 'midDown' : 'needUnder'); return; }
       const good = r.tech === l.tech;
       judge(good, good ? null : (WHY_TECH[l.tech] && WHY_TECH[l.tech][r.tech]) || 'other');
       return;
@@ -382,7 +439,7 @@ export function makeTutorial(G) {
     const x = cleanTutUp(m);
     if (!x || !S.on) return;
     if (x.k === 'skip') { if (S.phase === 'done') close(); else skip(); }
-    else if (x.k === 'next') nextLesson(true);
+    else if (x.k === 'next' && !S.lo) nextLesson(true);
   }
 
   return {
@@ -390,6 +447,7 @@ export function makeTutorial(G) {
     get li() { return S.li; }, get ok() { return S.ok; }, get n() { return S.n; }, get more() { return S.more; }, get res() { return S.res.slice(); },
     get cur() { return S.on && L().tgt && S.cur && S.cur.feed ? S.cur : null; },   // 빨간 원(game3d updDrillTgt): 좌우 방향 단계만
     get ask() { return S.on ? ask() : null; }, get lesson() { return S.on ? L().id : null; },
-    tick, gate, swing, ballEnd, start, stop, skip, next: () => nextLesson(true), fromPhone, summary, LESSONS,
+    get les() { return S.on && S.lo ? S.lo.id : null; },   // 레슨 중이면 기술 이름
+    tick, gate, swing, ballEnd, start, stop, skip, next: () => nextLesson(true), fromPhone, summary, want, LES_IDS, LESSONS,
   };
 }

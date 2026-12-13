@@ -12,12 +12,12 @@ import { COURT, HALF_W, NET_X, NET_H, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HO
 import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planLate, liftShot } from './badminton/physics.js?v=20261213t1';
 import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTimingC, tiltNudge, aimMix, aimSide, aimLabel, aimTarget, AIM_CDEF, AIM_CMIN, AIM_CMAX } from './badminton/shots.js?v=20261213t1';
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261213t1';
-import * as NM from './badminton/netmsg.js?v=20261213t4';
-import { makeOnline } from './badminton/online.js?v=20261213t4';
+import * as NM from './badminton/netmsg.js?v=20261213t5';
+import { makeOnline } from './badminton/online.js?v=20261213t5';
 import { makeUi } from './badminton/ui.js?v=20261213t4';
-import { makeModes } from './badminton/modes.js?v=20261213t4';
+import { makeModes } from './badminton/modes.js?v=20261213t5';
 import { CAREER_N, persona } from './badminton/career.js?v=20261213t3';
-import { makeHome } from './badminton/home.js?v=20261213t4';
+import { makeHome } from './badminton/home.js?v=20261213t5';
 import { makeBgm } from './badminton/bgm.js?v=20261213s3';
 import { makeCrowd } from './badminton/crowd.js?v=20261213t4';
 import { makeVoices, CHAR, ME_VOICE, OPP_DEFAULT } from './badminton/voices.js?v=20261213t4';
@@ -3114,7 +3114,10 @@ if (!COLLECT && !RECORD) {
   home = makeHome({ LS, menuEl: helpPanel, prog: () => careerUi ? careerUi.prog : null, DIFF, DIFF_ORDER, SPD_MIN, SPD_MAX,
     diff: () => (DIFF[LS.get('pbDiff')] ? LS.get('pbDiff') : diffKey), setDiff: k => { if (!DIFF[k]) return; LS.set('pbDiff', k); if (!CAR() && ONL !== 'guest') { diffKey = k; updateScoreEl(); } },
     spd: () => SPD, setSpd: v => { if (ONL !== 'guest') setSpeed(v); }, go: homeGo, where: homeWhere, exit: () => homeExit(),
-    menuState: () => ({ car: CAR(), guest: ONL === 'guest', mp2: MP2 }), onlCode: () => (ONL ? room.code : null) });
+    menuState: () => ({ car: CAR(), guest: ONL === 'guest', mp2: MP2 }), onlCode: () => (ONL ? room.code : null),
+    // 연습 화면의 관전 모드 (home.js): 두 선수 모두 컴퓨터, 0:0 새 경기
+    watch: on => { if (!on) { if (WATCH) setWatch(false); return; } home.close(); if (careerUi) careerUi.hideAll(); labHome = false; setWatch(true); setVs('1p', false); notice('관전 모드', '두 선수 모두 컴퓨터'); },
+    watching: () => WATCH });
   for (const f of [syncOverlayPause, syncModal]) new MutationObserver(f).observe(home.el, { attributes: true, attributeFilter: ['class'] });
   MODALS.push({ el: home.el, dock: true, first: () => home.el.querySelector('.mc[data-go], [data-go]') });   // 메뉴, QR 창, 사다리보다 아래
   window.__pb.home = { el: home.el, get view() { return home.view; }, on: home.on, open: home.open, close: home.close, go: homeGo, exit: homeExit, where: homeWhere };

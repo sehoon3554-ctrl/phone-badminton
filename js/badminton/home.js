@@ -2,8 +2,11 @@
 //   계층: 홈 → 모드 화면(스토리 사다리, 연습 고르기, 대전 고르기) → 경기. 나가기는 늘 한 단계 위로 (메뉴의 나가기 버튼, 결과 화면, 사다리의 '홈')
 //   3D 경기장은 뒤에 어둡게 깔림(경기는 멈춤: game3d.js localHold). 모드를 실제로 바꾸는 일은 game3d.js가 G.go(k)로 함
 //   메뉴(#helpPanel)의 나가기 버튼(#menuExit)과 '지금 경기' 설정 묶음(#matchSet)도 여기서 맞춤
+//   연습 화면: 컴퓨터와 경기 + 튜토리얼, 레슨(기술 고르기 화면 → 그 공만 계속, js/badminton/tutorial.js want), 라켓 시험, 관전 모드(두 선수 모두 컴퓨터)
+//   관전 모드는 홈이 다시 열리면(메뉴 나가기, 결과 화면) 꺼짐
 // G: { LS, prog() 스토리 진행|null, diff(), setDiff(k), DIFF, DIFF_ORDER, spd(), setSpd(v), SPD_MIN, SPD_MAX,
-//      go(k) k = car | 1p | tut | drill | 2p | on, where() 'car'|'prac'|'duel'|'ladder', exit() 메뉴 나가기, menuState() { car, guest, mp2 }, onlCode() }
+//      go(k) k = car | 1p | tut | drill | 2p | on, where() 'car'|'prac'|'duel'|'ladder', exit() 메뉴 나가기, menuState() { car, guest, mp2 }, onlCode(),
+//      watch(on)?, watching()? (있으면 씀. 없으면 window.__pb.setWatch와 관전 표시(#watchChip)로) }
 import { CAREER_N, persona, portrait, meImg } from './career.js?v=20261213t3';
 
 const CSS = `
@@ -87,12 +90,21 @@ const CSS = `
 #home .hspd b { min-width: 62px; text-align: right; font: italic 900 32px/1 var(--bc-num); color: #fff; font-variant-numeric: tabular-nums; }
 #home .mc.box .hint { font: 600 13px/1.4 var(--bc-kr); color: var(--dim); }
 #home .mc.box .btn.pri { justify-self: start; margin-top: 6px; }
-#home .side { display: grid; grid-template-rows: 1fr 1fr; gap: 14px; }
-#home .mc.row { flex-direction: row; align-items: stretch; min-height: 150px; }
-#home .mc.row .art { flex: 0 0 34%; min-height: 0; }
+#home .side { display: grid; grid-auto-rows: 1fr; gap: 10px; }
+#home .mc.row { flex-direction: row; align-items: stretch; min-height: 104px; }
+#home .mc.row .art { flex: 0 0 26%; min-height: 0; }
+#home .mc.row.wt::before { background: linear-gradient(90deg, var(--me) 50%, var(--op) 50%); }
+/* 레슨: 기술 고르기 */
+#home .ls { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+#home .mc.lt { min-height: clamp(130px, 22vh, 200px); justify-content: flex-end; }
+#home .mc.lt::before { background: #7dff9a; } #home .mc.lt.o::before { background: #ff8a2a; } #home .mc.lt.s::before { background: #fff; }
+#home .mc.lt .tx { padding: 18px 20px 22px; }
+#home .mc.lt .rg { display: inline-flex; align-items: center; gap: 8px; font: 800 14px var(--bc-kr); color: var(--dim); }
+#home .mc.lt .rg i { width: 14px; height: 14px; border-radius: 50%; background: #7dff9a; } #home .mc.lt.o .rg i { background: #ff8a2a; }
+#home .mc.lt .tx > b { font-size: clamp(28px, 2.8vw, 40px); }
 #home .mc.row .art::after { background: linear-gradient(90deg, transparent 55%, rgba(16,21,36,.95)); }
-#home .mc.row .tx { justify-content: center; padding: 22px 22px 26px 18px; }
-#home .mc.row .tx > b { font-size: clamp(26px, 2.6vw, 38px); }
+#home .mc.row .tx { justify-content: center; gap: 4px; padding: 14px 20px 18px 16px; }
+#home .mc.row .tx > b { font-size: clamp(24px, 2.3vw, 34px); }
 #home .mc .art .gl { position: absolute; inset: 0; display: grid; place-items: center; z-index: 1; }
 #home .mc .art .gl svg { width: 62%; max-width: 140px; height: auto; }
 #home .mc[aria-disabled="true"] { cursor: default; } #home .mc[aria-disabled="true"] .tx > b { color: rgba(255,255,255,.55); }
@@ -170,11 +182,12 @@ body:has(#home:not(.hidden) .hib:not([hidden])) #dock { visibility: hidden; }
 @keyframes hiBob { 50% { margin-left: -6px; } } @keyframes hiBobV { 50% { margin-top: 5px; } }
 /* 홈이 떠 있는 동안 점수판, 서브 안내, 자막은 감춤 (뒤 경기장만 어둡게) */
 body:has(#home:not(.hidden)) :is(#score, #serveHint, #toast, #toastR, #watchChip, #netMsg, #rotate, #chat, #chatOpen, #chatHeads, #gstart) { visibility: hidden; }
-@media (max-width: 1000px) { #home .cards { grid-template-columns: 1fr 1fr; } #home .mc.story { grid-column: 1 / -1; min-height: 300px; } #home .pr { grid-template-columns: 1fr; } }
+@media (max-width: 1000px) { #home .cards { grid-template-columns: 1fr 1fr; } #home .mc.story { grid-column: 1 / -1; min-height: 300px; } #home .pr { grid-template-columns: 1fr; } #home .ls { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 600px) {
   #home .in { padding-top: 132px; }
   #home .mc.box .set { grid-template-columns: 1fr; }
   #home .cards, #home .du { grid-template-columns: 1fr; }
+  #home .ls { grid-template-columns: 1fr 1fr; } #home .mc.lt { flex-direction: column; min-height: 110px; }
   #home .mc, #home .mc.story { flex-direction: row; min-height: 132px; }
   #home .mc .art { flex: 0 0 38%; min-height: 0; }
   #home .mc .art::after { background: linear-gradient(90deg, transparent 55%, rgba(16,21,36,.95)); }
@@ -185,7 +198,7 @@ body:has(#home:not(.hidden)) :is(#score, #serveHint, #toast, #toastR, #watchChip
   #home .side { grid-template-rows: none; }
   #home h2 { font-size: 44px; }
 }
-@media (max-height: 560px) and (min-width: 601px) { #home .cards { grid-template-columns: 1.3fr 1fr 1fr; } #home .mc.story { grid-column: auto; } #home .mc .tx { padding: 10px 14px 18px; } #home .mc .tx > b { font-size: 28px; } #home .mc .tx > small { font-size: 14px; } #home .in { padding-top: 56px; gap: 12px; } #home h2 { font-size: 40px; } #home .hd p, #home .hd .kick { display: none; } #home .mc { min-height: 0; } #home .mc .art { flex: none; height: clamp(70px, 24vh, 130px); min-height: 0; } #home .mc.box .art { height: 80px; } #home .mc.row { min-height: 110px; } }
+@media (max-height: 560px) and (min-width: 601px) { #home .cards { grid-template-columns: 1.3fr 1fr 1fr; } #home .mc.story { grid-column: auto; } #home .mc .tx { padding: 10px 14px 18px; } #home .mc .tx > b { font-size: 28px; } #home .mc .tx > small { font-size: 14px; } #home .in { padding-top: 56px; gap: 12px; } #home h2 { font-size: 40px; } #home .hd p, #home .hd .kick { display: none; } #home .mc { min-height: 0; } #home .mc .art { flex: none; height: clamp(70px, 24vh, 130px); min-height: 0; } #home .mc.box .art { height: 80px; } #home .mc.row { min-height: 78px; } #home .mc.row .tx > small { display: none; } }
 @media (orientation: portrait) and (pointer: coarse) and (max-width: 700px) { #home .in { padding-top: 206px; } }   /* 폰 세로: 연결 버튼이 점수판 자리 아래로 내려감 */
 @media (min-width: 1600px) and (min-height: 900px) { #home .in { zoom: 1.15; } }
 @media (prefers-reduced-motion: reduce) { #home .in { animation: none; } #home .mc { transition: none; } #home .mc .fill, #home .lnk, #home .ib, #home .hi, #home .hi *, #home .hbub { animation: none !important; } }
@@ -201,6 +214,11 @@ body:has(#home:not(.hidden)) :is(#score, #serveHint, #toast, #toastR, #watchChip
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const GL_TUT = '<svg viewBox="0 0 120 120" aria-hidden="true"><path d="M20 96 L62 20 L104 96 Z" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round" opacity=".18"/><g fill="#fff"><rect x="22" y="78" width="20" height="10" transform="skewX(-20)"/><rect x="46" y="62" width="20" height="26" transform="skewX(-20)" opacity=".8"/><rect x="70" y="44" width="20" height="44" transform="skewX(-20)" fill="#6f97ff"/></g></svg>';
+const GL_LES = '<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="40" fill="none" stroke="#7dff9a" stroke-width="7"/><path d="M60 30 L60 74 M44 60 L60 78 L76 60" fill="none" stroke="#fff" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+const GL_WATCH = '<svg viewBox="0 0 120 120" aria-hidden="true"><rect x="10" y="40" width="40" height="40" fill="#3d6fd6" transform="skewX(-12)"/><rect x="78" y="40" width="40" height="40" fill="#c9e03a" transform="skewX(-12)"/><path d="M50 60 H72" stroke="#fff" stroke-width="5" stroke-dasharray="6 5"/></svg>';
+// 레슨 기술 (js/badminton/tutorial.js LES_IDS와 같은 이름): [기술, 이름, 원 색 g 초록 | o 주황 | s 없음(서브), 한 줄]
+const LES_PICK = [['clear', '클리어', 'g', '멀리 높게 보내요'], ['drop', '드롭', 'g', '네트 앞에 떨어뜨려요'], ['smash', '스매시', 'g', '세게 내리쳐요'],
+  ['hairpin', '헤어핀', 'o', '네트 앞 공을 살짝 넘겨요'], ['lift', '리프트', 'o', '아래에서 크게 퍼 올려요'], ['drive', '드라이브', 'o', '가슴 높이 공을 빠르게 밀어요'], ['serve', '서브', 's', '숏 서브와 롱 서브를 번갈아 넣어요']];
 const GL_DRILL = '<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="42" fill="none" stroke="#ff4d2e" stroke-width="7"/><circle cx="60" cy="60" r="24" fill="none" stroke="#ff4d2e" stroke-width="5" opacity=".6"/><circle cx="60" cy="60" r="8" fill="#ff4d2e"/><path d="M60 8v18M60 94v18M8 60h18M94 60h18" stroke="#fff" stroke-width="5"/></svg>';
 const INFO_KEY = 'pbHomeInfo';   // 홈 i 버튼을 한 번 반짝였는지
 const C_ME = '#3d6fd6', C_HI = '#6f97ff', C_HOT = '#ff4d2e', C_OP = '#c9e03a', C_OK = '#2ad07c', C_RING = '#ffd166';
@@ -229,7 +247,7 @@ const INFO = [
     { ic: IC_STM, b: '체력', s: '많이 뛰고 세게 치면 지쳐요. 점수 사이에 다시 차요.' }] },
   { t: '모드를 고르세요', cls: 'md', list: [
     { c: 'st', b: '스토리 모드', s: `가상 선수 ${CAREER_N}명을 차례로 이기세요.` },
-    { c: 'pr', b: '연습 모드', s: '컴퓨터와 경기하거나 튜토리얼로 익히세요.' },
+    { c: 'pr', b: '연습 모드', s: '컴퓨터와 경기하거나 레슨으로 기술을 익히세요.' },
     { c: 'du', b: '대전 모드', s: '친구와 한 화면이나 온라인으로 겨루세요.' }] },
 ];
 const EXIT = { car: ['스토리 모드로 나가기', '사다리에서 상대를 다시 골라요'], prac: ['연습으로 나가기', '연습 고르는 화면으로 가요'], duel: ['대전으로 나가기', '대전 고르는 화면으로 가요'], ladder: ['홈으로', '스토리 모드, 연습 모드, 대전 모드를 골라요'] };
@@ -292,8 +310,12 @@ export function makeHome(G) {
         <div class="side">
           <button type="button" class="mc row" data-go="tut"><span class="art"><span class="gl">${GL_TUT}</span></span>
             <span class="tx">${pr && !pr.tutDone ? '<span class="nx">처음이면 여기부터</span>' : ''}<b>튜토리얼</b><small>라켓 휘두르는 법을 8단계로 익혀요</small></span><span class="fill"></span></button>
+          <button type="button" class="mc row" data-a="les"><span class="art"><span class="gl">${GL_LES}</span></span>
+            <span class="tx"><b>레슨</b><small>기술 하나를 골라 계속 받아요</small></span><span class="fill"></span></button>
           <button type="button" class="mc row" data-go="drill"><span class="art"><span class="gl">${GL_DRILL}</span></span>
             <span class="tx"><b>라켓 시험</b><small>공 24개로 내 스윙이 뜻대로 인식되는지 재요</small></span><span class="fill"></span></button>
+          <button type="button" class="mc row wt" data-a="watch"><span class="art"><span class="gl">${GL_WATCH}</span></span>
+            <span class="tx"><b>관전 모드</b><small>컴퓨터끼리 하는 경기를 보며 배워요</small></span><span class="fill"></span></button>
         </div>
       </div></div>`;
     const sl = root.querySelector('.hspd input'), lb = root.querySelector('.hspd b');
@@ -313,8 +335,15 @@ export function makeHome(G) {
           <span class="tx"><b>온라인</b><small>${code ? `방 ${esc(code)}로 돌아가요` : '멀리 있는 친구와 방 코드로 만나요'}</small><span class="rk"><span><i></i>화면과 라켓 하나씩</span></span></span><span class="fill"></span></button>
       </div></div>`;
   }
+  function renderLes() {
+    root.innerHTML = `<div class="sl a"></div><div class="sl b"></div><div class="sl c"></div><div class="in sub">
+      ${head('레슨', '어떤 기술을 배울까요?', '고른 공만 계속 보내요')}
+      <div class="ls" role="group" aria-label="기술">
+        ${LES_PICK.map(([id, nm, c, ln]) => `<button type="button" class="mc lt ${c}" data-les="${id}"><span class="tx">${c === 's' ? '' : `<span class="rg"><i></i>${c === 'g' ? '초록 원' : '주황 원'}</span>`}<b>${nm}</b><small>${ln}</small></span><span class="fill"></span></button>`).join('')}
+      </div></div>`;
+  }
   function render() {
-    if (view === 'prac') renderPrac(); else if (view === 'duel') renderDuel(); else renderMain();
+    if (view === 'prac') renderPrac(); else if (view === 'duel') renderDuel(); else if (view === 'les') renderLes(); else renderMain();
     root.querySelectorAll('img').forEach(im => im.addEventListener('error', () => im.remove(), { once: true }));
     root.append(hib, bub); if (!hib.hidden) closeInfo(false);
     updBub();
@@ -380,7 +409,7 @@ export function makeHome(G) {
   { const c = document.getElementById('conn'); if (c) new MutationObserver(updBub).observe(c, { attributes: true, attributeFilter: ['class'] }); }
   function show(v, focus = true) {
     view = v; render(); root.scrollTop = 0;
-    if (focus) setTimeout(() => { const f = root.querySelector('.mc[data-go], [data-go]'); if (f && !root.classList.contains('hidden') && !root.inert) f.focus({ preventScroll: true }); }, 30);
+    if (focus) setTimeout(() => { const f = root.querySelector('.mc[data-go], [data-go], [data-les]'); if (f && !root.classList.contains('hidden') && !root.inert) f.focus({ preventScroll: true }); }, 30);
   }
   root.addEventListener('click', e => {
     if (e.target === hib) { closeInfo(); return; }   // 어두운 바깥을 누르면 닫힘
@@ -391,9 +420,13 @@ export function makeHome(G) {
     if (b.dataset.a === 'hnext') { if (ip < INFO.length - 1) { ip++; paintInfo(); } if (!hib.querySelector('.hi').contains(document.activeElement)) b.focus(); return; }
     if (b.dataset.a === 'hstart') { infoDone(); return; }
     if (b.dataset.d) { G.setDiff(b.dataset.d); root.querySelectorAll('[data-d]').forEach(x => { const on = x.dataset.d === b.dataset.d; x.classList.toggle('on', on); x.setAttribute('aria-checked', String(on)); }); return; }
-    if (b.dataset.a === 'back') { show('main'); return; }
+    if (b.dataset.les) { startLes(b.dataset.les); return; }
+    if (b.dataset.a === 'back') { show(view === 'les' ? 'prac' : 'main'); return; }
     if (b.dataset.a === 'resume') { close(); return; }
+    if (b.dataset.a === 'les') { show('les'); return; }
+    if (b.dataset.a === 'watch') { startWatch(); return; }
     const g = b.dataset.go; if (!g) return;
+    lesWant(null);
     if (g === 'prac' || g === 'duel') { show(g); return; }
     G.go(g);
   });
@@ -407,9 +440,35 @@ export function makeHome(G) {
       e.preventDefault(); e.stopImmediatePropagation(); f[n].focus();
     }
   }, true);
-  // Esc: 연습, 대전 화면이면 뒤로 (홈 첫 화면이면 메뉴가 열림)
-  addEventListener('keydown', e => { if (e.key === 'Escape' && on() && view !== 'main' && G.menuEl && G.menuEl.classList.contains('hidden') && !document.querySelector('#pair:not(.hidden), #room:not(.hidden)')) { e.preventDefault(); e.stopImmediatePropagation(); show('main'); } }, true);
-  function open(v = 'main', opt = {}) { resume = !!opt.resume; root.classList.remove('hidden'); show(v); }
+  // Esc: 연습, 대전 화면이면 뒤로 (홈 첫 화면이면 메뉴가 열림). 레슨 기술 고르기는 연습 화면으로
+  addEventListener('keydown', e => { if (e.key === 'Escape' && on() && view !== 'main' && G.menuEl && G.menuEl.classList.contains('hidden') && !document.querySelector('#pair:not(.hidden), #room:not(.hidden)')) { e.preventDefault(); e.stopImmediatePropagation(); show(view === 'les' ? 'prac' : 'main'); } }, true);
+  // ---- 레슨: 튜토리얼 엔진(window.__pb.tut)에 기술을 걸어 두고 튜토리얼 시작 길로 (라켓이 없으면 QR 창, 연결되면 이어서) ----
+  const tutApi = () => { const t = window.__pb && window.__pb.tut; return t && typeof t.want === 'function' ? t : null; };
+  function lesWant(id) { const t = tutApi(); if (t) t.want(id, id ? lesEnd : null); }
+  function lesEnd() { if (on() && view === 'prac') show('les'); }   // 그만하면 기술 고르기로 (홈이 연습 화면을 연 뒤)
+  function startLes(id) {
+    const t = tutApi(); if (!t) return;
+    lesWant(id); G.go('tut');
+    if (t.on) return;
+    // QR 창을 거침: 라켓 없이 닫으면 걸어 둔 레슨을 지움 (다음 튜토리얼이 레슨으로 열리지 않게)
+    const pr = document.getElementById('pair'); if (!pr) return;
+    const mo = new MutationObserver(() => { if (!pr.classList.contains('hidden')) return; mo.disconnect(); setTimeout(() => { if (!t.on) lesWant(null); }, 400); });
+    mo.observe(pr, { attributes: true, attributeFilter: ['class'] });
+  }
+  // ---- 관전 모드: 두 선수 모두 컴퓨터로 새 경기. 홈이 다시 열리면 끔 ----
+  const watchChip = () => document.getElementById('watchChip');
+  const watching = () => (typeof G.watching === 'function' ? !!G.watching() : !!watchChip() && watchChip().style.display === 'block');
+  function setWatchOn(v) { if (typeof G.watch === 'function') { G.watch(v); return true; } const pb = window.__pb; if (pb && typeof pb.setWatch === 'function') { pb.setWatch(v); return true; } return false; }
+  function startWatch() {
+    lesWant(null);
+    if (typeof G.watch === 'function') { G.watch(true); return; }
+    if (!setWatchOn(true)) return;
+    G.go('1p');   // 관전 중에는 라켓 없이도 바로: 1인 모드 0 : 0 새 경기, 홈 닫기
+  }
+  function open(v = 'main', opt = {}) {
+    if (watching() && setWatchOn(false)) opt = { ...opt, resume: false };   // 관전을 끄면 하던 경기는 이어 가지 않음
+    resume = !!opt.resume; root.classList.remove('hidden'); show(v);
+  }
   function close() { closeInfo(false); root.classList.add('hidden'); resume = false; bub.hidden = true; }
   const on = () => !root.classList.contains('hidden');
 

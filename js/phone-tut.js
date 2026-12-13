@@ -2,7 +2,8 @@
 //   튜토리얼 중에는 평소 스윙 결과(큰 글씨, 세기 막대, 이전 스윙)를 숨겨 카드 결과와 섞이지 않게 함 (body.tut)
 //   받은 값은 netmsg.js의 cleanTut로 검사하고, 글은 정해진 말(TUT_L, TUT_WHY)로만 만들어 textContent로 씀. js/phone.js가 PBTut로 넘겨 줌
 //   라켓에서 '건너뛰기'(한 번 더 물어봄), '다음으로'(8번 넘게 못 했을 때만 보임)를 누르면 {t:'tut', k:'skip'|'next'}를 보냄
-import { cleanTut, TUT_IDS, TUT_L, TUT_ASK, TUT_ASK_SUB, TUT_WHY } from './badminton/netmsg.js?v=20261213t2';
+//   레슨(메시지에 ls): 기술 이름, 한 줄, 성공과 시도 수. '그만하기'(한 번 더 물어봄)는 {t:'tut', k:'skip'}
+import { cleanTut, TUT_IDS, TUT_L, TUT_ASK, TUT_ASK_SUB, TUT_WHY, lesText } from './badminton/netmsg.js?v=20261213t5';
 
 const st = document.createElement('style');
 st.textContent = `
@@ -32,6 +33,10 @@ st.textContent = `
 #tutCard .bt button { min-height: 48px; padding: 0 18px; border: 0; background: rgba(255,255,255,.12); color: #fff; font: 800 16px var(--kr, sans-serif); }
 #tutCard .bt button.pri { background: #fff; color: #0a0e18; font-weight: 900; }
 #tutCard .bt .q { flex-basis: 100%; font: 800 17px var(--kr, sans-serif); }
+#tutCard .lc { display: flex; align-items: baseline; gap: 14px; margin-top: 10px; }
+#tutCard .lc b { font: italic 900 38px/1 var(--num, sans-serif); color: var(--ok, #2ad07c); }
+#tutCard .lc b small { margin-left: 6px; font: 800 16px var(--kr, sans-serif); font-style: normal; color: #f3f5fa; }
+#tutCard .lc span { font: 700 15px var(--kr, sans-serif); color: var(--dim, #ccd); }
 #tutCard .bt button:focus-visible { outline: 3px solid var(--me-hi, #6f97ff); outline-offset: -3px; }
 body.tut #result, body.tut #big, body.tut #chips, body.tut #str, body.tut #meter, body.tut #hist { display: none !important; }
 @media (max-height: 560px) { #tutCard .h { font-size: 24px; } #tutCard .l { font-size: 15px; } #tutCard .f b { font-size: 26px; } }`;
@@ -50,7 +55,7 @@ function box() {
   return card;
 }
 function kick(m) {
-  const k = mk('div', 'k'); k.append(mk('b', null, '튜토리얼'));
+  const k = mk('div', 'k'); k.append(mk('b', null, m && m.ls ? '레슨' : '튜토리얼'));
   if (m && m.l) {
     k.append(mk('span', 'n', `${m.l} / ${m.L}`));
     const pg = mk('div', 'pg'); for (let i = 1; i <= m.L; i++) pg.append(mk('i', i < m.l ? 'd' : i === m.l ? 'c' : '')); k.append(pg);
@@ -60,6 +65,11 @@ function kick(m) {
 // 아래 버튼 줄: 다음으로(받을 때만) + 건너뛰기 (누르면 한 번 더 물어봄)
 function buttons(m) {
   const row = mk('div', 'bt');
+  if (m.ls) {   // 레슨: 그만하기 (한 번 더 물어봄)
+    if (conf) row.append(mk('span', 'q', '레슨을 그만할까요?'), bt('그만하기', 'pri', () => { conf = false; send({ t: 'tut', k: 'skip' }); }), bt('계속하기', null, () => { conf = false; draw(); }));
+    else row.append(bt('그만하기', null, () => { conf = true; draw(); }));
+    return row;
+  }
   if (conf) {
     row.append(mk('span', 'q', '튜토리얼을 건너뛸까요?'), bt('건너뛰기', 'pri', () => { conf = false; send({ t: 'tut', k: 'skip' }); }), bt('계속하기', null, () => { conf = false; draw(); }));
   } else {
@@ -75,6 +85,7 @@ function draw(fb) {
     c.replaceChildren(kick(null), mk('div', 'h ok', '튜토리얼 끝!'), mk('div', 'l', '한 번 휘두르면 경기하러 가요'));
     return;
   }
+  if (m.ls) { drawLes(c, m, fb); return; }
   const T = TUT_L[TUT_IDS[m.l - 1]], kids = [kick(m)];
   if (m.ph === 'pass') kids.push(mk('div', 'h ok', `${T.name} 통과!`), mk('div', 'l', m.l < m.L ? `다음은 ${TUT_L[TUT_IDS[m.l]].name}` : '마지막 단계까지 했어요'));
   else if (m.ph === 'ex') kids.push(mk('div', 'h', T.name), mk('div', 'l', T.line), mk('div', 'g', '준비되면 라켓을 휘둘러요'));
@@ -92,18 +103,37 @@ function draw(fb) {
   kids.push(buttons(m));
   c.replaceChildren(...kids);
 }
+function fbBox(fb) {
+  const f = mk('div', 'f');
+  if (fb) { f.className = 'f ' + (fb.good ? 'y' : 'x'); f.append(mk('b', null, fb.good ? '좋아요!' : '다시 한 번')); const s = fb.good ? '' : fb.why ? TUT_WHY[fb.why] : ''; if (s) f.append(mk('span', null, s)); }
+  return f;
+}
+// 레슨 카드: 기술 이름, 한 줄(서브는 지금 넣을 서브), 성공 수와 시도 수, 방금 결과
+function drawLes(c, m, fb) {
+  const T = lesText(m.ls), kids = [kick(m), mk('div', 'h', T.name)];
+  if (m.ph === 'ex') kids.push(mk('div', 'l', T.line), mk('div', 'g', '준비되면 라켓을 휘둘러요'));
+  else {
+    if (m.ask) { const a = mk('div', 'a', TUT_ASK[m.ask]); a.append(mk('small', null, TUT_ASK_SUB[m.ask])); kids.push(a); }
+    else kids.push(mk('div', 'l', T.go));
+    const n = mk('b', null, String(m.ok)); n.append(mk('small', null, '성공'));
+    const lc = mk('div', 'lc'); lc.append(n, mk('span', null, `시도 ${m.n}`)); kids.push(lc, fbBox(fb));
+  }
+  kids.push(buttons(m));
+  c.replaceChildren(...kids);
+}
+const key = m => (m.ls ? 'ls:' + m.ls : m.l);   // 같은 단계(레슨이면 같은 기술)인지
 function on(d) {
   const m = cleanTut(d);
   if (!m) return;
   if (m.k === 'off') { if (card) card.remove(); card = null; document.body.classList.remove('tut'); last = null; conf = false; return; }
   if (m.k === 'fb') {   // 진행 숫자를 바꾸고 결과를 크게 (다음 카드가 오면 사라짐)
-    if (last && last.k === 'card') { last = { ...last, ok: m.ok, n: m.n, more: m.more }; draw(m); clearTimeout(fbT); fbT = setTimeout(() => { if (last && last.k === 'card') draw(); }, 2200); }
+    if (last && last.k === 'card' && key(last) === key(m)) { last = { ...last, ok: m.ok, n: m.n, more: m.more }; draw(m); clearTimeout(fbT); fbT = setTimeout(() => { if (last && last.k === 'card') draw(); }, 2200); }
     return;
   }
-  if (m.k === 'card' && last && last.k === 'card' && last.l === m.l && m.ph === 'go' && last.ph === 'go' && card && card.querySelector('.f:not(:empty)')) {
+  if (m.k === 'card' && last && last.k === 'card' && key(last) === key(m) && m.ph === 'go' && last.ph === 'go' && card && card.querySelector('.f:not(:empty)')) {
     last = m; return;   // 같은 단계의 다음 공: 방금 결과를 조금 더 보여 줌 (타이머가 지우며 다시 그림)
   }
-  if (m.k === 'card' && (!last || last.l !== m.l)) conf = false;
+  if (m.k === 'card' && (!last || key(last) !== key(m))) conf = false;
   last = m; clearTimeout(fbT); draw();
 }
 window.PBTut = d => { if (d && d.t === 'tut') on(d); };

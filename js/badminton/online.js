@@ -7,7 +7,7 @@
 
 import { G, COURT, TECH, DIFF, DIFF_ORDER, clamp } from './config.js?v=20261212g5d';
 import { showResult, hideResult, resultShown, setResultHint } from './result.js?v=20261213t1';
-import * as NM from './netmsg.js?v=20261213t2';
+import * as NM from './netmsg.js?v=20261213t5';
 
 export function makeOnline(ctx) {
   const {
