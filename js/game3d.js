@@ -232,7 +232,7 @@ const EW = () => EARLY_WIN0 * winK() * WIN_RC[diffKey], LW = () => LATE_WIN0 * M
 const LATE_GO = 0.06, LATE_LEAD = 0.12, LATE_GRACE = 0.06, LATE_SPLIT = 0.15;
 // 늦은 타구 경계를 부드럽게(12-12 사용자): 0.15초 한 점에서 갑자기 바뀌지 않게, 늦은 정도 LATE_A~LATE_B 사이에서
 //   판정 높이를 앞 타점 높이 → 실제 셔틀 높이로 서서히 옮김(스매시 속도도 서서히 줄고, 낮아지면 드롭·클리어로)
-const LATE_A = 0.05, LATE_B = 0.35;
+const LATE_A = 0.2, LATE_B = 0.5;   // 12-13 사용자 "스매시, 드라이브가 안 됨, 공이 늦게 맞음 → 후보정을 거의 없애": 0.05~0.35 → 0.2~0.5 (0.2초 늦은 스윙까지는 계획한 타점 높이 그대로 기술을 고름)
 const lateW = lateness => { const k = clamp((lateness - LATE_A) / (LATE_B - LATE_A), 0, 1); return k * k * (3 - 2 * k); };
 const lateEndT = () => sh.late ? Math.max(sh.idealT + LW(), sh.late.t1 + LATE_GRACE) : sh.idealT + LW();   // 이때까지 안 치면 놓침
 // ---- 원 색 = 칠 수 있는 스윙 (12-15 rg 사용자): 초록 = 오버헤드, 주황 = 언더핸드 ----
