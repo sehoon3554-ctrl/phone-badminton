@@ -12,14 +12,15 @@ import { COURT, HALF_W, NET_X, NET_H, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HO
 import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planLate, liftShot } from './badminton/physics.js?v=20261213t1';
 import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTimingC, tiltNudge, aimMix, aimSide, aimLabel, aimTarget, AIM_CDEF, AIM_CMIN, AIM_CMAX } from './badminton/shots.js?v=20261213t1';
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261213t1';
-import * as NM from './badminton/netmsg.js?v=20261213t2';
-import { makeOnline } from './badminton/online.js?v=20261213t2';
-import { makeUi } from './badminton/ui.js?v=20261213t1';
-import { makeModes } from './badminton/modes.js?v=20261213t3';
+import * as NM from './badminton/netmsg.js?v=20261213t4';
+import { makeOnline } from './badminton/online.js?v=20261213t4';
+import { makeUi } from './badminton/ui.js?v=20261213t4';
+import { makeModes } from './badminton/modes.js?v=20261213t4';
 import { CAREER_N, persona } from './badminton/career.js?v=20261213t3';
-import { makeHome } from './badminton/home.js?v=20261213t3';
+import { makeHome } from './badminton/home.js?v=20261213t4';
 import { makeBgm } from './badminton/bgm.js?v=20261213s3';
-import { makeVoices, CHAR, ME_VOICE, OPP_DEFAULT } from './badminton/voices.js?v=20261213t1';
+import { makeCrowd } from './badminton/crowd.js?v=20261213t4';
+import { makeVoices, CHAR, ME_VOICE, OPP_DEFAULT } from './badminton/voices.js?v=20261213t4';
 
 // ---------- 저장소 (localStorage·sessionStorage) ----------
 // 쿠키 차단·사생활 보호 모드·용량 초과면 저장소에 손대기만 해도 오류가 나서 페이지가 아예 안 떴음 → 실패하면 이 탭 메모리에만 둠
@@ -1009,6 +1010,9 @@ function unlockSnd() {   // 브라우저는 클릭·키 입력 뒤에만 소리�
 addEventListener('pointerdown', unlockSnd); addEventListener('keydown', unlockSnd);
 // 배경음악 (js/badminton/bgm.js): 홈, 사다리 = 홈 곡 / 스토리 대사 = 긴장 곡 / 경기 중 = 조용히 / 경기 끝 = 징글 (경기 뒤 대사 동안에도 이어서)
 const bgm = makeBgm({ ctx: () => sndCtx, base: new URL('../assets/bgm/', import.meta.url) }); window.PBBgm = bgm;   // 크기는 메뉴의 배경음악 (js/badminton/ui.js applyLv)
+// 관중 소리 (js/badminton/crowd.js, 12-13 사용자가 고름): 경기 중 웅성임 아주 작게, 점수 나면 박수, 긴 랠리나 게임을 따면 큰 환호
+const crowd = makeCrowd({ ctx: () => sndCtx, base: new URL('../assets/sounds/crowd/', import.meta.url) }); window.PBCrowd = crowd;   // 크기는 메뉴의 관중 소리
+setInterval(() => { try { crowd.tick(!RECORD && !COLLECT && !drillOn() && bgmScene() === 'none' && !(home && home.on()), sh.state === 'toMe' || sh.state === 'toAI'); } catch (e) {} }, 250);
 let bgmRes = false;   // 경기가 끝나 징글을 울린 뒤, 결과 화면이 닫힐 때까지
 function bgmScene() {
   if (RECORD || COLLECT) return 'none';
@@ -1612,6 +1616,7 @@ function resolvePoint() {
   const ptStm = stmPair();   // 12-16 기록: 점수가 난 때의 체력 [남색, AI] (회복 전)
   fatRest();
   const rallyN = mstat.rally; mstat.longest = Math.max(mstat.longest, mstat.rally); mstat.rally = 0;
+  if (!COLLECT && !drillOn()) crowd.point(winner === 'me' || MP2, rallyN >= 12 || wonGame(score[winner], score[winner === 'me' ? 'ai' : 'me']));   // 관중: 박수, 긴 랠리·게임을 따면 큰 환호
   if (arena) arena.cheer(winner === 'me' || MP2 ? 1 : 0.5); emitUi('cheer', winner === 'me' || MP2 ? 1 : 0.5);
   glogPush({ ev: 'point', winner, why, by: h, last: h === 'me' ? lastTech : ai.shotKind, rally: rallyN, score: [score.me, score.ai], games: [games.me, games.ai], stm: ptStm });
   const WHY = { NET: '네트에 걸림', OUT: '아웃', 'SERVICE FAULT': '서비스 폴트' };

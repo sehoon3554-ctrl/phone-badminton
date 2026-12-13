@@ -5,12 +5,13 @@
 //   숨소리는 지친 정도에 따라 세 단계 녹음 (조금 지침 / 꽤 지침 / 녹초)
 //   상대는 코트 건너편이라 작고 먹먹하게(저역 통과). 같은 소리가 겹치지 않게 종류마다 쉬는 시간
 //   파일: assets/voice/*.mp3 (출처: assets/voice/CREDITS.txt, 12-13 사용자가 듣고 고른 것)
+// 다이빙 소리 (12-13 사용자가 고름): 남자는 n3b Grunt 하나(목소리 높이로 사람마다 다르게), 여자는 Cici Fyre 두 개와 martian 하나
 export const SETS = {
-  M1: { dive: ['m_dive_ar1', 'm_dive_ar2', 'm_dive_ar3'], kiai: ['m_kiai_al1', 'm_kiai_al2', 'm_kiai_al3'] },   // 기합, 숨소리: Alba MacKenna
-  M2: { dive: ['m_dive_ar1', 'm_dive_ar2', 'm_dive_ar3'], kiai: ['m_kiai_hah1'] },   // 짧고 날카로운 "하!"
+  M1: { dive: ['m_dive_n3b1'], kiai: ['m_kiai_al1', 'm_kiai_al2', 'm_kiai_al3'] },   // 기합, 숨소리: Alba MacKenna
+  M2: { dive: ['m_dive_n3b1'], kiai: ['m_kiai_hah1'] },   // 짧고 날카로운 "하!"
   F1: { dive: ['f_dive_cc1', 'f_dive_cc2'], kiai: ['f_kiai_cc1', 'f_kiai_cc2'] },   // Cici Fyre Type 3
-  F2: { dive: ['f_dive_re1'], kiai: ['f_kiai_re1'] },   // Reitanna
-  F3: { dive: ['f_dive_ke1'], kiai: ['f_kiai_t2'] },
+  F2: { dive: ['f_dive_cc2'], kiai: ['f_kiai_re1'] },   // Reitanna
+  F3: { dive: ['f_dive_cc1'], kiai: ['f_kiai_t2'] },
   F4: { dive: ['f_dive_ma1'], kiai: ['f_kiai_t1'] },   // 밝고 어린 목소리
 };
 // 스토리 선수 번호 → [세트, 목소리 높이]. 나이와 덩치에 맞춰 높이를 정함

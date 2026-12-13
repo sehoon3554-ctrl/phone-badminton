@@ -16,3 +16,8 @@ hit_S01.mp3 ~ hit_S21.mp3: 사용자가 제공한 배드민턴 타구음 녹음�
 - https://freesound.org/s/71224/  (30 Sneaker Squeaks.wav) → squeak_01 ~ squeak_05
 - https://freesound.org/s/88502/  (sneaker squeak rubber.wav) → squeak_06 ~ squeak_09
 - https://freesound.org/s/187343/  (Rubber Shoe Squeak.wav) → squeak_10
+
+관중 소리 (assets/sounds/crowd/, 12-13 사용자가 고름, js/badminton/crowd.js). 음량을 맞추고 길이를 자른 것, 웅성임은 끝과 처음을 겹쳐 반복되게 만듦
+- applause.mp3: "Applause" by Blender Foundation, CC BY 3.0 — https://opengameart.org/content/applause
+- cheer.mp3: "Wide Applause Whoops Walla" by TheWAVLab, CC BY 4.0 — https://freesound.org/people/TheWAVLab/sounds/612074/
+- murmur.mp3: "AMBCele_Indoor Public Space Busy Crowd Talking 01" by KVV_Audio, CC BY 4.0 — https://freesound.org/people/KVV_Audio/sounds/874805/
