@@ -920,3 +920,4 @@
 - t17 (12-13 사용자): 홈 두 사람 카드 사선 경계 자르기(.hl/.hr), 얼굴 위치
 - t18 (12-13 사용자): 홈 카드 얼굴-사선 간격 넉넉히
 - t19 (12-13 사용자): 친구 아이패드(사파리, 크롬)에서 소리 켜기 안 됨 → touchend/click에서도 풀기, 무음 버퍼, audioSession playback, 버튼 z-index 45
+- t20 (12-13 사용자): 친구 아이폰 라켓 소리 안 남 → phone.js도 state!=='running'이면 resume + 무음 버퍼 (t19에서 audioSession playback, touchend 이미 추가)
