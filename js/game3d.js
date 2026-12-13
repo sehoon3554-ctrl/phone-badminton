@@ -19,7 +19,7 @@ import { makeModes } from './badminton/modes.js?v=20261219cl';
 import { CAREER_N, persona } from './badminton/career.js?v=20261219cl';
 import { makeHome } from './badminton/home.js?v=20261219cl';
 import { makeBgm } from './badminton/bgm.js?v=20261213bg';
-import { makeVoices, VOICE_F } from './badminton/voices.js?v=20261213vo2';
+import { makeVoices, CHAR, ME_VOICE, OPP_DEFAULT } from './badminton/voices.js?v=20261213vo3';
 
 // ---------- 저장소 (localStorage·sessionStorage) ----------
 // 쿠키 차단·사생활 보호 모드·용량 초과면 저장소에 손대기만 해도 오류가 나서 페이지가 아예 안 떴음 → 실패하면 이 탭 메모리에만 둠
@@ -997,18 +997,20 @@ function bgmScene() {
 }
 let bgmLast = '';   // 장면이 바뀔 때 경기 기록에 남김 (음성 피드백과 시각을 맞춰 보기용)
 setInterval(() => { try { const sc = bgmScene(); bgm.tick(sc); const st = bgm.state, k = st.scene + '/' + (st.jingle || st.cur || '-'); if (k !== bgmLast) { bgmLast = k; glogPush({ ev: 'bgm', scene: st.scene, song: st.jingle || st.cur || null }); } } catch (e) {} }, 200);
-// 선수 목소리 (js/badminton/voices.js): 다이빙 "으윽", 스매시 기합, 지치면 숨소리. 성별: 나는 고른 그림, 상대는 스토리 선수마다
+// 선수 목소리 (js/badminton/voices.js): 다이빙 "으윽", 스매시 기합, 지치면 숨소리. 캐릭터마다 목소리 고정: 나는 고른 그림, 상대는 스토리 선수마다
 const voices = makeVoices({ ctx: () => sndCtx, base: new URL('../assets/voice/', import.meta.url) }); window.PBVoice = voices;   // 크기는 메뉴의 선수 목소리
-function vGender(who) {
-  if (who === 'me') { const lk = careerUi && careerUi.prog && careerUi.prog.look; return lk === 'f' ? 'f' : 'm'; }
-  return car.on && car.p && VOICE_F.has(car.p.n) && !MP2 ? 'f' : 'm';
+function vChoice(who) {   // → [목소리 세트, 높이]
+  const lk = careerUi && careerUi.prog && careerUi.prog.look, mine = ME_VOICE[lk === 'f' ? 'f' : 'm'];
+  if (who === 'me') return mine;
+  const o = (!MP2 && car.on && car.p && CHAR[car.p.n]) || OPP_DEFAULT;
+  return o[0][0] === mine[0][0] && Math.abs(o[1] - mine[1]) < 0.05 ? [o[0], o[1] * 0.93] : o;   // 나와 같은 성별에 높이까지 비슷하면 (다이빙 소리 파일이 같을 수 있음) 상대를 조금 낮게
 }
-function voice(who, kind, amt) { if (RECORD || COLLECT) return; try { const g = vGender(who); if (voices.play(who, g, kind, amt)) glogPush({ ev: 'voice', who, kind, g }); } catch (e) {} }   // 낸 목소리도 경기 기록에
+function voice(who, kind, amt) { if (RECORD || COLLECT) return; try { const f = voices.play(who, vChoice(who), kind, amt); if (f) glogPush({ ev: 'voice', who, kind, f }); } catch (e) {} }   // 낸 목소리도 경기 기록에
 const vHit = (side, tech) => { if (tech === 'smash') voice(side === 'me' ? 'me' : 'ai', 'kiai'); };
 // 숨소리: 체력 0.5 아래부터. 지칠수록 자주, 크고 가쁘게 (조금 지치면 작고 느리게). 경기 중에만
 setInterval(() => {
   if (RECORD || COLLECT || paused || !sndCtx || sh.state === 'over') return;
-  voices.preload();
+  voices.preload([vChoice('me')[0], vChoice('ai')[0]]);
   for (const side of ['me', 'ai']) {
     if (!fatOn(side)) continue;
     const t = clamp((0.5 - stam[side]) / 0.35, 0, 1); if (!t) continue;
@@ -2775,6 +2777,26 @@ function resetArm() {   // true면 지금 초기화
 }
 addEventListener('keydown', e => { if (rArmT && keyOf(e) !== 'r' && keyOf(e) !== 'R') resetCancel(); }, true);
 addEventListener('pointerdown', e => { if (rArmT && !(e.target.closest && e.target.closest('#helpPanel [data-key="r"]'))) resetCancel(); }, true);
+// 스토리 모드 초기화 (12-13 사용자: 처음부터 할 수 있게): 두 번 눌러야 실행. 진행(이긴 상대, 이름, 그림, 튜토리얼, 첫 이야기)을 지우고 홈으로
+let srArmT = 0;
+const srRow = () => document.getElementById('storyReset');
+function storyResetCancel() { if (!srArmT) return; clearTimeout(srArmT); srArmT = 0; const b = srRow(); if (b) { b.classList.remove('arm'); const c = b.querySelector('span.cf'); if (c) c.remove(); } }
+function storyReset() {
+  const b = srRow();
+  if (CAR() && !(home && home.on()) && !(careerUi && (careerUi.ladderOn() || careerUi.nameOn()))) { notice('스토리 경기 중에는 못 해요', '스토리 모드 초기화', 2.4); return; }
+  if (!srArmT) {
+    srArmT = setTimeout(storyResetCancel, 3000);
+    if (b) { b.classList.add('arm'); if (!b.querySelector('span.cf')) b.insertAdjacentHTML('beforeend', '<span class="cf">한 번 더 누르면 모두 지워져요</span>'); }
+    notice('한 번 더 누르면 초기화', '스토리 모드 초기화', 3); return;
+  }
+  storyResetCancel();
+  LS.set('pbCareer', '{}'); glogPush({ ev: 'storyReset' });
+  if (careerUi) { careerUi.reload(); careerUi.hideAll(); }
+  if (home) home.open('main');
+  notice('처음부터 다시 해요', '스토리 모드 초기화', 2.4);
+}
+if (srRow()) srRow().addEventListener('click', storyReset);
+addEventListener('pointerdown', e => { if (srArmT && !(e.target.closest && e.target.closest('#storyReset'))) storyResetCancel(); }, true);
 function setDiff(k) {
   if (ONL === 'guest') { guestOnly(); return; }
   if (CAR()) { notice('상대마다 정해져 있어요', '스토리 모드 난이도'); return; }   // 스토리 모드: 난이도는 상대가 정함
