@@ -99,6 +99,7 @@
       msg.textContent = '';
       setConn('ok');
       send({ t: 'hello', live: started });   // 경기장 화면에 이 폰이 이미 시작했는지 알림 (새 라켓이면 시작할 때까지 경기 멈춤)
+      if (window.PBDevSend) window.PBDevSend();   // 개발자 모드의 짧은 경기 (3점)를 경기장에 알림 (phone.html)
       calSent = null; sendCal();   // 다시 붙으면 보정 상태 다시 알림
       if (started) startBtn.style.display = 'none';
     });

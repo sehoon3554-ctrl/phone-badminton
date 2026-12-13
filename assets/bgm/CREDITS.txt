@@ -1,0 +1,19 @@
+배경음악 출처 (모두 OpenGameArt.org, 곡 페이지의 라이선스 칸에서 확인)
+음량을 맞추고 mp3로 바꾼 것 말고는 고치지 않음
+
+home.mp3  : Squirrel Village Lounge (SL_Loop) / SoManyWhales / CC BY 4.0
+            https://opengameart.org/content/squirrel-village-lounge
+story.mp3 : Road Trip / Umplix / CC0
+            https://opengameart.org/content/road-trip
+win.mp3   : And the winner is / congusbongus / CC0
+            https://opengameart.org/content/and-the-winner-is
+champ.mp3 : WIN_AGAINST_CHAMPION (Fanfares) / Spring Spring / CC BY 4.0 (여러 라이선스 중 선택)
+            https://opengameart.org/content/fanfares
+lose.mp3  : Sad Tuba Fanfare (Happy and Sad Tuba Fanfare) / Trex0n / CC0
+            https://opengameart.org/content/happy-and-sad-tuba-fanfare
+
+CC BY 곡은 경기장 화면 메뉴의 '소리와 진동' 아래에 출처를 적어 둠
+prac.mp3  : Funky Menu Loop (longer) / iamoneabe / CC0
+            https://opengameart.org/content/funky-menu-loop
+duel.mp3  : Bgm Blues Guitar Loop / Ncone / CC BY 3.0
+            https://opengameart.org/content/bgm-blues-guitar-loop

@@ -14,10 +14,12 @@ import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTimingC, tilt
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261219hm2';
 import * as NM from './badminton/netmsg.js?v=20261219cl';
 import { makeOnline } from './badminton/online.js?v=20261219cl';
-import { makeUi } from './badminton/ui.js?v=20261219cl';
+import { makeUi } from './badminton/ui.js?v=20261213bg';
 import { makeModes } from './badminton/modes.js?v=20261219cl';
 import { CAREER_N, persona } from './badminton/career.js?v=20261219cl';
 import { makeHome } from './badminton/home.js?v=20261219cl';
+import { makeBgm } from './badminton/bgm.js?v=20261213bg';
+import { makeVoices, VOICE_F } from './badminton/voices.js?v=20261213vo2';
 
 // ---------- 저장소 (localStorage·sessionStorage) ----------
 // 쿠키 차단·사생활 보호 모드·용량 초과면 저장소에 손대기만 해도 오류가 나서 페이지가 아예 안 떴음 → 실패하면 이 탭 메모리에만 둠
@@ -295,10 +297,12 @@ function hitCaption(tech, who = 'me', late = false, note = null) {
 }
 const GAME_PTS = 11, GAME_CAP = 15;   // 한 판 점수, 듀스 상한
 let GAMES_WIN = 2;   // 이기는 판 수: 3판 2선승, 스토리 모드는 1게임 (새 경기를 시작할 때 matchFmt가 정함)
-const matchFmt = () => { GAMES_WIN = CAR() ? 1 : 2; };
+let devShort = false;   // 개발자용 짧은 경기 (12-13 사용자): 라켓 개발자 모드를 켜면 모든 모드가 한 게임 3점, 듀스 없음
+const DEV_PTS = 3;
+const matchFmt = () => { GAMES_WIN = devShort || CAR() ? 1 : 2; };
 const GAMES_N = () => GAMES_WIN * 2 - 1;   // 점수판 'GAME 1 / 3'의 3
 // 듀스(12-11 사용자): 10:10부터는 2점 차로 이겨야 함. 14:14면 다음 1점(15점)을 낸 쪽이 이김 (실제 21점·30점 상한을 11점에 맞춤)
-const wonGame = (a, b) => a >= GAME_CAP || (a >= GAME_PTS && a - b >= 2);
+const wonGame = (a, b) => devShort ? a >= DEV_PTS : a >= GAME_CAP || (a >= GAME_PTS && a - b >= 2);
 const score = { me: 0, ai: 0 }, games = { me: 0, ai: 0 };   // games: 이긴 판 수
 // 경기 기록(결과 화면용): 판별 점수, 맞힌 샷·헛스윙, 최장 랠리(타 수), 내 최고 타구 속도, 기술별 횟수
 const newStats = () => ({ games: [], hits: 0, misses: 0, rally: 0, longest: 0, maxSpeed: 0, techs: {}, p: { me: { hits: 0, misses: 0, maxSpeed: 0 }, ai: { hits: 0, misses: 0, maxSpeed: 0 } } });   // p: 2인 대전 선수별
@@ -923,6 +927,7 @@ function startDive(o, tx, tz) {
   if (d < dmin || d > 4.2 || o.dive) return;
   const dist = clamp(d - 0.9, 0.3, 2.0);
   o.dive = { t0: gameT, sx: o.x, sz: o.z, dx: dx / d, dz: dz / d, dist };
+  voice(o === me ? 'me' : 'ai', 'dive');   // "으윽!"
   { const who = o === me ? 'me' : 'ai'; glogPush({ ev: 'dive', who, save: !!o.saveDive, stm: stmPair() }); if (SIMH) simLog.push({ e: 'dive', who, t: +gameT.toFixed(2), save: !!o.saveDive, st: +stam.ai.toFixed(2), stm: +stam.me.toFixed(2) }); }   // 12-16 기록
   o.x = o.tx = o.x + dx / d * dist; o.z = o.tz = o.z + dz / d * dist;
   o.vx = o.vz = 0; o.pend = null; o.arriveAt = null;
@@ -977,6 +982,39 @@ function unlockSnd() {   // 브라우저는 클릭·키 입력 뒤에만 소리�
   try { if (!sndCtx) sndCtx = new (window.AudioContext || window.webkitAudioContext)(); if (sndCtx.state === 'suspended') sndCtx.resume(); window.PBHitSound && PBHitSound.load(sndCtx); } catch (e) {}
 }
 addEventListener('pointerdown', unlockSnd); addEventListener('keydown', unlockSnd);
+// 배경음악 (js/badminton/bgm.js): 홈, 사다리 = 홈 곡 / 스토리 대사 = 긴장 곡 / 경기 중 = 조용히 / 경기 끝 = 징글 (경기 뒤 대사 동안에도 이어서)
+const bgm = makeBgm({ ctx: () => sndCtx, base: new URL('../assets/bgm/', import.meta.url) }); window.PBBgm = bgm;   // 크기는 메뉴의 배경음악 (js/badminton/ui.js applyLv)
+let bgmRes = false;   // 경기가 끝나 징글을 울린 뒤, 결과 화면이 닫힐 때까지
+function bgmScene() {
+  if (RECORD || COLLECT) return 'none';
+  const res = !!document.getElementById('result'), talk = !!(story && story.on());
+  if (bgmRes) { if (res || talk) return 'res'; bgmRes = false; }
+  if (talk) return 'story';
+  if (home && home.on() && home.view === 'prac') return 'prac';
+  if (home && home.on() && home.view === 'duel') return 'duel';   // 대전 선택 화면 (12-13 사용자: Bgm Blues Guitar Loop)   // 연습 선택 화면 (12-13 사용자: Funky Menu Loop, 경기 시작하면 꺼짐)
+  if ((home && home.on()) || (careerUi && (careerUi.ladderOn() || careerUi.nameOn()))) return 'home';
+  return 'none';
+}
+let bgmLast = '';   // 장면이 바뀔 때 경기 기록에 남김 (음성 피드백과 시각을 맞춰 보기용)
+setInterval(() => { try { const sc = bgmScene(); bgm.tick(sc); const st = bgm.state, k = st.scene + '/' + (st.jingle || st.cur || '-'); if (k !== bgmLast) { bgmLast = k; glogPush({ ev: 'bgm', scene: st.scene, song: st.jingle || st.cur || null }); } } catch (e) {} }, 200);
+// 선수 목소리 (js/badminton/voices.js): 다이빙 "으윽", 스매시 기합, 지치면 숨소리. 성별: 나는 고른 그림, 상대는 스토리 선수마다
+const voices = makeVoices({ ctx: () => sndCtx, base: new URL('../assets/voice/', import.meta.url) }); window.PBVoice = voices;   // 크기는 메뉴의 선수 목소리
+function vGender(who) {
+  if (who === 'me') { const lk = careerUi && careerUi.prog && careerUi.prog.look; return lk === 'f' ? 'f' : 'm'; }
+  return car.on && car.p && VOICE_F.has(car.p.n) && !MP2 ? 'f' : 'm';
+}
+function voice(who, kind, amt) { if (RECORD || COLLECT) return; try { const g = vGender(who); if (voices.play(who, g, kind, amt)) glogPush({ ev: 'voice', who, kind, g }); } catch (e) {} }   // 낸 목소리도 경기 기록에
+const vHit = (side, tech) => { if (tech === 'smash') voice(side === 'me' ? 'me' : 'ai', 'kiai'); };
+// 숨소리: 체력 0.5 아래부터. 지칠수록 자주, 크고 가쁘게 (조금 지치면 작고 느리게). 경기 중에만
+setInterval(() => {
+  if (RECORD || COLLECT || paused || !sndCtx || sh.state === 'over') return;
+  voices.preload();
+  for (const side of ['me', 'ai']) {
+    if (!fatOn(side)) continue;
+    const t = clamp((0.5 - stam[side]) / 0.35, 0, 1); if (!t) continue;
+    if (Math.random() < 0.05 + 0.25 * t) voice(side, 'breath', t);   // 세기와 쉬는 시간은 voices.js breathShape
+  }
+}, 700);
 let updSndOff = () => {};
 // 소리 꺼짐 표시: 소리가 막혀 있는 동안만 (사용자 12-11: 시작 버튼 대신 표시만)
 {
@@ -1211,7 +1249,7 @@ function aiShot() {
   const err = COLLECT ? null : errPick(kind, pressed, ERR_K[diffKey] * ((PM() && PM().err) || 1) * (1 + AI_TIRED_ERR * tired));
   ai.shotKind = kind;
   glogPush({ ev: 'hit', who: 'ai', tech: kind, err, x: +sh.x.toFixed(2), y: +sh.y.toFixed(2), z: +sh.z.toFixed(2), forced: !!forced, inTech: lastTech, inKmh: Math.round(sh.kmh || 0) });
-  sndHit(kind);   // 컴퓨터 타구음: 나눠서면 노트북(화면)에서 (내 타구음은 폰(라켓)에서)
+  sndHit(kind); vHit('ai', kind);   // 컴퓨터 타구음: 나눠서면 노트북(화면)에서 (내 타구음은 폰(라켓)에서)
   SHOT[kind]();
   if (lateY !== null) {   // 늦은 타점: 스매시는 느리게(×0.6~1.0), 어깨 높이 클리어는 조금 높고 짧게, 허리 아래는 리프트 궤적
     if (kind === 'smash') vel *= Math.max(0.6, Math.min(1, 0.6 + 0.4 * (lateY - 1.75) / 0.5));
@@ -1406,7 +1444,7 @@ function swingCore(s, d, h, ago, meta = null, side = 'me') {
     o.hitPt = from;
     launch(solveShot(from, target, TECH[tech].ang, TECH[tech].clear, TECH[tech].v), side, true);
     hitCaption(tech, side);
-    lastTech = tech; o.shotKind = tech; o.lateShot = false; o.weakShot = false; onlHit(side, tech); sndHit(tech, sndOwn(side));   // 관전 모드면 폰이 치지 않으니 내 선수 타구음도 노트북에서
+    lastTech = tech; o.shotKind = tech; o.lateShot = false; o.weakShot = false; onlHit(side, tech); sndHit(tech, sndOwn(side)); vHit(side, tech);   // 관전 모드면 폰이 치지 않으니 내 선수 타구음도 노트북에서
     return { result: 'hit', tech, from };
   }
   if (!incomingTo(side) || sh.idealT === null) { miss('#aaa'); return { result: 'none' }; }
@@ -1518,7 +1556,7 @@ function swingCore(s, d, h, ago, meta = null, side = 'me') {
   // 중계 자막: 기술 이름 + 타구 속도. 아래 줄: 약하게 넘어간 공 > 크로스·직선 > 물러나 친 공 (정타는 아무것도 안 붙임)
   const al = hOver || COLLECT ? 'center' : aimLabel(aim);
   hitCaption(tech, side, lateHit && lw >= 0.5 && !under, tiredErr ? (tiredErr === 'net' ? '지쳐서 네트에 걸림' : '지쳐서 길게 나감') : weakSw ? (under ? '오버 스윙이라 약하게' : '언더 스윙이라 약하게') : shortLift ? '바닥 직전이라 짧게' : al === 'cross' ? '크로스' : al === 'straight' ? '직선' : null);
-  lastTech = tech; onlHit(side, tech); sndHit(tech, sndOwn(side));
+  lastTech = tech; onlHit(side, tech); sndHit(tech, sndOwn(side)); vHit(side, tech);
   return { result: 'hit', dtErr, tech, techY, frozenWait, terr: tiredErr, late: lateHit && lw >= 0.5, under, weak: weakSw, short: shortLift, aim: +aim.toFixed(2), aimC: Math.round(aimC * 1000), stroke, tgtZ: +tgtL.z.toFixed(2), from: { x: +from.x.toFixed(2), y: +from.y.toFixed(2), z: +from.z.toFixed(2) } };
 }
 
@@ -1837,6 +1875,7 @@ function update(dt) {
       sh.newGame = false; sh.state = 'over'; overAt = gameT;
       updateScoreEl(); room.lastRes = { winner: sh.matchWinner, games: mstat.games, stats: mstat }; emitUi('res', room.lastRes); room.rm = { me: false, ai: false };
       const cr = CAR() && careerUi ? careerUi.finish(car.p.n, sh.matchWinner === 'me') : null;   // 스토리 모드: 이기면 다음 상대가 열림 (저장)
+      if (!RECORD && !COLLECT) { bgmRes = true; bgm.result(MP2 || sh.matchWinner === 'me', !!(cr && cr.win && !cr.next)); }   // 경기 끝 징글: 이김(마지막 상대면 챔피언 징글) / 짐
       if (cr) resMain = cr.next ? () => carPick(persona(cr.next.n)) : cr.win ? () => { hideResult(); careerUi.showLadder(); } : () => carPick(car.p);   // 다음 상대, 다시 도전 = 대사부터
       const showR = () => showResult({ winner: sh.matchWinner, names: { ...PNAME }, mp2: MP2, onl: !!ONL, games: mstat.games, stats: mstat, techNames: Object.fromEntries(Object.entries(TECH).map(([k, v]) => [k, v.name])), car: cr, up: cr ? null : MP2 ? '대전으로' : '연습으로', diff: cr ? null : { cur: diffKey, list: DIFF_ORDER.map(k => [k, DIFF[k].name]) } }, () => ONL ? rematchVote('me') : resMain ? resMain() : restartMatch(), k => setDiff(k), () => homeExit());   // 결과 화면에서 다음 경기 난이도를 고름 (스토리 모드: 다음 상대·다시 도전 / 사다리로)
       if (cr && story) carLines(car.p, cr.win ? 'win' : 'lose', showR); else showR();   // 스토리 모드: 경기 뒤 대사 → 결과 화면
@@ -2611,7 +2650,14 @@ function onData(m, side = 'me') {
   if (m.t === 'chat') { if (chat) chat.fromPhone(m, side); return; }   // 라켓에서 보낸 채팅 (온라인·AI 대전은 내 라켓만, 한 화면 2인은 두 라켓. 검사는 chat.js → netmsg.js)
   if (m.t === 'tut') { if (tut && side === 'me') tut.fromPhone(m); return; }   // 튜토리얼: 라켓의 건너뛰기, 다음으로 (검사는 netmsg.js cleanTutUp)
   if (m.t === 'lineSkip') { if (side === 'me' && story && NM.cleanLineSkip(m)) story.skip(); return; }   // 라켓의 대사 '건너뛰기'
-  if (m.t === 'cfgSet') { if (rset) rset.fromPhone(m, side); return; }   // 라켓 타임 화면의 설정 (검사는 rset.js → netmsg.js)
+  if (m.t === 'cfgSet') { if (rset) rset.fromPhone(m, side); return; }
+  if (m.t === 'dev') {   // 라켓 개발자 모드 → 짧은 경기 (내 라켓만, 온라인 손님은 방장이 정함)
+    const on = m.on === true; if (side !== 'me' || ONL === 'guest' || on === devShort) return;
+    devShort = on; glogPush({ ev: 'dev', short: on });
+    if (score.me === 0 && score.ai === 0 && games.me === 0 && games.ai === 0) { matchFmt(); updateScoreEl(); }
+    notice(on ? '짧은 경기 (3점)' : '원래 규칙', on ? '개발자 모드: 한 게임 3점이면 이겨요' : '개발자 모드를 껐어요', 2.2);
+    return;
+  }   // 라켓 타임 화면의 설정 (검사는 rset.js → netmsg.js)
   const now = Date.now(), nt = slots[side].net;
   if (m.t === 'bye') { slots[side].bye = true; nlog('폰에서 라켓 연결을 끊음'); return; }   // 폰의 '연결 끊기': 곧 닫힘 → 끊김 알림 없이 QR 창
   // 새 라켓 준비: 폰이 연결되자마자 'hello'(시작했는지), 시작하기를 누르면 'live'. 보정을 시작하거나 한 번 휘둘러도 준비된 것으로 봄
@@ -2843,7 +2889,7 @@ const {
   get careerUi() { return careerUi; }, get story() { return story; }, get showServe() { return showServe; }, get home() { return home; }
 });
 
-window.__pb = { get lastTech() { return lastTech; }, test: { launch, swingCore: (...a) => swingCore(...a), hostSnap: () => hostSnap() }, startDive, resetRally, get net() { return net; }, slots, setVs: v => setVs(v), get MP2() { return MP2; }, get ONL() { return ONL; }, room, get glog() { return glog; }, startHost, startGuest, onlLeave, remLag, sh, me, ai, score, games, setWatch, mstat: () => mstat, onSwing, rec, TECH, predictLand, solveShot, planIntercept, MOVE, get prompt() { return prompt; }, saveRecording, dbg: { renderer, camera, scene }, get gameT() { return gameT; }, get conn() { return conn; } };
+window.__pb = { get lastTech() { return lastTech; }, test: { launch, swingCore: (...a) => swingCore(...a), hostSnap: () => hostSnap() }, startDive, resetRally, get net() { return net; }, slots, setVs: v => setVs(v), get MP2() { return MP2; }, get ONL() { return ONL; }, room, get glog() { return glog; }, stam, startHost, startGuest, onlLeave, remLag, sh, me, ai, score, games, setWatch, mstat: () => mstat, onSwing, rec, TECH, predictLand, solveShot, planIntercept, MOVE, get prompt() { return prompt; }, saveRecording, dbg: { renderer, camera, scene }, get gameT() { return gameT; }, get conn() { return conn; } };
 
 let last = performance.now(), fps = 0, fpsAcc = 0, fpsN = 0;
 // ?record: 영상 녹화용 — 실시간 대신 __pb.tick(dt)로 정해진 간격만큼씩 진행

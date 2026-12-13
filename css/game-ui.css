@@ -125,6 +125,7 @@ canvas { display: block; }
 #helpPanel h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font: 800 14px var(--bc-kr); color: var(--dim); }
 #helpPanel h4::before { content: ''; flex: none; width: 12px; height: 4px; background: var(--me); transform: skewX(-30deg); }
 #helpPanel h4 span { margin-left: auto; }
+#helpPanel .credit { margin: -2px 0 14px; font: 500 12px/1.5 var(--bc-kr); color: var(--dim); word-break: keep-all; }   /* 배경음악 출처 (CC BY 곡은 표시 필요) */
 #helpPanel .rows { display: grid; grid-template-columns: 1fr; gap: 4px; }   /* 한 줄에 하나씩 (12-11 사용자: 보기 편하게) */
 /* 한 줄 배치: 이름 왼쪽 · 설명 오른쪽(흐리게) · 키 맨 오른쪽 */
 #helpPanel .rows button.k { grid-template-columns: auto 1fr auto; column-gap: 12px; min-height: 44px; }
