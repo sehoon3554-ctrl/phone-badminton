@@ -923,3 +923,4 @@
 - t20 (12-13 사용자): 친구 아이폰 라켓 소리 안 남 → phone.js도 state!=='running'이면 resume + 무음 버퍼 (t19에서 audioSession playback, touchend 이미 추가)
 - t21 (12-13 사용자): 친구 스매시/드라이브 안 되고 늦게 맞음 → LATE_A/B 0.05/0.35 → 0.2/0.5 (늦은 타구 기술 강등을 늦춤). 원인 확정은 친구 경기 기록 필요
 - t22 (12-13 사용자): 2인 대전 체력바+체력 효과 (fatOn MP2&&!ONL, tiredOf(side), meMv(side), 새 경기 체력 초기화). 온라인은 미적용
+- t23 (12-13 사용자, 친구와 온라인 중): 온라인 체력바 (hostSnap fa → 손님 stam, 손님 fatTick 안 돎). fixB/onl.mjs 4 fail은 변경 전에도 같음(옛 문구)
