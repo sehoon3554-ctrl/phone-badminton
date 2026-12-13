@@ -1,6 +1,6 @@
 // 경기 결과 화면 (3판 2선승이 끝나면): 큰 기울임 '승리/패배', 게임 수 2–1, 판별 점수표, 기록 카드, 다시 하기
 // data: { winner: 'me'|'ai', names: {me, ai}, games: [[me, ai], ...], stats: { hits, misses, longest, maxSpeed, techs: {tech: n} }, techNames: {tech: '이름'} }
-//   car: 스토리 모드 (career.js finish) { win, n, of, name, rank, role, quote, img, learn, fresh, next, last } → 이기면 '이번 상대' 카드와 큰 버튼 '선수 화면으로', 지면 '다시 도전' 옆에 '스토리 모드로'(onLadder)
+//   car: 스토리 모드 (career.js finish) { win, n, of, name, rank, role, quote, img, learn, fresh, next, last } → 이기면 '이번 상대' 카드와 큰 버튼 '선수 화면으로', 지면 '다시 대결' 옆에 '스토리 모드로'(onLadder)
 //   up: 스토리 모드가 아닐 때 한 단계 위로 가는 버튼 글('연습으로', '대전으로') → onLadder (12-19 사용자: 홈 → 모드 화면 → 경기)
 const CSS = `
 #result { position: fixed; inset: 0; z-index: 20; opacity: 0; transition: opacity .35s; font-family: var(--bc-kr, system-ui, sans-serif); color: #f3f5fa; overflow-y: auto; overflow-x: hidden;
@@ -93,7 +93,6 @@ const CSS = `
 #result .alt:focus-visible { outline: 3px solid #6f97ff; outline-offset: -3px; clip-path: none; }
 #result .nx { position: relative; display: flex; align-items: center; gap: 18px; flex: 0 1 560px; min-width: 0; align-self: center; padding: 14px 40px 14px 14px; background: linear-gradient(100deg, rgba(16,21,36,.95), rgba(26,36,62,.92)); box-shadow: inset 6px 0 0 #c9e03a; clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%); }
 #result .nx .fc { position: relative; width: 92px; height: 115px; flex: none; overflow: hidden; background: linear-gradient(180deg, #24304f, #121828); }
-#result .nx .fc svg { position: absolute; left: 12%; bottom: 0; width: 76%; fill: rgba(255,255,255,.16); }
 #result .nx .fc b { position: absolute; left: 0; right: 0; top: 34%; text-align: center; font: 900 34px/1 var(--bc-kr); color: rgba(255,255,255,.85); }
 #result .nx .fc img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; }
 #result .nx .tx { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -136,7 +135,7 @@ export function showResult(data, onRestart, onDiff, onLadder) {
   root.innerHTML = `<div class="sl a"></div><div class="sl b"></div><div class="sl c"></div>
   <div class="res">
     <div class="top">
-      <div><div class="kick"><i></i><span>${car ? `스토리 모드 ${car.n} / ${car.of}` : `2026 폰민턴 오픈 ${onl ? '온라인 대전' : mp2 ? '2인 대전' : '단식'}`}</span></div>
+      <div><div class="kick"><i></i><span>${car ? `스토리 모드 ${car.n} / ${car.of}` : `2026 폰민턴 오픈 ${onl ? '온라인 대전' : mp2 ? '한 화면 대전' : '단식'}`}</span></div>
         <div class="win"><h1 id="resT"${mp2 ? ` style="color:${COL[winSide]}"` : ''}>${mp2 ? `${wName} 승리` : youWin ? '승리' : '패배'}</h1><div class="who"><span>${sub}</span></div></div></div>
       ${car && car.win ? nextHtml(car) : `<div class="big"><div class="side"><span class="num" style="color:${(mp2 ? winner === 'me' : youWin) ? '#fff' : 'rgba(255,255,255,.4)'}">${won.me}</span><span class="nm"><i style="background:${COL.me}"></i>${esc(names.me)}</span></div><div class="dash"></div>
         <div class="side"><span class="num" style="color:${(mp2 ? winner === 'me' : youWin) ? 'rgba(255,255,255,.4)' : '#fff'}">${won.ai}</span><span class="nm"><i style="background:${COL.ai}"></i>${esc(names.ai)}</span></div></div>`}
@@ -157,7 +156,7 @@ export function showResult(data, onRestart, onDiff, onLadder) {
       ${techs.length ? `<div class="tech" style="margin-top:10px">${techs.map(([k, c]) => `<span>${esc(techNames[k] || k)} <b>${c}</b></span>`).join('')}</div>` : ''}
     </div>
     <div class="again">
-      <button type="button" class="go"><span class="ph">${PHONE}</span><span class="tx"><b>${car ? (car.win ? '선수 화면으로' : '다시 도전') : '다시 하기'}</b><small>${esc(HINT)}</small></span><span class="fill"></span></button>
+      <button type="button" class="go"><span class="ph">${PHONE}</span><span class="tx"><b>${car ? (car.win ? '선수 화면으로' : '다시 대결') : '다시 하기'}</b><small>${esc(HINT)}</small></span><span class="fill"></span></button>
       ${car && !car.win ? '<button type="button" class="alt">스토리 모드로</button>' : !car && data.up && onLadder ? `<button type="button" class="alt">${esc(data.up)}</button>` : ''}
       ${diff ? `<div class="dif"><div class="dl"><span>${mp2 ? '판정' : '난이도'}</span><em>다음 경기</em></div><div class="ds" role="radiogroup" aria-label="다음 경기 난이도">${diff.list.map(([k, nm]) => `<button type="button" role="radio" data-d="${k}" aria-checked="${k === diff.cur}" class="${k === diff.cur ? 'on' : ''}">${esc(nm)}</button>`).join('')}</div></div>` : ''}
       <div class="meta"><span>총 득점</span><span><span class="num">${tot[0]}</span> : <span class="num">${tot[1]}</span></span></div>
@@ -179,9 +178,8 @@ export function showResult(data, onRestart, onDiff, onLadder) {
   requestAnimationFrame(() => requestAnimationFrame(() => root && root.classList.add('on')));
 }
 // 스토리 모드: 이기면 '이번 상대' 카드 (12-13 사용자: 다음 상대 열림 대신 이번 상대 이야기. 마지막 상대면 스토리 완료)
-const SIL = '<svg viewBox="0 0 60 80" aria-hidden="true"><circle cx="30" cy="27" r="13"/><path d="M6 80c0-17 10-30 24-30s24 13 24 30z"/></svg>';
 function nextHtml(c) {
-  return `<div class="nx${c.last ? ' champ' : ''}"><span class="fc">${SIL}<img alt="" src="${esc(c.img)}"></span><div class="tx"><span class="tgx">${c.last ? `${c.of}명을 모두 이겼어요` : '이번 상대'}</span><span class="nm2">${esc(c.name)}</span><span class="rl2">${esc(c.rank)}, ${esc(c.role)}</span><q>${esc(c.quote)}</q></div></div>`;
+  return `<div class="nx${c.last ? ' champ' : ''}"><span class="fc"><img alt="" src="${esc(c.img)}"></span><div class="tx"><span class="tgx">${c.last ? `${c.of}명을 모두 이겼어요` : '이번 상대'}</span><span class="nm2">${esc(c.name)}</span><span class="rl2">${esc(c.rank)}, ${esc(c.role)}</span><q>${esc(c.quote)}</q></div></div>`;
 }
 export function hideResult() { if (root) { root.remove(); root = null; } }
 // 다시 하기 버튼 아래 글 바꾸기 (null이면 기본 안내). 폰 스윙 확인·관전 모드 남은 시간 표시용

@@ -55,7 +55,7 @@ canvas { display: block; }
 #conn i { width: 4px; height: 13px; background: var(--hot); transform: skewX(-14deg); }
 #conn.on i { width: 16px; height: 14px; transform: none; background: linear-gradient(var(--ui-ok), var(--ui-ok)) 0 100% / 4px 6px no-repeat, linear-gradient(var(--ui-ok), var(--ui-ok)) 6px 100% / 4px 10px no-repeat, linear-gradient(var(--ui-ok), var(--ui-ok)) 12px 100% / 4px 14px no-repeat; }   /* 연결됨: 아래를 맞춘 막대 3개가 점점 커짐 (12-11 사용자) */
 #conn:not(.on):not(.need) { color: var(--dim); }
-#conn.need { height: 40px; padding: 0 16px 0 24px; background: var(--me); color: #fff; font: 900 14px var(--bc-kr); }
+#conn.need { height: 44px; padding: 0 16px 0 24px; background: var(--me); color: #fff; font: 900 14px var(--bc-kr); }
 #conn.need::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(-60deg, transparent 0 6px, rgba(255,255,255,.14) 6px 8px); background-size: 18px 100%; animation: eaStripe 1.2s linear infinite; pointer-events: none; }
 #conn.need i { position: relative; background: #fff; animation: eaPulse 1.2s infinite; }
 #conn span { position: relative; }
@@ -100,18 +100,18 @@ canvas { display: block; }
 :is(#toast, #toastR) .spd em { font: italic 700 20px var(--bc-num); color: var(--dim); }
 :is(#toast, #toastR) .sheen { position: absolute; top: 0; bottom: 0; left: 0; width: 60px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.2), transparent); animation: eaSweep 1.6s ease-out .15s 1 both; }
 :is(#toast, #toastR) .low { display: flex; align-items: center; gap: 8px; height: 26px; margin-top: 2px; padding: 0 32px 0 16px; background: #fff; color: #0a0e18; font: 800 12px var(--bc-kr); white-space: nowrap; clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
-:is(#toast, #toastR) .low b { color: var(--hot); font: italic 900 14px var(--bc-num); letter-spacing: .04em; }
+:is(#toast, #toastR) .low b { color: #c42a0c; font: italic 900 14px var(--bc-num); letter-spacing: .04em; }
 :is(#toast, #toastR) .low .n { font: italic 800 15px var(--bc-num); color: #2a3348; }
 :is(#toast, #toastR) .low em { font: italic 700 12px var(--bc-num); color: #4a5266; margin-left: -4px; }
 
 /* ---------- 메뉴 버튼 (오른쪽 아래, Esc) ---------- */
 :root { --mw: min(440px, 100vw); }
 #dock { position: fixed; right: 22px; bottom: 34px; z-index: 8; }
-#helpBtn { position: relative; display: flex; align-items: center; height: 42px; padding: 0 0 0 28px; border: 0; background: var(--panel); color: #fff; font: 900 15px var(--bc-kr); cursor: pointer; clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); overflow: hidden; }
+#helpBtn { position: relative; display: flex; align-items: center; height: 44px; padding: 0 0 0 28px; border: 0; background: var(--panel); color: #fff; font: 900 15px var(--bc-kr); cursor: pointer; clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); overflow: hidden; }
 #helpBtn > i:first-child { flex: none; width: 17px; height: 3px; background: #fff; transform: skewX(-25deg); box-shadow: 0 -6px #fff, 0 6px #fff; }
 #helpBtn > i + i { display: none; }
 #helpBtn > span { margin: 0 16px 0 12px; white-space: nowrap; }
-#helpBtn kbd { height: 42px; min-width: 0; padding: 0 26px 0 14px; background: #fff; color: #0a0e18; font: 700 13px var(--bc-num); letter-spacing: .06em; clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
+#helpBtn kbd { height: 44px; min-width: 0; padding: 0 26px 0 14px; background: #fff; color: #0a0e18; font: 700 13px var(--bc-num); letter-spacing: .06em; clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
 #helpBtn:hover { filter: brightness(1.15); }
 #helpBtn.on { width: calc(var(--mw) - 110px); background: var(--me); }
 #helpBtn.on > i:first-child { width: 0; height: 0; box-shadow: none; transform: none; background: none; border-left: 11px solid #fff; border-top: 7px solid transparent; border-bottom: 7px solid transparent; }
@@ -137,6 +137,7 @@ canvas { display: block; }
 #helpPanel button.k span { grid-column: 1; font: 600 13px/1.3 var(--bc-kr); color: var(--dim); word-break: keep-all; }
 #helpPanel button.k span:empty { display: none; }
 #helpPanel button.k:hover { background: rgba(255,255,255,.1); border-left-color: var(--me); }
+#helpPanel button.k:hover span { color: rgba(232,238,250,.9); }   /* 마우스를 올리면 판이 밝아져 흐린 값 글자 대비가 떨어졌음 */
 #helpPanel button.k.wide { grid-column: 1 / -1; }
 /* 점수 초기화: 되돌릴 수 없는 줄이라 맨 아래에 따로 — 빨간 테두리, 다른 줄과 간격 */
 #helpPanel button.k.danger { margin-top: 10px; background: rgba(255,77,46,.06); border: 1px solid rgba(255,77,46,.45); border-left: 3px solid var(--hot); color: #ffd6cc; }
@@ -350,7 +351,7 @@ body:has(#helpPanel:not(.hidden)) #notice { right: var(--mw); }
 #helpPanel .lv { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 6px 4px 12px; background: rgba(255,255,255,.05); border-left: 3px solid rgba(255,255,255,.14); box-sizing: border-box; }
 #helpPanel .lv > b { flex: 1; font: 800 13.5px var(--bc-kr); color: #fff; white-space: nowrap; }
 #helpPanel .lv .vs { display: flex; gap: 3px; }
-#helpPanel .lv .vs button { min-width: 44px; height: 34px; padding: 0 8px; border: 0; background: rgba(255,255,255,.07); color: rgba(255,255,255,.7); font: 800 12px var(--bc-kr); cursor: pointer; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+#helpPanel .lv .vs button { min-width: 44px; height: 44px; padding: 0 8px; border: 0; background: rgba(255,255,255,.07); color: rgba(255,255,255,.7); font: 800 12px var(--bc-kr); cursor: pointer; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
 #helpPanel .lv .vs button:hover { background: rgba(255,255,255,.14); }
 #helpPanel .lv .vs button.on { background: #fff; color: #0a0e18; }
 #helpPanel .lv .vs button[data-l="0"].on { background: #8a93a6; color: #0a0e18; }
@@ -544,7 +545,7 @@ body:has(#helpPanel:not(.hidden)) #dock > #event { display: none; }
 #hud { top: 76px; }
 @media (max-height: 500px) { #dock { top: 12px; bottom: auto; } }
 @media (orientation: portrait) and (pointer: coarse) and (max-width: 700px) { #dock { top: 150px; } body:has(#helpPanel:not(.hidden)) #dock { top: 20px; } }   /* 폰 세로: 점수판 아래 줄, 메뉴를 열면 패널 맨 위로 */
-#dock > #event #conn { height: 42px; padding: 0 30px 0 28px; clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }   /* 폰 연결하기: 메뉴와 같은 높이·같은 기울기의 평행사변형 (12-11 사용자) */
+#dock > #event #conn { height: 44px; padding: 0 30px 0 28px; clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }   /* 폰 연결하기: 메뉴와 같은 높이·같은 기울기의 평행사변형 (12-11 사용자) */
 /* 선수 자막 색 (12-11 사용자, 시안 B): 띠 전체를 팀 색 그라데이션으로. 남색 = 나·P1, 라임 = 상대·P2. 남색 쪽에는 라임을 쓰지 않음 */
 :is(#toast, #toastR).shot:not(.op) .main { background: linear-gradient(100deg, rgba(14,30,80,.95), rgba(40,82,190,.92) 60%, rgba(95,140,255,.9)); }
 :is(#toast, #toastR):not(.op):not(.shot) .v { background: linear-gradient(100deg, rgba(14,30,80,.95), rgba(40,82,190,.92)); }
@@ -670,6 +671,16 @@ body:has(#gstart.on) #rotate { visibility: hidden; }   /* 결과 화면 숨김�
 @media (orientation: portrait) and (pointer: coarse) and (min-width: 768px) and (max-width: 1199px) and (min-height: 600px) {
   #dock { top: 150px; } body:has(#helpPanel:not(.hidden)) #dock { top: 20px; }
   #serveHint { top: 196px; }
+}
+/* 출시 전: 세로 터치 화면에서 연결, 메뉴 줄을 점수판 아래(150px)로 내리는 것은 실제 경기 중에만. 홈(대전 고르기 포함), 닉네임, 사다리, 튜토리얼에선 점수판이 없으니 맨 위로
+   (이전: 줄이 홈 스토리 카드, 닉네임 제목, 사다리 버튼, 튜토리얼 카드 글을 덮었음). 튜토리얼 카드는 줄 아래로, 건너뛰기는 왼쪽 위로 */
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 1199px) {
+  body:has(:is(#home, #carName, #carLadder, #tut):not(.hidden)) #dock { top: 20px; }
+  body #tut .cd { top: 96px; }
+  body #tut .quit { left: 16px; right: auto; top: 20px; }
+}
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 700px) {
+  body #tut .cd { top: 78px; width: calc(100vw - 24px); }
   :is(#toast, #toastR) { zoom: 1; }
 }
 /* 폰 세로: QR 창이 떠 있으면 연결, 메뉴 줄(점수판 아래)이 창 제목과 QR을 덮었음 → 줄은 맨 위로, 창은 아래쪽에 붙여 둘이 안 겹치게 */
@@ -802,6 +813,8 @@ body:has(#helpPanel:not(.hidden)) #dock { filter: none; }
 #ptCard .c { font: italic 900 36px/1 var(--bc-num); color: rgba(255,255,255,.6); font-style: normal; }
 #ptCard p { margin: 0; font: 700 15px/1 var(--bc-kr); color: rgba(255,255,255,.75); }
 body:has(#result) #ptCard { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { #ptCard.on { animation: ptFade 1.9s linear both; } }   /* 움직임 줄이기: 득점 카드는 움직이지 않고 나타났다 사라지기만 */
+@keyframes ptFade { 0% { opacity: 0; } 6% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }
 @media (max-width: 700px) { #ptCard { top: 23vh; } #ptCard b { font-size: 44px; } #ptCard .p em { font-size: 34px; } #ptCard .p i { font-size: 15px; max-width: 6em; } #ptCard .pcd { padding: 10px 26px 12px; } }
 /* 12-13 사용자: 체력바를 줄 전체 길이로(점수 칸 아래까지), 줄어드는 것과 색이 잘 보이게. 'GAME n / N' 글씨 키움 */
 #score .nm { position: static; }
@@ -813,18 +826,20 @@ body:has(#result) #ptCard { visibility: hidden; }
 /* 12-13 사용자 (메뉴): 기본값 표시, 음악 출처는 눌러야 펼침(맨 아래), 연결 주소는 눌러야 보임 */
 #helpPanel .k.df span::after { content: '기본'; margin-left: 6px; padding: 1px 5px; font: 700 10px var(--bc-kr); color: #0a0e18; background: rgba(255,255,255,.7); vertical-align: 1px; }
 #helpPanel details.credit { margin: 14px 0 6px; }
-#helpPanel details.credit summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; font: 700 12px var(--bc-kr); color: var(--dim); list-style: none; }
+#helpPanel details.credit summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font: 700 12px var(--bc-kr); color: var(--dim); list-style: none; }
 #helpPanel details.credit summary::before { content: '▸'; margin-right: 6px; }
 #helpPanel details.credit[open] summary::before { content: '▾'; }
 #helpPanel details.credit p { margin: 4px 0 0; }
-#pairUrlBtn { display: block; margin: 8px auto 0; min-height: 32px; padding: 0 12px; background: none; border: 0; color: var(--dim); font: 600 12px var(--bc-kr); text-decoration: underline; cursor: pointer; }
+#helpPanel details.credit ul { margin: 4px 0 0; padding: 0 0 0 16px; } #helpPanel details.credit li { margin: 0 0 6px; } #helpPanel details.credit li b { color: var(--ink); font-weight: 700; margin-right: 4px; }
+#helpPanel details.credit a { display: inline; min-height: 0; padding: 0; background: none; clip-path: none; color: var(--ink); font: inherit; text-decoration: underline; text-underline-offset: 2px; }
+#helpPanel details.credit a:focus-visible { outline: 2px solid var(--me-hi); outline-offset: 1px; }
+#pairUrlBtn { display: block; margin: 8px auto 0; min-height: 44px; padding: 0 12px; background: none; border: 0; color: var(--dim); font: 600 12px var(--bc-kr); text-decoration: underline; cursor: pointer; }
 #pair.mp2 #pairUrlBtn, #pair.swap #pairUrlBtn { display: none; }
 #pairUrl.hidden { display: none; }
+#pairUrlBtn:hover { color: #fff; }
+#pairUrlBtn:focus-visible, #helpPanel details.credit summary:focus-visible { outline: 2px solid var(--me-hi); outline-offset: 2px; color: #fff; }
 /* 12-13 사용자: 메뉴가 뜨면 뒤 화면을 어둡게 (겹쳐진 느낌) */
 body:has(#helpPanel:not(.hidden)) #home::after, body:has(#helpPanel:not(.hidden))::before { content: ''; position: fixed; inset: 0; z-index: 3; background: rgba(3,6,14,.55); pointer-events: none; }
 body:has(#helpPanel:not(.hidden)) #home::after { z-index: 50; }
-/* 라켓으로 화면 조종 (12-13 사용자): 고른 버튼은 흰 테두리와 살짝 커짐. 잘린 모양(clip-path) 버튼은 안쪽 테두리로 보임 */
-.rkf { outline: 3px solid #fff !important; outline-offset: 3px; box-shadow: inset 0 0 0 3px #fff !important; scale: 1.04; z-index: 3; transition: scale .12s ease-out; }
-@media (prefers-reduced-motion: reduce) { .rkf { scale: none; } }
 /* 12-13 사용자: 메뉴를 열면 메뉴가 맨 앞. 튜토리얼 카드, 스토리 대사, 연습 화면, 시작 안내를 메뉴 아래로 */
 body:has(#helpPanel:not(.hidden)) :is(#tut, #story, #drill, #gstart) { z-index: 3 !important; }

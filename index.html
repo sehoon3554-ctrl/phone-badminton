@@ -24,7 +24,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,600;1,700;1,800;1,900&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="css/game-ui.css?v=20261213t9">
+<link rel="stylesheet" href="css/game-ui.css?v=20261213t12">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
@@ -40,13 +40,13 @@
     <p>폰민턴은 경기장 화면 하나와 라켓 하나로 해요. 노트북이나 TV 브라우저에서 아래 주소를 열고, 화면의 QR을 이 휴대폰으로 찍으면 라켓이 돼요.</p>
     <div class="url" id="nsUrl"></div>
     <button type="button" id="nsCopy">주소 복사</button>
-    <div class="alt"><button type="button" id="nsWatch">경기만 구경하기</button><button type="button" id="nsHere">이 폰을 화면으로 쓰기</button></div>
+    <div class="alt"><button type="button" id="nsWatch">관전 모드로 보기</button><button type="button" id="nsHere">이 휴대폰을 화면으로 쓰기</button></div>
   </div>
 </div>
 
 <div id="pair" class="hidden" role="dialog" aria-modal="true" aria-labelledby="pairT">
   <div class="card">
-    <div class="ttl" id="pairT">QR을 찍어 라켓을 연결해요</div>
+    <div class="ttl" id="pairT">QR을 찍어 라켓을 연결하세요</div>
     <div class="sub">휴대폰 카메라로 찍으면 그 휴대폰이 라켓이 돼요</div>
     <div id="qr"></div>
     <div id="pair2" class="hidden">
@@ -66,7 +66,7 @@
 
 <div id="calib" class="hidden" role="status" aria-live="polite">
   <div class="card">
-    <div class="ttl">라켓 화면을 보고 따라 해요</div>
+    <div class="ttl">라켓 화면을 보고 따라 하세요</div>
     <div id="calibRows"></div>
     <div class="skip"><span>보정 없이도 경기할 수 있어요</span><button type="button" id="calibSkip">건너뛰고 경기하기</button></div>
   </div>
@@ -78,8 +78,8 @@
   <h4 id="diffHd">난이도</h4>
   <div class="seg" id="diffSeg"><button data-d="easy">초보자</button><button data-d="normal">중급자</button><button data-d="hard">상급자</button></div>
   <h4>공 속도</h4>
-  <label id="spdBox"><input id="spd" type="range" min="0.5" max="1.5" step="0.1" value="1.0" aria-label="공 속도"> <b id="spdVal">×1.0</b><em>×1.0 = 실제 프로</em></label>
-  <p class="rule"><b>경기 규칙</b>11점 3게임, 2게임 먼저 이기면 승리, 듀스 있음</p>   <!-- 규칙 한 줄 (12-12 사용자: 21점인 줄 알았다가 11점에 끝나 당황) -->
+  <label id="spdBox"><input id="spd" type="range" min="0.5" max="1.5" step="0.1" value="1.0" aria-label="공 속도"> <b id="spdVal">×1.0</b><em>×1.0 실제 프로 속도</em></label>
+  <p class="rule"><b>경기 규칙</b>11점, 3판 2선승, 듀스 있음</p>   <!-- 규칙 한 줄 (12-12 사용자: 21점인 줄 알았다가 11점에 끝나 당황) -->
   </div>
   <div id="pracTools" class="hidden"><button type="button" id="tutGo"><b>튜토리얼</b><small>라켓 휘두르는 법을 짧게 익혀요</small></button></div>   <!-- 튜토리얼, 라켓 시험 버튼은 홈 연습 화면에서 (이 자리는 두 모듈이 버튼을 만들지 않게 숨겨 둠) -->
   <!-- 설정은 종류별로 (12-12 사용자): 화면 · 소리·진동 · 연결·기록 -->
@@ -87,28 +87,38 @@
   <div class="rows">
   <button class="k" type="button" data-key="c">카메라 <span id="camMode"></span></button>
   <button class="k" type="button" data-key="g">화질 <span>자동</span></button>
-  <button class="k" type="button" data-key="f">전체화면 <span>켬</span></button>
-  <button class="k" type="button" data-key="h">상태 정보 <span>끔</span></button>
+  <button class="k" type="button" data-key="f">전체화면 <span>켜짐</span></button>
+  <button class="k" type="button" data-key="h">상태 정보 <span>꺼짐</span></button>
   </div></div>
   <div class="more"><h4>소리와 진동</h4>
   <div class="rows">
-  <div class="lv" data-lv="shoe"><b>신발 소리</b><div class="vs"><button data-l="0">끔</button><button data-l="1">작게</button><button data-l="2">기본</button><button data-l="3">크게</button></div></div>
-  <div class="lv" data-lv="hit"><b>타격음</b><div class="vs"><button data-l="0">끔</button><button data-l="1">작게</button><button data-l="2">기본</button><button data-l="3">크게</button></div></div>
-  <div class="lv" data-lv="bgm"><b>배경음악</b><div class="vs"><button data-l="0">끔</button><button data-l="1">작게</button><button data-l="2">기본</button><button data-l="3">크게</button></div></div>
-  <div class="lv" data-lv="voice"><b>선수 목소리</b><div class="vs"><button data-l="0">끔</button><button data-l="1">작게</button><button data-l="2">기본</button><button data-l="3">크게</button></div></div>
-  <div class="lv" data-lv="crowd"><b>관중 소리</b><div class="vs"><button data-l="0">끔</button><button data-l="1">작게</button><button data-l="2">기본</button><button data-l="3">크게</button></div></div>
-  <div class="lv" data-lv="vib"><b>라켓 진동</b><div class="vs"><button data-l="0">끔</button><button data-l="1">약하게</button><button data-l="2">기본</button><button data-l="3">강하게</button></div></div>
-  <button class="k" type="button" data-key="e">체육관 울림 <span>켬</span></button>
+  <div class="lv" data-lv="shoe"><b>신발 소리</b><div class="vs"><button data-l="0">꺼짐</button><button data-l="1">작게</button><button data-l="2">기본</button><button data-l="3">크게</button></div></div>
+  <div class="lv" data-lv="hit"><b>타격음</b><div class="vs"><button data-l="0">꺼짐</button><button data-l="1">작게</button><button data-l="2">기본</button><button data-l="3">크게</button></div></div>
+  <div class="lv" data-lv="bgm"><b>배경음악</b><div class="vs"><button data-l="0">꺼짐</button><button data-l="1">작게</button><button data-l="2">기본</button><button data-l="3">크게</button></div></div>
+  <div class="lv" data-lv="voice"><b>선수 목소리</b><div class="vs"><button data-l="0">꺼짐</button><button data-l="1">작게</button><button data-l="2">기본</button><button data-l="3">크게</button></div></div>
+  <div class="lv" data-lv="crowd"><b>관중 소리</b><div class="vs"><button data-l="0">꺼짐</button><button data-l="1">작게</button><button data-l="2">기본</button><button data-l="3">크게</button></div></div>
+  <div class="lv" data-lv="vib"><b>라켓 진동</b><div class="vs"><button data-l="0">꺼짐</button><button data-l="1">약하게</button><button data-l="2">기본</button><button data-l="3">강하게</button></div></div>
+  <button class="k" type="button" data-key="e">체육관 울림 <span>켜짐</span></button>
   <button class="k" type="button" data-key="o">소리 나는 곳 <span>나눠서</span></button>
   </div></div>
   <div class="more"><h4>연결과 기록</h4>
   <div class="rows">
-  <button class="k" type="button" data-key="q">QR 코드 <span>연결 안 됨</span></button>
+  <button class="k" type="button" data-key="q">라켓 연결 <span>연결 안 됨</span></button>
   <button class="k" type="button" data-key="l">경기 기록 저장 <span>아직 기록 없음</span></button>
   <button class="k wide danger" type="button" data-key="r">점수 초기화 <span>두 번 누르기</span></button>
   <button class="k wide danger" type="button" id="storyReset">스토리 모드 초기화 <span>두 번 누르기</span></button>   <!-- 12-13 사용자: 처음부터 할 수 있게 -->
   </div>
-  <details class="credit"><summary>음악과 소리 출처</summary><p>음악: Squirrel Village Lounge (SoManyWhales, CC BY 4.0), BubbleJuice (Sygil, CC BY 4.0), Bgm Blues Guitar Loop (Ncone, CC BY 3.0), WIN AGAINST CHAMPION (Spring Spring, CC BY 4.0), Road Trip (Umplix), Funky Menu Loop (iamoneabe), And the winner is (congusbongus), Sad Tuba Fanfare (Trex0n), Funked Up (Joth), Bravery Knight (MintoDog). 선수 목소리 일부: Voice Pack Universal Spurts (Alba MacKenna, CC BY 4.0), Grunt (n3b, CC BY 3.0). 관중 소리: Applause (Blender Foundation, CC BY 3.0), Wide Applause Whoops Walla (TheWAVLab, CC BY 4.0), Indoor Public Space Busy Crowd Talking (KVV_Audio, CC BY 4.0)</p></details>
+  <details class="credit"><summary>음악과 소리 출처</summary><ul>
+    <li><b>음악</b> "Squirrel Village Lounge", SoManyWhales, <a href="https://opengameart.org/content/squirrel-village-lounge" target="_blank" rel="noopener">원본</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.ko" target="_blank" rel="noopener">CC BY 4.0</a>, 음량을 맞춤</li>
+    <li><b>음악</b> "BubbleJuice", Sygil, <a href="https://opengameart.org/content/bubblejuice" target="_blank" rel="noopener">원본</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.ko" target="_blank" rel="noopener">CC BY 4.0</a>, 음량을 맞춤</li>
+    <li><b>음악</b> "Bgm Blues Guitar Loop", Ncone, <a href="https://opengameart.org/content/bgm-blues-guitar-loop" target="_blank" rel="noopener">원본</a>, <a href="https://creativecommons.org/licenses/by/3.0/deed.ko" target="_blank" rel="noopener">CC BY 3.0</a>, 음량을 맞춤</li>
+    <li><b>음악</b> "WIN_AGAINST_CHAMPION (Fanfares)", Spring Spring, <a href="https://opengameart.org/content/fanfares" target="_blank" rel="noopener">원본</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.ko" target="_blank" rel="noopener">CC BY 4.0</a>, 음량을 맞춤</li>
+    <li><b>선수 목소리</b> "Voice Pack | Universal Spurts", Alba MacKenna, <a href="https://opengameart.org/content/voice-pack%E2%94%82universal-spurts" target="_blank" rel="noopener">원본</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.ko" target="_blank" rel="noopener">CC BY 4.0</a>, 일부를 자르고 음량을 맞춤</li>
+    <li><b>선수 목소리</b> "Grunt", n3b, <a href="https://opengameart.org/content/grunt" target="_blank" rel="noopener">원본</a>, <a href="https://creativecommons.org/licenses/by/3.0/deed.ko" target="_blank" rel="noopener">CC BY 3.0</a>, 일부를 자르고 음량을 맞춤</li>
+    <li><b>관중 소리</b> "Applause", Blender Foundation, <a href="https://opengameart.org/content/applause" target="_blank" rel="noopener">원본</a>, <a href="https://creativecommons.org/licenses/by/3.0/deed.ko" target="_blank" rel="noopener">CC BY 3.0</a>, 일부를 자르고 음량을 맞춤</li>
+    <li><b>관중 소리</b> "Wide Applause Whoops Walla", TheWAVLab, <a href="https://freesound.org/people/TheWAVLab/sounds/612074/" target="_blank" rel="noopener">원본</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.ko" target="_blank" rel="noopener">CC BY 4.0</a>, 일부를 자르고 음량을 맞춤</li>
+    <li><b>관중 소리</b> "AMBCele_Indoor Public Space Busy Crowd Talking 01", KVV_Audio, <a href="https://freesound.org/people/KVV_Audio/sounds/874805/" target="_blank" rel="noopener">원본</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.ko" target="_blank" rel="noopener">CC BY 4.0</a>, 일부를 자르고 음량을 맞춤</li>
+  </ul><p>그 밖의 음악(Road Trip, Funky Menu Loop, And the winner is, Sad Tuba Fanfare, Funked Up, Bravery Knight)과 타격음, 신발 소리, 일부 목소리는 CC0이에요.</p></details>
   <div class="sep devonly" style="display:none"></div>
   <div class="links devonly" style="display:none"><a href="2d.html">2D 버전</a><a href="pingpong.html">탁구</a><a href="collect.html">실전 데이터 수집</a></div>
   <script>if (new URLSearchParams(location.search).has('dev')) document.querySelectorAll('.devonly').forEach(e => e.style.display = '');</script>
@@ -118,7 +128,7 @@
   <div id="event"><button id="conn" type="button"><i></i><span>라켓 연결하기</span></button></div>   <!-- 폰 연결 버튼은 메뉴 왼쪽 한 줄 (12-11 사용자) -->
   <button id="helpBtn" type="button"><i></i><i></i><i></i><span>메뉴</span></button>
 </div>
-<button id="sndOff" type="button" class="hidden" aria-label="화면을 누르면 소리가 켜져요"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 9.5l5 5m0-5l-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="ptr">클릭하면 소리 켜짐</span><span class="tch">누르면 소리 켜짐</span></button>
+<button id="sndOff" type="button" class="hidden" aria-label="눌러서 소리 켜기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 9.5l5 5m0-5l-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="ptr">눌러서 소리 켜기</span><span class="tch">눌러서 소리 켜기</span></button>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="js/swing-v2.js?v=20261212dr"></script>
@@ -146,7 +156,7 @@
   const cp = document.getElementById('nsCopy');
   cp.addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(url); cp.textContent = '복사했어요'; }
-    catch { getSelection().selectAllChildren(document.getElementById('nsUrl')); cp.textContent = '주소를 길게 눌러 복사해요'; }
+    catch { getSelection().selectAllChildren(document.getElementById('nsUrl')); cp.textContent = '주소를 길게 눌러 복사하세요'; }
   });
   document.getElementById('nsWatch').addEventListener('click', () => { location.href = location.pathname + '?watch'; });
   document.getElementById('nsHere').addEventListener('click', () => { try { sessionStorage.setItem('pbHere', '1'); } catch (e) {} gate.classList.add('hidden'); });
@@ -172,6 +182,6 @@
   setTimeout(check, 12000);
 })();
 </script>
-<script type="module" src="js/game3d.js?v=20261213t9"></script>
+<script type="module" src="js/game3d.js?v=20261213t12"></script>
 </body>
 </html>

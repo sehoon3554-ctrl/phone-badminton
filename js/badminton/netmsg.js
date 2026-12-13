@@ -138,8 +138,8 @@ export function cleanResult(d, techKeys) {
 export const CHAT_MAX = 40;
 export const CHAT_EMO = ['👍', '👎', '😄', '😢', '😠', '😮'];   // 굿, 배드, 웃음, 슬픔, 화남, 놀람
 export const CHAT_EMO_NAME = ['좋아요', '별로예요', '웃음', '슬픔', '화남', '놀람'];
-// 빠른 말: 라켓 화면 버튼과 같은 목록 (js/phone.js CHAT_QUICK). AI 대전·한 화면 2인에서는 글 입력 없이 이 말과 이모지만 받음
-export const CHAT_QUICK = ['나이스!', '한 판 더?', '잠깐만', '좋은 경기!', 'ㅋㅋㅋ', '아깝다'];
+// 빠른 말: 라켓 화면 버튼과 같은 목록, 같은 순서 (js/phone.js CHAT_QUICK). 경기장 빠른 말 버튼(chat.js)도 이 순서. 받는 쪽은 목록과 상관없이 글(cleanChat)로 받음
+export const CHAT_QUICK = ['좋은 경기!', '파이팅!', '나이스!', '아깝다', '미안!', 'ㅋㅋㅋ', '잠깐만', '한 판 더?'];   // 경기 흐름 순서
 // 경기장 화면 → 라켓 채팅 켬/끔 {t:'chatOn', on, mode}: mode = 'onl' 온라인 | 'ai' 컴퓨터와 | '2p' 한 화면 2인 (각 라켓에)
 export const CHAT_MODES = ['onl', 'ai', '2p'];
 export const chatMode = v => oneOf(v, CHAT_MODES, 'onl');   // 받는 쪽 검사: 모르는 값이면 온라인으로

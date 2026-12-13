@@ -7,13 +7,11 @@ const CSS = `
   background: linear-gradient(0deg, rgba(3,5,10,.92) 0, rgba(3,5,10,.55) 34%, rgba(3,5,10,.05) 62%); }
 #story.hidden { display: none; }
 #story .wrap { position: relative; box-sizing: border-box; width: min(1180px, 100%); margin: 0 auto; padding: 0 clamp(16px, 3vw, 40px) clamp(18px, 4vh, 40px); display: flex; align-items: flex-end; gap: clamp(14px, 2vw, 26px); }
-#story .pf { position: relative; flex: none; width: clamp(130px, 15vw, 210px); aspect-ratio: 4 / 5; overflow: hidden; background: linear-gradient(180deg, #24304f, #121828); box-shadow: inset 0 -6px 0 var(--op); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 20px), calc(100% - 20px) 100%, 0 100%); animation: eaIn .3s cubic-bezier(.2,.8,.2,1); }
-#story .pf svg { position: absolute; left: 12%; bottom: 0; width: 76%; fill: rgba(255,255,255,.16); }
+#story .pf { position: relative; flex: none; width: clamp(130px, 15vw, 210px); aspect-ratio: 4 / 5; overflow: hidden; background: linear-gradient(180deg, #24304f, #121828); box-shadow: inset 0 -6px 0 var(--op); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 20px), calc(100% - 20px) 100%, 0 100%); }   /* 출시 전 사용자: 인물 그림은 움직임 없이 바로 나타남 */
 #story .pf b { position: absolute; left: 0; right: 0; top: 34%; text-align: center; font: 900 clamp(40px, 5vw, 70px)/1 var(--bc-kr); color: rgba(255,255,255,.85); }
 #story .pf img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; }
-#story .pf img.sil { opacity: .35; object-fit: contain; object-position: center bottom; }
-#story .pf.rev img { animation: stRev .7s ease-out both; }
-@keyframes stRev { 0% { opacity: 0; filter: brightness(3) saturate(0); transform: scaleX(-1); } 45% { transform: scaleX(.2); } 100% { opacity: 1; filter: none; transform: none; } }
+#story .pf img.sil { opacity: .35; }   /* 실루엣 그림(sil)도 얼굴 그림과 같은 자리, 크기: 같은 자세라 얼굴이 드러날 때 겹침 (라켓 끝은 조금 잘려도 됨) */
+/* 실루엣이 얼굴로 바뀔 때도 뒤집기(회전) 없이 바로 바뀜 (.rev 표시는 남김) */
 #story.nar .pf, #story.me .pf.op:not(.on), #story .pf.op.none { visibility: hidden; }
 #story .pf.mine { box-shadow: inset 0 -6px 0 var(--me); clip-path: polygon(0 0, 100% 0, 100% 100%, 20px 100%, 0 calc(100% - 20px)); }
 #story .pf.mine img { transform: scaleX(-1); }
@@ -39,16 +37,16 @@ const CSS = `
 #story .wrap { pointer-events: none; }
 @keyframes stNx { 50% { transform: translateX(4px); opacity: .5; } }
 @media (max-width: 700px) { #story .pf { width: 96px; } #story .pf.mine { display: none; } }
-@media (prefers-reduced-motion: reduce) { #story .pf { animation: none; } #story .nx i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #story .nx i { animation: none; } }
 `;
-const SIL = '<svg viewBox="0 0 60 80" aria-hidden="true"><circle cx="30" cy="27" r="13"/><path d="M6 80c0-17 10-30 24-30s24 13 24 30z"/></svg>';
+// 출시 전: 코드로 그린 기본 실루엣(svg)은 sil 그림과 겹쳐 보여서 뺌
 const CPS = 55, GUARD = 0.35;   // 글자 찍는 속도(초당), 넘긴 뒤 스윙 무시(초)
 
 // G: { send(msg) 라켓으로, now() 초, meImg() 내 그림 주소 또는 null }
 export function makeStory(G) {
   if (!document.getElementById('storyCss')) { const st = document.createElement('style'); st.id = 'storyCss'; st.textContent = CSS; document.head.append(st); }
   const el = document.createElement('div'); el.id = 'story'; el.className = 'hidden'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', '이야기');
-  el.innerHTML = `<button type="button" class="sk">건너뛰기</button><div class="wrap"><span class="pf op">${SIL}<img alt=""></span>
+  el.innerHTML = `<button type="button" class="sk">건너뛰기</button><div class="wrap"><span class="pf op"><img alt=""></span>
     <div class="box"><span class="nm"></span><span class="cnt"></span><p class="tx" aria-live="polite"></p><span class="nx">라켓을 휘두르면 다음<i></i></span></div><span class="pf mine none"><img alt=""></span></div>`;
   document.body.append(el);
   const $ = s => el.querySelector(s), img = $('.pf.op img'), mine = $('.pf.mine'), mineImg = mine.querySelector('img');

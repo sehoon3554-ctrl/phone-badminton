@@ -35,7 +35,7 @@
       off:  { cls: 'lost', tag: '라켓', pill: '연결 끊김', head: '연결 끊김', sub: '' },
       noid: { cls: 'lost', tag: '연결 안 됨', pill: '연결 안 됨', head: '경기장 QR을 찍어 주세요', sub: '노트북이나 TV에 뜬 QR 코드를 카메라로 찍으면 연결돼요' },
       // 경기장 화면을 못 찾음 (12-12 사용자: 제목은 '연결 중…', 버튼은 회색 '시작하기'로 어긋났음)
-      nohost: { cls: 'lost', tag: '못 찾음', pill: '못 찾음', head: '경기장 화면을 못 찾았어요', sub: '노트북의 경기장 화면이 켜져 있는지 확인하고 다시 연결을 눌러 주세요. 그동안 계속 찾고 있어요.' },
+      nohost: { cls: 'lost', tag: '못 찾음', pill: '못 찾음', head: '경기장 화면을 못 찾았어요', sub: '경기장 화면이 켜져 있는지 확인하고 다시 연결을 눌러 주세요. 그동안 계속 찾고 있어요.' },
       // 연결 서버(PeerJS)에 못 닿음 (12-12 QA: '연결 오류: network'처럼 영어 오류 이름이 그대로 보였음)
       neterr: { cls: 'lost', tag: '연결 안 됨', pill: '연결 안 됨', head: '연결 서버에 닿지 못했어요', sub: '인터넷 연결을 확인하고 다시 연결을 눌러 주세요. 그동안 계속 시도하고 있어요.' },
       // 연결에 필요한 파일(peerjs)을 못 받음: 다시 시도해도 소용없으니 새로고침
@@ -52,7 +52,7 @@
     else { startBtn.disabled = false; startBtn.textContent = '시작하기'; }
     // 경기 중 끊김: 큰 글씨 대신 '연결 끊김, 다시 연결 중' + 경고 띠 (body.lost.live, CSS)
     try { updLock(); } catch (e) {}   // 끊기면 터치 잠금을 바로 풂 (아래 터치 잠금)
-    if ((state === 'lost' || state === 'nohost' || state === 'neterr') && started) msg.textContent = state === 'nohost' ? '경기장 화면을 못 찾았어요. 노트북의 게임 화면이 켜져 있는지 확인해 주세요.' : state === 'neterr' ? '연결 서버에 닿지 못했어요. 인터넷 연결을 확인해 주세요. 계속 다시 시도하고 있어요.' : '경기장 화면과 연결이 끊겼어요. 이 화면을 켠 채로 기다리면 저절로 다시 연결돼요.';
+    if ((state === 'lost' || state === 'nohost' || state === 'neterr') && started) msg.textContent = state === 'nohost' ? '경기장 화면을 못 찾았어요. 경기장 화면이 켜져 있는지 확인해 주세요.' : state === 'neterr' ? '연결 서버에 닿지 못했어요. 인터넷 연결을 확인해 주세요. 계속 다시 시도하고 있어요.' : '경기장 화면과 연결이 끊겼어요. 이 화면을 켠 채로 기다리면 저절로 다시 연결돼요.';
   }
 
   const hostId = location.hash.slice(1).split(/[?&]/)[0];   // 해시 뒤에 개발용 표시(#ID?dev·#ID&dev)가 붙어도 경기장 ID만
@@ -69,6 +69,15 @@
   document.addEventListener('visibilitychange', () => nlog(document.visibilityState === 'visible' ? '화면 다시 보임' : '화면 가려짐(다른 앱/잠금) — 연결이 끊길 수 있음'));
 
   let peer, conn = null, started = false, lastRecv = 0, tries = 0;
+  // 연결이 오래 안 될 때 (12-13 출시 전): 약 20초 동안 2번 넘게 다시 시도해도 안 열리면 '같은 와이파이인지' 안내 (학교, 회사 와이파이는 기기끼리 연결을 막는 일이 많음)
+  //   '연결 중' 표시는 그대로, 연결되면 사라짐 (body.nethelp, phone.html .nethint)
+  let downAt = performance.now(), downFails = 0;
+  const NET_HELP_MS = 20000, NET_HELP_N = 2;
+  function updNetHelp() {
+    const on = !isOpen() && !stopped && !!downAt && downFails >= NET_HELP_N && performance.now() - downAt >= NET_HELP_MS;
+    document.body.classList.toggle('nethelp', on);
+  }
+  setInterval(updNetHelp, 1000);
   let stopped = false, pendingSwap = false;   // stopped: 끊김·바뀜 → 다시 붙지 않음, pendingSwap: 경기장 화면이 바꿀지 묻는 중
   const isOpen = () => conn && conn.open;
   function connect() {
@@ -99,6 +108,7 @@
     setTimeout(() => { if (conn === c && !c.open && !stopped) { nlog('8초 동안 연결 안 됨 → 다시 시도'); conn = null; try { c.close(); } catch (e) {} if (tries >= 3) freshPeer(); setConn(started ? 'lost' : 'wait'); retry(); } }, 8000);
     c.on('open', () => {
       tries = 0; lastRecv = performance.now(); nlog('경기장 화면과 연결됨');
+      downAt = 0; downFails = 0; updNetHelp();
       msg.textContent = '';
       setConn('ok');
       send({ t: 'hello', live: started });   // 경기장 화면에 이 폰이 이미 시작했는지 알림 (새 라켓이면 시작할 때까지 경기 멈춤)
@@ -107,17 +117,18 @@
       if (started) startBtn.style.display = 'none';
     });
     c.on('data', d => { lastRecv = performance.now(); onData(d); extData(d); });
-    c.on('close', () => { if (conn === c) { conn = null; nlog('연결 닫힘'); if (stopped) return; setConn('lost'); retry(); } });
+    c.on('close', () => { if (conn === c) { conn = null; nlog('연결 닫힘'); if (stopped) return; if (!downAt) downAt = performance.now(); setConn('lost'); retry(); } });
     c.on('error', e => nlog('연결 오류: ' + (e && e.type || e)));
   }
   let retryTimer = null;
   function retry() {   // 1, 2, 4, 8초 간격으로 다시 시도
     clearTimeout(retryTimer); const wait = Math.min(8000, 1000 * 2 ** tries++);
+    if (!downAt) downAt = performance.now(); downFails++; updNetHelp();
     retryTimer = setTimeout(connect, wait);
   }
   // 노트북은 0.5초마다 ping을 보냄. 4초 넘게 아무것도 안 오면 연결이 멈춘 것 → 닫고 다시 연결
   setInterval(() => {
-    if (isOpen() && !pendingSwap && performance.now() - lastRecv > 4000) { nlog('4초간 응답 없음 → 다시 연결'); const c = conn; conn = null; setConn('lost'); try { c.close(); } catch (e) {} retry(); }
+    if (isOpen() && !pendingSwap && performance.now() - lastRecv > 4000) { nlog('4초간 응답 없음 → 다시 연결'); const c = conn; conn = null; downAt = performance.now(); setConn('lost'); try { c.close(); } catch (e) {} retry(); }
   }, 1000);
   // ---- 라켓 바꾸기·끊기 (12-12 사용자) ----
   //   결과 중심 문구 (12-12 사용자): 이 폰이 지금 어떤 상태인지 + 다음 할 일
@@ -264,31 +275,51 @@
 
   // ---------- 타임(일시정지): 배드민턴만. 노트북이 멈춤/계속을 정하고 {t:'paused', on}으로 알려 줌 ----------
   const pauseBtn = $('pauseBtn');
-  let paused = false, pauseWhy = '';
+  let paused = false, pauseWhy = '', goT = 0;
+  // 경기장 화면이 지금 경기 중인지 (12-13 출시 전, 경기장 {t:'stage', v:'match'|'menu'}). null: 아직 못 받음 (예전 경기장) → 예전처럼
+  //   menu(홈, 메뉴, 스토리 사다리, 닉네임, 결과 화면 등 경기 밖): 타임아웃 화면과 타임 버튼 대신 '준비 완료' 대기 화면 (paused가 와도 menu가 이김)
+  let stage = null;
+  const inMenu = () => stage === 'menu';
   const capK = $('pauseCap').querySelector('.k'), capV = $('pauseCap').querySelector('.v');
   function setPaused(on, why = '') {
-    paused = !!on; pauseWhy = paused ? why : '';
+    paused = !!on; pauseWhy = paused ? why : ''; goReset();
     // 멈춘 이유가 있으면(상대 라켓·노트북을 기다림) '눌러서 계속해요' 대신 이유 (눌러도 안 풀리니까)
     capV.textContent = pauseWhy; capK.textContent = pauseWhy ? '잠깐 멈춤' : '타임아웃';   // 타임아웃은 위 버튼(작은 '타임아웃' + '계속')이 알림. 눌러도 안 풀리는 멈춤만 이유를 보여 줌
     $('pauseCap').classList.toggle('why', !!pauseWhy);
-    document.body.classList.toggle('paused', paused);
+    document.body.classList.toggle('paused', paused && !inMenu());
     pauseBtn.classList.toggle('on', paused); pauseBtn.setAttribute('aria-pressed', paused);
     pauseBtn.querySelector('b').textContent = paused ? '계속' : '타임'; pauseBtn.setAttribute('aria-label', paused ? '타임아웃 중, 계속' : '타임');
     if (!paused) $('pauseCap').scrollTop = 0;
-    else rsetFold(true);   // 12-13 사용자: 타임마다 설정이 펼쳐져 있으면 볼 게 많음 → 접어 둠
+    else if (!inMenu()) rsetFold(true);   // 12-13 사용자: 타임마다 설정이 펼쳐져 있으면 볼 게 많음 → 접어 둠
     try { updLock(); } catch (e) {}   // 타임 화면은 눌러야 하는 화면 → 터치 잠금을 잠깐 풂
   }
-  // 설정 (12-13 사용자): '설정'을 누르면 아래에 펼침. 타임마다 접힌 채로 시작
-  function rsetFold(shut) { const t = $('tmSet'), open = shut === true ? false : t.getAttribute('aria-expanded') !== 'true'; t.setAttribute('aria-expanded', open); $('tmSetBox').classList.toggle('hidden', !open); $('pauseCap').classList.toggle('set', open); $('pauseCap').scrollTop = 0;
+  // 설정 (12-13 사용자): '설정'을 누르면 아래에 펼침. 타임마다 접힌 채로 시작. shut: true 닫기, false 열기, 없으면 바꾸기
+  //   경기 밖 대기 화면의 '설정'도 같은 페이지 (body.mset: 타임이 아니어도 #pauseCap을 보임)
+  function rsetFold(shut) { const t = $('tmSet'), open = shut === true ? false : shut === false ? true : t.getAttribute('aria-expanded') !== 'true'; t.setAttribute('aria-expanded', open); $('menuSet').setAttribute('aria-expanded', open && inMenu()); $('tmSetBox').classList.toggle('hidden', !open); $('pauseCap').classList.toggle('set', open); $('pauseCap').scrollTop = 0;
+    document.body.classList.toggle('mset', open && inMenu()); try { updLock(); } catch (e) {}
     const mb = $('rsetMore'); if (mb && (mb.getAttribute('aria-expanded') === 'true') !== open) mb.click();   // 12-13 사용자: 설정 페이지에서는 전부 펼쳐 보이기
     if (open) $('setBack').focus({ preventScroll: true }); }
-  $('setBack').addEventListener('click', () => { rsetFold(true); $('tmSet').focus({ preventScroll: true }); });
+  $('setBack').addEventListener('click', () => { const m = inMenu(); rsetFold(true); $(m ? 'menuSet' : 'tmSet').focus({ preventScroll: true }); });
+  $('menuSet').addEventListener('click', () => rsetFold(false));
+  function setStage(v) {
+    if (v === stage) return;
+    const wasSet = $('tmSet').getAttribute('aria-expanded') === 'true';
+    stage = v; document.body.classList.toggle('menu', v === 'menu');
+    if (wasSet) rsetFold(true);   // 경기 밖 ↔ 경기: 열려 있던 설정 페이지는 닫음
+    setPaused(paused, pauseWhy);   // menu면 타임아웃 화면을 감춤, match로 돌아오면 받은 대로
+    showPauseBtn(); draw();
+  }
   $('tmSet').addEventListener('click', () => rsetFold());
-  $('tmGo').addEventListener('click', () => { if (paused && !pauseWhy) askPause(); });
+  // 12-13 사용자: 계속을 눌러도 변화가 없으면 답답함 → 누르면 바로 '계속하는 중…', 1.5초 안에 안 풀리면 이유 안내 (경기장이 why를 보내면 그쪽이 우선)
+  function goReset() { clearTimeout(goT); goT = 0; const b = $('tmGo'); b.classList.remove('wait'); b.textContent = '계속'; $('pauseCap').classList.remove('stuck'); }
+  $('tmGo').addEventListener('click', () => {
+    if (!paused || pauseWhy || goT) return;
+    askPause(); const b = $('tmGo'); b.classList.add('wait'); b.textContent = '계속하는 중…';
+    goT = setTimeout(() => { goT = 0; const b2 = $('tmGo'); b2.classList.remove('wait'); b2.textContent = '계속'; if (paused && !pauseWhy) { capV.textContent = '경기장 화면을 확인해 주세요'; $('pauseCap').classList.add('stuck'); } }, 1500);
+  });
   const calDoneOn = () => !!calDoneAt && performance.now() - calDoneAt < CAL_DONE_MS;
-  function showPauseBtn() { pauseBtn.classList.toggle('hidden', !started || game !== 'badminton' || !!cal || calDoneOn()); if (game !== 'badminton') setPaused(false); }   // 보정 중엔 숨김: 눌러도 경기장 화면이 보정 때문에 멈춰 있어 아무 일도 없었음 (12-12 플레이테스트)
+  function showPauseBtn() { pauseBtn.classList.toggle('hidden', !started || game !== 'badminton' || !!cal || calDoneOn() || inMenu()); if (game !== 'badminton') setPaused(false); }   // 보정 중엔 숨김: 눌러도 경기장 화면이 보정 때문에 멈춰 있어 아무 일도 없었음 (12-12 플레이테스트)
   const askPause = () => { send({ t: 'pause' }); buzz(20); };
-  $('navBack').addEventListener('click', () => { send({ t: 'navBack' }); buzz(15); });
   pauseBtn.addEventListener('click', askPause);
   // 타임 화면에는 채팅, 정면 보정 다시가 같이 있어서 화면 아무 데나 누르면 계속되던 것을 '계속' 버튼으로만
 
@@ -374,21 +405,31 @@
   addEventListener('pointerdown', () => { if (started) goFull(); }, { passive: true });
   startBtn.addEventListener('click', async () => {
     if (startBtn.dataset.reload) { location.reload(); return; }   // 필요한 파일을 못 받았을 때
-    if (startBtn.dataset.retry) { nlog('다시 연결 누름'); clearTimeout(retryTimer); tries = 0; setConn('wait'); claim(); connect(); return; }   // 경기장 화면·연결 서버를 못 찾았을 때
-    goFull();
-    try {
-      if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
-        const r = await DeviceMotionEvent.requestPermission();
-        // iOS는 'granted'/'denied'. 최신 크롬은 이 함수가 있지만 'prompt' 등을 돌려줄 수 있어 'denied'만 실패로 봄
-        if (r === 'denied') {   // 브라우저마다 다시 허용하는 곳이 다름 (12-12 QA: 안드로이드에도 Safari 설정이라고 나왔음)
-          msg.textContent = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-            ? '동작 센서 권한이 거부됐어요. 이 탭을 닫고 QR 코드로 다시 열어 허용을 눌러 주세요. 다시 묻지 않으면 설정 앱 > Safari > 고급 > 웹 사이트 데이터에서 이 사이트를 지워 주세요.'
-            : '동작 센서 권한이 거부됐어요. 주소창 옆 사이트 설정에서 동작 센서를 허용한 뒤 새로고침해 주세요.';
-          return;
-        }
+    if (startBtn.dataset.retry) { nlog('다시 연결 누름'); clearTimeout(retryTimer); tries = 0; downAt = performance.now(); downFails = 0; updNetHelp(); setConn('wait'); claim(); connect(); return; }   // 경기장 화면·연결 서버를 못 찾았을 때
+    // 아이폰, 아이패드 (12-13 출시 전): 센서 권한은 누른 순간 바로 물어야 함 → 권한 요청을 맨 먼저 (둘 다 기다리기 전에 부름), 전체 화면은 그 뒤에
+    const ask = E => { try { return typeof E !== 'undefined' && typeof E.requestPermission === 'function' ? Promise.resolve(E.requestPermission()) : null; } catch (e) { return Promise.reject(e); } };
+    const pMotion = ask(window.DeviceMotionEvent), pOrient = ask(window.DeviceOrientationEvent);
+    if (pOrient) pOrient.catch(() => {});   // 방향 센서 권한은 없어도 진행 (좌우 판정만 못 함)
+    const IOS = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (pMotion) {
+      let r;
+      try { r = await pMotion; }
+      catch (e) {   // 권한 요청 자체가 실패 (누른 순간이 아니라고 보는 등): 거부와 같게 시작 버튼과 안내를 남겨 다시 누를 수 있게
+        console.warn('requestPermission', e); nlog('센서 권한 요청 실패: ' + (e && e.name || e));
+        msg.textContent = '동작 센서 권한을 받지 못했어요. 시작하기를 다시 눌러 허용을 골라 주세요.';
+        return;
       }
-      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') { try { await DeviceOrientationEvent.requestPermission(); } catch (e) {} }
-    } catch (e) { console.warn('requestPermission', e); /* 실패해도 일단 진행 — 값이 안 들어오면 아래에서 안내 */ }
+      // iOS는 'granted'/'denied'. 최신 크롬은 이 함수가 있지만 'prompt' 등을 돌려줄 수 있어 'denied'만 실패로 봄
+      if (r === 'denied') {   // 브라우저마다 다시 허용하는 곳이 다름 (12-12 QA: 안드로이드에도 Safari 설정이라고 나왔음)
+        msg.textContent = IOS
+          ? '동작 센서 권한이 거부됐어요. 이 탭을 닫고 QR 코드로 다시 열어 허용을 눌러 주세요. 다시 묻지 않으면 설정 앱 > Safari > 고급 > 웹 사이트 데이터에서 이 사이트를 지워 주세요.'
+          : '동작 센서 권한이 거부됐어요. 주소창 옆 사이트 설정에서 동작 센서를 허용한 뒤 새로고침해 주세요.';
+        return;
+      }
+    }
+    if (pOrient) { try { await pOrient; } catch (e) {} }
+    if (/센서 권한/.test(msg.textContent)) msg.textContent = '';   // 다시 눌러 허용됨
+    goFull();
     window.addEventListener('devicemotion', onMotion);
     if (window.__pbStartHook) window.__pbStartHook();
     started = true; updSndLock(); send({ t: 'live' });   // 경기장 화면: 새 라켓이 준비됨 → 멈춘 경기 이어 감
@@ -546,7 +587,7 @@
   diagEl.addEventListener('click', e => { if (e.target === diagEl) diagEl.classList.add('hidden'); });
 
   const LSIDE = { fore: '포핸드', back: '백핸드' };
-  const LSTR = { weak: '약', mid: '중', strong: '강' }, LD = { up: '언더핸드 ↑', down: '오버헤드 ↓' }, LH = { left: '← 왼쪽', center: '가운데', right: '오른쪽 →' };
+  const LSTR = { weak: '약', mid: '중', strong: '강' }, LD = { up: '언더핸드', down: '오버헤드' }, LH = { left: '← 왼쪽', center: '가운데', right: '오른쪽 →' };
   const LR = { paused: '타임 중 (멈춤)', wait: '제자리로 가는 중', early: '빨랐어요', late: '늦었어요', none: '헛스윙' };
   const strEls = [...document.querySelectorAll('#str > div')];
   const DIR_PATH = { right: 'M4 12h15M13 6l6 6-6 6', left: 'M20 12H5M11 6l-6 6 6 6', center: 'M12 20V5M6 11l6-6 6 6' };   // 방향 칩 화살표
@@ -606,7 +647,7 @@
         an.style.display = game === 'badminton' ? '' : 'none';
         an.className = step === 'down' ? 'down' : 'up';
         an.setAttribute('aria-label', `뒤에서 본 ${G.name[step]} 동작`);
-        $('calTip').innerHTML = step === 'down' ? '라켓을 쥐고 <b style="color:#8fb0ff">머리 위에서 <span class="nw">앞-아래로</span></b> 휘두르세요' : '라켓을 쥐고 <b style="color:#e3f56a">허리 아래에서 <span class="nw">앞-위로</span></b> 휘두르세요';
+        $('calTip').innerHTML = step === 'down' ? '라켓을 쥐고 <b style="color:#8fb0ff">머리 위에서 <span class="nw">앞쪽 아래로</span></b> 휘두르세요' : '라켓을 쥐고 <b style="color:#e3f56a">허리 아래에서 <span class="nw">앞쪽 위로</span></b> 휘두르세요';
       }
       $('calProg').innerHTML = G.steps.map((k, si) => Array.from({ length: CAL_N }, (_, j) => {
         const n = cal.got[k].length;
@@ -624,6 +665,7 @@
       if (r === 'hit' && lastResult.kmh != null && game !== 'pingpong') { const k = document.createElement('span'), u = document.createElement('em'); k.className = 'kmh'; u.textContent = 'km/h'; k.append(String(lastResult.kmh), u); res.append(k); }   // 타구 속도
     } else res.className = 'wait';
     if (overHint && performance.now() < overHint.until && !cal) { res.className = 'none'; res.textContent = overHint.text; }   // 경기 끝 결과 화면
+    { const ms = $('menuSub'), t = overHint && performance.now() < overHint.until ? overHint.text : '경기장 화면에서 골라 주세요'; if (ms.textContent !== t) ms.textContent = t; }   // 경기 밖 대기 화면 안내
     const hitNow = !cal && !!last && !!lastResult && lastResult.r === 'hit' && !(overHint && performance.now() < overHint.until);
     // 12-11 사용자: '방금 뭘로 인식됐는지 라켓(폰)에서도 보고 싶다' → 맞히면 큰 글씨가 기술 이름(스매시·헤어핀…), 스윙 방향은 아래 칩으로
     const hitTech = game !== 'pingpong' && !cal && last && lastResult && lastResult.r === 'hit' && has(TECH_NAME, lastResult.tech) && TECH_NAME[lastResult.tech];
@@ -690,7 +732,7 @@
   //   경기 중이고 연결돼 있고 보정·안내 화면이 없을 때만 잠김 (끊기거나 눌러야 할 화면이 뜨면 저절로 풀려서 갇히지 않게, 돌아오면 다시 잠김)
   const lockBtn = $('lockBtn'), lockHint = $('lockHint'), LOCK_KEY = 'pbTouchLock', LOCK_HOLD = 1000;
   let lockWant = SS.get(LOCK_KEY) === '1', locked = false, lockHoldT = null, lockPress = false;
-  const canLock = () => started && isOpen() && !stopped && !pendingSwap && !gateKey && !cal && !paused;
+  const canLock = () => started && isOpen() && !stopped && !pendingSwap && !gateKey && !cal && !(paused && !inMenu()) && !document.body.classList.contains('mset');
   function hint(t, ms = 1800) {
     lockHint.textContent = t; lockHint.classList.add('on');
     clearTimeout(lockHint._t); lockHint._t = setTimeout(() => lockHint.classList.remove('on'), ms);
@@ -700,14 +742,14 @@
     lockBtn.classList.toggle('hidden', !can);
     if (on === locked) return;
     locked = on; document.body.classList.toggle('tlock', on);
-    lockBtn.setAttribute('aria-pressed', on); lockBtn.setAttribute('aria-label', on ? '터치 잠금 켬, 길게 눌러 풀기' : '터치 잠금');
+    lockBtn.setAttribute('aria-pressed', on); lockBtn.setAttribute('aria-label', on ? '터치 잠금 켜짐, 길게 눌러 풀기' : '터치 잠금');
     if (on) { pillMenu(false); voxStop(); diagEl.classList.add('hidden'); if (!wakeLock || wakeLock.released) keepAwake(); }
     else { lockHoldEnd(false); if (lockWant) hint('눌러야 할 화면이라 잠금을 잠깐 풀었어요', 2500); }
   }
   function setLock(on) { lockWant = on; SS.set(LOCK_KEY, on ? '1' : '0'); updLock(); }
   function lockHoldEnd(done) {
     clearTimeout(lockHoldT); lockHoldT = null; lockBtn.classList.remove('hold');
-    if (done) { setLock(false); buzz([40, 60, 40]); hint('터치 잠금 끔', 1200); }
+    if (done) { setLock(false); buzz([40, 60, 40]); hint('터치 잠금 꺼짐', 1200); }
   }
   // 잠긴 동안: 자물쇠를 빼고 모든 터치·클릭을 가장 먼저(window, 캡처 단계) 받아서 버림. 화면이 직접 만든 클릭(아이폰 진동용 hapTick)은 그대로
   const LOCK_EV = ['touchstart', 'touchmove', 'touchend', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'selectstart', 'gesturestart', 'wheel'];
@@ -731,7 +773,7 @@
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => lockBtn.addEventListener(t, lockUp));
   lockBtn.addEventListener('click', e => {
     if (locked || lockPress) { lockPress = false; return; }   // 잠김은 길게 눌러야 풀림
-    setLock(true); buzz(30); hint('터치 잠금 켬. 풀려면 자물쇠를 길게 누르세요', 2200);
+    setLock(true); buzz(30); hint('터치 잠금 켜짐. 풀려면 자물쇠를 길게 누르세요', 2200);
   });
   lockBtn.addEventListener('keydown', e => { if (locked && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (!e.repeat) hint('길게 눌러 풀기'); } });
 
@@ -744,7 +786,7 @@
   //   보내기: {t:'chat', k:'text', v:'글'} · {t:'chat', k:'emo', v: 번호}. 받기: 친구가 보낸 말 {t:'chat', k, v} → 아래 한 줄
   //   말로 보내기: Web Speech API(구글·애플 서버에서 글자로 바꿈). 처음 한 번 동의를 받고 기억함. 녹음 파일은 만들지 않음 (개발용 voice.js와 별개)
   const CHAT_EMO = ['👍', '👎', '😄', '😢', '😠', '😮'], CHAT_EMO_NAME = ['좋아요', '별로예요', '웃음', '슬픔', '화남', '놀람'];
-  const CHAT_QUICK = ['나이스!', '한 판 더?', '잠깐만', '좋은 경기!', 'ㅋㅋㅋ', '아깝다', '파이팅!', '미안!'];
+  const CHAT_QUICK = ['좋은 경기!', '파이팅!', '나이스!', '아깝다', '미안!', 'ㅋㅋㅋ', '잠깐만', '한 판 더?'];
   // 이모지 줄: [글자, 화면 읽기 이름]. 경기장 목록(netmsg.js CHAT_EMO)에 있는 것은 번호(k:'emo')로 보내 크게 뜨고,
   //   없는 것은 글(k:'text')로 보냄 (netmsg.js chatText가 그대로 통과시킴, 경기장에서는 글 말풍선으로 뜸)
   const CHAT_EMO_ROW = [['👍', '좋아요'], ['😂', '빵 터짐'], ['🔥', '불타요'], ['👏', '박수'], ['🎉', '축하'], ['😎', '여유'], ['💩', '똥'], ['😵', '어질어질'], ['😭', '엉엉'], ['😤', '씩씩'], ['🙏', '부탁해요'], ['😮', '놀람']];
@@ -883,7 +925,8 @@
   function extData(d) {
     if (!d || typeof d !== 'object' || typeof d.t !== 'string') return;
     const now = performance.now();
-    if (d.t === 'nav') { document.body.classList.toggle('nav', d.on === true); return; }   // 경기장 화면에 고를 창이 떴는지 (12-13 사용자: 라켓으로 화면 조종)
+    // 라켓으로 화면 조종({t:'nav'})은 12-13 출시 전에 뺌: 예전 경기장이 보내도 무시
+    if (d.t === 'stage') { if (d.v === 'menu' || d.v === 'match') setStage(d.v); return; }   // 경기 중인지, 경기 밖인지
     if (d.t === 'chatOn') {   // mode는 정해진 값만 (없으면 예전 경기장 = 온라인), 모르는 값이면 메시지를 버림
       const mode = d.mode === undefined ? 'onl' : CHAT_MODES.includes(d.mode) ? d.mode : null;
       if (mode) setChatOn(d.on === true, mode);
@@ -900,7 +943,7 @@
     } else if (d.t === 'drill') { if (window.PBDrill) PBDrill.onMsg(d); }   // 라켓 시험 카드 (js/phone-drill.js, 검사는 netmsg.js)
     else if (d.t === 'tut') { if (window.PBTut) PBTut(d); else { const q = window.__pbTutQ = window.__pbTutQ || []; if (q.length < 8) q.push(d); } }   // 튜토리얼 카드 (js/phone-tut.js, 모듈이라 늦게 뜨면 맡겨 둠)
     else if (d.t === 'opp') { window.__pbOpp = d; if (window.PBOpp) window.PBOpp(d); }
-    else if (d.t === 'line') { window.__pbLine = d; if (window.PBLine) window.PBLine(d); }   // 스토리 대사 (검사와 그리기는 js/racket-settings.js)   // 스토리 모드 상대 이름 (검사와 그리기는 js/racket-settings.js)
+    // 스토리 대사 {t:'line'}: 라켓에는 띄우지 않음 (12-13 출시 전: 대사 카드가 채팅 입력을 가렸음). 대사는 경기장 화면에서, 넘기기는 평소처럼 스윙
     else if (d.t === 'cfg') {   // 라켓 설정 (타임 화면): 검사와 그리기는 js/racket-settings.js (모듈이라 늦게 뜨면 마지막 것을 맡겨 둠)
       window.__pbCfg = d; if (window.PBRset) window.PBRset(d);
     } else if (d.t === 'kmh') {

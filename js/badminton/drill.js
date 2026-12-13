@@ -2,7 +2,7 @@
 //   속성(오버/언더, 포핸드/백핸드, 치는 시점 = 크로스/가운데/직선, 세기)별로 얼마나 뜻대로 인식되는지 잼. 가장 안 맞는 것부터 고치려고.
 //   재기만 함: 판정, 물리, AI 규칙은 그대로. 게임(js/game3d.js)이 넘겨 준 G로만 경기 상태를 만지고, 매 프레임 tick이 진행을 맡음
 //   라켓 화면에도 같은 카드와 스윙 결과를 보냄 ({t:'drill'}, 모양과 검사는 netmsg.js cleanDrill)
-import { DRILL_NAME as NAME, drillText } from './netmsg.js?v=20261213t5';
+import { DRILL_NAME as NAME, drillText } from './netmsg.js?v=20261213t12';
 
 // ---- 공 순서 (늘 같음: 다시 해도 같은 순서라 전과 비교할 수 있음) ----
 //   [오버/언더, 포/백, 기술, 방향]. 세기는 기술로 정함. 처음 6개는 모두 '가운데(제때)'로 손을 풀고, 뒤로 갈수록 크로스(일찍)·직선(늦게)
@@ -95,6 +95,7 @@ body.drill #score, body.drill #serveHint { visibility: hidden; }
 #drill .rp .saved { align-self: center; font: 700 13px var(--bc-kr); color: rgba(220,228,245,.7); }
 @media (max-width: 900px) { #drill .rp .in { grid-template-columns: 1fr; } #drill .cd { min-width: 0; } }
 @media (min-width: 1600px) { #drill .cd, #drill .rp .in { zoom: 1.25; } }
+@media (prefers-reduced-motion: reduce) { #drill .cd.in, #drill .fb.on { animation: none; } }   /* 움직임 줄이기: 카드와 판정 글은 밀려 들어오지 않고 바로 */
 #drillGo { display: grid; gap: 3px; width: 100%; min-height: 52px; margin: -8px 0 18px; padding: 8px 14px; box-sizing: border-box; border: 0; border-left: 3px solid #6f97ff; background: rgba(61,111,214,.14); color: #f3f5fa; text-align: left; cursor: pointer; font-family: var(--bc-kr); }
 #drillGo b { font: 800 15px var(--bc-kr); }
 #drillGo small { font: 600 13px/1.35 var(--bc-kr); color: rgba(220,228,245,.78); }
@@ -203,7 +204,7 @@ export function makeDrill(G) {
     if (S.phase === 'intro') {
       cd.append(kick('', `공 ${SEQ.length}개`), el('div', 'hd', '카드대로 쳐 보세요'),
         el('div', 'sub', '공마다 칠 기술이 떠요. 빨간 원 쪽으로 보내 보세요. 일찍 치면 크로스, 늦게 치면 직선으로 가요.'),
-        el('div', 'go', '준비되면 라켓을 휘둘러요'));
+        el('div', 'go', '준비되면 라켓을 휘두르세요'));
     } else if (S.cur) {
       // 카드는 한눈에: 포핸드/백핸드 + 기술 이름만. 어디로 보낼지는 상대 코트 바닥의 빨간 원 (12-12 사용자: 다 못 읽고 치게 됨)
       const w = S.cur.want, tx = drillText(w);

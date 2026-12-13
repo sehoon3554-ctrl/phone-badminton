@@ -3,7 +3,7 @@
 //   받은 값은 netmsg.js의 cleanTut로 검사하고, 글은 정해진 말(TUT_L, TUT_WHY)로만 만들어 textContent로 씀. js/phone.js가 PBTut로 넘겨 줌
 //   라켓에서 '건너뛰기'(한 번 더 물어봄), '다음으로'(8번 넘게 못 했을 때만 보임)를 누르면 {t:'tut', k:'skip'|'next'}를 보냄
 //   레슨(메시지에 ls): 기술 이름, 한 줄, 성공과 시도 수. '그만하기'(한 번 더 물어봄)는 {t:'tut', k:'skip'}
-import { cleanTut, TUT_IDS, TUT_L, TUT_ASK, TUT_ASK_SUB, TUT_WHY, lesText } from './badminton/netmsg.js?v=20261213t5';
+import { cleanTut, TUT_IDS, TUT_L, TUT_ASK, TUT_ASK_SUB, TUT_WHY, lesText } from './badminton/netmsg.js?v=20261213t12';
 
 const st = document.createElement('style');
 st.textContent = `

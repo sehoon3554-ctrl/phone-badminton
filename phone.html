@@ -37,7 +37,11 @@
     background: var(--hatch), radial-gradient(110% 50% at 50% 0%, #161f3c 0%, var(--navy) 70%); transition: background-color .3s; }
   /* 맞힌 순간: 게이지 쪽이 붉게 달아오름 */
   body.hitOn { background: var(--hatch), radial-gradient(90% 55% at 70% 62%, rgba(63,166,255,.36), transparent 70%), radial-gradient(110% 50% at 50% 0%, #142048 0%, #070c1c 75%); }
-  body.paused { background: var(--hatch), #05070d; }
+  body.paused, body.mset { background: var(--hatch), #05070d; }
+  /* 12-13 사용자: 타임아웃과 설정 화면은 전체가 같은 어둡기. 판이 덮지 못한 가장자리로 경기 화면(게이지 빛 등)이 비치던 것 → 뒤의 경기 요소를 아예 숨기고 판은 투명하게(배경은 body가 맡음) */
+  body.paused :is(#head, #kmhBox, #gauge, .mv, #hist, #oppTag), body.mset :is(#head, #kmhBox, #gauge, .mv, #hist, #oppTag) { visibility: hidden !important; }
+  #tmGo.wait { opacity: .6; }
+  #pauseCap.stuck .v { display: flex; }
   body.ok { --st: var(--ok); }  body.lost { --st: var(--hot); }
   button { font: inherit; color: inherit; border: 0; cursor: pointer; }
   .hidden { display: none !important; }
@@ -99,7 +103,7 @@
   #oppTag em { flex: none; font-style: normal; font: 900 12.5px var(--kr); color: var(--icl); border: 1px solid rgba(63,166,255,.6); padding: 3px 8px; }
   #oppTag b { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #fff; font: 900 15px var(--kr); }
   #oppTag i { margin-left: auto; flex: none; font: italic 800 19px var(--num); color: var(--peach); }
-  body.paused #oppTag { visibility: hidden; }
+  body.paused #oppTag, body.mset #oppTag { visibility: hidden; }
 
   main { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
   #live { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
@@ -199,8 +203,8 @@
   body.hitOn #chips span { background: rgba(63,166,255,.2); color: var(--peach2); }
   /* 타구 속도: 기다리는 동안 윤곽만 있는 000, 맞히면 불꽃색 큰 숫자. 옆에 직전에 맞힌 속도 */
   #kmhBox { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; flex-shrink: 0; min-width: 0; }
-  #kmhNum { display: inline-block; font: italic 900 min(116px, 30vw)/.9 var(--num); letter-spacing: -.02em; padding-right: .06em; color: transparent; -webkit-text-stroke: 2px rgba(220,228,245,.2); }
-  #kmhBox .u { font: italic 800 24px var(--num); letter-spacing: .01em; color: rgba(220,228,245,.35); }
+  #kmhNum { display: inline-block; font: italic 900 min(116px, 30vw)/.9 var(--num); letter-spacing: -.02em; padding-right: .06em; color: transparent; -webkit-text-stroke: 2px rgba(220,228,245,.3); }
+  #kmhBox .u { font: italic 800 24px var(--num); letter-spacing: .01em; color: rgba(220,228,245,.6); }
   #kmhLast { margin-left: auto; align-self: center; font: 700 14px var(--kr); color: var(--dim); white-space: nowrap; }
   #kmhLast b { margin-left: 4px; font: italic 800 22px var(--num); color: #fff; }
   #kmhBox.on { margin-top: 4px; }
@@ -217,9 +221,9 @@
   #gauge.hot svg { filter: drop-shadow(0 0 18px rgba(63,166,255,.6)); }
   #gauge.go .fl { animation: fill .7s cubic-bezier(.3,.8,.3,1) both; }
   #str { display: grid; grid-template-columns: 1fr 1fr 1fr; margin-top: 8px; padding-right: 30px; flex-shrink: 0; }
-  #str div { font: 900 16px var(--kr); color: rgba(220,228,245,.42); padding-left: 6px; border-left: 2px solid rgba(255,255,255,.14); transition: color .15s; }
+  #str div { font: 900 16px var(--kr); color: rgba(220,228,245,.74); padding-left: 6px; border-left: 2px solid rgba(255,255,255,.24); transition: color .15s; }
   #str div.on { color: #fff; border-left-color: var(--ic); }
-  #str div:first-child::before { content: '세기 '; font: 800 12px var(--kr); color: rgba(220,228,245,.42); }
+  #str div:first-child::before { content: '세기 '; font: 800 12px var(--kr); color: rgba(220,228,245,.74); }
   /* 움직임 막대 (센서가 받는 움직임 크기) */
   .mv { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-shrink: 0; }
   .mv > small { flex: none; width: 44px; font: 800 13px var(--kr); color: var(--dim); }
@@ -230,7 +234,7 @@
   /* 아래 패널: 스윙 기록 + 최근 채팅 */
   #low { position: relative; display: flex; flex-direction: column; margin-top: 12px; padding: 4px 12px 4px; background: rgba(18,26,46,.7); border-left: 3px solid rgba(63,166,255,.75); flex-shrink: 0; min-height: 0; }
   #low:not(:has(> #hist:not(.hidden))):not(:has(> #chatLine:not(:empty))) { display: none; }
-  body.paused #low { display: none; }
+  body.paused #low, body.mset #low { display: none; }
   /* 이전 스윙 기록: 최근 것이 위 (12-11 사용자), 이번 접속 동안 50개까지, 목록 칸 안에서만 위아래로 스크롤 (12-15 사용자). 아래에 더 있으면 끝을 흐리게 */
   #hist { width: 100%; flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
   #hist .h { position: absolute; right: 8px; top: -9px; padding: 0 6px; background: #1a2238; font: 800 11px/18px var(--kr); color: var(--dim); }
@@ -257,11 +261,11 @@
   #chatLine span.emo { font-size: 22px; line-height: 1; overflow: visible; }
 
   /* ---------- 타임아웃: 큰 금속 글씨, 오늘 최고, 계속과 설정. 설정을 누르면 아래에 펼침 ---------- */
-  #pauseCap { position: absolute; inset: 0; z-index: 2; display: none; background: var(--hatch), #05070d; flex-direction: column; align-items: stretch; justify-content: center; justify-content: safe center; padding: 0 0 4px;
+  #pauseCap { position: absolute; inset: 0; z-index: 2; display: none; background: transparent; flex-direction: column; align-items: stretch; justify-content: center; justify-content: safe center; padding: 0 0 4px;
     overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; }
   #pauseCap::-webkit-scrollbar { display: none; }
   #pauseCap > * { flex-shrink: 0; }
-  body.paused #pauseCap { display: flex; }
+  body.paused #pauseCap, body.mset #pauseCap { display: flex; }
   #tmMain { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 12px 0 4px; }
   #pauseCap .k { align-self: center; margin: 0; font: italic 900 66px/1.04 var(--kr); letter-spacing: -.06em; padding: 0 .14em 4px .02em; transform: skewX(-7deg); text-align: center;
     background: var(--metal); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 3px 0 #0b1020) drop-shadow(0 10px 20px rgba(0,0,0,.6));
@@ -298,7 +302,7 @@
   #timeTools #diagBtn { flex: 0 0 88px; color: var(--dim); }
   #timeTools svg { width: 18px; height: 18px; flex: none; }
 
-  /* ---------- 그 밖의 상태 (연결 끊김, 소리 켜기, 화면 조종) ---------- */
+  /* ---------- 그 밖의 상태 (연결 끊김, 소리 켜기) ---------- */
   .ic2 { flex: none; width: 46px; height: 46px; display: grid; place-items: center; border: 2px solid rgba(63,166,255,.6); color: var(--peach); transform: skewX(-8deg); }
   .ic2 svg { width: 28px; height: 28px; transform: skewX(8deg); }
   .spin3 { display: flex; gap: 6px; }
@@ -308,25 +312,34 @@
   #lostCap { display: none; flex-direction: column; align-items: flex-start; gap: 10px; margin-top: 18px; padding: 14px 14px 16px; background: var(--hatch), #0f1426; border-bottom: 3px solid var(--hot); flex-shrink: 0; }
   #lostCap b { display: block; font: italic 900 34px/1.15 var(--kr); letter-spacing: -.05em; padding-right: .12em; transform: skewX(-4deg); transform-origin: left; color: #fff; }
   body.lost.live #lostCap { display: flex; }
-  body.lost.live #head, body.lost.live #kmhBox, body.lost.live #pauseCap { display: none !important; }
+  body.lost.live #head, body.lost.live #kmhBox, body.lost.live #pauseCap, body.lost.live #tutCard, body.lost.live #drillCard, body.lost.live #menuCap { display: none !important; }
   body.lost.live #gauge, body.lost.live .mv, body.lost.live #low { opacity: .25; }
   /* 소리 켜기: 소리 나는 곳이 '라켓에서만'인데 소리가 잠겨 있을 때 */
   #sndTap { display: none; align-items: center; gap: 12px; margin-top: 10px; padding: 8px 12px; background: var(--hatch), #0f1426; border-bottom: 3px solid rgba(255,255,255,.12); color: #fff; font: italic 900 17px/1.3 var(--kr); letter-spacing: -.02em; }
   #sndTap .ic2 { width: 40px; height: 40px; } #sndTap .ic2 svg { width: 24px; height: 24px; }
   body.sndLock #sndTap { display: flex; }
-  /* 라켓으로 화면 조종 (12-13 사용자) */
-  #navCap { display: none; flex-direction: column; align-items: stretch; gap: 12px; margin-top: 18px; padding: 14px 14px 16px; background: var(--hatch), #0f1426; border-bottom: 3px solid rgba(255,255,255,.12); flex-shrink: 0; }
-  body.nav:not(.paused) #navCap { display: flex; }
-  body.nav:not(.paused) #head, body.nav:not(.paused) #kmhBox { display: none !important; }
-  #navCap .cl, #lostCap .cl { font: 900 12px var(--kr); color: var(--peach); }
-  #navCap .how { display: flex; flex-direction: column; gap: 10px; }
-  #navCap p { display: flex; align-items: center; gap: 12px; margin: 0; font: italic 900 26px/1.2 var(--kr); letter-spacing: -.04em; color: #fff; }
-  #navCap p svg { flex: none; width: 30px; height: 30px; color: var(--peach); }
-  #navCap p b { color: #5fe0ff; font-weight: 900; }
-  #navBack { display: inline-flex; align-items: center; justify-content: center; gap: 8px; align-self: flex-start; min-width: 150px; min-height: 56px; padding: 0 28px; background: var(--icb); color: #fff; font: italic 900 22px var(--kr);
+  #lostCap .cl { font: 900 12px var(--kr); color: var(--peach); }
+  /* 연결이 오래 안 될 때 안내 (와이파이 확인) */
+  .nethint { display: none; margin: 4px 0 0; padding: 10px 14px; max-width: 360px; background: rgba(255,176,46,.12); border-left: 4px solid var(--warn); color: #ffe2b0; font: 700 15px/1.5 var(--kr); }
+  body.nethelp:not(.ok) .nethint { display: block; }
+  #lostCap .nethint { margin: 2px 0 0; max-width: none; }
+
+  /* ---------- 경기 밖 대기 화면 (경기장 {t:'stage', v:'menu'}): 큰 '준비 완료', 안내 한 줄, 설정 ---------- */
+  #menuCap { display: none; flex: 1; flex-direction: column; align-items: flex-start; justify-content: center; justify-content: safe center; gap: 0; min-height: 0; padding: 8px 4px 4px; }
+  body.menu:not(.tut):not(.mset) #menuCap { display: flex; }
+  body.menu.lost.live #menuCap, body.menu #swing:has(> #drillCard) #menuCap { display: none; }
+  body.menu #head, body.menu #kmhBox, body.menu #gauge, body.menu .mv, body.menu #hist { display: none !important; }
+  #menuCap .tg { display: inline-flex; align-items: center; gap: 8px; padding: 3px 10px; border: 1px solid rgba(63,166,255,.6); color: var(--peach); font: 900 13px var(--kr); }
+  #menuCap .tg::before { content: ''; width: 5px; height: 12px; background: var(--ic); transform: skewX(-14deg); }
+  #menuCap .k { margin: 12px 0 0; font: italic 900 64px/1.06 var(--kr); letter-spacing: -.06em; padding: 0 .16em 6px .02em; transform: skewX(-7deg); transform-origin: left;
+    background: var(--ice); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 0 #061230) drop-shadow(0 0 26px rgba(63,166,255,.35));
+    animation: pop .45s cubic-bezier(.2,.9,.3,1.3) both; }
+  #menuCap .bar { width: 100%; height: 6px; margin: 6px 0 0; background: var(--icebar); clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+  #menuSub { margin: 14px 0 0; font: 700 18px/1.45 var(--kr); color: #dce4f5; }
+  #menuSet { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 58px; margin-top: 26px; background: var(--panel2); color: #fff; font: 900 19px var(--kr); letter-spacing: -.02em;
     clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
-  #navBack svg { width: 22px; height: 22px; }
-  #navBack:active { filter: brightness(.85); }
+  #menuSet svg { width: 20px; height: 20px; }
+  #menuSet:active { filter: brightness(.85); }
 
   /* 음성 피드백 (개발자 모드): 녹음 중이면 빨간 녹음 표시 + 소리 크기 막대 */
   #voiceRow { display: flex; gap: 10px; align-items: center; padding-top: 6px; }
@@ -466,7 +479,7 @@
     #kmhNum { font-size: min(84px, 26vw); } #kmhBox.on #kmhNum { font-size: min(130px, 36vw); } #kmhBox.on .u { font-size: 24px; }
     #hist ol { max-height: 93px; }
     #pauseCap .k { font-size: 54px; } #pauseCap.set .k { font-size: 40px; }
-    #lostCap b { font-size: 28px; } #navCap p { font-size: 22px; }
+    #lostCap b { font-size: 28px; } #menuCap .k { font-size: 54px; } #menuSet { margin-top: 18px; }
   }
   @media (max-width: 360px) { #big { font-size: 40px; } #timeTools #diagBtn { flex-basis: 76px; } }
   @media (max-height: 620px) {
@@ -516,12 +529,12 @@
     #swing > * { grid-column: 1; }
     #swing > #gauge { grid-column: 2; grid-row: 1 / 4; margin-top: 8px; min-height: 0; }
     #swing > .mv { grid-column: 1 / -1; grid-row: 4; margin-top: 8px; }
-    #swing > #tutCard, #swing > #navCap, #swing > #lostCap { grid-column: 1 / -1; grid-row: 1 / 4; align-self: start; margin-top: 8px; }
+    #swing > #tutCard, #swing > #menuCap, #swing > #lostCap { grid-column: 1 / -1; grid-row: 1 / 4; align-self: start; margin-top: 8px; }
     #head { margin-top: 8px; } #big { font-size: 32px; } #result { height: 38px; font-size: 21px; }
     #kmhNum { font-size: 64px; } #kmhBox.on #kmhNum { font-size: 100px; } #kmhBox.on .u { font-size: 22px; }
     #gauge svg { max-height: none; }
     #hist ol { max-height: 124px; }
-    #lostCap b { font-size: 24px; } #navCap p { font-size: 20px; } #navBack { min-height: 48px; }
+    #lostCap b { font-size: 24px; } #menuCap .k { font-size: 44px; margin-top: 6px; } #menuSub { margin-top: 8px; font-size: 16px; } #menuSet { margin-top: 12px; min-height: 50px; max-width: 320px; } #menuCap .bar { max-width: 520px; }
     #warn { margin-top: 6px; }
     #pauseCap { justify-content: flex-start; }
     #pauseCap .k { font-size: 40px; } #pauseCap.set .k { font-size: 30px; }
@@ -546,8 +559,6 @@
     </linearGradient>
     <symbol id="i-nosig" viewBox="0 0 24 24"><rect x="3" y="14" width="4" height="7" fill="#ff4d2e"/><rect x="10" y="9" width="4" height="12" fill="rgba(255,255,255,.25)"/><rect x="17" y="4" width="4" height="17" fill="rgba(255,255,255,.25)"/><path d="M7 3l8 8M15 3l-8 8" stroke="#ff4d2e" stroke-width="2.4" stroke-linecap="round"/></symbol>
     <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
-    <symbol id="i-lr" viewBox="0 0 24 24"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="i-fw" viewBox="0 0 24 24"><path d="M12 21V4M7 9l5-5 5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   </defs>
 </svg>
 <div id="top">
@@ -568,6 +579,7 @@
       <div id="heroTag">라켓</div>
       <div id="headline">연결 중…</div>
       <div id="sub"></div>
+      <p class="nethint" role="status">같은 와이파이인지 확인하세요. 학교나 회사 와이파이면 휴대폰 데이터나 핫스팟으로 바꿔 보세요</p>
     </div>
     <button id="start" class="btn" disabled>시작하기</button>
   </section>
@@ -580,7 +592,7 @@
         <div class="stage"><div class="spr"><span class="scr">경기장 화면</span></div></div>
         <div class="tip" id="calTip"></div>
       </div>
-      <div id="calHow">경기장 화면 쪽을 보고 평소처럼 휘두르세요.<br>보정 스윙은 게임에 들어가지 않아요.</div>
+      <div id="calHow">경기장 화면 쪽을 보고 평소처럼 휘두르세요.<br>보정 스윙은 경기에 들어가지 않아요.</div>
       <div id="calProg"></div>
       <div id="calFoot"><div id="calNote"></div><button id="calSkip" type="button">건너뛰기</button></div>
     </div>
@@ -597,9 +609,9 @@
         <div id="timeTools"><button id="calBtn" class="ghost" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4" stroke="currentColor" stroke-width="2"/></svg>정면 보정 다시</button><button id="diagBtn" class="ghost hidden" type="button">진단</button></div>
         </div>
       </div>
-      <!-- 라켓으로 화면 조종 (12-13 사용자): 경기장 화면에 버튼이 있는 창이 뜨면 {t:'nav', on:true} -->
-      <div id="navCap" role="status"><span class="cl">화면 조종</span><div class="how"><p><svg aria-hidden="true"><use href="#i-lr"/></svg><span><b>좌우로</b> 휘둘러 고르기</span></p><p><svg aria-hidden="true"><use href="#i-fw"/></svg><span><b>앞으로</b> 휘둘러 누르기</span></p></div><button id="navBack" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>뒤로</button></div>
-      <div id="lostCap" role="status"><span class="ic2" aria-hidden="true"><svg><use href="#i-nosig"/></svg></span><b>연결 끊김,<br>다시 연결 중</b><span class="spin3" aria-hidden="true"><i></i><i></i><i></i></span></div>
+      <!-- 경기 밖 대기 화면 (경기장 {t:'stage', v:'menu'}): 홈, 메뉴, 스토리 사다리, 결과 화면 등. 타임아웃 대신 이 화면 -->
+      <div id="menuCap" role="region" aria-label="대기"><span class="tg">라켓</span><div class="k">준비 완료</div><div class="bar"></div><p id="menuSub" role="status">경기장 화면에서 골라 주세요</p><button id="menuSet" type="button" aria-expanded="false" aria-controls="tmSetBox"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="7" r="2.4" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="10" cy="17" r="2.4" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>설정</button></div>
+      <div id="lostCap" role="status"><span class="ic2" aria-hidden="true"><svg><use href="#i-nosig"/></svg></span><b>연결 끊김,<br>다시 연결 중</b><span class="spin3" aria-hidden="true"><i></i><i></i><i></i></span><p class="nethint">같은 와이파이인지 확인하세요. 학교나 회사 와이파이면 휴대폰 데이터나 핫스팟으로 바꿔 보세요</p></div>
       <!-- 판정 칩 + 기술 칩 (맞힌 순간) / 큰 '휘둘러 보세요' (기다리는 동안) -->
       <div id="head"><div id="result" class="wait">-</div><div id="big" class="idle">휘둘러 보세요</div><div id="chips"></div></div>
       <!-- 타구 속도: 기다리는 동안 윤곽만, 맞히면 불꽃색 큰 숫자 + 직전에 맞힌 속도 -->
@@ -658,20 +670,23 @@
 <script src="js/swing-v2.js?v=20261212dr"></script>
 <script src="js/hitsound.js?v=20261215qa"></script>
 <script src="js/squeak.js?v=20261215sd"></script>
-<script src="js/phone-drill.js?v=20261213t5"></script>
-<script src="js/phone.js?v=20261213t11"></script>
-<script type="module" src="js/racket-settings.js?v=20261213t10"></script>
-<script type="module" src="js/phone-tut.js?v=20261213t10"></script>
+<script src="js/phone-drill.js?v=20261213t12"></script>
+<script src="js/phone.js?v=20261213t12"></script>
+<script type="module" src="js/racket-settings.js?v=20261213t12"></script>
+<script type="module" src="js/phone-tut.js?v=20261213t12"></script>
 <!-- 음성 피드백, 진단: 개발용. 주소에 ?dev가 있거나 라켓 설정의 '개발자 모드'를 켰을 때만 버튼을 보이고 js/voice.js를 불러옴 (12-12 사용자: 일반 사용자에게 마이크 권한 요청이 뜨지 않게, 12-13 사용자: 설정에서 켜는 개발자 모드) -->
 <script>(() => {
   const url = /[?&]dev\b/.test(location.search) || /[?&]dev\b/.test(location.hash);
-  let saved = false; try { saved = localStorage.getItem('pbDev') === '1'; } catch (e) {}
+  let saved = true; try { saved = localStorage.getItem('pbDev') !== '0'; } catch (e) {}   // ?dev로 열면 기본 켜짐, 라켓 설정에서 끈 것은 기억
   let loaded = false;
   let short = 3; try { const v = localStorage.getItem('pbDevShort'); short = v === '0' ? 0 : v === 'p1' ? 1 : 3; } catch (e) {}   // 0 끔, 1점, 3점 (12-13 사용자: 1점이면 이기는 것도)   // 짧은 경기 (3점): 개발자 모드 안의 켬/끔 (기본 켬, 12-13 사용자: 풀 경기로 피드백할 수도 있으니 끌 수 있게)
   window.PBDevShort = v => { if (v === undefined) return short; short = v === 1 ? 1 : v ? 3 : 0; try { localStorage.setItem('pbDevShort', short === 1 ? 'p1' : short ? '1' : '0'); } catch (e) {} window.PBDevSend(); };
-  window.PBDevSend = () => { if (window.PBPhoneSend && window.PBPhoneOpen && window.PBPhoneOpen()) window.PBPhoneSend({ t: 'dev', on: !!((url || saved) && short), pts: short || 3 }); };   // 경기장: 짧은 경기 켬/끔
+  // 12-13 출시 전: 개발자 모드는 주소에 ?dev가 있을 때만. ?dev 없이 예전에 저장된 '켜짐'은 꺼진 것으로 (경기장에 보내는 값도)
+  const devOn = () => url && saved;
+  window.PBDevSend = () => { if (window.PBPhoneSend && window.PBPhoneOpen && window.PBPhoneOpen()) window.PBPhoneSend({ t: 'dev', on: !!(devOn() && short), pts: short || 3 }); };   // 경기장: 짧은 경기 켜짐/꺼짐
   window.PBDev = on => {
-    if (on === undefined) return url || saved;
+    if (on === undefined) return devOn();
+    if (!url) return false;
     saved = !!on; try { localStorage.setItem('pbDev', on ? '1' : '0'); } catch (e) {}
     window.PBDevSend();
     const vb = document.getElementById('voiceBtn');
@@ -679,7 +694,7 @@
     document.getElementById('voiceRow').classList.toggle('hidden', !on); document.getElementById('diagBtn').classList.toggle('hidden', !on);
     if (on && !loaded) { loaded = true; const s = document.createElement('script'); s.src = 'js/voice.js?v=20261211v1'; s.async = false; document.body.appendChild(s); }
   };
-  if (url || saved) window.PBDev(true);
+  if (devOn()) window.PBDev(true);
 })();</script>
 </body>
 </html>

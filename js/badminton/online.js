@@ -6,8 +6,8 @@
 //   방 상태(room)와 방 창, 멈춤 띠, 핑 칩 DOM은 game3d.js가 만들어 넘김
 
 import { G, COURT, TECH, DIFF, DIFF_ORDER, clamp } from './config.js?v=20261212g5d';
-import { showResult, hideResult, resultShown, setResultHint } from './result.js?v=20261213t9';
-import * as NM from './netmsg.js?v=20261213t5';
+import { showResult, hideResult, resultShown, setResultHint } from './result.js?v=20261213t12';
+import * as NM from './netmsg.js?v=20261213t12';
 
 export function makeOnline(ctx) {
   const {
@@ -45,7 +45,7 @@ export function makeOnline(ctx) {
     r1: '친구가 온라인 방 창을 보고 있어요', r2: '친구가 온라인 방 창을 보고 있어요',
     w2: '친구가 방에 들어오기를 기다리는 중이에요',
     // 친구 라켓이 안 붙음 (12-12 사용자: 손님 노트북 탭이 새로 열리면 방장 화면엔 엉뚱한 이유만 보였음)
-    p2: '친구 라켓 연결을 기다리는 중, 친구가 QR을 찍어야 해요', n2: '친구 라켓 연결을 기다리는 중, 연결이 안 되면 친구가 QR을 다시 찍어야 해요', x2: '친구 라켓 연결이 끊겼어요, 다시 연결을 기다리는 중', l2: '친구 노트북 연결이 끊겼어요, 다시 연결을 기다리는 중', b2: '친구가 방을 나갔어요', l1: '방장 노트북 연결이 끊겼어요, 다시 연결하는 중',
+    p2: '친구 라켓 연결을 기다리는 중, 친구가 QR을 찍어야 해요', n2: '친구 라켓 연결을 기다리는 중, 연결이 안 되면 친구가 QR을 다시 찍어야 해요', x2: '친구 라켓 연결이 끊겼어요, 다시 연결을 기다리는 중', l2: '친구 화면 연결이 끊겼어요, 다시 연결을 기다리는 중', b2: '친구가 방을 나갔어요', l1: '방장 화면 연결이 끊겼어요, 다시 연결하는 중',
   };
   const PZ_CODES = Object.keys(PZ_TXT);
   function localHold() {
@@ -133,8 +133,8 @@ export function makeOnline(ctx) {
     roomEl.classList.toggle('picking', !ctx.ONL); roomEl.classList.toggle('guest', ctx.ONL === 'guest');
     const lk = onlLinkOk(), finding = ctx.ONL === 'guest' && !room.everLinked;   // 손님: 방장에 처음 붙기 전 = 방 찾는 중
     q('.ttl').textContent = !ctx.ONL ? '온라인 대전' : ctx.ONL === 'host' ? '방을 만들었어요' : finding ? '방 찾는 중…' : '방에 들어왔어요';
-    q('.sub').textContent = !ctx.ONL ? '멀리 있는 친구와 화면 두 개로 1 대 1, 각자 자기 라켓으로 쳐요' : ctx.ONL === 'host' ? '친구에게 방 코드나 초대 링크를 보내 주세요. 나는 P1 남색이에요' : finding ? `방 코드 ${room.code}로 방장 노트북을 찾고 있어요. 들어가면 나는 P2 라임이에요` : '나는 P2 라임이에요. 방장이 경기를 진행해요';
-    q('[data-r="leave"]').textContent = ctx.ONL ? '방 나가기' : '1인으로 돌아가기';   // 방에 들어가기 전엔 나갈 방이 없음
+    q('.sub').textContent = !ctx.ONL ? '멀리 있는 친구와 화면 두 개로 1 : 1, 각자 자기 라켓으로 쳐요' : ctx.ONL === 'host' ? '친구에게 방 코드나 초대 링크를 보내 주세요. 나는 P1 남색이에요' : finding ? `방 코드 ${room.code}로 방장 화면을 찾고 있어요. 들어가면 나는 P2 라임이에요` : '나는 P2 라임이에요. 방장이 경기를 진행해요';
+    q('[data-r="leave"]').textContent = ctx.ONL ? '방 나가기' : '대전으로';   // 방에 들어가기 전엔 나갈 방이 없음: 홈의 대전 화면으로
     q('.cd').textContent = room.code || '—';
     q('.lnk').textContent = ctx.ONL === 'host' && room.code ? inviteUrl() : '';
     q('[data-r="copy"]').classList.toggle('hidden', ctx.ONL !== 'host');
@@ -142,8 +142,8 @@ export function makeOnline(ctx) {
     // 줄 이름도 내 쪽 기준 (12-12 사용자: 손님 화면 첫 줄이 '친구 노트북'인데 값은 '방장 노트북 연결됨'). 방장 = P1 남색, 손님 = P2 라임
     const hostWait = ctx.ONL === 'host' && !lk && !room.everLinked && room.peerOpen;   // 방장: 친구가 들어오길 기다림 (점 애니메이션)
     q('.st[data-k="link"]').classList.toggle('dots', hostWait || (finding && !room.err));
-    if (ctx.ONL === 'host') setSt('link', lk ? 'on' : room.everLinked ? 'lost' : 'wait', lk ? '연결됨 (P2 라임)' : room.left ? '친구가 나갔어요, 다른 친구를 기다리는 중' : room.everLinked ? '끊김, 다시 연결 기다리는 중' : room.peerOpen ? '친구를 기다리는 중' : '연결 서버 접속 중…', '친구 노트북');
-    else setSt('link', lk ? 'on' : room.everLinked ? 'lost' : 'wait', lk ? '연결됨 (P1 남색)' : room.everLinked ? '끊김, 다시 연결하는 중' : '방 찾는 중', '방장 노트북');
+    if (ctx.ONL === 'host') setSt('link', lk ? 'on' : room.everLinked ? 'lost' : 'wait', lk ? '연결됨 (P2 라임)' : room.left ? '친구가 나갔어요, 다른 친구를 기다리는 중' : room.everLinked ? '끊김, 다시 연결 기다리는 중' : room.peerOpen ? '친구를 기다리는 중' : '연결 서버 접속 중…', '친구 화면');
+    else setSt('link', lk ? 'on' : room.everLinked ? 'lost' : 'wait', lk ? '연결됨 (P1 남색)' : room.everLinked ? '끊김, 다시 연결하는 중' : '방 찾는 중', '방장 화면');
     const mine = slotOpen('me'), remote = lk && room.remPhone;
     const p1 = ctx.ONL === 'guest' ? remote : mine, p2 = ctx.ONL === 'guest' ? mine : remote;
     setSt('p1', p1 ? 'on' : 'wait', p1 ? '연결됨' : ctx.ONL === 'host' ? '내 휴대폰으로 아래 QR을 찍어요' : '방장이 라켓을 연결하는 중', ctx.ONL === 'guest' ? '방장 라켓' : '내 라켓');
@@ -165,15 +165,21 @@ export function makeOnline(ctx) {
     q('.mine').classList.toggle('done', mine);
     const msg = q('.msg'); msg.textContent = room.err || room.note || ''; msg.classList.toggle('err', !!room.err);
   }
+  // 방 창 닫기: 방에 들어가기 전이면 컴퓨터와 경기로 빠지지 않고 홈의 대전 화면으로 (방에 있으면 창만 닫음)
+  function closeRoom() {
+    roomEl.classList.add('hidden');
+    if (ctx.ONL) return;
+    if (ctx.home) ctx.home.open('duel'); else setVs('1p');
+  }
   function maybeCloseRoom() { if (!roomEl.classList.contains('hidden') && onlLinkOk() && slotOpen('me') && room.remPhone) roomEl.classList.add('hidden'); }
   roomEl.addEventListener('click', e => {
-    const b = e.target.closest('[data-r]'); if (!b) { if (e.target === roomEl && ctx.ONL) roomEl.classList.add('hidden'); return; }
+    const b = e.target.closest('[data-r]'); if (!b) { if (e.target === roomEl) closeRoom(); return; }
     unlockSnd();
     const r = b.dataset.r;
     if (r === 'make') startHost(null);
     else if (r === 'join') joinFromInput();
-    else if (r === 'close') roomEl.classList.add('hidden');
-    else if (r === 'leave') { if (ctx.ONL) { onlLeave(true); renderRoom(); } else setVs('1p'); }
+    else if (r === 'close') closeRoom();
+    else if (r === 'leave') { if (ctx.ONL) { onlLeave(true); renderRoom(); } else closeRoom(); }
     else if (r === 'copy') {
       const t = inviteUrl();
       // 눌렀다는 표시를 버튼 글자로 1.5초 (12-12 사용자: 알림이 방 창 뒤에 깔려 반응이 없어 보였음)
@@ -181,7 +187,7 @@ export function makeOnline(ctx) {
       (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { say('복사했어요'); notice('초대 링크를 복사했어요', '친구에게 보내 주세요'); }, () => { const sel = getSelection(), rg = document.createRange(); rg.selectNodeContents(roomEl.querySelector('.lnk')); sel.removeAllRanges(); sel.addRange(rg); say('링크를 골라 뒀어요'); notice('링크를 골라 두었어요', 'Ctrl+C로 복사하세요'); });
     }
   });
-  roomEl.querySelector('#roomIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); joinFromInput(); } if (e.key === 'Escape') { e.preventDefault(); roomEl.classList.add('hidden'); } e.stopPropagation(); });   // Esc: 입력칸에서도 창 닫기
+  roomEl.querySelector('#roomIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); joinFromInput(); } if (e.key === 'Escape') { e.preventDefault(); closeRoom(); } e.stopPropagation(); });   // Esc: 입력칸에서도 창 닫기
   function joinFromInput() {
     const code = NM.normCode(roomEl.querySelector('#roomIn').value);
     if (!code) {   // 글자 수가 맞는데 방 코드에 안 쓰는 글자가 섞였으면 그것을 알려 줌 (12-12 사용자: 오류 문구가 한 가지뿐)
@@ -194,7 +200,7 @@ export function makeOnline(ctx) {
     }
     startGuest(code);
   }
-  if (connEl) connEl.addEventListener('click', () => { if (ctx.vsMode === 'on' && !ctx.WATCH && !COLLECT) { pairEl.classList.add('hidden'); if (roomEl.classList.contains('hidden')) openRoom(); else roomEl.classList.add('hidden'); } });
+  if (connEl) connEl.addEventListener('click', () => { if (ctx.vsMode === 'on' && !ctx.WATCH && !COLLECT) { pairEl.classList.add('hidden'); if (roomEl.classList.contains('hidden')) openRoom(); else closeRoom(); } });
 
   // ---- 방 만들기 · 들어가기 · 나가기 ----
   function saveOnl() { if (ctx.ONL) SS.set('pbOnl', JSON.stringify({ role: ctx.ONL, code: room.code })); else SS.remove('pbOnl'); }
@@ -262,7 +268,7 @@ export function makeOnline(ctx) {
       if (room.peer !== p) return;
       const t = err && err.type; nlog('방 오류: ' + t);
       if (t === 'peer-unavailable') {
-        if (room.everLinked) { room.note = '방장 노트북을 다시 찾는 중…'; renderRoom(); retryHost(3000); return; }
+        if (room.everLinked) { room.note = '방장 화면을 다시 찾는 중…'; renderRoom(); retryHost(3000); return; }
         room.note = ''; room.err = `${code} 방을 찾지 못했어요. 코드를 다시 확인하거나, 방을 만든 친구의 게임 화면이 켜져 있는지 확인해 주세요`;
         const e2 = room.err; onlLeave(false); room.err = e2; renderRoom(); return;
       }
@@ -303,7 +309,7 @@ export function makeOnline(ctx) {
     clearTimeout(room.joinTimer);
     const first = !room.everLinked;
     room.linkOpen = true; room.everLinked = true; room.stale = false; room.lastRecv = performance.now(); room.err = ''; room.pzKey = ''; room.lastPh = null;
-    nlog(first ? '친구 노트북 연결됨' : '친구 노트북 다시 연결됨');
+    nlog(first ? '친구 화면 연결됨' : '친구 화면 다시 연결됨');
     if (ctx.ONL === 'host') {
       room.note = '';
       if (first || room.left) { room.left = false; newMatch(); }   // 나간 친구 대신 새 친구: 0:0부터
@@ -321,7 +327,7 @@ export function makeOnline(ctx) {
   }
   function linkClosed(c) {
     if (room.link !== c) return;
-    room.linkOpen = false; nlog('친구 노트북 연결 끊김');
+    room.linkOpen = false; nlog('친구 화면 연결 끊김');
     if (ctx.ONL === 'guest' && room.everLinked) { retryHost(2000); }
     syncOverlayPause(); renderRoom();
   }
@@ -383,9 +389,9 @@ export function makeOnline(ctx) {
       case 'pz': room.hostPz = { on: NM.bool(d.on), w: Array.isArray(d.w) ? d.w.filter(c => PZ_CODES.includes(c)).slice(0, 12) : [] }; syncOverlayPause(); break;
       case 'res': {   // 내 스윙 판정 → 내 폰에 (진동·소리)
         const r = NM.oneOf(d.r, ['hit', 'early', 'late', 'none', 'ignored', 'arm', 'restart', 'ready', 'wait', 'paused'], 'none');
-        send({ t: 'result', r, tech: r === 'hit' && TECH[d.tech] ? d.tech : null }, 'me');
+        send({ t: 'result', r, tech: r === 'hit' && Object.hasOwn(TECH, d.tech) ? d.tech : null }, 'me');
         if (ctx.lastSwing) ctx.lastSwing.result = r;
-        if (r === 'hit' && TECH[d.tech]) { ctx.lastTech = d.tech; sndHit(d.tech, 'me'); }   // 내 타구음: 화면에서만이면 내 노트북에서 (아니면 내 폰이 냄)
+        if (r === 'hit' && Object.hasOwn(TECH, d.tech)) { ctx.lastTech = d.tech; sndHit(d.tech, 'me'); }   // 내 타구음: 화면에서만이면 내 노트북에서 (아니면 내 폰이 냄)
         break;
       }
       case 'rm': room.rm = { me: NM.bool(d.me), ai: NM.bool(d.ai) }; room._rmk = ''; updRmHint(); break;
@@ -420,7 +426,7 @@ export function makeOnline(ctx) {
       }
       case 'hres': hideResult(); room.hostOv = false; if (sh.state === 'over') sh.state = 'dead'; updateScoreEl(); break;   // 다시 하기: 점수판 머리글('경기 종료' → GAME 1 / 3)을 바로 다시 그림
       case 'cheer': if (ctx.arena) ctx.arena.cheer(NM.num(a, 0, 1, 0.5)); break;
-      case 'hit': if (Array.isArray(a) && a[0] === 'me' && TECH[a[1]]) sndHit(a[1]); break;   // 친구(P1) 타구음: 소리 나는 곳에 따라 내 노트북이나 내 라켓에서
+      case 'hit': if (Array.isArray(a) && a[0] === 'me' && Object.hasOwn(TECH, a[1])) sndHit(a[1]); break;   // 친구(P1) 타구음: 소리 나는 곳에 따라 내 노트북이나 내 라켓에서
     }
   }
   function guestSwing(w) { if (onlLinkOk()) sendL({ t: 'sw', s: w.s, d: w.d, h: w.h, vg: +w.vg.toFixed(3), kb: !!w.kb, m: NM.cleanMeta(w.m) }); }
@@ -438,11 +444,11 @@ export function makeOnline(ctx) {
   function onlTick(dt) {
     if (!ctx.ONL) return;
     const now = performance.now();
-    if (room.linkOpen && !room.stale && now - room.lastRecv > 3000) { room.stale = true; nlog('친구 노트북 응답 없음'); syncOverlayPause(); renderRoom(); }   // 3초 동안 아무것도 안 오면 끊긴 것으로 보고 멈춤
+    if (room.linkOpen && !room.stale && now - room.lastRecv > 3000) { room.stale = true; nlog('친구 화면 응답 없음'); syncOverlayPause(); renderRoom(); }   // 3초 동안 아무것도 안 오면 끊긴 것으로 보고 멈춤
     if (ctx.ONL === 'guest' && room.everLinked) {   // 손님: 방장이 25초 넘게 안 보이면 나갔을 수 있다고 묻기
       if (onlLinkOk()) { room.lostAt = 0; room.goneShown = false; if (goneKind === 'wait') hideGone(); }
       else if (!room.lostAt) room.lostAt = now;
-      else if (!room.goneShown && now - room.lostAt > HOST_GONE_MS) { room.goneShown = true; nlog('방장 노트북이 오래 안 보임'); showGone('wait', `${Math.round((now - room.lostAt) / 1000)}초 넘게 방장 노트북과 연결이 안 돼요. 방장이 게임 화면을 닫았을 수 있어요.`); }
+      else if (!room.goneShown && now - room.lostAt > HOST_GONE_MS) { room.goneShown = true; nlog('방장 화면이 오래 안 보임'); showGone('wait', `${Math.round((now - room.lostAt) / 1000)}초 넘게 방장 화면과 연결이 안 돼요. 방장이 게임 화면을 닫았을 수 있어요.`); }
     }
     if (ctx.ONL !== 'host' || !room.linkOpen) return;
     if (now - room.pingT > 500) { room.pingT = now; sendL({ t: 'pi', a: Math.round(now * 10) / 10 }); }
@@ -535,7 +541,7 @@ export function makeOnline(ctx) {
   }
 
   return {
-    localHold, onlLinkOk, hostRemoteHold, hostPzSend, guestHold, extraLag, remLag, onlHit, guestOnly, rematchVote, updRmHint, onlRematchKey, openRoom,
+    localHold, onlLinkOk, hostRemoteHold, hostPzSend, guestHold, extraLag, remLag, onlHit, guestOnly, rematchVote, updRmHint, onlRematchKey, openRoom, closeRoom,
     startHost, startGuest, onlLeave, onlPhone, onlHudLine, guestSwing, hostSnap, onlTick, guestFrame, onlBoot, updNetChip
   };
 }

@@ -2,7 +2,7 @@
 //   - 라켓이 연결되면, 어느 쪽에서든 값이 바뀌면, 대전 모드가 바뀌면 {t:'cfg'}를 그 라켓에 보냄 (값이 바뀐 것은 0.25초마다 비교해서 알아냄)
 //   - 라켓이 보낸 {t:'cfgSet', k, v}는 netmsg.js에서 검사하고, 이 라켓·이 모드에서 바꿀 수 있는 키인지 한 번 더 본 뒤 메뉴 버튼과 같은 함수로 적용
 //   - 1인: 내 라켓만. 한 화면 2인: 두 라켓 모두. 온라인: 각 노트북의 내 라켓이 그 노트북 화면만 (난이도, 공 속도, 점수 초기화는 없음)
-import { cleanCfgSet, makeLimiter } from './netmsg.js?v=20261213t5';
+import { cleanCfgSet, makeLimiter } from './netmsg.js?v=20261213t12';
 
 // o: { sides() 이 노트북에서 설정을 바꿀 수 있는 라켓 자리 목록, keys(side) 그 라켓이 바꿀 수 있는 키, state() 지금 값,
 //      apply(k, v, side) 적용, conn(side) 지금 연결 객체(열려 있을 때만), send(m, side) }

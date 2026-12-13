@@ -1,6 +1,7 @@
 선수 목소리 출처 (Freesound, OpenGameArt). 앞뒤 무음을 자르고 음량만 맞춤
 Freesound 것은 로그인 없이 받는 미리듣기 파일에서 자름
-파일 이름: m/f = 남자/여자, dive = 다이빙, kiai = 스매시 기합, breath = 숨소리 (light/mid/heavy = 지친 정도), 끝의 글자 = 녹음한 사람
+파일 이름: m/f = 남자/여자, dive = 다이빙, kiai = 스매시 기합, 끝의 글자 = 녹음한 사람
+(숨소리 파일은 쓰지 않게 되어 지웠고, 그 출처 줄도 뺌)
 캐릭터마다 어느 파일을 쓰는지는 js/badminton/voices.js 의 SETS, CHAR
 
 m_dive_n3b1.mp3 : Grunt / n3b / CC BY 3.0 / https://opengameart.org/content/grunt
@@ -8,10 +9,6 @@ m_kiai_al1.mp3 : Voice Pack | Universal Spurts - (attack)_04.wav / Alba MacKenna
 m_kiai_al2.mp3 : Voice Pack | Universal Spurts - (attack)_15.wav / Alba MacKenna (albamac) / CC BY 4.0 / https://opengameart.org/content/voice-pack%E2%94%82universal-spurts
 m_kiai_al3.mp3 : Voice Pack | Universal Spurts - (attack)_12.wav / Alba MacKenna (albamac) / CC BY 4.0 / https://opengameart.org/content/voice-pack%E2%94%82universal-spurts
 m_kiai_hah1.mp3 : HAH SHARP 1.WAV / metrostock99 / CC0 1.0 / https://freesound.org/people/metrostock99/sounds/345078/
-m_breath_light1.mp3 : Man breathing regularly then faster (앞부분) / exe2be / CC0 1.0 / https://freesound.org/people/exe2be/sounds/512741/
-m_breath_mid1.mp3 : Voice Pack | Universal Spurts - (breathing)_tired.wav / Alba MacKenna (albamac) / CC BY 4.0 / https://opengameart.org/content/voice-pack%E2%94%82universal-spurts
-m_breath_heavy_al1.mp3 : Voice Pack | Universal Spurts - (breathing)_fast.wav / Alba MacKenna (albamac) / CC BY 4.0 / https://opengameart.org/content/voice-pack%E2%94%82universal-spurts
-m_breath_heavy_nx1.mp3 : Male_Breath_Fast_Loop_Stereo.wav / Nox_Sound / CC0 1.0 / https://freesound.org/people/Nox_Sound/sounds/554907/
 
 f_dive_cc1.mp3 : Female RPG Voice Starter Pack - Type 3/jump3.wav / cicifyre (Cici Fyre) / CC0 1.0 / https://opengameart.org/content/female-rpg-voice-starter-pack
 f_dive_cc2.mp3 : Female RPG Voice Starter Pack - Type 3/jump2.wav / cicifyre (Cici Fyre) / CC0 1.0 / https://opengameart.org/content/female-rpg-voice-starter-pack
@@ -21,10 +18,6 @@ f_kiai_cc2.mp3 : Female RPG Voice Starter Pack - Type 3/attack3.wav / cicifyre (
 f_kiai_t1.mp3 : Female RPG Voice Starter Pack - Type 1/attack1.wav / cicifyre (Cici Fyre) / CC0 1.0 / https://opengameart.org/content/female-rpg-voice-starter-pack
 f_kiai_t2.mp3 : Female RPG Voice Starter Pack - Type 2/attack1.wav / cicifyre (Cici Fyre) / CC0 1.0 / https://opengameart.org/content/female-rpg-voice-starter-pack
 f_kiai_re1.mp3 : HOO! HA! HEE HA!.wav (두 번째 HA! 구간) / Reitanna / CC0 1.0 / https://freesound.org/people/Reitanna/sounds/343968/
-f_breath_light1.mp3 : Female Breathing heavily (끝부분, 숨이 가라앉는 구간) / OwlStorm / CC0 1.0 / https://freesound.org/people/OwlStorm/sounds/151206/
-f_breath_mid1.mp3 : Female Breathing heavily (가운데) / OwlStorm / CC0 1.0 / https://freesound.org/people/OwlStorm/sounds/151206/
-f_breath_heavy1.mp3 : Female Breathing Heavily (2) / OwlStorm / CC0 1.0 / https://freesound.org/people/OwlStorm/sounds/151215/
-f_breath_heavy2.mp3 : Female Breathing heavily (앞부분) / OwlStorm / CC0 1.0 / https://freesound.org/people/OwlStorm/sounds/151206/
 
-CC BY (출처 표시 필요): "Voice Pack | Universal Spurts" by Alba MacKenna (CC BY 4.0), "Grunt" by n3b (CC BY 3.0) → 경기장 화면 메뉴 소리와 진동 아래에 적어 둠
+CC BY (출처 표시 필요): "Voice Pack | Universal Spurts" by Alba MacKenna (CC BY 4.0), "Grunt" by n3b (CC BY 3.0) → 경기장 화면 메뉴의 '음악과 소리 출처'에 원본, 라이선스 링크와 '일부를 자르고 음량을 맞춤'을 적어 둠
 나머지는 CC0 (출처 표시 의무 없음, 감사의 뜻으로 기록)

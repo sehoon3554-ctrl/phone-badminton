@@ -19,4 +19,6 @@
 
 ## 모델·소리 출처
 - 3D 모델(`assets/models/*.glb`): 경기장·장비·관중·선수 모두 `blender/*.py` 스크립트로 직접 만듦. 남색 선수(`player_navy.glb`)는 이미지→3D로 만든 형상을 `blender/player_scan.py`로 뼈대에 맞춘 것이고, 텍스처는 사진 없이 `tools/paint_navy_kit.py`로 직접 칠함(처음엔 사진 기반 텍스처였으나 교체함).
-- 소리: `assets/sounds/CREDITS.txt`
+- 남색 선수 형상의 원본 이미지는 AI(ChatGPT)로 만든 가상 인물이며 실존 인물이 아님.
+- 내 캐릭터 그림 6장(assets/img/me/m1~m3, f1~f3)도 AI(ChatGPT)로 만든 가상 인물이며 실존 인물이 아님.
+- 소리: `assets/sounds/CREDITS.txt`, `assets/voice/CREDITS.txt`, `assets/bgm/CREDITS.txt` (CC BY 항목은 경기장 화면 메뉴의 '음악과 소리 출처'에 원본, 라이선스 링크와 바꾼 내용을 적음)
