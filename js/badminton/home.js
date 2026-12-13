@@ -49,10 +49,10 @@ const CSS = `
 #home .mc.duo .art .vb { background: var(--op); }
 #home .mc.duo .art .vb::before { content: ''; position: absolute; inset: 0; background: var(--me); clip-path: polygon(var(--a) 0, calc(var(--a) + var(--w) / 2) 0, calc(var(--b) + var(--w) / 2) 100%, var(--b) 100%); }
 #home .mc.story .art img.mi { width: 56%; object-position: center 15%; }
-#home .mc.story .art img.op { left: auto; right: 0; width: 72%; transform: translate(4%, 6%) scale(-1.14, 1.14); }
+#home .mc.story .art img.op { left: auto; right: 0; width: 72%; transform: translate(15%, 8%) scale(-1.14, 1.14); }
 #home .mc.story .art img.op.solo { width: 100%; transform: none; }
-#home .mc.duo .art img.l { width: 60%; transform: translateX(4%) scale(1.06); }
-#home .mc.duo .art img.r { left: auto; right: 0; width: 60%; transform: translate(11%, 6%) scale(-1.14, 1.14); }
+#home .mc.duo .art img.l { width: 60%; transform: translateX(-4%) scale(1.06); }
+#home .mc.duo .art img.r { left: auto; right: 0; width: 60%; transform: translate(22%, 6%) scale(-1.14, 1.14); }
 #home .mc .tx { position: relative; z-index: 2; display: flex; flex-direction: column; gap: 6px; padding: 14px 22px 26px; }
 #home .mc .tx > b { font: italic 900 clamp(30px, 3.2vw, 48px)/1 var(--bc-kr); letter-spacing: -.05em; transform: skewX(-7deg); padding-right: .2em; }
 #home .mc .tx > small { font: 700 16px/1.4 var(--bc-kr); color: var(--dim); }
