@@ -12,7 +12,7 @@ import { makeChat } from './chat.js?v=20261213t12';
 import { makeDrill } from './drill.js?v=20261213t12';
 import { makeRset } from './rset.js?v=20261213t12';
 import { makeCareer, CAREER_N, persona, portrait, silhouette } from './career.js?v=20261213t12';
-import { makeStory } from './story.js?v=20261213t12';
+import { makeStory } from './story.js?v=20261213t13';
 import { STORY_INTRO, STORY } from './story-lines.js?v=20261213t3';
 import { makeTutorial } from './tutorial.js?v=20261213t12';
 import { makeAiReact } from './aireact.js?v=20261213t2';
@@ -115,7 +115,7 @@ export function makeModes(ctx) {
     carLines(p, careerUi && careerUi.lostTo(p.n) ? 'again' : 'pre', () => { if (CAR() && car.p === p) gameStart(); });
   }
   if (!COLLECT && !RECORD) {
-    story = makeStory({ send: m => { if (slotOpen('me')) send(m, 'me'); }, now: () => performance.now() / 1000, meImg: () => careerUi && careerUi.meImg() });
+    story = makeStory({ send: m => { if (slotOpen('me')) send(m, 'me'); }, now: () => performance.now() / 1000, meImg: () => careerUi && careerUi.meImg(), onName: () => updateScoreEl() });
     careerUi = makeCareer({ LS, onPick: carPick, onFree: () => { if (ctx.home) ctx.home.open('main'); else setVs('1p'); }, clean: v => NM.chatText(v) || '',
       onName: () => applyVs(), need: f => rkNeed(f), now: () => performance.now() / 1000,
       playIntro: done => story.play(STORY_INTRO, { name: '' }, careerUi.myName(), done),

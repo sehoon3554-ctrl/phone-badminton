@@ -59,7 +59,7 @@ export function makeStory(G) {
   function show() {
     const l = S.lines[S.i], who = l.who === 'op' || l.who === 'me' ? l.who : 'nar';
     // 처음 만나는 상대 (12-13 사용자): 실루엣으로 말하다가 이름을 밝히는 줄(rev, 없으면 두 번째 상대 줄)에서 얼굴이 드러남
-    if (S.hid && who === 'op' && (l.rev || (!S.lines.some(x => x.rev) && S.opSeen >= 1))) { S.hid = false; img.classList.remove('sil'); img.src = S.op.img; el.querySelector('.pf.op').classList.add('rev'); }
+    if (S.hid && who === 'op' && (l.rev || (!S.lines.some(x => x.rev) && S.opSeen >= 1))) { S.hid = false; img.classList.remove('sil'); img.src = S.op.img; el.querySelector('.pf.op').classList.add('rev'); if (G.onName) G.onName(); }
     if (who === 'op') S.opSeen++;
     S.full = lineText(l); S.shown = 0; S.at = G.now(); S.t0 = performance.now();
     el.classList.remove('op', 'me', 'nar'); el.classList.add(who, 'typing');
@@ -86,13 +86,14 @@ export function makeStory(G) {
   function end() {
     if (!S) return;
     const f = S.done; S = null; cancelAnimationFrame(raf);
-    el.classList.add('hidden'); G.send({ t: 'line', on: false });
+    el.classList.add('hidden'); G.send({ t: 'line', on: false }); if (G.onName) G.onName();
     if (f) f();
   }
   el.addEventListener('click', e => { if (e.target.closest('.sk')) { end(); return; } next(); });
   return {
     el,
     on: () => !!S,
+    hid: () => !!(S && S.hid),   // 처음 만난 상대 이름을 아직 밝히지 않음 (점수판도 '???')
     // lines: [{who, t, rev}], op: { name, n(초상 번호), img, sub, sil(있으면 처음엔 실루엣) }, me: 내 이름
     play(lines, op, me, done) {
       if (!lines || !lines.length) { if (done) done(); return; }
@@ -104,7 +105,7 @@ export function makeStory(G) {
       $('.pf.op').classList.toggle('none', !S.op.name); $('.pf.op').classList.toggle('on', !!S.op.name);
       const src = S.hid ? S.op.sil : S.op.img; img.classList.toggle('sil', S.hid);
       if (src) { img.style.display = ''; if (img.getAttribute('src') !== src) img.src = src; } else img.style.display = 'none';
-      el.classList.remove('hidden'); show();
+      el.classList.remove('hidden'); show(); if (G.onName) G.onName();
       setTimeout(() => { const b = $('.sk'); if (S && b) b.focus({ preventScroll: true }); });
     },
     // 라켓 스윙: 대사 중이면 넘기고 true (스윙은 여기서 끝). 넘긴 직후 0.35초는 무시

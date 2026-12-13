@@ -15,7 +15,7 @@ import { showResult, hideResult, resultShown, setResultHint, setResultDiff } fro
 import * as NM from './badminton/netmsg.js?v=20261213t12';
 import { makeOnline } from './badminton/online.js?v=20261213t12';
 import { makeUi } from './badminton/ui.js?v=20261213t12';
-import { makeModes } from './badminton/modes.js?v=20261213t12';
+import { makeModes } from './badminton/modes.js?v=20261213t13';
 import { CAREER_N, persona } from './badminton/career.js?v=20261213t12';
 import { makeHome } from './badminton/home.js?v=20261213t12';
 import { makeBgm } from './badminton/bgm.js?v=20261213t12';
@@ -476,7 +476,7 @@ function updateScoreEl() {
     const past = COLLECT ? '' : done.map(g => { const mine = who === 'me' ? g[0] : g[1], oth = who === 'me' ? g[1] : g[0]; return `<div class="gm${mine > oth ? ' w' : ''}">${mine}</div>`; }).join('');
     const up = score[who] !== lastPts[who] && score[who] > 0 && sh.newGame !== 'game' ? ' up' : '';
     const pv = sh.newGame === 'game' ? 0 : score[who];   // 게임이 막 끝남: 머리글은 벌써 다음 게임이니 큰 칸은 0, 끝난 게임 점수는 옆 작은 칸에만 (12-12 플레이테스트)
-    return `<div class="row ${who}"><div class="cc"></div><div class="sv">${server === who ? SHUT_SVG : ''}</div><div class="nm">${escH(PNAME[who])}${server === who ? '<small>서브</small>' : ''}${stmHtml(who)}</div>${past}<div class="pt${up}"><span>${pv}</span></div>${tag[who] ? `<div class="tag${tag[who] !== lastTag[who] ? ' nw' : ''}"><i></i>${tag[who]}</div>` : ''}</div>`;
+    return `<div class="row ${who}"><div class="cc"></div><div class="sv">${server === who ? SHUT_SVG : ''}</div><div class="nm">${escH(who === 'ai' && story && story.hid() ? '???' : PNAME[who])}${server === who ? '<small>서브</small>' : ''}${stmHtml(who)}</div>${past}<div class="pt${up}"><span>${pv}</span></div>${tag[who] ? `<div class="tag${tag[who] !== lastTag[who] ? ' nw' : ''}"><i></i>${tag[who]}</div>` : ''}</div>`;
   };
   // 게임 포인트 / 매치 포인트: 한 점만 더 따면 판(경기)이 끝나는 쪽이 있을 때 (빨간 태그 + 누구인지)
   // 그 선수 점수 칸 바로 오른쪽에 붙는 빨간 태그 (글자는 GAME POINT / MATCH POINT만)
