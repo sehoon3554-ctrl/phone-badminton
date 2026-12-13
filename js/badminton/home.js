@@ -119,6 +119,10 @@ const CSS = `
 #home .lnk { position: absolute; left: 40%; right: 40%; top: 45%; height: 6px; z-index: 1; background: repeating-linear-gradient(90deg, #fff 0 8px, transparent 8px 14px); opacity: .7; background-size: 28px 100%; animation: eaStripe 1.2s linear infinite; }
 /* 홈 첫 화면 제목 (12-13 사용자: 작은 태그를 없애고 큰 제목을 '2026 폰민턴 오픈'으로) */
 #home h2.ttl span { display: inline-block; white-space: nowrap; } #home h2.ttl .yr { color: var(--hot); margin-right: .22em; }
+/* 12-13 사용자: 제목 시안 2의 금속 글씨 그라데이션만 (흰 은빛, 2026은 빨간 금속) */
+#home h2.ttl { filter: drop-shadow(0 3px 0 #0b1020) drop-shadow(0 10px 20px rgba(0,0,0,.55)); text-shadow: none; }
+#home h2.ttl span:last-child { background: linear-gradient(180deg, #ffffff 0%, #eef2fa 30%, #9aa6bd 49%, #4b566e 51%, #c6cfdf 70%, #ffffff 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+#home h2.ttl .yr { background: linear-gradient(180deg, #ffb39e 0%, #ff6a47 45%, #c22a12 51%, #ff4d2e 75%, #ff9a7e 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 /* 대전 카드 위 i 버튼 + 안내 창 */
 #home .dw { position: relative; display: flex; min-width: 0; } #home .dw > .mc { flex: 1 1 auto; }
 #home .ib { position: absolute; right: 0; bottom: calc(100% + 12px); z-index: 5; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 2px solid rgba(255,255,255,.7); border-radius: 50%; background: rgba(16,21,36,.92); color: #fff; font: italic 900 24px/1 Georgia, "Times New Roman", serif; cursor: pointer; transition: background .15s, transform .15s; }
