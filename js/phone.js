@@ -279,7 +279,10 @@
     try { updLock(); } catch (e) {}   // 타임 화면은 눌러야 하는 화면 → 터치 잠금을 잠깐 풂
   }
   // 설정 (12-13 사용자): '설정'을 누르면 아래에 펼침. 타임마다 접힌 채로 시작
-  function rsetFold(shut) { const t = $('tmSet'), open = shut === true ? false : t.getAttribute('aria-expanded') !== 'true'; t.setAttribute('aria-expanded', open); $('tmSetBox').classList.toggle('hidden', !open); $('pauseCap').classList.toggle('set', open); }
+  function rsetFold(shut) { const t = $('tmSet'), open = shut === true ? false : t.getAttribute('aria-expanded') !== 'true'; t.setAttribute('aria-expanded', open); $('tmSetBox').classList.toggle('hidden', !open); $('pauseCap').classList.toggle('set', open); $('pauseCap').scrollTop = 0;
+    const mb = $('rsetMore'); if (mb && (mb.getAttribute('aria-expanded') === 'true') !== open) mb.click();   // 12-13 사용자: 설정 페이지에서는 전부 펼쳐 보이기
+    if (open) $('setBack').focus({ preventScroll: true }); }
+  $('setBack').addEventListener('click', () => { rsetFold(true); $('tmSet').focus({ preventScroll: true }); });
   $('tmSet').addEventListener('click', () => rsetFold());
   $('tmGo').addEventListener('click', () => { if (paused && !pauseWhy) askPause(); });
   const calDoneOn = () => !!calDoneAt && performance.now() - calDoneAt < CAL_DONE_MS;

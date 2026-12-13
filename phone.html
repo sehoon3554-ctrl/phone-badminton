@@ -283,6 +283,16 @@
   #pauseCap.why .v { cursor: default; }
   /* 설정 펼침 판: 위 테두리가 파랑에서 빨강으로 */
   #tmSetBox { margin-top: 12px; padding: 4px 14px 12px; background: rgba(18,26,46,.85); border-top: 3px solid; border-image: var(--icebar) 1; }
+  /* 12-13 사용자: 설정을 누르면 타임아웃과 계속은 숨기고 설정만 한 페이지로, 더 보기까지 모두 펼침 */
+  #pauseCap.set #tmMain { display: none; }
+  #pauseCap.set { justify-content: flex-start; padding-top: 8px; }
+  #pauseCap.set #tmSetBox { margin-top: 0; }
+  #pauseCap.set #rsetMore { display: none; }
+  #setHead { display: flex; align-items: center; gap: 12px; min-height: 56px; margin: 0 -14px 4px; padding: 0 14px 0 6px; border-bottom: 1px solid var(--line); }
+  #setHead h2 { margin: 0; font: italic 900 30px/1 var(--kr); letter-spacing: -.04em; transform: skewX(-7deg); padding-right: .1em; }
+  #setBack { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; min-width: 44px; padding: 0 12px 0 6px; background: transparent; color: #fff; font: 800 16px var(--kr); }
+  #setBack svg { width: 22px; height: 22px; }
+  #setBack:active { filter: brightness(.8); }
   #timeTools { display: flex; gap: 6px; margin-top: 8px; }
   #timeTools .ghost { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; }
   #timeTools #diagBtn { flex: 0 0 88px; color: var(--dim); }
@@ -581,6 +591,7 @@
         <div id="tmMain"><div class="k">타임아웃</div><div class="v" role="status"></div>
           <div id="tmBtns"><button id="tmGo" type="button">계속</button><button id="tmSet" type="button" aria-expanded="false" aria-controls="tmSetBox"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="7" r="2.4" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="10" cy="17" r="2.4" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>설정</button></div></div>
         <div id="tmSetBox" class="hidden">
+        <div id="setHead"><button id="setBack" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>뒤로</button><h2>설정</h2></div>
         <!-- 라켓 설정 (12-16 사용자): 경기장 화면이 {t:'cfg'}로 켜 줄 때만. 내용은 js/racket-settings.js가 채움 -->
         <div id="rsetPanel" role="group" aria-label="설정"><div id="rsetRows"></div><div id="rsetNote" role="status"></div></div>
         <div id="timeTools"><button id="calBtn" class="ghost" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4" stroke="currentColor" stroke-width="2"/></svg>정면 보정 다시</button><button id="diagBtn" class="ghost hidden" type="button">진단</button></div>
@@ -648,7 +659,7 @@
 <script src="js/hitsound.js?v=20261215qa"></script>
 <script src="js/squeak.js?v=20261215sd"></script>
 <script src="js/phone-drill.js?v=20261213t5"></script>
-<script src="js/phone.js?v=20261213t10"></script>
+<script src="js/phone.js?v=20261213t11"></script>
 <script type="module" src="js/racket-settings.js?v=20261213t10"></script>
 <script type="module" src="js/phone-tut.js?v=20261213t10"></script>
 <!-- 음성 피드백, 진단: 개발용. 주소에 ?dev가 있거나 라켓 설정의 '개발자 모드'를 켰을 때만 버튼을 보이고 js/voice.js를 불러옴 (12-12 사용자: 일반 사용자에게 마이크 권한 요청이 뜨지 않게, 12-13 사용자: 설정에서 켜는 개발자 모드) -->
