@@ -17,3 +17,11 @@ prac.mp3  : Funky Menu Loop (longer) / iamoneabe / CC0
             https://opengameart.org/content/funky-menu-loop
 duel.mp3  : Bgm Blues Guitar Loop / Ncone / CC BY 3.0
             https://opengameart.org/content/bgm-blues-guitar-loop
+
+스토리 모드 단계 음악 (12-13 사용자가 고름, 원곡 그대로, 음량만 맞춤)
+st1.mp3   : Funked Up / Joth / CC0  (1~3번 상대)
+            https://opengameart.org/content/funked-up
+st2.mp3   : BubbleJuice / Sygil / CC BY 4.0  (4~7번 상대)
+            https://opengameart.org/content/bubblejuice
+st3.mp3   : Bravery Knight / MintoDog / CC0  (8~10번 상대)
+            https://opengameart.org/content/bravery-knight

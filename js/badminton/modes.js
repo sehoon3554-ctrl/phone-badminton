@@ -6,14 +6,14 @@ import * as THREE from 'three';
 import { COURT, HALF_W, NET_X, ME_HOME, MOVE_ME, clamp } from './config.js?v=20261212g5d';
 import { solveShot, planIntercept } from './physics.js?v=20261215rm';
 import { aimLabel, aimTarget } from './shots.js?v=20261219cl';
-import { hideResult, resultShown } from './result.js?v=20261219hm2';
+import { hideResult, resultShown } from './result.js?v=20261213s3';
 import * as NM from './netmsg.js?v=20261219cl';
 import { makeChat } from './chat.js?v=20261219cl';
 import { makeDrill } from './drill.js?v=20261219cl';
 import { makeRset } from './rset.js?v=20261219cl';
-import { makeCareer, CAREER_N, persona, portrait } from './career.js?v=20261219cl';
-import { makeStory } from './story.js?v=20261219me';
-import { STORY_INTRO, STORY } from './story-lines.js?v=20261219sl';
+import { makeCareer, CAREER_N, persona, portrait, silhouette } from './career.js?v=20261213s4';
+import { makeStory } from './story.js?v=20261213s3';
+import { STORY_INTRO, STORY } from './story-lines.js?v=20261213s3';
 import { makeTutorial } from './tutorial.js?v=20261219cl';
 import { makeAiReact } from './aireact.js?v=20261215em';
 import { makeOcclude } from './occlude.js?v=20261219c2';
@@ -100,7 +100,8 @@ export function makeModes(ctx) {
   function carLines(p, k, done) {
     const L = STORY[p.n - 1] && STORY[p.n - 1][k];
     if (!story || !L) { done(); return; }
-    story.play(L, { name: p.name, img: portrait(p.n), sub: p.stage }, careerUi.myName(), done);
+    const first = k === 'pre' && careerUi && !careerUi.met(p.n);   // 처음 만남: 실루엣으로 시작해 얼굴 공개 (12-13 사용자)
+    story.play(L, { name: p.name, img: portrait(p.n), sub: p.rank, sil: first ? silhouette(p.n) : null }, careerUi.myName(), done);
   }
   function carPick(p) {   // 상대를 고름 → 0 : 0 새 경기를 준비하고 경기 전 대사(처음 pre / 진 적 있으면 again) → GAME START
     if (!p) return;
@@ -116,7 +117,7 @@ export function makeModes(ctx) {
   if (!COLLECT && !RECORD) {
     story = makeStory({ send: m => { if (slotOpen('me')) send(m, 'me'); }, now: () => performance.now() / 1000, meImg: () => careerUi && careerUi.meImg() });
     careerUi = makeCareer({ LS, onPick: carPick, onFree: () => { if (ctx.home) ctx.home.open('main'); else setVs('1p'); }, clean: v => NM.chatText(v) || '',
-      onName: () => applyVs(), need: f => rkNeed(f),
+      onName: () => applyVs(), need: f => rkNeed(f), now: () => performance.now() / 1000,
       playIntro: done => story.play(STORY_INTRO, { name: '' }, careerUi.myName(), done),
       startTutorial: (done, skip) => { const f = window.__pb && window.__pb.startTutorial; if (typeof f !== 'function') return false; if (rkNeed(() => careerUi.act('tut'))) { careerUi.showLadder(); return true; } car.p = null; carLook(); carSend(); return !!f(done, skip); } });   // 튜토리얼(js/badminton/tutorial.js)이 붙으면 __pb.startTutorial
   }

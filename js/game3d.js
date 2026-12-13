@@ -11,14 +11,14 @@ import { loadEquipment } from './assets/equipment.js?v=20261210k';
 import { COURT, HALF_W, NET_X, NET_H, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261212g5d';
 import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planLate, liftShot } from './badminton/physics.js?v=20261215rm';
 import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTimingC, tiltNudge, aimMix, aimSide, aimLabel, aimTarget, AIM_CDEF, AIM_CMIN, AIM_CMAX } from './badminton/shots.js?v=20261219cl';
-import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261219hm2';
+import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261213s3';
 import * as NM from './badminton/netmsg.js?v=20261219cl';
-import { makeOnline } from './badminton/online.js?v=20261219cl';
-import { makeUi } from './badminton/ui.js?v=20261213bg';
-import { makeModes } from './badminton/modes.js?v=20261219cl';
-import { CAREER_N, persona } from './badminton/career.js?v=20261219cl';
-import { makeHome } from './badminton/home.js?v=20261219cl';
-import { makeBgm } from './badminton/bgm.js?v=20261213bg';
+import { makeOnline } from './badminton/online.js?v=20261213s3';
+import { makeUi } from './badminton/ui.js?v=20261213s3';
+import { makeModes } from './badminton/modes.js?v=20261213s4';
+import { CAREER_N, persona } from './badminton/career.js?v=20261213s4';
+import { makeHome } from './badminton/home.js?v=20261213s4';
+import { makeBgm } from './badminton/bgm.js?v=20261213s3';
 import { makeVoices, CHAR, ME_VOICE, OPP_DEFAULT } from './badminton/voices.js?v=20261213vo3';
 
 // ---------- 저장소 (localStorage·sessionStorage) ----------
@@ -298,7 +298,7 @@ function hitCaption(tech, who = 'me', late = false, note = null) {
 const GAME_PTS = 11, GAME_CAP = 15;   // 한 판 점수, 듀스 상한
 let GAMES_WIN = 2;   // 이기는 판 수: 3판 2선승, 스토리 모드는 1게임 (새 경기를 시작할 때 matchFmt가 정함)
 let devShort = false, DEV_PTS = 3;   // 개발자용 짧은 경기 (12-13 사용자): 라켓 개발자 모드를 켜면 모든 모드가 한 게임 3점(또는 1점, 12-13 사용자: 스토리 끝까지 빨리 보게), 듀스 없음
-const matchFmt = () => { GAMES_WIN = devShort || CAR() ? 1 : 2; };
+const matchFmt = () => { GAMES_WIN = devShort ? 1 : CAR() ? (car.p && car.p.n === CAREER_N ? 2 : 1) : 2; };   // 스토리 마지막 상대(10번)만 3판 2선승 (12-13 사용자), 개발자 짧은 경기는 늘 1게임
 const GAMES_N = () => GAMES_WIN * 2 - 1;   // 점수판 'GAME 1 / 3'의 3
 // 듀스(12-11 사용자): 10:10부터는 2점 차로 이겨야 함. 14:14면 다음 1점(15점)을 낸 쪽이 이김 (실제 21점·30점 상한을 11점에 맞춤)
 const wonGame = (a, b) => devShort ? a >= DEV_PTS : a >= GAME_CAP || (a >= GAME_PTS && a - b >= 2);
@@ -463,7 +463,7 @@ function updateScoreEl() {
   const deuce = !COLLECT && !over && !sh.newGame && score.me === score.ai && score.me >= GAME_PTS - 1;   // 10:10 이후 동점: 2점 차가 나야 끝남
   const head = COLLECT ? '<div class="tt"><span class="t">폰민턴 실전 데이터 수집</span></div>'
     : `<div class="tt"><span class="t">${CAR() ? '스토리 모드' : '2026 폰민턴 오픈'}</span><span class="ev">${CAR() ? `${car.p.n} / ${CAREER_N}` : '단식'}</span><span class="g">${over ? '경기 종료' : `GAME <b>${Math.min(gIdx + 1, GAMES_N())}</b> / ${GAMES_N()}`}</span></div>`;
-  const foot = COLLECT ? '' : `<div class="ft"><div class="bt">랠리 <b class="rl">${mstat.rally}</b><i></i>${MP2 ? `${ONL ? '온라인' : '2인 대전'}<i></i>판정 ${DIFF[diffKey].name}` : CAR() ? `${escH(car.p.stage)} 상대` : `난이도 ${DIFF[diffKey].name}`}${deuce ? `<i></i><b class="du${score.me === GAME_CAP - 1 ? ' gd' : ''}">${score.me === GAME_CAP - 1 ? 'GOLDEN POINT' : 'DEUCE'}</b>` : ''}</div></div>`;
+  const foot = COLLECT ? '' : `<div class="ft"><div class="bt">랠리 <b class="rl">${mstat.rally}</b><i></i>${MP2 ? `${ONL ? '온라인' : '2인 대전'}<i></i>판정 ${DIFF[diffKey].name}` : CAR() ? `${car.p.n}번째 상대` : `난이도 ${DIFF[diffKey].name}`}${deuce ? `<i></i><b class="du${score.me === GAME_CAP - 1 ? ' gd' : ''}">${score.me === GAME_CAP - 1 ? 'GOLDEN POINT' : 'DEUCE'}</b>` : ''}</div></div>`;
   document.getElementById('score').innerHTML = `${head}<div class="tbl">${ONL === 'guest' ? row('ai') + row('me') : row('me') + row('ai')}</div>${foot}`;   // 손님: 내 줄(라임)이 위
   lastPts = { ...score }; lastTag = tag;
   document.querySelectorAll('#diffSeg button').forEach(b => b.classList.toggle('on', b.dataset.d === diffKey));
@@ -988,14 +988,16 @@ function bgmScene() {
   if (RECORD || COLLECT) return 'none';
   const res = !!document.getElementById('result'), talk = !!(story && story.on());
   if (bgmRes) { if (res || talk) return 'res'; bgmRes = false; }
-  if (talk) return 'story';
+  const stg = n => 'st' + (n <= 3 ? 1 : n <= 7 ? 2 : 3);   // 스토리 모드 단계 음악 (12-13 사용자가 고른 세 곡)
+  if (talk) return car.on && car.p ? stg(car.p.n) : careerUi && car.on ? stg(careerUi.cur()) : 'story';
   if (home && home.on() && home.view === 'prac') return 'prac';
   if (home && home.on() && home.view === 'duel') return 'duel';   // 대전 선택 화면 (12-13 사용자: Bgm Blues Guitar Loop)   // 연습 선택 화면 (12-13 사용자: Funky Menu Loop, 경기 시작하면 꺼짐)
-  if ((home && home.on()) || (careerUi && (careerUi.ladderOn() || careerUi.nameOn()))) return 'home';
+  if (careerUi && (careerUi.ladderOn() || careerUi.nameOn())) return stg(careerUi.cur());
+  if (home && home.on()) return 'home';
   return 'none';
 }
 let bgmLast = '';   // 장면이 바뀔 때 경기 기록에 남김 (음성 피드백과 시각을 맞춰 보기용)
-setInterval(() => { try { const sc = bgmScene(); bgm.tick(sc); const st = bgm.state, k = st.scene + '/' + (st.jingle || st.cur || '-'); if (k !== bgmLast) { bgmLast = k; glogPush({ ev: 'bgm', scene: st.scene, song: st.jingle || st.cur || null }); } } catch (e) {} }, 200);
+setInterval(() => { try { const sc = bgmScene(); bgm.tick(sc, car.on && car.p && vsMode === '1p' ? 'st' + (car.p.n <= 3 ? 1 : car.p.n <= 7 ? 2 : 3) : 'home'); const st = bgm.state, k = st.scene + '/' + (st.jingle || st.cur || '-'); if (k !== bgmLast) { bgmLast = k; glogPush({ ev: 'bgm', scene: st.scene, song: st.jingle || st.cur || null }); } } catch (e) {} }, 200);
 // 선수 목소리 (js/badminton/voices.js): 다이빙 "으윽", 스매시 기합, 지치면 숨소리. 캐릭터마다 목소리 고정: 나는 고른 그림, 상대는 스토리 선수마다
 const voices = makeVoices({ ctx: () => sndCtx, base: new URL('../assets/voice/', import.meta.url) }); window.PBVoice = voices;   // 크기는 메뉴의 선수 목소리
 function vChoice(who) {   // → [목소리 세트, 높이]
@@ -1359,6 +1361,7 @@ function resultTick() {
 // side: 휘두른 선수 ('me' = 남색 P1, 'ai' = 노랑 P2 — 2인 대전에서만)
 function onSwing(s, d, h = 'center', ago = 0, meta = null, side = 'me') {
   if (side === 'me' && story && story.on() && !modalOver()) { if (!(meta && meta.soft)) story.gate(); return 'ready'; }   // 스토리 대사: 휘두르면 다음 줄 (랠리, GAME START로 안 넘어감)
+  if (side === 'me' && careerUi && careerUi.ladderOn() && !modalOver()) { if (!(meta && meta.soft)) careerUi.swing(); return 'ready'; }   // 스토리 선수 화면: 두 번 휘두르면 대결 또는 다음 선수 (12-13 사용자)
   if (paused) return 'paused';
   if (!isHuman(side)) return 'ignored';   // 1인 모드: 쉬고 있는 두 번째 폰
   if (lab()) { const g = lab().gate(meta); if (g) return g; }   // 라켓 시험, 튜토리얼: 시작 스윙, 공 사이 스윙은 여기서 끝
@@ -1877,7 +1880,7 @@ function update(dt) {
       updateScoreEl(); room.lastRes = { winner: sh.matchWinner, games: mstat.games, stats: mstat }; emitUi('res', room.lastRes); room.rm = { me: false, ai: false };
       const cr = CAR() && careerUi ? careerUi.finish(car.p.n, sh.matchWinner === 'me') : null;   // 스토리 모드: 이기면 다음 상대가 열림 (저장)
       if (!RECORD && !COLLECT) { bgmRes = true; bgm.result(MP2 || sh.matchWinner === 'me', !!(cr && cr.win && !cr.next)); }   // 경기 끝 징글: 이김(마지막 상대면 챔피언 징글) / 짐
-      if (cr) resMain = cr.next ? () => carPick(persona(cr.next.n)) : cr.win ? () => { hideResult(); careerUi.showLadder(); } : () => carPick(car.p);   // 다음 상대, 다시 도전 = 대사부터
+      if (cr) resMain = cr.win ? () => { hideResult(); careerUi.showLadder({ n: cr.n, fresh: cr.fresh ? cr.n : 0 }); } : () => carPick(car.p);   // 이기면 선수 화면(처음 이겼으면 완료 도장, 12-13 사용자), 지면 다시 도전 = 대사부터
       const showR = () => showResult({ winner: sh.matchWinner, names: { ...PNAME }, mp2: MP2, onl: !!ONL, games: mstat.games, stats: mstat, techNames: Object.fromEntries(Object.entries(TECH).map(([k, v]) => [k, v.name])), car: cr, up: cr ? null : MP2 ? '대전으로' : '연습으로', diff: cr ? null : { cur: diffKey, list: DIFF_ORDER.map(k => [k, DIFF[k].name]) } }, () => ONL ? rematchVote('me') : resMain ? resMain() : restartMatch(), k => setDiff(k), () => homeExit());   // 결과 화면에서 다음 경기 난이도를 고름 (스토리 모드: 다음 상대·다시 도전 / 사다리로)
       if (cr && story) carLines(car.p, cr.win ? 'win' : 'lose', showR); else showR();   // 스토리 모드: 경기 뒤 대사 → 결과 화면
       return;

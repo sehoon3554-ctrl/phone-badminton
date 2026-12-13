@@ -3,7 +3,7 @@
 // makeUi(ctx): ctx는 game3d.js의 상태와 함수. 바뀌는 값은 ctx.이름(getter/setter)으로 그때그때 읽고 씀
 
 import { LABEL_S, LABEL_D, LABEL_H, TECH } from './config.js?v=20261212g5d';
-import { resultShown } from './result.js?v=20261219hm2';
+import { resultShown } from './result.js?v=20261213s3';
 
 export function makeUi(ctx) {
   const {

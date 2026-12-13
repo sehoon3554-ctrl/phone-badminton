@@ -1,6 +1,6 @@
 // 경기 결과 화면 (3판 2선승이 끝나면): 큰 기울임 '승리/패배', 게임 수 2–1, 판별 점수표, 기록 카드, 다시 하기
 // data: { winner: 'me'|'ai', names: {me, ai}, games: [[me, ai], ...], stats: { hits, misses, longest, maxSpeed, techs: {tech: n} }, techNames: {tech: '이름'} }
-//   car: 스토리 모드 (career.js finish) { win, n, of, name, next: { n, name, stage, role, quote, img } | null, last } → 큰 버튼 '다음 상대' / '다시 도전', 옆에 '스토리 모드로'(onLadder, 사다리)
+//   car: 스토리 모드 (career.js finish) { win, n, of, name, rank, role, quote, img, learn, fresh, next, last } → 이기면 '이번 상대' 카드와 큰 버튼 '선수 화면으로', 지면 '다시 도전' 옆에 '스토리 모드로'(onLadder)
 //   up: 스토리 모드가 아닐 때 한 단계 위로 가는 버튼 글('연습으로', '대전으로') → onLadder (12-19 사용자: 홈 → 모드 화면 → 경기)
 const CSS = `
 #result { position: fixed; inset: 0; z-index: 20; opacity: 0; transition: opacity .35s; font-family: var(--bc-kr, system-ui, sans-serif); color: #f3f5fa; overflow-y: auto; overflow-x: hidden;
@@ -120,7 +120,7 @@ export function showResult(data, onRestart, onDiff, onLadder) {
   const { winner, names, games, stats, techNames, diff, mp2, onl, car } = data;   // onl: 온라인 대전(머리글 '온라인 대전')   // mp2: 2인 대전 (승리/패배 대신 'P1 승리', 선수별 기록)
   const youWin = winner === 'me' || !!mp2;
   const g1 = games[games.length - 1] || [0, 0];
-  const won = car ? { me: g1[0], ai: g1[1] } : { me: games.filter(g => g[0] > g[1]).length, ai: games.filter(g => g[1] > g[0]).length };   // 스토리 모드(1게임): 큰 숫자는 그 게임 점수
+  const won = car && games.length <= 1 ? { me: g1[0], ai: g1[1] } : { me: games.filter(g => g[0] > g[1]).length, ai: games.filter(g => g[1] > g[0]).length };   // 스토리 모드(1게임): 큰 숫자는 그 게임 점수, 마지막 상대(3판 2선승)는 이긴 게임 수
   const tot = games.reduce((a, g) => [a[0] + g[0], a[1] + g[1]], [0, 0]);   // 총 득점
   const COL = { me: '#3d6fd6', ai: '#c9e03a' };
   const n = games.length, tries = stats.hits + stats.misses, rate = tries ? Math.round(stats.hits / tries * 100) : 0;
@@ -157,8 +157,8 @@ export function showResult(data, onRestart, onDiff, onLadder) {
       ${techs.length ? `<div class="tech" style="margin-top:10px">${techs.map(([k, c]) => `<span>${esc(techNames[k] || k)} <b>${c}</b></span>`).join('')}</div>` : ''}
     </div>
     <div class="again">
-      <button type="button" class="go"><span class="ph">${PHONE}</span><span class="tx"><b>${car ? (car.next ? '다음 상대' : car.win ? '스토리 모드로' : '다시 도전') : '다시 하기'}</b><small>${esc(HINT)}</small></span><span class="fill"></span></button>
-      ${car && (car.next || !car.win) ? '<button type="button" class="alt">스토리 모드로</button>' : !car && data.up && onLadder ? `<button type="button" class="alt">${esc(data.up)}</button>` : ''}
+      <button type="button" class="go"><span class="ph">${PHONE}</span><span class="tx"><b>${car ? (car.win ? '선수 화면으로' : '다시 도전') : '다시 하기'}</b><small>${esc(HINT)}</small></span><span class="fill"></span></button>
+      ${car && !car.win ? '<button type="button" class="alt">스토리 모드로</button>' : !car && data.up && onLadder ? `<button type="button" class="alt">${esc(data.up)}</button>` : ''}
       ${diff ? `<div class="dif"><div class="dl"><span>${mp2 ? '판정' : '난이도'}</span><em>다음 경기</em></div><div class="ds" role="radiogroup" aria-label="다음 경기 난이도">${diff.list.map(([k, nm]) => `<button type="button" role="radio" data-d="${k}" aria-checked="${k === diff.cur}" class="${k === diff.cur ? 'on' : ''}">${esc(nm)}</button>`).join('')}</div></div>` : ''}
       <div class="meta"><span>총 득점</span><span><span class="num">${tot[0]}</span> : <span class="num">${tot[1]}</span></span></div>
     </div>
@@ -178,12 +178,10 @@ export function showResult(data, onRestart, onDiff, onLadder) {
   });
   requestAnimationFrame(() => requestAnimationFrame(() => root && root.classList.add('on')));
 }
-// 스토리 모드: 이기면 '다음 상대 열림' 카드 (마지막 상대를 이기면 '스토리 완료')
+// 스토리 모드: 이기면 '이번 상대' 카드 (12-13 사용자: 다음 상대 열림 대신 이번 상대 이야기. 마지막 상대면 스토리 완료)
 const SIL = '<svg viewBox="0 0 60 80" aria-hidden="true"><circle cx="30" cy="27" r="13"/><path d="M6 80c0-17 10-30 24-30s24 13 24 30z"/></svg>';
 function nextHtml(c) {
-  if (!c.next) return `<div class="nx champ"><div class="tx"><span class="tgx">스토리 완료</span><span class="nm2">${c.of}명을 모두 이겼어요</span><span class="rl2">열린 상대는 사다리에서 언제든 다시 고를 수 있어요</span></div></div>`;
-  const x = c.next;
-  return `<div class="nx"><span class="fc">${SIL}<b>${esc(x.name[0])}</b><img alt="" src="${esc(x.img)}"></span><div class="tx"><span class="tgx">다음 상대 열림</span><span class="nm2">${esc(x.name)}</span><span class="rl2">${esc(x.stage)}, ${esc(x.role)}</span><q>${esc(x.quote)}</q></div></div>`;
+  return `<div class="nx${c.last ? ' champ' : ''}"><span class="fc">${SIL}<b>${esc(c.name[0])}</b><img alt="" src="${esc(c.img)}"></span><div class="tx"><span class="tgx">${c.last ? `${c.of}명을 모두 이겼어요` : '이번 상대'}</span><span class="nm2">${esc(c.name)}</span><span class="rl2">${esc(c.rank)}, ${esc(c.role)}</span><q>${esc(c.quote)}</q>${c.learn ? `<span class="rl2">배운 기술: ${esc(c.learn)}</span>` : ''}</div></div>`;
 }
 export function hideResult() { if (root) { root.remove(); root = null; } }
 // 다시 하기 버튼 아래 글 바꾸기 (null이면 기본 안내). 폰 스윙 확인·관전 모드 남은 시간 표시용

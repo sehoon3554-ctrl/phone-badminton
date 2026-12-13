@@ -11,6 +11,9 @@ const CSS = `
 #story .pf svg { position: absolute; left: 12%; bottom: 0; width: 76%; fill: rgba(255,255,255,.16); }
 #story .pf b { position: absolute; left: 0; right: 0; top: 34%; text-align: center; font: 900 clamp(40px, 5vw, 70px)/1 var(--bc-kr); color: rgba(255,255,255,.85); }
 #story .pf img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; }
+#story .pf img.sil { opacity: .35; object-fit: contain; object-position: center bottom; }
+#story .pf.rev img { animation: stRev .7s ease-out both; }
+@keyframes stRev { 0% { opacity: 0; filter: brightness(3) saturate(0); transform: scaleX(-1); } 45% { transform: scaleX(.2); } 100% { opacity: 1; filter: none; transform: none; } }
 #story.nar .pf, #story.me .pf.op:not(.on), #story .pf.op.none { visibility: hidden; }
 #story .pf.mine { box-shadow: inset 0 -6px 0 var(--me); clip-path: polygon(0 0, 100% 0, 100% 100%, 20px 100%, 0 calc(100% - 20px)); }
 #story .pf.mine img { transform: scaleX(-1); }
@@ -57,13 +60,17 @@ export function makeStory(G) {
   const lineText = l => String(l.t).replace(/\{me\}/g, S.me);
   function show() {
     const l = S.lines[S.i], who = l.who === 'op' || l.who === 'me' ? l.who : 'nar';
+    // 처음 만나는 상대 (12-13 사용자): 실루엣으로 말하다가 이름을 밝히는 줄(rev, 없으면 두 번째 상대 줄)에서 얼굴이 드러남
+    if (S.hid && who === 'op' && (l.rev || (!S.lines.some(x => x.rev) && S.opSeen >= 1))) { S.hid = false; img.classList.remove('sil'); img.src = S.op.img; el.querySelector('.pf.op').classList.add('rev'); }
+    if (who === 'op') S.opSeen++;
     S.full = lineText(l); S.shown = 0; S.at = G.now(); S.t0 = performance.now();
     el.classList.remove('op', 'me', 'nar'); el.classList.add(who, 'typing');
-    const nm = $('.nm'); nm.textContent = who === 'op' ? S.op.name : who === 'me' ? S.me : '';
-    if (who === 'op' && S.op.sub) { const sm = document.createElement('small'); sm.textContent = S.op.sub; nm.append(sm); }
+    const opName = S.hid ? '???' : S.op.name;
+    const nm = $('.nm'); nm.textContent = who === 'op' ? opName : who === 'me' ? S.me : '';
+    if (who === 'op' && S.op.sub && !S.hid) { const sm = document.createElement('small'); sm.textContent = S.op.sub; nm.append(sm); }
     $('.cnt').textContent = `${S.i + 1} / ${S.lines.length}`;
     $('.tx').textContent = '';
-    G.send({ t: 'line', on: true, who, name: who === 'op' ? S.op.name : who === 'me' ? S.me : '', text: S.full, i: S.i + 1, n: S.lines.length });
+    G.send({ t: 'line', on: true, who, name: who === 'op' ? opName : who === 'me' ? S.me : '', text: S.full, i: S.i + 1, n: S.lines.length });
     cancelAnimationFrame(raf); raf = requestAnimationFrame(type);
   }
   function type() {
@@ -88,15 +95,17 @@ export function makeStory(G) {
   return {
     el,
     on: () => !!S,
-    // lines: [{who, t}], op: { name, n(초상 번호), img, sub }, me: 내 이름
+    // lines: [{who, t, rev}], op: { name, n(초상 번호), img, sub, sil(있으면 처음엔 실루엣) }, me: 내 이름
     play(lines, op, me, done) {
       if (!lines || !lines.length) { if (done) done(); return; }
-      S = { lines, i: 0, op: op || { name: '' }, me: me || '나', done, shown: 0, full: '', at: 0 };
+      S = { lines, i: 0, op: op || { name: '' }, me: me || '나', done, shown: 0, full: '', at: 0, hid: !!(op && op.sil), opSeen: 0 };
+      $('.pf.op').classList.remove('rev');
       const pf = $('.pf'); pf.querySelector('b').textContent = (S.op.name || '?')[0];
       const mi = G.meImg && G.meImg();
       mine.classList.toggle('none', !mi); if (mi && mineImg.getAttribute('src') !== mi) mineImg.src = mi;
       $('.pf.op').classList.toggle('none', !S.op.name); $('.pf.op').classList.toggle('on', !!S.op.name);
-      if (S.op.img) { img.style.display = ''; if (img.getAttribute('src') !== S.op.img) img.src = S.op.img; } else img.style.display = 'none';
+      const src = S.hid ? S.op.sil : S.op.img; img.classList.toggle('sil', S.hid);
+      if (src) { img.style.display = ''; if (img.getAttribute('src') !== src) img.src = src; } else img.style.display = 'none';
       el.classList.remove('hidden'); show();
       setTimeout(() => { const b = $('.sk'); if (S && b) b.focus({ preventScroll: true }); });
     },
@@ -104,6 +113,6 @@ export function makeStory(G) {
     gate() { if (!S) return false; if (G.now() - S.at >= GUARD) next(); return true; },
     skip: end,
     cancel() { if (S) { S.done = null; end(); } },   // 닫기만 (이어서 할 일 없음)
-    resend() { if (S) G.send({ t: 'line', on: true, who: S.lines[S.i].who, name: S.lines[S.i].who === 'op' ? S.op.name : S.lines[S.i].who === 'me' ? S.me : '', text: S.full, i: S.i + 1, n: S.lines.length }); },
+    resend() { if (S) G.send({ t: 'line', on: true, who: S.lines[S.i].who, name: S.lines[S.i].who === 'op' ? (S.hid ? '???' : S.op.name) : S.lines[S.i].who === 'me' ? S.me : '', text: S.full, i: S.i + 1, n: S.lines.length }); },
   };
 }
