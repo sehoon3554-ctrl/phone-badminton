@@ -14,13 +14,13 @@ import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTimingC, tilt
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261213t12';
 import * as NM from './badminton/netmsg.js?v=20261213t23';
 import { makeOnline } from './badminton/online.js?v=20261213t23';
-import { makeUi } from './badminton/ui.js?v=20261213t12';
+import { makeUi } from './badminton/ui.js?v=20261213t27';
 import { makeModes } from './badminton/modes.js?v=20261213t23';
 import { CAREER_N, persona } from './badminton/career.js?v=20261213t12';
 import { makeHome } from './badminton/home.js?v=20261213t18';
-import { makeBgm } from './badminton/bgm.js?v=20261213t12';
-import { makeCrowd } from './badminton/crowd.js?v=20261213t4';
-import { makeVoices, CHAR, ME_VOICE, OPP_DEFAULT } from './badminton/voices.js?v=20261213t4';
+import { makeBgm } from './badminton/bgm.js?v=20261213t27';
+import { makeCrowd } from './badminton/crowd.js?v=20261213t27';
+import { makeVoices, CHAR, ME_VOICE, OPP_DEFAULT } from './badminton/voices.js?v=20261213t27';
 
 // ---------- 저장소 (localStorage·sessionStorage) ----------
 // 쿠키 차단·사생활 보호 모드·용량 초과면 저장소에 손대기만 해도 오류가 나서 페이지가 아예 안 떴음 → 실패하면 이 탭 메모리에만 둠
@@ -1038,7 +1038,22 @@ for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) a
 const bgm = makeBgm({ ctx: () => sndCtx, base: new URL('../assets/bgm/', import.meta.url) }); window.PBBgm = bgm;   // 크기는 메뉴의 배경음악 (js/badminton/ui.js applyLv)
 // 관중 소리 (js/badminton/crowd.js, 12-13 사용자가 고름): 경기 중 웅성임 아주 작게, 점수 나면 박수, 긴 랠리나 게임을 따면 큰 환호
 const crowd = makeCrowd({ ctx: () => sndCtx, base: new URL('../assets/sounds/crowd/', import.meta.url) }); window.PBCrowd = crowd;   // 크기는 메뉴의 관중 소리
-setInterval(() => { try { crowd.tick(!RECORD && !COLLECT && !drillOn() && bgmScene() === 'none' && !(home && home.on()), sh.state === 'toMe' || sh.state === 'toAI'); } catch (e) {} }, 250);
+// 12-13 사용자 "라켓만 소리가 나면 관중소리도 화면에서 나면 안 돼": 소리 나는 곳이 라켓에서만이면 배경음악, 관중 소리, 선수 목소리도
+//   라켓이 냄({t:'snd'}로 장면만 알려 줌, 라켓이 같은 모듈로 소리를 냄). 화면 쪽은 그대로 돌되 소리만 0. 라켓이 하나도 없으면 화면에서
+const rmt = { on: false, bgm: '', crowd: '', vpre: '', at: 0 };
+const sndRemote = () => sndAt() === 'racket' && sndRackets().length > 0;
+function rSend(m, who) { const rk = sndRackets(); if (!rk.length) return; send(Object.assign({ t: 'snd' }, m), who && rk.includes(who) ? who : rk[0]); }   // 음악, 관중 소리는 첫 라켓 하나만 (두 폰이 같이 내면 겹침)
+function rmtCheck() {
+  const on = sndRemote(), rk = sndRackets().join();
+  if (on !== rmt.on) { rmt.on = on; bgm.muted = crowd.muted = voices.muted = on; if (!on) for (const s of ['me', 'ai']) if (slotOpen(s)) send({ t: 'snd', k: 'off' }, s); }
+  if (on && (rk !== rmt.rk || performance.now() - rmt.at > 3000)) { rmt.rk = rk; rmt.bgm = rmt.crowd = rmt.vpre = ''; rmt.at = performance.now(); }   // 라켓이 새로 연결되면, 그리고 3초마다 다시 알림
+  return on;
+}
+setInterval(() => { try {
+  const on = !RECORD && !COLLECT && !drillOn() && bgmScene() === 'none' && !(home && home.on()), live = sh.state === 'toMe' || sh.state === 'toAI';
+  crowd.tick(on, live);
+  if (rmtCheck()) { const k = on + '/' + live; if (k !== rmt.crowd) { rmt.crowd = k; rSend({ k: 'crowd', on, live }); } }
+} catch (e) {} }, 250);
 let bgmRes = false;   // 경기가 끝나 징글을 울린 뒤, 결과 화면이 닫힐 때까지
 function bgmScene() {
   if (RECORD || COLLECT) return 'none';
@@ -1054,7 +1069,7 @@ function bgmScene() {
   return 'none';
 }
 let bgmLast = '';   // 장면이 바뀔 때 경기 기록에 남김 (음성 피드백과 시각을 맞춰 보기용)
-setInterval(() => { try { const sc = bgmScene(); bgm.tick(sc, car.on && car.p && vsMode === '1p' ? 'st' + (car.p.n <= 3 ? 1 : car.p.n <= 7 ? 2 : 3) : 'home'); const st = bgm.state, k = st.scene + '/' + (st.jingle || st.cur || '-'); if (k !== bgmLast) { bgmLast = k; glogPush({ ev: 'bgm', scene: st.scene, song: st.jingle || st.cur || null }); } } catch (e) {} }, 200);
+setInterval(() => { try { const sc = bgmScene(), after = car.on && car.p && vsMode === '1p' ? 'st' + (car.p.n <= 3 ? 1 : car.p.n <= 7 ? 2 : 3) : 'home'; bgm.tick(sc, after); if (rmt.on && sc !== 'res') { const k = sc + '/' + after; if (k !== rmt.bgm) { rmt.bgm = k; rSend({ k: 'bgm', sc, after }); } } const st = bgm.state, k = st.scene + '/' + (st.jingle || st.cur || '-'); if (k !== bgmLast) { bgmLast = k; glogPush({ ev: 'bgm', scene: st.scene, song: st.jingle || st.cur || null }); } } catch (e) {} }, 200);
 // 선수 목소리 (js/badminton/voices.js): 다이빙 "으윽", 스매시 기합, 지치면 숨소리. 캐릭터마다 목소리 고정: 나는 고른 그림, 상대는 스토리 선수마다
 const voices = makeVoices({ ctx: () => sndCtx, base: new URL('../assets/voice/', import.meta.url) }); window.PBVoice = voices;   // 크기는 메뉴의 선수 목소리
 function vChoice(who) {   // → [목소리 세트, 높이]
@@ -1063,12 +1078,13 @@ function vChoice(who) {   // → [목소리 세트, 높이]
   const o = (!MP2 && car.on && car.p && CHAR[car.p.n]) || OPP_DEFAULT;
   return o[0][0] === mine[0][0] && Math.abs(o[1] - mine[1]) < 0.05 ? [o[0], o[1] * 0.93] : o;   // 나와 같은 성별에 높이까지 비슷하면 (다이빙 소리 파일이 같을 수 있음) 상대를 조금 낮게
 }
-function voice(who, kind, amt) { if (RECORD || COLLECT) return; try { const f = voices.play(who, vChoice(who), kind, amt); if (f) glogPush({ ev: 'voice', who, kind, f }); } catch (e) {} }   // 낸 목소리도 경기 기록에
+function voice(who, kind, amt) { if (RECORD || COLLECT) return; try { const v = vChoice(who); if (rmt.on) rSend({ k: 'voice', who, v, kind, amt: amt == null ? 1 : +(+amt).toFixed(2) }, LOC2() ? who : 'me'); const f = voices.play(who, v, kind, amt); if (f) glogPush({ ev: 'voice', who, kind, f }); } catch (e) {} }   // 낸 목소리도 경기 기록에
 const vHit = (side, tech) => { if (tech === 'smash') voice(side === 'me' ? 'me' : 'ai', 'kiai'); };
 // 목소리 파일 미리 불러오기 (숨소리는 뺌)
 setInterval(() => {
   if (RECORD || COLLECT || paused || !sndCtx || sh.state === 'over') return;
-  voices.preload([vChoice('me')[0], vChoice('ai')[0]]);
+  const sets = [vChoice('me')[0], vChoice('ai')[0]]; voices.preload(sets);
+  if (rmt.on && sets.join() !== rmt.vpre) { rmt.vpre = sets.join(); rSend({ k: 'vpre', sets }); }
 }, 700);
 let updSndOff = () => {};
 // 소리 꺼짐 표시: 소리가 막혀 있는 동안만 (사용자 12-11: 시작 버튼 대신 표시만)
@@ -1643,7 +1659,7 @@ function resolvePoint() {
   const ptStm = stmPair();   // 12-16 기록: 점수가 난 때의 체력 [남색, AI] (회복 전)
   fatRest();
   const rallyN = mstat.rally; mstat.longest = Math.max(mstat.longest, mstat.rally); mstat.rally = 0;
-  if (!COLLECT && !drillOn()) crowd.point(winner === 'me' || MP2, rallyN >= 12 || wonGame(score[winner], score[winner === 'me' ? 'ai' : 'me']));   // 관중: 박수, 긴 랠리·게임을 따면 큰 환호
+  if (!COLLECT && !drillOn()) { const mine = winner === 'me' || MP2, big = rallyN >= 12 || wonGame(score[winner], score[winner === 'me' ? 'ai' : 'me']); crowd.point(mine, big); if (rmt.on) rSend({ k: 'pt', mine, big }); }   // 관중: 박수, 긴 랠리·게임을 따면 큰 환호
   if (arena) arena.cheer(winner === 'me' || MP2 ? 1 : 0.5); emitUi('cheer', winner === 'me' || MP2 ? 1 : 0.5);
   glogPush({ ev: 'point', winner, why, by: h, last: h === 'me' ? lastTech : ai.shotKind, rally: rallyN, score: [score.me, score.ai], games: [games.me, games.ai], stm: ptStm });
   const WHY = { NET: '네트에 걸림', OUT: '아웃', 'SERVICE FAULT': '서비스 폴트' };
@@ -1948,7 +1964,7 @@ function update(dt) {
       sh.newGame = false; sh.state = 'over'; overAt = gameT;
       updateScoreEl(); room.lastRes = { winner: sh.matchWinner, games: mstat.games, stats: mstat }; emitUi('res', room.lastRes); room.rm = { me: false, ai: false };
       const cr = CAR() && careerUi ? careerUi.finish(car.p.n, sh.matchWinner === 'me') : null;   // 스토리 모드: 이기면 다음 상대가 열림 (저장)
-      if (!RECORD && !COLLECT) { bgmRes = true; bgm.result(MP2 || sh.matchWinner === 'me', !!(cr && cr.win && !cr.next)); }   // 경기 끝 징글: 이김(마지막 상대면 챔피언 징글) / 짐
+      if (!RECORD && !COLLECT) { bgmRes = true; bgm.result(MP2 || sh.matchWinner === 'me', !!(cr && cr.win && !cr.next)); if (rmt.on) { rmt.bgm = 'res'; } if (rmt.on) rSend({ k: 'res', win: MP2 || sh.matchWinner === 'me', champ: !!(cr && cr.win && !cr.next) }); }   // 경기 끝 징글: 이김(마지막 상대면 챔피언 징글) / 짐
       if (cr) resMain = cr.win ? () => { hideResult(); careerUi.showLadder({ n: cr.n, fresh: cr.fresh ? cr.n : 0 }); } : () => carPick(car.p);   // 이기면 선수 화면(처음 이겼으면 완료 도장, 12-13 사용자), 지면 다시 도전 = 대사부터
       const showR = () => showResult({ winner: sh.matchWinner, names: { ...PNAME }, mp2: MP2, onl: !!ONL, games: mstat.games, stats: mstat, techNames: Object.fromEntries(Object.entries(TECH).map(([k, v]) => [k, v.name])), car: cr, up: cr ? null : MP2 ? '대전으로' : '연습으로', diff: cr ? null : { cur: diffKey, list: DIFF_ORDER.map(k => [k, DIFF[k].name]) } }, () => ONL ? rematchVote('me') : resMain ? resMain() : restartMatch(), k => setDiff(k), () => homeExit());   // 결과 화면에서 다음 경기 난이도를 고름 (스토리 모드: 다음 상대·다시 도전 / 사다리로)
       if (cr && story) carLines(car.p, cr.win ? 'win' : 'lose', showR); else showR();   // 스토리 모드: 경기 뒤 대사 → 결과 화면

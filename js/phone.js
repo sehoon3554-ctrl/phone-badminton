@@ -197,8 +197,38 @@
     } else if (m.k === 'step') {
       const g = num(m.g, 0, 1), pan = num(m.pan, -0.5, 0.5); if (g == null) return;
       if (window.PBSqueak) PBSqueak.out(g, pan || 0);
-    }
+    } else rmtSnd(m);
   }
+  // 12-13 사용자 "라켓만이면 관중 소리도 화면에서 나면 안 돼": 라켓에서만일 때 배경음악, 관중 소리, 선수 목소리도 여기서 냄.
+  //   경기장은 장면만 알려 줌(bgm: 장면 바뀔 때, crowd: 경기 중인지, res: 결과 징글, pt: 점수 박수, voice: 목소리 한 번). 경기장과 같은 모듈을 씀
+  const BGM_SC = ['none', 'res', 'home', 'prac', 'tut', 'duel', 'story', 'st1', 'st2', 'st3'], VSET = /^[MF]\d{1,2}$/;
+  const rs = { mods: null, loading: false, sc: 'none', after: 'home', cOn: false, cLive: false, vol: { bgm: 1, crowd: 1, voice: 1 }, muted: false };
+  function rMods() {   // 처음 필요할 때 불러옴 (라켓에서만을 안 쓰면 받지 않음)
+    if (rs.mods || rs.loading) return rs.mods;
+    rs.loading = true;
+    const ctx = () => actx, base = k => new URL('assets/' + k + '/', location.href);
+    Promise.all([import('./badminton/bgm.js?v=20261213t27'), import('./badminton/crowd.js?v=20261213t27'), import('./badminton/voices.js?v=20261213t27')]).then(([b, c, v]) => {
+      rs.mods = { bgm: b.makeBgm({ ctx, base: base('bgm') }), crowd: c.makeCrowd({ ctx, base: base('sounds/crowd') }), voices: v.makeVoices({ ctx, base: base('voice') }) };
+      rApply();
+    }).catch(() => {}).finally(() => { rs.loading = false; });
+    return null;
+  }
+  function rApply() { const M = rs.mods; if (!M) return; M.bgm.vol = rs.vol.bgm; M.crowd.vol = rs.vol.crowd; M.voices.vol = rs.vol.voice; M.bgm.muted = M.crowd.muted = M.voices.muted = rs.muted; }
+  function rmtSnd(m) {
+    if (m.k === 'off') { rs.muted = true; rApply(); return; }
+    const M = rMods(); rs.muted = false;
+    if (m.k === 'bgm') { if (BGM_SC.includes(m.sc)) rs.sc = m.sc; if (BGM_SC.includes(m.after)) rs.after = m.after; }
+    else if (m.k === 'crowd') { rs.cOn = m.on === true; rs.cLive = m.live === true; }
+    if (!M) return;
+    rApply();
+    if (m.k === 'res') { rs.sc = 'res'; M.bgm.result(m.win === true, m.champ === true); }
+    else if (m.k === 'pt') M.crowd.point(m.mine === true, m.big === true);
+    else if (m.k === 'voice') {
+      const who = m.who === 'ai' ? 'ai' : 'me', kind = m.kind === 'dive' || m.kind === 'kiai' ? m.kind : null, v = Array.isArray(m.v) && VSET.test(m.v[0]) ? [m.v[0], num(m.v[1], 0.5, 1.5) || 1] : null;
+      if (kind && v) M.voices.play(who, v, kind, num(m.amt, 0, 1.5) ?? 1);
+    } else if (m.k === 'vpre' && Array.isArray(m.sets)) M.voices.preload(m.sets.filter(x => VSET.test(x)).slice(0, 4));
+  }
+  setInterval(() => { const M = rs.mods; if (!M || rs.muted || sndAt !== 'racket') return; try { M.bgm.tick(rs.sc, rs.after); M.crowd.tick(rs.cOn, rs.cLive); } catch (e) {} }, 200);
   function hitSound(p) {
     if (!actx || !sndHere) return;
     const t = actx.currentTime, out = actx.createGain();
@@ -347,6 +377,8 @@
       if (num(m.vib, 0, 3) != null) { vibLv = vibOf(m.vib); LS.set('pbVib', vibLv); }   // 진동 세기: 경기장 화면 메뉴를 따라감 (0 끔 ~ 3 강하게)
       const sv = num(m.shoeVol, 0, 2); if (window.PBSqueak && sv != null) PBSqueak.vol = sv;   // 신발 소리 크기 (라켓에서만일 때 발소리를 여기서 냄)
       if (['split', 'racket', 'screen'].includes(m.sndAt)) sndAt = m.sndAt;
+      for (const [k, f] of [['bgm', 'bgmVol'], ['crowd', 'crowdVol'], ['voice', 'voiceVol']]) { const x = num(m[f], 0, 2); if (x != null) rs.vol[k] = x; }   // 음악, 관중, 목소리 크기 (라켓에서만일 때)
+      if (sndAt !== 'racket') rs.muted = true; rApply();
       sndHere = m.sndHere !== false; updSndLock();   // 화면에서만이면 이 폰은 소리를 안 냄 (예전 경기장은 이 값을 안 보냄 → 지금처럼 소리 냄)
       if (rawOn) send({ t: 'info', ua: navigator.userAgent, game, mode: det.o.mode, calib: det.calib, hz, orientSrc, screen: [screen.width, screen.height] });
     }

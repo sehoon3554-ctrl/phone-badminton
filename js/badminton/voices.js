@@ -36,7 +36,7 @@ const VOL = { dive: 0.9, kiai: 0.75 };
 
 export function makeVoices(G) {   // G: { ctx() → AudioContext|null, base: URL }
   const buf = {}, loading = {}, last = {};
-  let vol = 1, out = null;
+  let vol = 1, muted = false, out = null;
   const ac = () => { const c = G.ctx(); return c && c.state === 'running' ? c : null; };
   function load(c, f) {
     if (buf[f] || loading[f]) return;
@@ -44,7 +44,7 @@ export function makeVoices(G) {   // G: { ctx() → AudioContext|null, base: URL
   }
   const files = set => { const s = SETS[set]; return s ? [...s.dive, ...s.kiai] : []; };
   function preload(sets) { const c = ac(); if (!c) return; for (const id of sets || Object.keys(SETS)) for (const f of files(id)) load(c, f); }
-  function master(c) { if (!out || out.context !== c) { out = c.createGain(); out.connect(c.destination); } out.gain.value = vol; return out; }
+  function master(c) { if (!out || out.context !== c) { out = c.createGain(); out.connect(c.destination); } out.gain.value = muted ? 0 : vol; return out; }
   // who: 'me' | 'ai', v: [세트, 높이], kind: dive | kiai, amt: 세기 0~1
   function play(who, v, kind, amt = 1) {
     const c = ac(); if (!c || !vol) return false;
@@ -67,7 +67,8 @@ export function makeVoices(G) {   // G: { ctx() → AudioContext|null, base: URL
   }
   return {
     preload, play,
-    set vol(v) { vol = v; if (out) out.gain.setTargetAtTime(v, out.context.currentTime, 0.1); },
+    set vol(v) { vol = v; if (out) out.gain.setTargetAtTime(muted ? 0 : v, out.context.currentTime, 0.1); },
+    set muted(b) { muted = !!b; if (out) out.gain.value = muted ? 0 : vol; },   // 소리 나는 곳이 라켓에서만: 화면은 조용히 (12-13 사용자)
     get vol() { return vol; },
   };
 }

@@ -26,7 +26,7 @@ export function makeUi(ctx) {
   const LV_VOL = [0, 0.5, 1, 1.5], LV_NAME = { shoe: ['꺼짐', '작게', '기본', '크게'], hit: ['꺼짐', '작게', '기본', '크게'], vib: ['꺼짐', '약하게', '기본', '강하게'], bgm: ['꺼짐', '작게', '기본', '크게'], voice: ['꺼짐', '작게', '기본', '크게'], crowd: ['꺼짐', '작게', '기본', '크게'] };
   const LV_TITLE = { shoe: '신발 소리', hit: '타격음', vib: '라켓 진동', bgm: '배경음악', voice: '선수 목소리', crowd: '관중 소리' }, LV_KEY = { shoe: 'pbVolShoe', hit: 'pbVolHit', vib: 'pbVib', bgm: 'pbVolBgm', voice: 'pbVolVoice', crowd: 'pbVolCrowd' };
   const lv = {}; for (const k in LV_KEY) lv[k] = Math.min(LV_NAME[k].length - 1, +(LS.get(LV_KEY[k]) ?? 2));
-  function lvConfig() { return Object.assign({ hitVol: LV_VOL[lv.hit], vib: lv.vib }, sndConfig()); }   // 소리 나는 곳, 신발 소리 크기도 같이 (라켓에서만일 때 폰이 발소리를 냄)
+  function lvConfig() { return Object.assign({ hitVol: LV_VOL[lv.hit], vib: lv.vib, bgmVol: LV_VOL[lv.bgm], crowdVol: LV_VOL[lv.crowd], voiceVol: LV_VOL[lv.voice] }, sndConfig()); }   // 소리 나는 곳, 신발 소리 크기도 같이 (라켓에서만일 때 폰이 발소리를 냄)
   function applyLv(k, l, say) {
     lv[k] = l; LS.set(LV_KEY[k], l);
     if (window.PBSqueak) PBSqueak.vol = LV_VOL[lv.shoe];

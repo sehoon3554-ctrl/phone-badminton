@@ -7,13 +7,13 @@ const CLAP_VOL = 0.5, CLAP_OPP = 0.3, CHEER_VOL = 0.6;
 
 export function makeCrowd(G) {   // G: { ctx() → AudioContext|null, base: URL }
   const buf = {}, loading = {};
-  let vol = 1, out = null, mur = null, murV = 0, last = 0;
+  let vol = 1, muted = false, out = null, mur = null, murV = 0, last = 0;
   const ac = () => { const c = G.ctx(); return c && c.state === 'running' ? c : null; };
   function load(c, k) {
     if (buf[k] || loading[k]) return;
     loading[k] = fetch(new URL(FILES[k], G.base)).then(r => r.arrayBuffer()).then(a => c.decodeAudioData(a)).then(b => { buf[k] = b; }).catch(() => {}).finally(() => { loading[k] = null; });
   }
-  function master(c) { if (!out || out.context !== c) { out = c.createGain(); out.connect(c.destination); } out.gain.value = vol; return out; }
+  function master(c) { if (!out || out.context !== c) { out = c.createGain(); out.connect(c.destination); } out.gain.value = muted ? 0 : vol; return out; }
   function murTo(c, v) {
     if (v > 0 && !mur) {
       if (!buf.murmur) { load(c, 'murmur'); return; }
@@ -44,6 +44,7 @@ export function makeCrowd(G) {   // G: { ctx() → AudioContext|null, base: URL 
       const now = performance.now(); if (now - last < 600) return; last = now;
       if (big) one(c, 'cheer', CHEER_VOL); else one(c, 'clap', mine ? CLAP_VOL : CLAP_OPP);
     },
-    get vol() { return vol; }, set vol(v) { vol = v; if (out) out.gain.value = v; },
+    get vol() { return vol; }, set vol(v) { vol = v; if (out) out.gain.value = muted ? 0 : v; },
+    set muted(b) { muted = !!b; if (out) out.gain.value = muted ? 0 : vol; },   // 소리 나는 곳이 라켓에서만: 화면은 조용히 (12-13 사용자)
   };
 }

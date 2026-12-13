@@ -13,13 +13,13 @@ const JINGLES = ['win', 'champ', 'lose'];
 
 export function makeBgm(G) {   // G: { ctx() → AudioContext|null, base: URL }
   const buf = {}, loading = {}, els = {};
-  let vol = 1, out = null, scene = '', cur = null, jingle = null, afterK = 'home';
+  let vol = 1, muted = false, out = null, scene = '', cur = null, jingle = null, afterK = 'home';
   const ac = () => { const c = G.ctx(); return c && c.state === 'running' ? c : null; };
   function load(c, k) {   // 징글만 (반복 곡은 loop()가 흘려 받음)
     if (!JINGLES.includes(k) || buf[k] || loading[k]) return;
     loading[k] = fetch(new URL(FILES[k], G.base)).then(r => r.arrayBuffer()).then(a => c.decodeAudioData(a)).then(b => { buf[k] = b; }).catch(() => {}).finally(() => { loading[k] = null; });
   }
-  function master(c) { if (!out || out.context !== c) { out = c.createGain(); out.connect(c.destination); } out.gain.value = vol; return out; }
+  function master(c) { if (!out || out.context !== c) { out = c.createGain(); out.connect(c.destination); } out.gain.value = muted ? 0 : vol; return out; }
   // 반복 곡 하나 = <audio loop> 하나 (처음 필요할 때 만들고 주소를 넣음 → 그때 받기 시작)
   function loop(c, k) {
     let n = els[k];
@@ -90,7 +90,8 @@ export function makeBgm(G) {   // G: { ctx() → AudioContext|null, base: URL }
       scene = 'res'; pendJ = win ? (champ ? 'champ' : 'win') : 'lose';
       const c = ac(); if (c && buf[pendJ]) { playJingle(c, pendJ); pendJ = null; } else if (c) { load(c, pendJ); stop(cur, 0.4); cur = null; }
     },
-    set vol(v) { vol = v; if (out) out.gain.setTargetAtTime(v, out.context.currentTime, 0.1); },
+    set vol(v) { vol = v; if (out) out.gain.setTargetAtTime(muted ? 0 : v, out.context.currentTime, 0.1); },
+    set muted(b) { muted = !!b; if (out) out.gain.value = muted ? 0 : vol; },   // 소리 나는 곳이 라켓에서만: 화면은 조용히 (12-13 사용자)
     get vol() { return vol; },
     get state() { return { scene, cur: cur && cur.k, jingle: jingle && jingle.k }; },
   };
