@@ -925,3 +925,4 @@
 - t22 (12-13 사용자): 2인 대전 체력바+체력 효과 (fatOn MP2&&!ONL, tiredOf(side), meMv(side), 새 경기 체력 초기화). 온라인은 미적용
 - t23 (12-13 사용자, 친구와 온라인 중): 온라인 체력바 (hostSnap fa → 손님 stam, 손님 fatTick 안 돎). fixB/onl.mjs 4 fail은 변경 전에도 같음(옛 문구)
 - t24 (12-13 사용자): 친구 아이폰 스윙이 약/중만 → powAdapt POW_MIN iOS 0.4(기타 0.5), iOS 시작 배율 0.55
+- t25 (12-13 사용자): 친구 아이폰 스매시가 '언더스윙이라 느림' → swing-v2 motion에서 중력 지구 위쪽 성분으로 가속도 부호 자동 뒤집기. swing-v2 ?v는 bump.py가 안 올림 → 손으로 t25
