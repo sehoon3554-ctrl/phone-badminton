@@ -13,9 +13,9 @@ import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planInt
 import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTimingC, tiltNudge, aimMix, aimSide, aimLabel, aimTarget, AIM_CDEF, AIM_CMIN, AIM_CMAX } from './badminton/shots.js?v=20261214t34';
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261214t34';
 import * as NM from './badminton/netmsg.js?v=20261214t34';
-import { makeOnline } from './badminton/online.js?v=20261214t34';
+import { makeOnline } from './badminton/online.js?v=20261214t36';
 import { makeUi } from './badminton/ui.js?v=20261214t34';
-import { makeModes } from './badminton/modes.js?v=20261214t34';
+import { makeModes } from './badminton/modes.js?v=20261214t36';
 import { CAREER_N, persona } from './badminton/career.js?v=20261214t34';
 import { makeHome } from './badminton/home.js?v=20261214t34';
 import { makeBgm } from './badminton/bgm.js?v=20261213t27';
@@ -3103,7 +3103,7 @@ const {
   startHost, startGuest, onlLeave, onlPhone, onlHudLine, guestSwing, hostSnap, onlTick, guestFrame, onlBoot, updNetChip
 } = makeOnline({   // 온라인 대전: js/badminton/online.js
   SS, COLLECT, RECORD, MYSIDE, room, roomEl, netMsgEl, goneEl, netChipEl, emitUi, emitScore, sendL, other, sh, me, ai, score, games, restartMatch, gsEl,
-  showSetEnd, showFlash, showGameStart, updReady, gsReadySwing, gsGo, PNAME, nameSwap, notice, showToast, tickToast, updateScoreEl, sndHit, unlockSnd,
+  matchCard, showSetEnd, showFlash, showGameStart, updReady, gsReadySwing, gsGo, PNAME, nameSwap, notice, showToast, tickToast, updateScoreEl, sndHit, unlockSnd,
   timeEl, togglePause, onSwing, applyVs, newMatch, setVs, render, pairEl, slots, SLOT_NAME, slotOpen, rkWait, nlog, quietSides, send, helpPanel, calibEl,
   syncOverlayPause, updServeHint, connEl, med, homeExit, stam, get vsMode() { return vsMode; }, set vsMode(v) { vsMode = v; },
   get ONL() { return ONL; }, set ONL(v) { ONL = v; }, get uiReady() { return uiReady; },

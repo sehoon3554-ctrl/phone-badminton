@@ -406,7 +406,9 @@ export function makeOnline(ctx) {
       case 's': { const sn = viewSnap(NM.cleanSnap(d)); sn.rt = performance.now(); const S = room.snaps; if (S.length && sn.g < S[S.length - 1].g - 0.5) S.length = 0; if (!S.length || sn.g >= S[S.length - 1].g) S.push(sn); if (S.length > 90) S.splice(0, S.length - 90); if (sn.fa) { stam.me = sn.fa[0]; stam.ai = sn.fa[1]; } break; }
       case 'sc': {
         const c = NM.cleanScore(d, DIFF_ORDER);
-        score.me = c.s[0]; score.ai = c.s[1]; games.me = c.gm[0]; games.ai = c.gm[1]; ctx.server = c.sv; ctx.mstat.games = c.mg; ctx.mstat.rally = c.r; sh.newGame = c.ng; room.hostOv = c.ov; if (c.df) ctx.diffKey = c.df;
+        const wasNg = sh.newGame;
+        score.me = c.s[0]; score.ai = c.s[1]; games.me = c.gm[0]; games.ai = c.gm[1]; ctx.server = c.sv; ctx.mstat.games = c.mg; ctx.mstat.rally = c.r; sh.newGame = c.ng;
+        if (c.ng === 'match' && wasNg !== 'match' && ctx.matchCard) ctx.matchCard(games.me > games.ai ? 'me' : 'ai', score.me, score.ai);   // 12-14: 손님 화면에도 가운데 WIN/LOSE 카드 room.hostOv = c.ov; if (c.df) ctx.diffKey = c.df;
         updateScoreEl(); break;
       }
       case 'ui': guestUi(NM.str(d.f, 12), d.a); break;

@@ -64,6 +64,7 @@ canvas { display: block; }
 #sndOff svg { width: 17px; height: 17px; }
 #sndOff { position: fixed; right: 16px; bottom: 16px; margin-top: 0; z-index: 45; height: 38px; font-size: 14px; }   /* 12-13 사용자: 오른쪽 아래로. 홈 화면(30)보다 위, 창(50 이상)보다 아래 */
 #sndOff.hidden { display: none; }
+body:has(#result) #sndOff { bottom: auto; top: 80px; }   /* 결과 화면: 오른쪽 아래 버튼(연습으로 등)과 겹치지 않게 위로 */
 #watchChip { display: none !important; }
 /* 상태 정보 (H 키, 기본 숨김) */
 #hud { position: fixed; right: 22px; top: 70px; font: 11px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 10px 14px; white-space: pre; pointer-events: none; z-index: 4; background: var(--panel); color: #dfe6f5; border-left: 3px solid var(--me); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }

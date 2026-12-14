@@ -127,7 +127,8 @@ export function makeModes(ctx) {
       playIntro: done => story.play(STORY_INTRO, { name: '' }, careerUi.myName(), done),
       startTutorial: (done, skip) => { const f = window.__pb && window.__pb.startTutorial; if (typeof f !== 'function') return false; if (rkNeed(() => careerUi.act('tut'))) { careerUi.showLadder(); return true; } car.p = null; carLook(); carSend(); return !!f(done, skip); } });   // 튜토리얼(js/badminton/tutorial.js)이 붙으면 __pb.startTutorial
   }
-  if (careerUi) for (const el of [careerUi.ladderEl, careerUi.nameEl, story.el]) { new MutationObserver(syncOverlayPause).observe(el, { attributes: true, attributeFilter: ['class'] }); MODALS.splice(MODALS.length - 1, 0, { el, dock: true, first: () => el.querySelector('input, .btn.pri, .cd:not([disabled]), .sk') }); new MutationObserver(syncModal).observe(el, { attributes: true, attributeFilter: ['class'] }); }
+  if (careerUi) for (const el of [careerUi.ladderEl, careerUi.nameEl, story.el]) { new MutationObserver(syncOverlayPause).observe(el, { attributes: true, attributeFilter: ['class'] }); { const hi = MODALS.findIndex(m => m.el === helpPanel); MODALS.splice(hi < 0 ? MODALS.length : hi + 1, 0, {   // 12-14 사용자: 메뉴보다 아래 (전엔 메뉴 앞에 들어가 스토리 중 메뉴 버튼이 안 눌리고 대사가 넘어감)
+     el, dock: true, first: () => el.querySelector('input, .btn.pri, .cd:not([disabled]), .sk') }); } new MutationObserver(syncModal).observe(el, { attributes: true, attributeFilter: ['class'] }); }
   if (CAR()) carLook();   // 측정용 ?watch&car=번호
   window.__pb.career = { get car() { return car; }, ui: careerUi, persona, story };
   // 메뉴 '연습'의 튜토리얼 (js/badminton/tutorial.js가 붙으면 __pb.startTutorial). 마치거나 건너뛰면 스토리 모드 1번이 열림
