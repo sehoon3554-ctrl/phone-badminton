@@ -4,13 +4,13 @@
 //   라켓 화면에도 같은 카드와 결과를 보냄 ({t:'tut'}, 모양과 검사는 netmsg.js cleanTut). 라켓의 건너뛰기, 다음으로는 cleanTutUp
 //   레슨 (연습 모드의 '레슨'): 같은 엔진으로 기술 하나만 끝없이. 홈이 want(기술, 끝나면 할 일)를 걸어 두고 튜토리얼 시작 길(G.go('tut'))로 들어오면
 //   start가 그것을 보고 레슨으로 시작함 (2분 안에만). 설명 카드 → 공 받기 반복, 성공과 시도 수만 셈. '그만하기'로 나감 (라켓에선 skip)
-import { TUT_IDS, TUT_L, TUT_ASK, TUT_ASK_SUB, TUT_WHY, cleanTutUp, LES_IDS, lesText } from './netmsg.js?v=20261213t23';
-import { makeFeeder, FEED } from './drill.js?v=20261213t23';
+import { TUT_IDS, TUT_L, TUT_ASK, TUT_ASK_SUB, TUT_WHY, cleanTutUp, LES_IDS, lesText } from './netmsg.js?v=20261214t34';
+import { makeFeeder, FEED } from './drill.js?v=20261214t34';
 
 // fo: 보내는 공(over 높은 공 = 초록, under 네트 앞 낮은 공 = 주황), tech: 성공으로 치는 기술, asks: 성공할 때마다 바뀌는 지시
 const LESSONS = [
   { id: 'ready', need: 2, kind: 'free' },
-  { id: 'serve', need: 4, kind: 'serve', asks: ['short', 'long', 'fshort', 'flong'] },   // 12-13 사용자: 백핸드 숏, 롱, 포핸드 숏, 롱
+  { id: 'serve', need: 2, kind: 'serve', asks: ['sshort', 'slong'], les: ['short', 'long', 'fshort', 'flong'] },   // 12-14 사용자: 튜토리얼은 숏, 롱 한 번씩만 (포핸드, 백핸드 한 번씩은 뺌). les: 레슨은 그대로 백핸드 숏, 롱, 포핸드 숏, 롱
   { id: 'clear', need: 3, kind: 'rally', fo: 'over', tech: 'clear', demo: true },
   { id: 'drop', need: 3, kind: 'rally', fo: 'over', tech: 'drop' },
   { id: 'smash', need: 3, kind: 'rally', fo: 'over', tech: 'smash' },
@@ -125,7 +125,7 @@ export function makeTutorial(G) {
   let fbEl = null;
   const L = () => S.lo || LESSONS[S.li];   // S.lo: 레슨 중이면 고른 기술 하나
   const ask = () => { const l = L(); if (S.mix && l.kind === 'serve') return S.mix.ask; return l.asks ? l.asks[S.lo ? S.ok % l.asks.length : Math.min(S.ok, l.asks.length - 1)] : null; };
-  const loFor = id => LES_EXTRA[id] || { ...LESSONS.find(l => l.id === id), need: Infinity, demo: false };
+  const loFor = id => { if (LES_EXTRA[id]) return LES_EXTRA[id]; const l = LESSONS.find(x => x.id === id); return { ...l, asks: l.les || l.asks, need: Infinity, demo: false }; };
   // 혼합: 다음 공의 기술 (고른 것 중 무작위, 같은 기술 세 번 연속은 안 함)
   function mixPick() {
     const m = S.mix, h = m.hist, n = h.length;
@@ -228,7 +228,7 @@ export function makeTutorial(G) {
     LESSONS.forEach((l, i) => ol.append(el('li', S.res[i] === 'pass' ? '' : 's', `${i + 1}. ${TUT_L[l.id].name}`, [el('small', null, S.res[i] === 'pass' ? '통과' : '넘어감')])));
     inn.append(el('div', 'kk', null, [el('b', null, '튜토리얼')]), el('h1', null, '튜토리얼 끝!'),
       el('div', 'sb', null, [document.createTextNode(pass === LESSONS.length ? '8단계를 모두 통과했어요. 이제 경기해요' : `${LESSONS.length}단계 중 ${pass}단계를 통과했어요. 이제 경기해요`)]),
-      ol, el('div', 'bt', null, [btn((G.doneLabel && G.doneLabel()) || '경기하러 가기', null, () => close())]), el('div', 'hint', '라켓을 휘둘러도 넘어가요'));
+      ol, el('div', 'bt', null, [btn((G.doneLabel && G.doneLabel()) || '경기하러 가기', null, () => close())]), el('div', 'hint', '라켓 휘두르기')   /* 12-14 사용자 */);
     wrap.append(inn);
     setTimeout(() => { const b = wrap.querySelector('button'); if (b) b.focus(); }, 50);
     return wrap;

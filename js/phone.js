@@ -329,7 +329,7 @@
   function setPaused(on, why = '') {
     paused = !!on; pauseWhy = paused ? why : ''; goReset();
     // 멈춘 이유가 있으면(상대 라켓·노트북을 기다림) '눌러서 계속해요' 대신 이유 (눌러도 안 풀리니까)
-    capV.textContent = pauseWhy; capK.textContent = pauseWhy ? '잠깐 멈춤' : '타임아웃';   // 타임아웃은 위 버튼(작은 '타임아웃' + '계속')이 알림. 눌러도 안 풀리는 멈춤만 이유를 보여 줌
+    capV.textContent = pauseWhy; capK.textContent = pauseWhy ? '잠시 멈춤' : '타임아웃';   // 타임아웃은 위 버튼(작은 '타임아웃' + '계속')이 알림. 눌러도 안 풀리는 멈춤만 이유를 보여 줌
     $('pauseCap').classList.toggle('why', !!pauseWhy);
     document.body.classList.toggle('paused', paused && !inMenu());
     pauseBtn.classList.toggle('on', paused); pauseBtn.setAttribute('aria-pressed', paused);
@@ -537,8 +537,11 @@
   // 탁구: 포핸드 3번 → 백핸드 3번 (손목 회전 방향으로 구분) — 노트북이 {t:'config', game:'pingpong'}을 보내면 전환
   const CAL_N = 3;
   const GAMES = {
-    badminton: { steps: ['up', 'down'], key: 'pbCalib', of: d => d.d, name: { up: '언더핸드 스윙', down: '오버헤드 스윙' } },
-    pingpong: { steps: ['fore', 'back'], key: 'ttCalib', of: d => d.side, name: { fore: '포핸드', back: '백핸드' } },
+    // 12-14 사용자: 포핸드 세게, 약하게, 백핸드 세게, 약하게 한 번씩 → 라켓이 세기를 잘 알아보는지 확인하고, 센 스윙으로 사람마다 세기 기준을 맞춤.
+    //   정면 방향(up/down)은 이 4번 스윙의 화면 방향으로 채움 (경기 좌우는 타이밍과 손목 돌림으로 정해서 정면값은 기록용)
+    badminton: { steps: ['fs', 'fw', 'bs', 'bw'], n: 1, pow: true, need: ['up', 'down'], key: 'pbCalib', want: k => k[0] === 'f' ? 'fore' : 'back',
+      name: { fs: '포핸드 세게', fw: '포핸드 약하게', bs: '백핸드 세게', bw: '백핸드 약하게' } },
+    pingpong: { steps: ['fore', 'back'], n: CAL_N, need: ['fore', 'back'], key: 'ttCalib', want: k => k, name: { fore: '포핸드', back: '백핸드' } },
   };
   let game = 'badminton', G = GAMES[game];
   let cal = null;   // { i: 단계번호, got: { 키: [] } } — 보정 중일 때만
@@ -547,7 +550,7 @@
     det.calib = Object.assign({ up: null, down: null, fore: null, back: null }, saved || {});
   }
   loadCalib();
-  function calibrated() { return G.steps.every(k => det.calib[k] != null); }
+  function calibrated() { return G.need.every(k => det.calib[k] != null); }
   function setGame(g) {
     if (!has(GAMES, g)) return;
     game = g; G = GAMES[g]; det.o.game = g; loadCalib();
@@ -557,7 +560,7 @@
   }
   // calEnd: 마지막 보정이 어떻게 끝났는지('done' 끝까지 · 'skip' 건너뜀) → 경기장 화면이 '보정 끝' 확인을 보여 줄지 정함
   let calEnd = null, calDoneAt = 0;
-  function startCalib() { cal = { i: 0, got: Object.fromEntries(G.steps.map(k => [k, []])) }; calEnd = null; calDoneAt = 0; showPauseBtn(); draw(); }
+  function startCalib() { cal = { i: 0, got: Object.fromEntries(G.steps.map(k => [k, []])), pk: {}, face: { up: [], down: [] }, bad: 0, miss: 0 }; calEnd = null; calDoneAt = 0; showPauseBtn(); draw(); }
   function endCal(how) { cal = null; calEnd = how; last = null; lastResult = null;   // 보정 스윙이 큰 글씨에 남지 않게
     calDoneAt = how === 'done' ? performance.now() : 0; showPauseBtn(); draw(); if (how === 'done') setTimeout(draw, CAL_DONE_MS + 50); }
   const CAL_DONE_MS = 2200;   // '보정 끝, 이제 경기해요'를 보여 주는 시간
@@ -574,7 +577,11 @@
   const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const POW_REF = 195, POW_MIN = IOS ? 0.4 : 0.5, POW_N = 80, POW_START = IOS ? 0.55 : 1;
   let powHist = []; { const v = LS.json('pbPow', []); if (Array.isArray(v)) powHist = v.filter(Number.isFinite).slice(-POW_N); }
+  // 12-14: 보정의 센 스윙 두 번(포핸드, 백핸드) 평균으로 시작값을 정함 → 첫 경기부터 이 사람 힘에 맞음. 그 뒤엔 경기 스윙으로 다듬음
+  let powCal = +LS.get('pbPowCal') || 0;
+  const powStart = () => powCal > 0 ? Math.max(POW_MIN, Math.min(1, powCal / POW_REF)) : POW_START;
   const powK = () => {
+    const POW_START = powStart();
     if (powHist.length < 4) return POW_START;
     const a = powHist.slice().sort((x, y) => x - y), p85 = a[Math.min(a.length - 1, Math.floor(0.85 * (a.length - 1) + 0.5))];
     const raw = Math.max(POW_MIN, Math.min(1, p85 / POW_REF));
@@ -589,32 +596,60 @@
     d.peak = d.peak / k; if (d.vMag != null) d.vMag = d.vMag / k;
     const o = det.o.strength; d.s = d.peak < o[0] ? 'weak' : d.peak < o[1] ? 'mid' : 'strong';
   }
-  det.onSwing = d => {
-    if (d.soft && cal) return;   // 보정은 제대로 휘두른 스윙만
-    if (window.__pbTyping && window.__pbTyping()) return;   // 타임 화면에서 글을 적는 중(+ 놓은 뒤 잠깐)·말로 입력 중: 흔들림을 스윙으로 보내지 않음
-    // 진동·소리는 노트북이 판정한 결과(기술)를 받은 뒤 hitFeedback()에서 세기별로 냄
-    if (cal) {
-      const step = G.steps[cal.i];
-      if (G.of(d) !== step || d.scrH == null) { buzz([30, 60, 30]); last = Object.assign({ calNote: `지금은 ${G.name[step]} 차례예요` }, d); draw(); return; }
-      cal.got[step].push(d.scrH);
-      // 한 번 인식될 때마다 진동 (단계 끝은 두 번, 보정 끝은 길게)
-      const nDone = cal.got[step].length, lastStep = cal.i === G.steps.length - 1;
-      buzz(nDone < CAL_N ? 60 : lastStep ? [120, 80, 120, 80, 250] : [80, 60, 80]);
-      { const ce = $('cal'); ce.classList.remove('ok'); void ce.offsetWidth; ce.classList.add('ok'); }
-      if (cal.got[step].length >= CAL_N) {
-        if (cal.i < G.steps.length - 1) cal.i++;
-        else {
-          const c = {};
-          for (const k of G.steps) c[k] = SwingV2.circMean(cal.got[k]);
-          Object.assign(det.calib, c);
-          SS.set(G.key, JSON.stringify(c));
-          endCal('done');   // 마지막 보정 스윙은 큰 글씨에 남기지 않음 (12-12 QA: endCal이 비운 뒤 아래에서 다시 last = d로 채웠음)
-          if (rawOn) send({ t: 'info', ua: navigator.userAgent, game, mode: det.o.mode, calib: det.calib, hz, orientSrc, screen: [screen.width, screen.height] });
-          return;
+  // 보정 스윙 하나 처리
+  //   방향(포/백)이 3번 연속 다르게 잡히면 그냥 받음 (쥐는 법에 따라 포/백 구분이 뒤집히는 폰이 있어도 막히지 않게)
+  //   약하게: 같은 쪽 센 스윙의 1/CAL_RATIO보다 세면 다시. 두 번 연속이면 센 스윙이 실수로 약했던 것으로 보고 그 쪽을 '세게'부터 다시
+  const CAL_RATIO = 1.4, CAL_STRONG_MIN = 50;
+  function calNote(d, msg, pat = [30, 60, 30]) { buzz(pat); last = Object.assign({ calNote: msg }, d); draw(); }
+  function calSwing(d) {
+    const step = G.steps[cal.i], weakStep = !!G.pow && step[1] === 'w';
+    if (d.soft && !weakStep) return;   // 센 스윙 보정은 제대로 휘두른 스윙만
+    if (d.side !== G.want(step) && ++cal.miss < 3) return calNote(d, `지금은 ${G.name[step]} 차례예요`);
+    if (!G.pow && d.scrH == null) return calNote(d, `지금은 ${G.name[step]} 차례예요`);
+    if (G.pow) {
+      if (!weakStep && d.peak < CAL_STRONG_MIN) return calNote(d, '조금 더 세게 휘두르세요');
+      if (weakStep) {
+        const strong = cal.pk[step[0] + 's'];
+        if (strong && d.peak * CAL_RATIO > strong) {
+          if (++cal.bad >= 2) {   // 약하게를 두 번 못 함 → 센 스윙부터 다시
+            cal.bad = 0; cal.miss = 0; cal.i--; cal.got[G.steps[cal.i]] = []; delete cal.pk[G.steps[cal.i]];
+            return calNote(d, '세게부터 다시 해요. 힘껏 휘두르세요', [30, 60, 30, 60, 30]);
+          }
+          return calNote(d, '더 약하게, 살살 휘두르세요');
         }
       }
-      last = d; draw(); return;
+      cal.pk[step] = d.peak;
+      if (d.scrH != null && cal.face[d.d]) cal.face[d.d].push(d.scrH);
     }
+    cal.got[step].push(G.pow ? d.peak : d.scrH); cal.bad = 0; cal.miss = 0;
+    // 한 번 인식될 때마다 진동 (단계 끝은 두 번, 보정 끝은 길게)
+    const nDone = cal.got[step].length, lastStep = cal.i === G.steps.length - 1;
+    buzz(nDone < G.n ? 60 : lastStep ? [120, 80, 120, 80, 250] : [80, 60, 80]);
+    { const ce = $('cal'); ce.classList.remove('ok'); void ce.offsetWidth; ce.classList.add('ok'); }
+    if (nDone >= G.n) {
+      if (!lastStep) cal.i++;
+      else {
+        const c = {};
+        if (G.pow) {
+          const all = cal.face.up.concat(cal.face.down), m = a => a.length ? SwingV2.circMean(a) : null;
+          c.up = m(cal.face.up) ?? m(all) ?? 0; c.down = m(cal.face.down) ?? m(all) ?? 0;
+          // 사람마다 힘: 센 스윙 둘의 평균을 시작값으로, 예전 사람의 경기 기록은 비움 (같은 폰을 다른 사람이 쓸 수 있음)
+          powCal = (cal.pk.fs + cal.pk.bs) / 2; LS.set('pbPowCal', String(Math.round(powCal)));
+          powHist = []; LS.set('pbPow', '[]');
+        } else for (const k of G.steps) c[k] = SwingV2.circMean(cal.got[k]);
+        Object.assign(det.calib, c);
+        SS.set(G.key, JSON.stringify(c));
+        endCal('done');   // 마지막 보정 스윙은 큰 글씨에 남기지 않음
+        if (rawOn) send({ t: 'info', ua: navigator.userAgent, game, mode: det.o.mode, calib: det.calib, powCal: Math.round(powCal), hz, orientSrc, screen: [screen.width, screen.height] });
+        return;
+      }
+    }
+    last = d; draw();
+  }
+  det.onSwing = d => {
+    if (cal) { if (!(window.__pbTyping && window.__pbTyping())) calSwing(d); return; }
+    if (window.__pbTyping && window.__pbTyping()) return;   // 타임 화면에서 글을 적는 중(+ 놓은 뒤 잠깐)·말로 입력 중: 흔들림을 스윙으로 보내지 않음
+    // 진동·소리는 노트북이 판정한 결과(기술)를 받은 뒤 hitFeedback()에서 세기별로 냄
     powAdapt(d);   // 사람마다 다른 힘: 이 폰 주인의 센 스윙 세기에 맞춰 세기값을 키움 (약한 사람도 스매시가 나오게)
     const ts = Date.now() - (performance.now() - d.peakT);   // 꼭짓점 순간의 시각(노트북 시계 비교용)
     send({ t: 'swing', s: d.s, d: d.d, h: d.h, side: d.side, gz: d.gz, pre: d.pre, dur: d.dur, vMag: d.vMag, gyroPk: d.gyroPk, pkG: d.pkG, gpost: d.gpost, soft: d.soft, peakRaw: d.peakRaw, powK: d.powK, dh600: d.dh600, dh100: d.dh100, orientSrc, scrH: d.scrH, lat: d.lat, peakT: epoch(d.peakT), fireT: epoch(d.fireT), mode: det.o.mode, peak: d.peak, vz: d.vUp, yaw: d.lat == null ? 0 : d.lat, ts, detect: d.lagMs, lagMs: d.lagMs });
@@ -666,12 +701,28 @@
     if (kb.classList.contains('on') !== (kv != null) || kn.textContent !== (kv != null ? String(kv) : '000')) { kb.classList.toggle('on', kv != null); kn.textContent = kv != null ? String(kv) : '000'; }
     const pk = hist.find(e => e.sw !== last && e.kmh != null), lastTxt = pk ? String(pk.kmh) : '';
     const lb = $('kmhLast'); if (lb.dataset.v !== lastTxt) { lb.dataset.v = lastTxt; lb.replaceChildren(...(pk ? [document.createTextNode('직전'), Object.assign(document.createElement('b'), { textContent: lastTxt })] : [])); }
+    const fk = kb.className + '|' + kn.textContent + '|' + lastTxt; if (fk !== kmhFitKey) { kmhFitKey = fk; fitKmh(); }
   }
+  // 12-16 사용자: 큰 속도 숫자(298)가 커서 옆의 'km/h'가 화면 밖으로 잘렸음 → 숫자 + km/h + 직전 기록이 한 줄 폭에 들어가게 숫자 글자를 줄임
+  //   (CSS 크기에서 시작해 넘칠 때만 줄임. 글꼴이 늦게 오거나 화면 크기, 방향이 바뀌어도 다시 맞춤)
+  let kmhFitKey = '';
+  function fitKmh() {
+    const kb = $('kmhBox'), kn = $('kmhNum');
+    kn.style.fontSize = '';
+    const avail = kb.clientWidth; if (!avail || !kn.offsetWidth) return;   // 숨겨져 있음
+    const gap = parseFloat(getComputedStyle(kb).columnGap) || 0, fs = parseFloat(getComputedStyle(kn).fontSize) || 0;
+    let other = 0;
+    for (const el of kb.children) if (el !== kn && el.offsetWidth) other += el.offsetWidth + gap;
+    const room = avail - other - fs * .08;   // 기울임(skew, 이탤릭)으로 오른쪽에 조금 더 튀어나오는 만큼 여유
+    if (kn.offsetWidth > room && room > 0) kn.style.fontSize = Math.max(36, Math.floor(fs * room / kn.offsetWidth)) + 'px';
+  }
+  if (window.ResizeObserver) new ResizeObserver(() => fitKmh()).observe($('kmhBox'));
+  if (document.fonts) { document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', () => fitKmh()); document.fonts.ready.then(() => fitKmh()).catch(() => {}); }
   // 보정 상태를 경기장 화면에도 알림 → 경기장 화면에 '라켓 보정 중' 카드가 뜨고 경기가 멈춤 (바뀔 때만 보냄)
   let calSent = null;
   function sendCal() {
     // go: '시작하기'를 눌렀는지 (경기장 화면 GAME START가 '라켓 화면에서 시작하기를 눌러요'를 보여 줄지), end: 보정이 끝까지 됐는지·건너뛰었는지
-    const st = cal ? { t: 'calib', on: true, i: cal.i, N: CAL_N, steps: G.steps.map(k => G.name[k]), n: G.steps.map(k => cal.got[k].length), go: started } : { t: 'calib', on: false, go: started, end: calEnd };
+    const st = cal ? { t: 'calib', on: true, i: cal.i, N: G.n, steps: G.steps.map(k => G.name[k]), n: G.steps.map(k => cal.got[k].length), go: started } : { t: 'calib', on: false, go: started, end: calEnd };
     const k = JSON.stringify(st); if (k === calSent || !(conn && conn.open)) return;
     calSent = k; send(st);
   }
@@ -689,17 +740,19 @@
     $('calDone').classList.toggle('hidden', !!cal || !calDoneOn()); showPauseBtn();
     if (cal) {
       const step = G.steps[cal.i];
-      $('calStep').textContent = `정면 보정 ${cal.i + 1} / ${G.steps.length}단계`;
-      $('calText').textContent = `${G.name[step]} ${CAL_N}번`;
+      $('calStep').textContent = `라켓 보정 ${cal.i + 1} / ${G.steps.length}단계`;
+      $('calText').textContent = G.n > 1 ? `${G.name[step]} ${G.n}번` : G.name[step];
       // 동작 애니메이션 (배드민턴만): 올려치기 = 아래에서 위로, 내려치기 = 머리 위에서 아래로
       const an = $('calAnim');
       if (an) {
         an.style.display = game === 'badminton' ? '' : 'none';
-        an.className = step === 'down' ? 'down' : 'up';
-        an.setAttribute('aria-label', `뒤에서 본 ${G.name[step]} 동작`);
-        $('calTip').innerHTML = step === 'down' ? '라켓을 쥐고 <b style="color:#8fb0ff">머리 위에서 <span class="nw">앞쪽 아래로</span></b> 휘두르세요' : '라켓을 쥐고 <b style="color:#e3f56a">허리 아래에서 <span class="nw">앞쪽 위로</span></b> 휘두르세요';
+        an.className = 'up nost';   // 4단계 보정은 그림 없이 글로 (그림은 언더, 오버헤드 동작뿐)
+        an.setAttribute('aria-label', G.name[step]);
+        const hand = step[0] === 'f' ? '포핸드' : '백핸드';
+        $('calTip').innerHTML = step[1] === 's' ? `경기장 화면 쪽으로 <b class="hl">${hand}</b>를 <b class="hl">힘껏 세게</b> 휘두르세요`
+          : `같은 ${hand}를 <b class="hl">살살 약하게</b> 휘두르세요`;
       }
-      $('calProg').innerHTML = G.steps.map((k, si) => Array.from({ length: CAL_N }, (_, j) => {
+      $('calProg').innerHTML = G.steps.map((k, si) => Array.from({ length: G.n }, (_, j) => {
         const n = cal.got[k].length;
         return `<i class="${si < cal.i || j < n ? 'done' : si === cal.i && j === n ? 'now' : ''}"></i>`;
       }).join('')).join('<b></b>');
@@ -912,7 +965,32 @@
   for (const b of [chatSendBtn, chatMic, $('chatQk'), $('chatEmo')]) b.addEventListener('pointerdown', e => { if (document.activeElement === chatIn) e.preventDefault(); });
   chatSendBtn.addEventListener('click', typedSend);
   chatIn.addEventListener('focus', () => { document.body.classList.add('typing'); chatPop(null); voxStop(); if (voxState === 'ask' || voxState === 'err') vox(null); });
-  chatIn.addEventListener('blur', () => { document.body.classList.remove('typing'); typeOffAt = performance.now(); });
+  chatIn.addEventListener('blur', () => { document.body.classList.remove('typing'); typeOffAt = performance.now(); kbSoon(); });
+  // 자판에 가리지 않게 (12-16 사용자: 입력칸을 누르면 자판이 올라와 친 글이 안 보였음)
+  //   아이폰 사파리, 안드로이드 크롬(108부터)은 자판이 올라와도 화면 틀(body, position: fixed)은 그대로고 보이는 영역(visualViewport)만 줄어듦
+  //   → 입력칸을 쓰는 동안 body를 보이는 영역의 위치와 높이에 맞춤: 맨 아래 입력 줄이 자판 바로 위로 옴 (body.kb)
+  //   안드로이드는 viewport의 interactive-widget=resizes-content로 화면 틀 자체가 줄어들기도 함 (그땐 차이가 없어 그대로 둠)
+  let kbRaf = 0, kbBase = 0;   // kbBase: 자판 없을 때의 화면 높이 (안드로이드 resizes-content는 화면 틀 자체가 줄어서 이것과 비교)
+  function kbFit() {
+    kbRaf = 0;
+    const b = document.body, v = window.visualViewport, typing = document.activeElement === chatIn;
+    const layoutH = document.documentElement.clientHeight || window.innerHeight;
+    if (!typing) kbBase = layoutH;
+    const vh = v ? v.height : layoutH, off = v ? v.offsetTop : 0;
+    const on = typing && (layoutH - vh > 80 || off > 1 || (kbBase && kbBase - vh > 80));
+    if (on) {
+      b.classList.add('kb');
+      if (layoutH - vh > 1 || off > 1) { b.style.top = Math.round(off) + 'px'; b.style.bottom = 'auto'; b.style.height = Math.round(vh) + 'px'; }
+      else b.style.top = b.style.bottom = b.style.height = '';   // 화면 틀이 이미 자판 위까지로 줄었음
+    } else if (b.classList.contains('kb')) {
+      b.classList.remove('kb'); b.style.top = b.style.bottom = b.style.height = '';
+      if (document.activeElement !== chatIn) { try { window.scrollTo(0, 0); } catch (e) {} }   // 아이폰: 자판이 닫힌 뒤 화면이 위로 밀린 채 남지 않게
+    }
+  }
+  const kbSoon = () => { if (!kbRaf) kbRaf = requestAnimationFrame(kbFit); };
+  if (window.visualViewport) { visualViewport.addEventListener('resize', kbSoon); visualViewport.addEventListener('scroll', kbSoon); }
+  addEventListener('resize', kbSoon); kbFit();
+  chatIn.addEventListener('focus', () => { kbSoon(); setTimeout(kbSoon, 300); setTimeout(kbSoon, 700); });   // 자판이 올라오는 동안 몇 번 더 맞춤 (resize가 늦거나 안 오는 기기)
 
   // 말로 보내기 (12-13 사용자: 누르고 말하면 바로 보냄). 듣고(ko-KR) 글자로 바뀐 것을 그대로 보냄. 듣는 동안 위 칸에 들은 말이 보이고 '취소'로 멈출 수 있음
   const STT_OK = 'pbSttOk';

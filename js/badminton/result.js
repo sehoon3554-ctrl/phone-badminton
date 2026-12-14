@@ -1,6 +1,6 @@
 // 경기 결과 화면 (3판 2선승이 끝나면): 큰 기울임 '승리/패배', 게임 수 2–1, 판별 점수표, 기록 카드, 다시 하기
 // data: { winner: 'me'|'ai', names: {me, ai}, games: [[me, ai], ...], stats: { hits, misses, longest, maxSpeed, techs: {tech: n} }, techNames: {tech: '이름'} }
-//   car: 스토리 모드 (career.js finish) { win, n, of, name, rank, role, quote, img, learn, fresh, next, last } → 이기면 '이번 상대' 카드와 큰 버튼 '선수 화면으로', 지면 '다시 대결' 옆에 '스토리 모드로'(onLadder)
+//   car: 스토리 모드 (career.js finish) { win, n, of, name, rank, role, quote, img, learn, fresh, next, last } → 이기면 '이번 상대' 카드와 큰 버튼 '선수 화면으로', 지면 '다시 대결', 오른쪽 끝에 '스토리 모드로'(onLadder)
 //   up: 스토리 모드가 아닐 때 한 단계 위로 가는 버튼 글('연습으로', '대전으로') → onLadder (12-19 사용자: 홈 → 모드 화면 → 경기)
 const CSS = `
 #result { position: fixed; inset: 0; z-index: 20; opacity: 0; transition: opacity .35s; font-family: var(--bc-kr, system-ui, sans-serif); color: #f3f5fa; overflow-y: auto; overflow-x: hidden;
@@ -86,9 +86,8 @@ const CSS = `
 #result .ds button[data-d="easy"]::after { width: 3px; } #result .ds button[data-d="normal"]::after { width: 8px; }
 #result .ds button.on::after { background: repeating-linear-gradient(90deg, #ff4d2e 0 3px, transparent 3px 5px); opacity: 1; }
 #result .ds button:focus-visible { outline: 3px solid #6f97ff; outline-offset: -3px; clip-path: none; }
-#result .meta { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: 14px; font-weight: 700; color: rgba(220,228,245,.7); }
-#result .meta .num { font-size: 24px; color: #fff; }
-#result .alt { height: 58px; padding: 0 28px; border: 0; background: rgba(255,255,255,.1); color: #fff; font: 800 16px var(--bc-kr); cursor: pointer; clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
+/* 12-14 사용자: 총 득점은 위 점수와 겹쳐 뺌. 그 자리(맨 오른쪽)에 한 단계 위로 가는 버튼, 난이도(판정)는 다시 하기 바로 옆 */
+#result .alt { margin-left: auto; flex: none; height: 58px; padding: 0 28px; border: 0; background: rgba(255,255,255,.1); color: #fff; font: 800 16px var(--bc-kr); cursor: pointer; clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
 #result .alt:hover { background: rgba(255,255,255,.18); }
 #result .alt:focus-visible { outline: 3px solid #6f97ff; outline-offset: -3px; clip-path: none; }
 #result .nx { position: relative; display: flex; align-items: center; gap: 18px; flex: 0 1 560px; min-width: 0; align-self: center; padding: 14px 40px 14px 14px; background: linear-gradient(100deg, rgba(16,21,36,.95), rgba(26,36,62,.92)); box-shadow: inset 6px 0 0 #c9e03a; clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%); }
@@ -103,13 +102,13 @@ const CSS = `
 #result .nx.champ { box-shadow: inset 6px 0 0 #ffe27a; } #result .nx.champ .tgx { background: #c99a1a; }
 @media (min-width: 1600px) and (min-height: 900px) { #result .res { zoom: 1.25; } }
 @media (max-width: 700px) { #result .stats { grid-template-columns: repeat(2, 1fr); } }
-@media (max-height: 500px) { #result .ds button { height: 40px; min-width: 64px; padding: 0 12px; font-size: 14px; } #result .dif .dl em { display: none; } #result .again { position: sticky; bottom: 0; z-index: 2; margin: 0 -12px; padding: 14px 12px 6px; background: linear-gradient(0deg, rgba(3,5,10,.97) 70%, rgba(3,5,10,0)); } #result .again .meta { display: none; } #result .res { gap: 12px; } #result h1 { font-size: 64px; } #result .big .num { font-size: 84px; } #result .st { min-height: 0; padding-top: 12px; padding-bottom: 12px; } #result .st .v .num { font-size: 40px; } #result .go { min-height: 60px; } #result .gtab > div { height: 36px; } #result .gtab .s { font-size: 24px; } }
-@media (max-width: 520px) { #result .top { flex-direction: column; } #result .big { align-self: flex-end; } #result .again { flex-wrap: wrap; } #result .meta { margin-left: 0; align-items: flex-start; } }
+@media (max-height: 500px) { #result .ds button { height: 40px; min-width: 64px; padding: 0 12px; font-size: 14px; } #result .dif .dl em { display: none; } #result .again { position: sticky; bottom: 0; z-index: 2; margin: 0 -12px; padding: 14px 12px 6px; background: linear-gradient(0deg, rgba(3,5,10,.97) 70%, rgba(3,5,10,0)); } #result .res { gap: 12px; } #result h1 { font-size: 64px; } #result .big .num { font-size: 84px; } #result .st { min-height: 0; padding-top: 12px; padding-bottom: 12px; } #result .st .v .num { font-size: 40px; } #result .go { min-height: 60px; } #result .gtab > div { height: 36px; } #result .gtab .s { font-size: 24px; } }
+@media (max-width: 520px) { #result .top { flex-direction: column; } #result .big { align-self: flex-end; } #result .again { flex-wrap: wrap; } #result .alt { margin-left: 0; } }
 @media (prefers-reduced-motion: reduce) { #result, #result .res > * { transition: none; } #result .go.armed, #result .go .fill, #result .go::after { animation: none; } }
 `;
 let root = null;
 // 버튼 아래 작은 글: 결과 화면은 직접 고르기 전까지 그대로 있음 (스윙 한 번·시간이 지나도 안 닫힘)
-const HINT = '라켓을 두 번 휘둘러도 돼요';
+const HINT = '라켓을 두 번 휘두르기';   // 12-14 사용자: 짧게
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const PHONE = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="7" y="2.5" width="10" height="16" rx="2" transform="rotate(-14 12 10.5)"/><path d="M5 21.5h1.5M9 21.5h1.5M13 21.5h1.5"/></svg>';
 
@@ -120,7 +119,6 @@ export function showResult(data, onRestart, onDiff, onLadder) {
   const youWin = winner === 'me' || !!mp2;
   const g1 = games[games.length - 1] || [0, 0];
   const won = car && games.length <= 1 ? { me: g1[0], ai: g1[1] } : { me: games.filter(g => g[0] > g[1]).length, ai: games.filter(g => g[1] > g[0]).length };   // 스토리 모드(1게임): 큰 숫자는 그 게임 점수, 마지막 상대(3판 2선승)는 이긴 게임 수
-  const tot = games.reduce((a, g) => [a[0] + g[0], a[1] + g[1]], [0, 0]);   // 총 득점
   const COL = { me: '#3d6fd6', ai: '#c9e03a' };
   const n = games.length, tries = stats.hits + stats.misses, rate = tries ? Math.round(stats.hits / tries * 100) : 0;
   const head = `<div class="h">선수</div>${games.map((_, i) => `<div class="h">${i + 1}게임</div>`).join('')}`;
@@ -157,9 +155,8 @@ export function showResult(data, onRestart, onDiff, onLadder) {
     </div>
     <div class="again">
       <button type="button" class="go"><span class="ph">${PHONE}</span><span class="tx"><b>${car ? (car.win ? '선수 화면으로' : '다시 대결') : '다시 하기'}</b><small>${esc(HINT)}</small></span><span class="fill"></span></button>
-      ${car && !car.win ? '<button type="button" class="alt">스토리 모드로</button>' : !car && data.up && onLadder ? `<button type="button" class="alt">${esc(data.up)}</button>` : ''}
       ${diff ? `<div class="dif"><div class="dl"><span>${mp2 ? '판정' : '난이도'}</span><em>다음 경기</em></div><div class="ds" role="radiogroup" aria-label="다음 경기 난이도">${diff.list.map(([k, nm]) => `<button type="button" role="radio" data-d="${k}" aria-checked="${k === diff.cur}" class="${k === diff.cur ? 'on' : ''}">${esc(nm)}</button>`).join('')}</div></div>` : ''}
-      <div class="meta"><span>총 득점</span><span><span class="num">${tot[0]}</span> : <span class="num">${tot[1]}</span></span></div>
+      ${car && !car.win ? '<button type="button" class="alt">스토리 모드로</button>' : !car && data.up && onLadder ? `<button type="button" class="alt">${esc(data.up)}</button>` : ''}
     </div>
   </div>`;
   document.body.append(root);

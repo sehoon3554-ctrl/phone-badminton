@@ -129,11 +129,12 @@ div.car .btn:focus-visible { outline: 3px solid var(--me-hi); outline-offset: -3
 #carLadder .top h2 { font-size: clamp(30px, 3.4vw, 46px); margin: 0; }
 #carLadder .top .cnt { font: 800 15px var(--bc-kr); color: var(--dim); } #carLadder .top .cnt b { font: italic 900 28px/1 var(--bc-num); color: #fff; margin: 0 3px; }
 #carLadder .top .sp { flex: 1; }
-#carLadder .me { display: inline-flex; align-items: center; gap: 12px; min-height: 56px; max-width: min(360px, 100%); padding: 6px 8px 6px 6px; border: 0; background: rgba(255,255,255,.1); color: #fff; cursor: pointer; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+#carLadder .me { display: inline-flex; align-items: center; gap: 12px; min-height: 56px; max-width: 100%; box-sizing: border-box; padding: 6px 8px 6px 6px; border: 0; background: rgba(255,255,255,.1); color: #fff; cursor: pointer; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
 #carLadder .me:hover { background: rgba(255,255,255,.2); }
 #carLadder .me:focus-visible { outline: 3px solid var(--me-hi); outline-offset: -3px; clip-path: none; }
 #carLadder .me .mi { flex: none; width: 44px; height: 44px; margin-left: 6px; border-radius: 8px; object-fit: cover; object-position: 50% 12%; background: #24304f; }
-#carLadder .me b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: italic 900 24px/1.1 var(--bc-kr); letter-spacing: -.03em; padding-right: .1em; }
+/* 12-14 사용자: 긴 닉네임(영문 20자까지)도 '...' 없이 다 보이게 칸을 옆으로 늘림. 화면이 좁을 때만 줄바꿈 */
+#carLadder .me b { min-width: 0; white-space: nowrap; font: italic 900 24px/1.1 var(--bc-kr); letter-spacing: -.03em; padding-right: .1em; }
 #carLadder .me .pen { flex: none; display: grid; place-items: center; width: 44px; height: 44px; background: rgba(255,255,255,.14); clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
 #carLadder .me:hover .pen { background: var(--me); }
 #carLadder .me .pen .ic { width: 20px; height: 20px; }
@@ -183,6 +184,7 @@ div.car .btn.pri.armed, div.car .btn.pri.armed:hover { background: #c9e03a; colo
 #carLadder .dots button { width: 34px; height: 34px; padding: 0; border: 0; background: rgba(255,255,255,.1); color: rgba(255,255,255,.6); font: italic 800 15px var(--bc-num); cursor: pointer; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
 #carLadder .dots button.won { background: var(--op); color: #0f1b33; } #carLadder .dots button.nx { background: var(--hot); color: #fff; }
 #carLadder .dots button.on { outline: 3px solid #fff; outline-offset: -3px; }
+@media (max-width: 600px) { #carLadder .me b { white-space: normal; overflow-wrap: anywhere; text-align: left; } }
 @media (max-width: 900px) { #carLadder .in { padding-bottom: 112px; } #carLadder .stage { grid-template-columns: 44px minmax(0, 1fr) 44px; } #carLadder .info { grid-column: 1 / -1; grid-row: 2; } #carLadder .ar { width: 44px; } #carLadder .pic { max-height: 46vh; } }
 /* 닉네임 정하기 */
 #carName .in { justify-content: center; max-width: 760px; }
@@ -217,7 +219,7 @@ div.car .btn.pri.armed, div.car .btn.pri.armed:hover { background: #c9e03a; colo
 @media (prefers-reduced-motion: reduce) { div.car .in, #carLadder.fresh *, #carLadder.fresh .stamp, #carLadder.fresh .pic.won::after, #carLadder.fresh .pic.won::before, div.car .btn.pri.armed { animation: none !important; } }
 `;
 // 라켓 그림 (휘두르기 안내 옆, 12-13 사용자: 폰과 점점점 그림이 뭔지 모르겠다 → 단순한 라켓)
-const RACKET = '<svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="19" cy="11" rx="8" ry="9.5" transform="rotate(35 19 11)" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13.5 18.5 5 28" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>';
+const HINT2 = '라켓을 두 번 휘두르기';   // 큰 버튼 옆 안내 (12-14 사용자: 돋보기처럼 보이던 라켓 그림은 빼고 이 말만)
 const ARM_S = 2.5;   // 두 번 휘두르기: 첫 스윙 뒤 이 시간 안에 한 번 더
 
 // G: { LS, onPick(p) 이 상대와 경기(대사부터), onFree() 홈으로, startTutorial(done, skip), playIntro(done) 첫 이야기, need(f) 라켓 없으면 QR 창, onName(이름), now() 초 }
@@ -263,7 +265,7 @@ export function makeCareer(G) {
           <dl>${row('나이', `${p.age}세`)}${row('직업', p.job)}${row('성격', p.trait)}${row('키', `${p.cm}cm`)}${row('몸무게', `${p.kg}kg`)}${row('주특기', p.best)}</dl>
           ${won ? `<blockquote>${esc(p.quote)}</blockquote>` : ''}
           <div class="go"><button type="button" class="btn pri" data-a="main"${m.a ? '' : ' disabled'}>${m.label}</button>
-            ${m.a ? `<span class="hint">${RACKET}<span>누르거나 라켓을 두 번 휘두르세요</span></span>` : ''}${sub ? `<span class="hint">${esc(sub)}</span>` : ''}${won ? '<button type="button" class="btn sm" data-a="again">다시 대결</button>' : ''}</div>
+            ${m.a ? `<span class="hint"><span>${HINT2}</span></span>` : ''}${sub ? `<span class="hint">${esc(sub)}</span>` : ''}${won ? '<button type="button" class="btn sm" data-a="again">다시 대결</button>' : ''}</div>
         </div>
         <button type="button" class="ar" data-a="nextp" aria-label="다음 선수"${cur < CAREER_N ? '' : ' disabled'}>›</button>
       </div>
@@ -304,7 +306,7 @@ export function makeCareer(G) {
   }
   function disarm() {   // 두 번 휘두르기 표시를 원래대로 (시간이 지나거나, 두 번째 스윙, 버튼을 누름)
     armAt = -1;
-    const h2 = ladder.querySelector('.hint'); if (h2) { h2.classList.remove('arm'); h2.lastElementChild.textContent = '누르거나 라켓을 두 번 휘두르세요'; }
+    const h2 = ladder.querySelector('.hint'); if (h2) { h2.classList.remove('arm'); h2.lastElementChild.textContent = HINT2; }
     const mb = ladder.querySelector('[data-a="main"]'); if (mb) mb.classList.remove('armed');
   }
   function tutDone() {   // 튜토리얼을 마치거나 건너뜀 → 1번 열림, 선수 화면 (12-13 사용자: 바로 경기로 가지 말고 스토리 화면에서 만나러 감)

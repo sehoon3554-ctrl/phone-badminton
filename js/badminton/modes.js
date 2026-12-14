@@ -5,16 +5,16 @@
 import * as THREE from 'three';
 import { COURT, HALF_W, NET_X, ME_HOME, MOVE_ME, clamp } from './config.js?v=20261212g5d';
 import { solveShot, planIntercept } from './physics.js?v=20261213t1';
-import { aimLabel, aimTarget } from './shots.js?v=20261213t1';
-import { hideResult, resultShown } from './result.js?v=20261213t12';
-import * as NM from './netmsg.js?v=20261213t23';
-import { makeChat } from './chat.js?v=20261213t23';
-import { makeDrill } from './drill.js?v=20261213t23';
-import { makeRset } from './rset.js?v=20261213t23';
-import { makeCareer, CAREER_N, persona, portrait, silhouette } from './career.js?v=20261214t33';
+import { aimLabel, aimTarget } from './shots.js?v=20261214t34';
+import { hideResult, resultShown } from './result.js?v=20261214t34';
+import * as NM from './netmsg.js?v=20261214t34';
+import { makeChat } from './chat.js?v=20261214t34';
+import { makeDrill } from './drill.js?v=20261214t34';
+import { makeRset } from './rset.js?v=20261214t34';
+import { makeCareer, CAREER_N, persona, portrait, silhouette } from './career.js?v=20261214t34';
 import { makeStory } from './story.js?v=20261214t33';
 import { STORY_INTRO, STORY } from './story-lines.js?v=20261214t33';
-import { makeTutorial } from './tutorial.js?v=20261213t23';
+import { makeTutorial } from './tutorial.js?v=20261214t34';
 import { makeAiReact } from './aireact.js?v=20261213t2';
 import { makeOcclude } from './occlude.js?v=20261219c2';
 

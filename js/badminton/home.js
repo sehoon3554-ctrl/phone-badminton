@@ -7,7 +7,7 @@
 // G: { LS, prog() 스토리 진행|null, diff(), setDiff(k), DIFF, DIFF_ORDER, spd(), setSpd(v), SPD_MIN, SPD_MAX,
 //      go(k) k = car | 1p | tut | drill | 2p | on, where() 'car'|'prac'|'duel'|'ladder', exit() 메뉴 나가기, menuState() { car, guest, mp2 }, onlCode(),
 //      watch(on)?, watching()? (있으면 씀. 없으면 window.__pb.setWatch와 관전 표시(#watchChip)로) }
-import { CAREER_N, persona, portrait, meImg } from './career.js?v=20261214t33';
+import { CAREER_N, persona, portrait, meImg } from './career.js?v=20261214t34';
 
 const CSS = `
 #home { position: fixed; inset: 0; z-index: 4; overflow-y: auto; overflow-x: hidden; font-family: var(--bc-kr); color: var(--ink);
@@ -111,7 +111,7 @@ const CSS = `
 #home .mc.lt::before { background: #7dff9a; } #home .mc.lt.o::before { background: #ff8a2a; } #home .mc.lt.s::before, #home .mc.lt.x::before { background: #fff; }
 #home .mc.lt .tx { padding: 18px 20px 22px; }
 #home .mc.lt .rg { display: inline-flex; align-items: center; gap: 8px; font: 800 14px var(--bc-kr); color: var(--dim); }
-#home .mc.lt .rg i { width: 14px; height: 14px; border-radius: 50%; background: #7dff9a; } #home .mc.lt.o .rg i { background: #ff8a2a; } #home .mc.lt.x .rg i { box-sizing: border-box; background: none; border: 3px solid #fff; }
+#home .mc.lt .rg i { width: 14px; height: 14px; border-radius: 50%; background: #7dff9a; } #home .mc.lt.o .rg i { background: #ff8a2a; }
 /* 혼합: 섞을 기술 고르기 (켜고 끄는 큰 칸, 기본은 모두) */
 #home .mx { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 #home .mx button { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 0 18px; border: 0; background: rgba(16,21,36,.9); color: rgba(255,255,255,.7); font: italic 900 22px var(--bc-kr); letter-spacing: -.03em; text-align: left; cursor: pointer; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
@@ -153,7 +153,10 @@ const CSS = `
 #home .ib.pulse { animation: hiPulse 1.8s ease-out .7s 1 both; }
 @keyframes hiPulse { 0% { box-shadow: 0 0 0 0 rgba(111,151,255,.9); background: rgba(16,21,36,.92); } 20% { background: var(--me); } 45% { box-shadow: 0 0 0 18px rgba(111,151,255,0); } 50% { box-shadow: 0 0 0 0 rgba(111,151,255,.9); } 70% { background: var(--me); } 95%, 100% { box-shadow: 0 0 0 18px rgba(111,151,255,0); background: rgba(16,21,36,.92); } }
 @media (min-width: 1001px) { #home .hrow.ih { padding-right: 64px; } }
-@media (max-width: 1000px) { #home .ib { top: 12px; right: 12px; bottom: auto; width: 44px; height: 44px; font-size: 22px; } }
+/* 좁은 화면(휴대폰, 태블릿 세로): i 버튼을 대전 모드 카드 위에 겹치지 않고 카드 바로 아래 오른쪽에 (12-14 사용자) */
+@media (max-width: 1000px) { #home .dw { display: contents; } #home .ib { position: static; grid-column: -2 / -1; justify-self: end; width: 44px; height: 44px; font-size: 22px; } }
+@media (min-width: 601px) and (max-width: 1000px) { #home .cards .mc:not(.story) { min-height: clamp(240px, 40vh, 420px); } }   /* 태블릿 세로: 카드 아래 i 버튼이 첫 화면에 보이게 */
+@media (max-height: 560px) and (min-width: 601px) and (max-width: 1000px) { #home .ib { justify-self: start; } }   /* 가로로 낮은 화면: 오른쪽 아래 소리 켜기 표시와 겹치지 않게 카드 아래 왼쪽 */
 #home .hib { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px; background: rgba(3,5,10,.72); }
 #home .hib[hidden] { display: none; }
 body:has(#home:not(.hidden) .hib:not([hidden])) #dock { visibility: hidden; }
@@ -239,7 +242,7 @@ const GL_WATCH = '<svg viewBox="0 0 120 120" aria-hidden="true"><rect x="12" y="
   + '<path d="M42 52 Q60 18 78 52" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 8" opacity=".85"/><circle cx="60" cy="35" r="6" fill="#fff"/>'
   + '<circle cx="35" cy="55" r="7.5" fill="#3d6fd6"/><path d="M24 86 L31 66 H44 L39 86 Z" fill="#3d6fd6"/><circle cx="85" cy="55" r="7.5" fill="#c9e03a"/><path d="M96 86 L89 66 H76 L81 86 Z" fill="#c9e03a"/></svg>';
 // 레슨 기술 (js/badminton/tutorial.js LES_IDS와 같은 이름): [기술, 이름, 원 색 g 초록 | o 주황 | s 없음(서브), 한 줄]
-// 출시 전 (사용자): 서브부터, 마지막 칸은 혼합(고른 기술을 섞어서) → 4개씩 두 줄. c: g 초록 원 | o 주황 원 | s 없음(서브) | x 여러 색(혼합)
+// 출시 전 (사용자): 서브부터, 마지막 칸은 혼합(고른 기술을 섞어서) → 4개씩 두 줄. c: g 초록 원 | o 주황 원 | s 없음(서브) | x 없음(혼합, 12-14 사용자: '여러 색' 표시 뺌)
 const LES_PICK = [['serve', '서브', 's', '숏 서브와 롱 서브를 번갈아 넣어요'], ['clear', '클리어', 'g', '멀리 높게 보내요'], ['drop', '드롭', 'g', '네트 앞에 떨어뜨려요'], ['smash', '스매시', 'g', '세게 내리쳐요'],
   ['hairpin', '헤어핀', 'o', '네트 앞 공을 살짝 넘겨요'], ['lift', '리프트', 'o', '아래에서 크게 퍼 올려요'], ['drive', '드라이브', 'o', '가슴 높이 공을 빠르게 밀어요'], ['mix', '혼합', 'x', '고른 기술을 섞어서 받아요']];
 const MIX_IDS = LES_PICK.filter(r => r[0] !== 'mix').map(r => r[0]), MIX_KEY = 'pbLesMix';   // 혼합에서 고를 수 있는 기술, 고른 것 기억
@@ -365,7 +368,7 @@ export function makeHome(G) {
     root.innerHTML = `<div class="sl a"></div><div class="sl b"></div><div class="sl c"></div><div class="in sub">
       ${head('레슨')}
       <div class="ls" role="group" aria-label="기술">
-        ${LES_PICK.map(([id, nm, c, ln]) => `<button type="button" class="mc lt ${c}" data-les="${id}"><span class="tx">${c === 's' ? '' : `<span class="rg"><i></i>${c === 'g' ? '초록 원' : c === 'o' ? '주황 원' : '여러 색'}</span>`}<b>${nm}</b><small>${ln}</small></span><span class="fill"></span></button>`).join('')}
+        ${LES_PICK.map(([id, nm, c, ln]) => `<button type="button" class="mc lt ${c}" data-les="${id}"><span class="tx">${c === 's' || c === 'x' ? '' : `<span class="rg"><i></i>${c === 'g' ? '초록 원' : '주황 원'}</span>`}<b>${nm}</b><small>${ln}</small></span><span class="fill"></span></button>`).join('')}
       </div></div>`;
   }
   // 혼합: 섞을 기술 고르기. 고른 것은 기억 (처음엔 모두)

@@ -3,7 +3,7 @@
 //   - 위쪽 채팅창: 점수판 아래 최근 3줄, 몇 초 뒤 사라짐. 메뉴를 열면 최근 대화 30개
 //   - 키보드: Enter로 입력칸 열기(경기는 계속), Enter 보내기, Esc 닫기. 입력칸에 있는 동안 게임 단축키는 먹지 않음
 //   - 받은 글은 textContent로만 씀. 글·이모지 검사와 빈도 제한은 netmsg.js
-import { CHAT_EMO, CHAT_EMO_NAME, CHAT_MAX, CHAT_QUICK, cleanChat, chatText, makeLimiter } from './netmsg.js?v=20261213t23';
+import { CHAT_EMO, CHAT_EMO_NAME, CHAT_MAX, CHAT_QUICK, cleanChat, chatText, makeLimiter } from './netmsg.js?v=20261214t34';
 
 const TEXT_MS = 3800, EMO_MS = 2600, LOG_SHOW_MS = 7000, HIST_MAX = 30;
 
@@ -48,7 +48,7 @@ export function makeChat(o) {
   hint.append(note);   // 12-12: 키보드 안내(Enter, Esc)는 보이지 않음 (라켓으로 하는 게임)
   bar.append(quickRow, row, hint);
   const openBtn = el('button'); openBtn.id = 'chatOpen'; openBtn.type = 'button';
-  openBtn.append(el('span', null, '채팅'));
+  openBtn.append(el('span', null, '채팅'), el('kbd', 'keyhint', 'Enter'));   // 12-14 사용자 [150]: Enter로 채팅이 열리는 걸 몰랐음 → 버튼에 '채팅 Enter' (터치 화면에선 숨김)
   openBtn.addEventListener('click', () => openBar());
   box.append(log, bar, openBtn);
   document.body.append(heads, box);

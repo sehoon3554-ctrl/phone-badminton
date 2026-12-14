@@ -45,7 +45,9 @@ function dirFromSwing(f, y) {
 //   사람마다 버릇이 달라(앉은 시험 24번: 가운데 +30ms) 고정 범위 대신 최근 맞힌 스윙의 가운데값 c를 정타로 보고 ±AIM_HW만 정타
 //   기울기: 폰 회전량 sc = dh600 + dh100 − DIR_C. 라켓 쪽(ss)으로 돌리면 직선, 반대로 돌리면 크로스 (같은 시험: 크로스·직선 16번 중 13번 부호 맞음)
 //   타이밍이 확실할수록(|aim|→1) 기울기 몫은 줄어듦 → 애매할 때만 거듦
-const AIM_HW = 0.025, AIM_RAMP2 = 0.05, AIM_CDEF = 0.03, AIM_CMIN = -0.03, AIM_CMAX = 0.1, TILT_DEAD = 25, TILT_FULL = 60, TILT_MAX = 0.8;
+const AIM_HW = 0.025, AIM_RAMP2 = 0.05, AIM_CDEF = 0.03, AIM_CMIN = -0.03, AIM_CMAX = 0.1, TILT_DEAD = 100, TILT_FULL = 60, TILT_MAX = 1, TILT_W = 1.5;
+// 12-14 실전 기록 7818번: 그냥 휘둘러도 회전량이 크고(포핸드 가운데 −15°, 백핸드 +60°, 10~90% 폭 ±125°) → 면별 가운데를 빼고 100° 넘게 더 돌릴 때만 반영 (자연 스윙의 약 15%)
+const TILT_C = { fore: -15, back: 60 };
 function aimFromTimingC(e, c = AIM_CDEF) {
   const x = e - c;
   if (x < -AIM_HW) return Math.min(1, (-AIM_HW - x) / AIM_RAMP2);
@@ -54,11 +56,13 @@ function aimFromTimingC(e, c = AIM_CDEF) {
 }
 function tiltNudge(f, ss) {
   if (!f || f.dh600 == null || f.dh100 == null || !ss) return 0;
-  const sc = f.dh600 + f.dh100 - DIR_C, m = Math.max(0, Math.min(1, (Math.abs(sc) - TILT_DEAD) / TILT_FULL)) * TILT_MAX;
+  const sc = f.dh600 + f.dh100 - DIR_C - (TILT_C[f.side] || 0), m = Math.max(0, Math.min(1, (Math.abs(sc) - TILT_DEAD) / TILT_FULL)) * TILT_MAX;
   return (sc * ss > 0 ? -1 : 1) * m;
 }
-// 타이밍 aim에 기울기를 (1 − |aim|)만큼 섞음
-const aimMix = (a, t) => Math.max(-1, Math.min(1, a + t * (1 - Math.abs(a))));
+// 타이밍 aim에 손목 기울기를 더함 (12-14 사용자 선택 '타이밍 + 손목': 실제처럼 늦게 쳐도 손목을 돌리면 크로스로)
+//   이전: 기울기를 (1 − |aim|)만큼만 섞어서 타이밍이 확실하면 손목이 아무 소용 없었음
+//   지금: 기울기를 TILT_W배로 더함 → 많이 늦은 직선(−1)도 손목을 끝까지 돌리면(+1) +0.5 = 크로스. 평소만큼만 돌리면(100° 아래) 타이밍 그대로
+const aimMix = (a, t) => Math.max(-1, Math.min(1, a + t * TILT_W));
 // 치는 사람이 선 쪽: aimTarget과 같은 규칙
 const aimSide = (fromZ, back = false, lefty = false) => { const rs = lefty ? -1 : 1; return Math.abs(fromZ) > 0.5 ? Math.sign(fromZ) : back ? -rs : rs; };
 const aimLabel = a => a >= 0.5 ? 'cross' : a <= -0.5 ? 'straight' : 'center';

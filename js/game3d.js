@@ -10,14 +10,14 @@ import { makeShuttle } from './models.js?v=20261210h';
 import { loadEquipment } from './assets/equipment.js?v=20261210k';
 import { COURT, HALF_W, NET_X, NET_H, LAT, EARLY_WIN0, LATE_WIN0, ME_HOME, AI_HOME, SPD_MIN, SPD_MAX, SPD_DEF, LABEL_S, LABEL_D, TECH, BAND, LABEL_SIDE, GUIDE, MOVE, MOVE_ME, DIFF, DIFF_ORDER, rand, clamp } from './badminton/config.js?v=20261212g5d';
 import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planIntercept, vmaxDir, travelTime, planLate, liftShot } from './badminton/physics.js?v=20261213t1';
-import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTimingC, tiltNudge, aimMix, aimSide, aimLabel, aimTarget, AIM_CDEF, AIM_CMIN, AIM_CMAX } from './badminton/shots.js?v=20261213t1';
-import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261213t12';
-import * as NM from './badminton/netmsg.js?v=20261213t23';
-import { makeOnline } from './badminton/online.js?v=20261214t32';
-import { makeUi } from './badminton/ui.js?v=20261213t27';
-import { makeModes } from './badminton/modes.js?v=20261214t33';
-import { CAREER_N, persona } from './badminton/career.js?v=20261214t33';
-import { makeHome } from './badminton/home.js?v=20261214t33';
+import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTimingC, tiltNudge, aimMix, aimSide, aimLabel, aimTarget, AIM_CDEF, AIM_CMIN, AIM_CMAX } from './badminton/shots.js?v=20261214t34';
+import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261214t34';
+import * as NM from './badminton/netmsg.js?v=20261214t34';
+import { makeOnline } from './badminton/online.js?v=20261214t34';
+import { makeUi } from './badminton/ui.js?v=20261214t34';
+import { makeModes } from './badminton/modes.js?v=20261214t34';
+import { CAREER_N, persona } from './badminton/career.js?v=20261214t34';
+import { makeHome } from './badminton/home.js?v=20261214t34';
 import { makeBgm } from './badminton/bgm.js?v=20261213t27';
 import { makeCrowd } from './badminton/crowd.js?v=20261213t27';
 import { makeVoices, CHAR, ME_VOICE, OPP_DEFAULT } from './badminton/voices.js?v=20261213t27';
@@ -351,7 +351,7 @@ const RULE_CAR = RULE_CAR1;
 const ruleLine = () => (CAR() ? (GAMES_WIN > 1 ? RULE_LINE : RULE_CAR1) : RULE_LINE);   // 스토리 마지막 판은 3게임   // 경기 규칙 한 줄: 첫 GAME START 띠와 메뉴 (12-12 사용자)
 // 득점 카드 (12-13 사용자): 떨어진 자리에 파란(인)/빨간(아웃) 원이 퍼질 때 화면 위쪽에 크게 '인'·'아웃'·'네트' + 몇 대 몇. 누가 땄는지 선수 색으로
 const ptEl = document.createElement('div'); ptEl.id = 'ptCard'; ptEl.setAttribute('aria-live', 'polite'); document.body.append(ptEl);
-const PT_WORD = { in: '인', out: '아웃', net: '네트', fault: '서비스 폴트' };
+const PT_WORD = { in: 'IN', out: 'OUT', net: '네트', fault: '서비스 폴트' };   // 12-14 사용자: 인, 아웃은 영어로
 function showPoint(d) {
   if (ONL === 'host') emitUi('pt', d);
   const a = MYSIDE(), o2 = other(a), side = w => `<span class="p ${w}${d.who === w ? ' win' : ''}"><i>${escH(PNAME[w])}</i><em>${d[w]}</em></span>`;
@@ -366,7 +366,7 @@ function showFlash(f) {
   // 설명 줄은 뺌 (12-12 사용자). 단, 이 화면에서 처음 맞는 10:10 듀스에만 띠 안에 작게 '2점 앞서면 이겨요' (12-12 사용자: 21점인 줄 알던 분이 규칙을 몰라 당황)
   const why = !f.gold && !deuceTold ? '<em class="why">2점 앞서면 이겨요</em>' : ''; if (!f.gold) deuceTold = true;
   if (f.pt) {   // 게임 포인트·매치 포인트: 빨간 띠, 작은 줄에 점수와 포인트를 쥔 사람
-    gsEl.innerHTML = `<div class="band"><small>${f.me} : ${f.ai}<i class="sep"></i>${escH(PNAME[f.who] || '')}</small><b>${f.pt === 'mp' ? 'MATCH POINT' : 'GAME POINT'}</b>${srvLine(f)}<i class="sw"></i></div>`;
+    gsEl.innerHTML = `<div class="band"><b>${f.pt === 'mp' ? 'MATCH POINT' : 'GAME POINT'}</b>${srvLine(f)}<i class="sw"></i></div>`;
     gsEl.classList.remove('on', 'wait', 'out', 'lose', 'gold', 'deu', 'p2w', 'gpt'); void gsEl.offsetWidth; gsEl.classList.add('on', 'fl', 'wait', 'gpt');
     gsKind = 'flash'; gsT = 1.5; gsWait = false; clearTimeout(gsEl._t); return;
   }
@@ -433,6 +433,14 @@ const nameSwap = (t, from, to) => typeof t === 'string' ? t.replace(/^(\S+)(?=\s
 const nameWire = t => nameSwap(t, PNAME, { me: 'P1', ai: 'P2' });
 // 설정 알림 (12-12 사용자): 메뉴·단축키로 설정을 바꾸면 왼쪽 아래 작은 자막 대신 화면 가운데(메뉴가 열려 있으면 경기장 쪽 가운데)에 큰 띠로 잠깐
 const noticeEl = document.createElement('div'); noticeEl.id = 'notice'; noticeEl.setAttribute('aria-live', 'polite'); document.body.append(noticeEl);
+// 12-14 사용자 [154]: 경기가 끝나면 왼쪽 아래 작은 자막만 있었음 → 가운데에 크게 'WIN 11 - 6', 주변은 어둡게 (알림 띠 #notice를 같이 씀)
+function matchCard(winner, a, b) {
+  const me = MYSIDE(), win = winner === me, word = MP2 || WATCH ? `${escH(PNAME[winner])} WIN` : win ? 'WIN' : 'LOSE';
+  const first = MP2 || WATCH ? winner : me, pts = { me: a, ai: b }, l = pts[first], r = pts[other(first)];   // 2인, 관전: 이긴 사람 점수 먼저, 혼자: 내 점수 먼저
+  noticeEl.innerHTML = `<div class="band mend${win || MP2 || WATCH ? '' : ' lose'}${winner === 'ai' && (MP2 || WATCH) ? ' p2' : ''}"><small>MATCH<i class="sep"></i>게임 ${games[first]} – ${games[other(first)]}</small><b>${word}</b><div class="sc"><span>${l}</span><i>-</i><span>${r}</span></div></div>`;
+  noticeEl.classList.remove('on'); void noticeEl.offsetWidth; noticeEl.style.setProperty('--nd', '2.6s'); noticeEl.classList.add('on');
+  clearTimeout(noticeEl._t); noticeEl._t = setTimeout(() => noticeEl.classList.remove('on'), 2600);
+}
 function notice(title, sub = '', dur = 1.5) {
   noticeEl.innerHTML = `<div class="band">${sub ? `<small>${escH(sub)}</small>` : ''}<b>${escH(title)}</b></div>`;
   noticeEl.classList.remove('on'); void noticeEl.offsetWidth; noticeEl.style.setProperty('--nd', dur + 's'); noticeEl.classList.add('on');
@@ -454,7 +462,7 @@ function showToast(text, color, sub, dur = 1.6, opt = {}) {
   if (k === 'POINT' || k === 'GAME' || k === 'MATCH') { const o = TOASTS[farSide ? 0 : 1]; if (o.t > 1.2) o.t = 1.2; }   // 점수가 나면 반대쪽 타구 자막은 곧 내림
   if (opt.unit) {   // 타구 속도: 큰 비스듬한 숫자 자막 (위 태그 = 오늘 최고 속도·랠리 타 수, 아래 띠 = 이전 최고)
     toastEl.className = 'shot' + (farSide ? ' r' : '') + (opt.who === 'ai' ? ' op' : '');
-    toastEl.innerHTML = `${sub ? `<div class="tg${hot ? ' hot' : ''}"><span>${escH(sub)}</span></div>` : ''}<div class="main"><div class="kind"><b>${escH(k)}</b></div><div class="spd"><span class="n">${escH(v)}</span><em>${escH(opt.unit)}</em></div><i class="sheen"></i></div>${opt.prev ? `<div class="low"><b>NEW</b>이전 최고 <span class="n">${opt.prev}</span><em>KM/H</em></div>` : ''}`;
+    toastEl.innerHTML = `${sub ? `<div class="tg${hot ? ' hot' : ''}"><span>${escH(sub)}</span></div>` : ''}<div class="main"><div class="kind"><b>${escH(k)}</b></div><div class="spd"><span class="n">${escH(v)}</span><em>${escH(opt.unit)}</em></div><i class="sheen"></i></div>${opt.prev ? `<div class="low"><b>NEW</b><span>이전 최고</span><span class="n">${opt.prev}</span><em>KM/H</em></div>` : ''}`;
   } else {          // 일반 자막: [키] 큰 글자 [보조]
     toastEl.className = (farSide ? 'r' : '') + (opt.who === 'ai' ? ' op' : '');
     const kr = /[가-힣]/.test(v);
@@ -1681,7 +1689,7 @@ function resolvePoint() {
   // 3판 2선승(사용자 요청): 2판 먼저 이기면 경기 끝 → MATCH 자막 뒤 판 수·점수 모두 0으로 새 경기
   if (!COLLECT && wonGame(score[winner], score[winner === 'me' ? 'ai' : 'me'])) {
     games[winner]++; mstat.games.push([score.me, score.ai]);
-    if (games[winner] >= GAMES_WIN) { sh.timer = 2.6; sh.newGame = 'match'; sh.matchWinner = winner; showToast(`${PNAME[winner]} 승리`, null, `게임 ${games.me}–${games.ai}`, 2.6, { k: 'MATCH', who: winner }); }
+    if (games[winner] >= GAMES_WIN) { sh.timer = 2.6; sh.newGame = 'match'; sh.matchWinner = winner; matchCard(winner, score.me, score.ai); showToast(`${PNAME[winner]} 승리`, null, `게임 ${games.me}–${games.ai}`, 2.6, { k: 'MATCH', who: winner }); }
     else if (GS_OFF) { sh.timer = 3.4; sh.newGame = 'game'; showToast(`${PNAME[winner]} ${score[winner]}–${score[winner === 'me' ? 'ai' : 'me']}`, null, `게임 ${games.me}–${games.ai}`, 3.2, { k: 'GAME', who: winner }); }
     else { sh.timer = 1.2; sh.newGame = 'game'; gsSet = { winner, me: score.me, ai: score.ai, gme: games.me, gai: games.ai, n: mstat.games.length }; }   // 세트 결과 카드(WIN/LOSE)는 공이 떨어지고 1.2초 뒤
     arena && arena.cheer(1); emitUi('cheer', 1); updateScoreEl();

@@ -3,7 +3,7 @@
 // makeUi(ctx): ctx는 game3d.js의 상태와 함수. 바뀌는 값은 ctx.이름(getter/setter)으로 그때그때 읽고 씀
 
 import { LABEL_S, LABEL_D, LABEL_H, TECH } from './config.js?v=20261212g5d';
-import { resultShown } from './result.js?v=20261213t12';
+import { resultShown } from './result.js?v=20261214t34';
 
 export function makeUi(ctx) {
   const {
@@ -115,7 +115,7 @@ export function makeUi(ctx) {
         if (!c) return two ? `<div class="row ${s} ok">${who}<div class="step">보정 끝 ✓</div></div>` : '';   // 1인은 제목이 '보정 끝!'
         const n = c.n[c.i] || 0;
         const prog = c.n.map((k, si) => (si ? '<i class="gap"></i>' : '') + Array.from({ length: c.N }, (_, j) => `<i class="${j < k ? 'on' : ''}"></i>`).join('')).join('');
-        return `<div class="row ${s}">${who}<div class="step">${escH(c.steps[c.i] || '')} ${Math.min(n, c.N)} / ${c.N}</div><div class="prog">${prog}</div></div>`;
+        return `<div class="row ${s}">${who}<div class="step">${escH(c.steps[c.i] || '')}${c.N > 1 ? ` ${Math.min(n, c.N)} / ${c.N}` : ''}</div><div class="prog">${prog}</div></div>`;
       }).join('');
       calibEl.classList.toggle('done', allDone);
       if (allDone) calibEl._t = setTimeout(renderCalib, CALIB_DONE_MS + 30 - (now - Math.max(...sides.map(s => calibDone[s]))));

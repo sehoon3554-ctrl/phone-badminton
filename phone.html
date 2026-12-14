@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#0a0e18">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -146,6 +146,7 @@
   /* 보정 동작 애니메이션: 뒤에서 본 사람이 라켓을 쥐고 휘두름 */
   #calAnim { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 6px 0 10px; }
   #calAnim .tip { font: 700 17px/1.45 var(--kr); }
+  #calAnim.nost .stage { display: none !important; } #calAnim .tip .hl { color: #e3f56a; }
   #calAnim .nw { white-space: nowrap; }
   #cal:not(.hidden) ~ #swing, #calDone:not(.hidden) ~ #swing { display: none; }
   #calAnim .stage { position: relative; align-self: stretch; display: flex; justify-content: center; height: 250px; background: var(--sbg); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%); }
@@ -391,9 +392,12 @@
   #lockBtn:focus-visible { outline: 3px solid var(--me-hi); outline-offset: -3px; }
   body.tlock #lockBtn { background: #fff; color: var(--navy); box-shadow: 0 0 0 2px var(--hot); }
   body.tlock #lockBtn::after { content: '잠김'; position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); padding: 0 6px; background: var(--hot); color: #fff; font: 800 11px/15px var(--kr); pointer-events: none; }
-  #lockHint { position: absolute; right: 0; top: calc(100% + 12px); z-index: 21; max-width: min(300px, 100%); padding: 8px 14px; background: #fff; color: var(--navy); font: 800 14px/1.4 var(--kr);
-    box-shadow: 0 8px 20px rgba(0,0,0,.45); pointer-events: none; opacity: 0; transform: translateY(-4px); transition: opacity .15s, transform .15s; }
-  #lockHint.on { opacity: 1; transform: none; }
+  #lockHint { position: absolute; left: 50%; top: calc(100% + 12px); z-index: 21; width: max-content; max-width: min(300px, 100%); padding: 8px 14px; background: #fff; color: var(--navy); font: 800 14px/1.4 var(--kr); text-align: center;
+    box-shadow: 0 8px 20px rgba(0,0,0,.45); pointer-events: none; opacity: 0; transform: translate(-50%, -4px); transition: opacity .15s, transform .15s; }
+  #lockHint.on { opacity: 1; transform: translate(-50%, 0); }
+  /* 12-16 사용자: 자물쇠가 왼쪽(타임 버튼 옆)에 치우쳐 보였음 → 위쪽 막대 한가운데. 안내 말풍선도 그 아래 가운데. 연결 알약은 자물쇠와 겹치지 않게 오른쪽 절반 안에서만 (넘치면 말줄임) */
+  #lockBtn { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+  #top:has(> #lockBtn:not(.hidden)) #pill { max-width: calc(50% - 31px); }
   #lockHint:empty { display: none; }
   /* 잠긴 동안: 브라우저 자체 동작(당겨서 새로고침, 두 번 눌러 확대, 길게 눌러 메뉴, 글자 선택, 스크롤)도 막음. 누르는 것들은 살짝 흐리게 */
   body.tlock, body.tlock * { touch-action: none !important; -webkit-user-select: none !important; user-select: none !important; -webkit-touch-callout: none !important; }
@@ -541,6 +545,12 @@
     #tmBtns { flex-direction: row; margin-top: 12px; } #tmBtns button { flex: 1; min-height: 52px; }   /* 낮은 화면: 계속과 설정을 나란히 */
     body:not(.chat) #live { grid-template-columns: minmax(0, 1fr) minmax(200px, 32%); }
   }
+  /* ---------- 휴대폰 자판이 올라온 동안 (12-16 사용자: 채팅 입력칸이 자판에 가려 친 글이 안 보였음) ----------
+     js/phone.js가 body를 보이는 영역(visualViewport)에 맞춤 → 입력 줄이 자판 바로 위. 그동안 입력 줄 아래 안내 띠와 소리 안내는 뺌 */
+  body.kb { padding-bottom: 6px; }
+  body.kb :is(#warn, #sndTap, #voiceRow, #heard) { display: none !important; }
+  body.kb #hist, body.kb #low:not(:has(> #chatLine:not(:empty))) { display: none; }   /* 받은 채팅 한 줄은 남김 */
+  body.kb #chatRow { padding-top: 6px; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
     .btn::after, .busy #ring::after { display: none; }
@@ -586,13 +596,13 @@
   <!-- 시작 후 -->
   <section id="live" class="hidden">
     <div id="cal" class="hidden">
-      <div id="calStep">정면 보정</div>
+      <div id="calStep">라켓 보정</div>
       <div id="calText"></div>
       <div id="calAnim" class="up" role="img" aria-label="뒤에서 본 스윙 동작">
         <div class="stage"><div class="spr"><span class="scr">경기장 화면</span></div></div>
         <div class="tip" id="calTip"></div>
       </div>
-      <div id="calHow">경기장 화면 쪽을 보고 평소처럼 휘두르세요.<br>보정 스윙은 경기에 들어가지 않아요.</div>
+      <div id="calHow">세게는 힘껏, 약하게는 살살 휘두르세요.<br>보정 스윙은 경기에 들어가지 않아요.</div>
       <div id="calProg"></div>
       <div id="calFoot"><div id="calNote"></div><button id="calSkip" type="button">건너뛰기</button></div>
     </div>
@@ -606,7 +616,7 @@
         <div id="setHead"><button id="setBack" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>뒤로</button><h2>설정</h2></div>
         <!-- 라켓 설정 (12-16 사용자): 경기장 화면이 {t:'cfg'}로 켜 줄 때만. 내용은 js/racket-settings.js가 채움 -->
         <div id="rsetPanel" role="group" aria-label="설정"><div id="rsetRows"></div><div id="rsetNote" role="status"></div></div>
-        <div id="timeTools"><button id="calBtn" class="ghost" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4" stroke="currentColor" stroke-width="2"/></svg>정면 보정 다시</button><button id="diagBtn" class="ghost hidden" type="button">진단</button></div>
+        <div id="timeTools"><button id="calBtn" class="ghost" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4" stroke="currentColor" stroke-width="2"/></svg>라켓 보정 다시</button><button id="diagBtn" class="ghost hidden" type="button">진단</button></div>
         </div>
       </div>
       <!-- 경기 밖 대기 화면 (경기장 {t:'stage', v:'menu'}): 홈, 메뉴, 스토리 사다리, 결과 화면 등. 타임아웃 대신 이 화면 -->
@@ -652,7 +662,7 @@
     <h3>진단 <button id="diagClose">닫기</button></h3>
     <h4>판정 방식</h4>
     <div class="seg"><button data-mode="accurate">정확 우선</button><button data-mode="fast">빠름 우선</button></div>
-    <h4>정면 보정</h4>
+    <h4>라켓 보정</h4>
     <pre id="calState">-</pre>
     <h4>마지막 스윙과 센서</h4>
     <pre id="info">-</pre>
@@ -671,10 +681,10 @@
 <script src="js/swing-v2.js?v=20261213t26"></script>
 <script src="js/hitsound.js?v=20261215qa"></script>
 <script src="js/squeak.js?v=20261215sd"></script>
-<script src="js/phone-drill.js?v=20261213t23"></script>
-<script src="js/phone.js?v=20261214t32"></script>
-<script type="module" src="js/racket-settings.js?v=20261213t23"></script>
-<script type="module" src="js/phone-tut.js?v=20261213t23"></script>
+<script src="js/phone-drill.js?v=20261214t34"></script>
+<script src="js/phone.js?v=20261214t34"></script>
+<script type="module" src="js/racket-settings.js?v=20261214t34"></script>
+<script type="module" src="js/phone-tut.js?v=20261214t34"></script>
 <!-- 음성 피드백, 진단: 개발용. 주소에 ?dev가 있거나 라켓 설정의 '개발자 모드'를 켰을 때만 버튼을 보이고 js/voice.js를 불러옴 (12-12 사용자: 일반 사용자에게 마이크 권한 요청이 뜨지 않게, 12-13 사용자: 설정에서 켜는 개발자 모드) -->
 <script>(() => {
   const url = /[?&]dev\b/.test(location.search) || /[?&]dev\b/.test(location.hash);

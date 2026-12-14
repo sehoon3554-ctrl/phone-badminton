@@ -330,7 +330,7 @@ body.paused > canvas { filter: brightness(.55) saturate(.7) blur(2px); }
 @keyframes gsDimOut { from { opacity: 1; } to { opacity: 0; } }
 @keyframes gsBand { from { transform: translateX(-60vw) skewX(-8deg); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes gsBandOut { from { transform: none; opacity: 1; } to { transform: translateX(60vw) skewX(-8deg); opacity: 0; } }
-@keyframes gsText { 0%, 20% { letter-spacing: .3em; opacity: 0; } 70%, 100% { letter-spacing: -.02em; opacity: 1; } }
+@keyframes gsText { 0%, 20% { transform: translateX(-18px); opacity: 0; } 70%, 100% { transform: none; opacity: 1; } }   /* 12-14 사용자 '띠 글자가 흔들림': 글자 사이를 벌렸다 좁히던 것(줄이 다시 그려지며 떨림) → 옆으로 살짝 들어오기만 */
 @keyframes gsSweep { 0%, 30% { left: -140px; } 90%, 100% { left: 110%; } }
 @keyframes gsPulse { 0%, 100% { transform: scale(.7); opacity: .5; } 50% { transform: scale(1.15); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { #gstart.on, #gstart.out, #gstart .band, #gstart b, #gstart .sw, #gstart .rdy i { animation-duration: .01s; animation-iteration-count: 1; } }
@@ -338,7 +338,19 @@ body.paused > canvas { filter: brightness(.55) saturate(.7) blur(2px); }
 /* 설정 알림 (#notice): 메뉴·단축키로 설정을 바꾸면 경기장 가운데에 큰 띠로 잠깐. 메뉴가 열려 있으면 메뉴를 뺀 경기장 쪽의 가운데 */
 #notice { position: fixed; top: 0; bottom: 0; left: 0; right: 0; z-index: 8; display: none; place-items: center; pointer-events: none; }
 body:has(#helpPanel:not(.hidden)) #notice { right: var(--mw); }
-#notice.on { display: grid; animation: ntFade var(--nd, 1.5s) ease both; }
+#notice.on { display: grid; animation: ntFade var(--nd, 1.5s) ease both; background: radial-gradient(ellipse at 50% 50%, rgba(3,5,10,.35), rgba(3,5,10,.7)); }   /* 12-14 사용자: 가운데 알림이 뜨면 주변을 어둡게 (GAME START 띠와 겹쳐도 알림 하나만 보이게) */
+/* 경기 끝 카드 (12-14 사용자 [154]): MATCH 게임 2 - 1 / WIN / 11 - 6 */
+#notice .band.mend { align-items: flex-start; padding: 18px 90px 22px 70px; }
+#notice .band.mend b { font: italic 900 clamp(64px, 11vw, 140px)/.92 var(--bc-num); letter-spacing: -.02em; }
+#notice .band.mend .sc { display: flex; align-items: baseline; gap: 16px; font: italic 900 clamp(40px, 6vw, 76px)/1 var(--bc-num); color: #fff; font-variant-numeric: tabular-nums; }
+#notice .band.mend .sc i { font-style: normal; opacity: .55; font-size: .7em; }
+#notice .band.mend small .sep { display: inline-block; width: 1px; height: .9em; margin: 0 8px; vertical-align: -1px; background: rgba(10,14,24,.35); }
+#notice .band.mend.lose { box-shadow: inset 7px 0 0 #8a93a6, 0 14px 40px rgba(0,0,0,.45); }
+#notice .band.mend.lose::after { background: repeating-linear-gradient(-60deg, #8a93a6 0 6px, #c3c9d6 6px 9px); }
+#notice .band.mend.lose b { color: #c9ced9; }
+#notice .band.mend.p2 { box-shadow: inset 7px 0 0 var(--op), 0 14px 40px rgba(0,0,0,.45); }
+#notice .band.mend.p2::after { background: repeating-linear-gradient(-60deg, var(--op) 0 6px, #eef7b0 6px 9px); }
+#notice .band.mend.p2 b { color: var(--op); }
 #notice .band { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: 86%; padding: 14px 64px 18px 52px; background: linear-gradient(100deg, rgba(8,11,20,.95), rgba(14,22,46,.94)); box-shadow: inset 7px 0 0 var(--me), 0 14px 40px rgba(0,0,0,.45); clip-path: polygon(26px 0, 100% 0, calc(100% - 26px) 100%, 0 100%); overflow: hidden; animation: ntBand .35s cubic-bezier(.2,.8,.2,1) both; }
 #notice .band::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: repeating-linear-gradient(-60deg, var(--me) 0 6px, var(--me-hi) 6px 9px); }
 #notice small { padding: 3px 12px; background: #fff; color: #0a0e18; font: 800 12.5px var(--bc-kr); clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
@@ -447,9 +459,13 @@ body.car #diffHd, body.car #diffSeg { display: none; }   /* 스토리 모드: �
 #room .st[data-st="on"] i { background: var(--good); animation: none; } #room .st[data-st="on"] .v { color: var(--good); }
 #room .st[data-st="lost"] i { background: var(--bad); } #room .st[data-st="lost"] .v { color: var(--bad); }
 /* 기다리는 중: 값 뒤에 점 세 개가 하나씩 늘어남 (12-12 사용자: 친구를 기다리는 동안 움직이는 게 없어 멈춘 줄 알았음) */
-#room .st.dots .v::after { content: '...'; display: inline-block; width: 0; overflow: hidden; vertical-align: bottom; animation: roomDots 1.6s steps(4, jump-none) infinite; }
-@keyframes roomDots { to { width: 1.05em; } }
-@media (prefers-reduced-motion: reduce) { #room .st.dots .v::after { animation: none; width: auto; } }
+/* 12-14 사용자: 점 칸의 폭이 바뀌며 점이 세로로 줄바꿈돼 줄이 길어졌다 줄었다 함 → 줄 높이 고정, 점 칸은 폭 고정에 줄바꿈 없음, 보이는 만큼만 잘라서(clip-path) 늘림 */
+#room .st { height: 30px; box-sizing: border-box; line-height: 1.3; }
+#room .st .v { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 600px) { #room .st:not(.dots) { height: auto; min-height: 30px; padding-top: 4px; padding-bottom: 4px; } #room .st:not(.dots) .v { white-space: normal; } }   /* 좁은 화면: 긴 상태 글(점 없는 줄)은 잘리지 않게 줄바꿈 */
+#room .st.dots .v::after { content: '...'; display: inline-block; white-space: nowrap; margin-left: 1px; clip-path: inset(0 100% 0 0); animation: roomDots 1.6s steps(4, jump-none) infinite; }
+@keyframes roomDots { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@media (prefers-reduced-motion: reduce) { #room .st.dots .v::after { animation: none; clip-path: none; } }
 #room .mine { display: flex; align-items: center; gap: 14px; margin-top: 14px; padding: 10px 12px; background: rgba(255,255,255,.05); }
 #room .mine .q { width: 132px; height: 132px; flex: none; background: #fff; padding: 6px; box-sizing: border-box; line-height: 0; }
 #room .mine .q:empty { background: rgba(255,255,255,.08); }
@@ -510,6 +526,8 @@ body:has(#room:not(.hidden)) #netMsg { display: none; }   /* 방 창이 떠 있�
 #chatOpen { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 14px 0 12px; border: 0; background: var(--panel); color: var(--dim); font: 800 12.5px var(--bc-kr); cursor: pointer; clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
 #chatOpen:hover { color: #fff; }
 #chatOpen kbd { height: 19px; font-size: 12px; }
+#chatOpen kbd.keyhint { display: inline-grid; place-items: center; padding: 0 6px; background: rgba(255,255,255,.14); color: #fff; font: 800 11px var(--bc-num); border-radius: 2px; }
+@media (pointer: coarse) { #chatOpen kbd.keyhint { display: none; } }
 #chatBar { display: flex; flex-direction: column; gap: 4px; width: min(560px, calc(100vw - 44px)); }
 #chatBar .row { display: flex; align-items: stretch; gap: 6px; }
 #chatIn { flex: 1; min-width: 0; height: 40px; box-sizing: border-box; padding: 0 14px; border: 0; border-left: 4px solid var(--me); background: rgba(8,11,20,.9); color: #fff; font: 700 15px var(--bc-kr); outline: none; }

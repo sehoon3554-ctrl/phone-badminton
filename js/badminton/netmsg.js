@@ -216,16 +216,16 @@ export const TUT_IDS = ['ready', 'serve', 'clear', 'drop', 'smash', 'hairpin', '
 //   name: 단계 이름, line: 한 줄 설명, go: 공 받을 때 한 줄
 export const TUT_L = {
   ready: { name: '준비', line: '손잡이 쪽을 라켓처럼 쥐고 경기장 화면을 보고 서요', go: '가볍게 두 번 휘둘러 보세요' },
-  serve: { name: '서브', line: '살짝 툭 치면 숏 서브, 크게 올리면 롱 서브. 백핸드로 한 번씩, 포핸드로 한 번씩', go: '화면에 뜬 서브를 넣어요' },
+  serve: { name: '서브', line: '살짝 툭 치면 숏 서브, 크게 올리면 롱 서브', go: '화면에 뜬 서브를 넣어요' },
   clear: { name: '클리어', line: '원 색을 봐요. 초록 원은 머리 위에서, 주황 원은 아래에서 쳐요. 초록 원에서 크게 휘둘러 멀리 보내요', go: '초록 원에서 크게' },
   drop: { name: '드롭', line: '초록 원에서 힘을 빼고 살짝 쳐서 네트 앞에 떨어뜨려요', go: '초록 원에서 살짝' },
   smash: { name: '스매시', line: '초록 원에서 위에서 아래로 세게 내리쳐요', go: '초록 원에서 세게 내리치기' },
   hairpin: { name: '헤어핀', line: '주황 원이면 아래에서 쳐요. 네트 앞 낮은 공을 살짝 들어 넘겨요', go: '주황 원에서 살짝' },
   lift: { name: '리프트', line: '주황 원에서 아래에서 위로 크게 퍼 올려 멀리 보내요', go: '주황 원에서 크게 퍼 올리기' },
-  dir: { name: '좌우 방향', line: '일찍 치면 크로스, 늦게 치면 직선이에요. 빨간 원으로 보내요', go: '빨간 원으로' },
+  dir: { name: '좌우 방향', line: '일찍 치면 크로스, 늦게 치면 직선이에요. 늦어도 손목을 크게 돌리면 크로스로 가요. 빨간 원으로 보내요', go: '빨간 원으로' },
 };
-export const TUT_ASK = { short: '백핸드 숏 서브', long: '백핸드 롱 서브', fshort: '포핸드 숏 서브', flong: '포핸드 롱 서브', cross: '크로스', straight: '직선' };   // 12-13 사용자: 백핸드 숏, 롱 → 포핸드 숏, 롱
-export const TUT_ASK_SUB = { short: '라켓 등으로 살짝 툭', long: '라켓 등으로 크게 올려', fshort: '라켓 앞면으로 살짝 툭', flong: '라켓 앞면으로 아래에서 크게 올려', cross: '일찍 쳐요', straight: '늦게 쳐요' };
+export const TUT_ASK = { short: '백핸드 숏 서브', long: '백핸드 롱 서브', fshort: '포핸드 숏 서브', flong: '포핸드 롱 서브', sshort: '숏 서브', slong: '롱 서브', cross: '크로스', straight: '직선' };   // 12-13 사용자: 백핸드 숏, 롱 → 포핸드 숏, 롱 (레슨). sshort, slong: 튜토리얼 서브 (12-14 사용자: 포핸드, 백핸드 한 번씩은 뺌. 뒤 단계에서 어차피 하게 됨)
+export const TUT_ASK_SUB = { short: '라켓 등으로 살짝 툭', long: '라켓 등으로 크게 올려', fshort: '라켓 앞면으로 살짝 툭', flong: '라켓 앞면으로 아래에서 크게 올려', sshort: '살짝 툭', slong: '아래에서 크게 올려', cross: '일찍 쳐요', straight: '늦게 쳐요' };
 export const TUT_WHY = {
   early: '빨랐어요. 원이 더 작아지면 쳐요', late: '늦었어요. 조금 더 일찍 쳐요', none: '공이 지나갔어요. 원이 작아질 때 휘둘러요',
   needOver: '초록 원이에요. 머리 위에서 아래로 휘둘러요', needUnder: '주황 원이에요. 아래에서 위로 휘둘러요',
