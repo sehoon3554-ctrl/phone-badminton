@@ -13,7 +13,7 @@ import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planInt
 import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTimingC, tiltNudge, aimMix, aimSide, aimLabel, aimTarget, AIM_CDEF, AIM_CMIN, AIM_CMAX } from './badminton/shots.js?v=20261213t1';
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261213t12';
 import * as NM from './badminton/netmsg.js?v=20261213t23';
-import { makeOnline } from './badminton/online.js?v=20261213t23';
+import { makeOnline } from './badminton/online.js?v=20261214t28';
 import { makeUi } from './badminton/ui.js?v=20261213t27';
 import { makeModes } from './badminton/modes.js?v=20261213t23';
 import { CAREER_N, persona } from './badminton/career.js?v=20261213t12';
@@ -224,12 +224,13 @@ const winK = () => DIFF[diffKey].win;
 // 늦은 쪽 창은 어려움도 보통과 같게(0.16 → 0.21초): 12-12 실전 — 사람 스윙은 평균 50~70ms 늦고, 어려움 늦음 판정 33번 중 11번이 −0.16~−0.21초(보통이면 맞음)
 // 12-15 rc: 판정 창 쉬움 ×1.15·상급 ×1.12 — 원 없는 공·못 받는 공을 없애고 AI 수비를 단단하게 한 대신, 랠리가 이어지게 타이밍은 조금 너그럽게 (실전 상급 타이밍 실패 14%/공)
 const WIN_RC = { easy: 1.15, normal: 1, hard: 1.12 };
-const EW = () => EARLY_WIN0 * winK() * WIN_RC[diffKey], LW = () => LATE_WIN0 * Math.max(winK(), 1.45) * WIN_RC[diffKey];   // g2: 0.21 → 0.23초 (실전 어려움 늦음 판정 대부분 −0.16~−0.35초, 늦은 스윙이 어려움 랠리를 끊는 주원인)
+const EW = () => EARLY_WIN0 * winK() * WIN_RC[diffKey], LW = () => LATE_WIN0 * Math.max(winK(), 1.45) * WIN_RC[diffKey] * LATE_K;   // g2: 0.21 → 0.23초 (실전 어려움 늦음 판정 대부분 −0.16~−0.35초, 늦은 스윙이 어려움 랠리를 끊는 주원인)
 // 늦게 치기(12-12 사용자 "머리 뒤로 넘어가는 공은 뒤로 가서 떨어질 때 칠 수도"): 머리 위로 넘어가는 높은 공은 판정 창이 앞 타점에서 끝나지 않고
 //   셔틀이 허리 높이(physics.js LATE_LO)까지 내려오는 동안 이어짐(sh.late). 앞 타점 + LATE_GO초부터 선수가 셔틀을 따라 뒤로 물러나고
 //   (LATE_LEAD초 뒤 셔틀 자리로), 앞 타점보다 LATE_SPLIT초 넘게 늦은 스윙은 실제 셔틀 높이에서 친 '늦은 타구'(shots.js lateShot: 낮을수록 약하게).
 //   LATE_SPLIT: 사람 스윙은 평균 50~70ms 늦음(12-12 실전) — 그 정도(0.15초 안)는 예전처럼 앞 타점에서 제대로 친 것으로
-const LATE_GO = 0.06, LATE_LEAD = 0.12, LATE_GRACE = 0.06, LATE_SPLIT = 0.15;
+const LATE_GO = 0.06, LATE_LEAD = 0.12, LATE_GRACE = 0.04, LATE_SPLIT = 0.15;   // 12-14 사용자 "늦게 쳐도 너무 잘 받아짐, 살짝만 줄여": LATE_GRACE 0.06 → 0.04
+const LATE_K = 0.88;   // 12-14 같은 이유: 늦음 판정 창 ×0.88 (중급 0.23 → 0.20초, 초보 0.31 → 0.28초, 상급 0.26 → 0.23초)
 // 늦은 타구 경계를 부드럽게(12-12 사용자): 0.15초 한 점에서 갑자기 바뀌지 않게, 늦은 정도 LATE_A~LATE_B 사이에서
 //   판정 높이를 앞 타점 높이 → 실제 셔틀 높이로 서서히 옮김(스매시 속도도 서서히 줄고, 낮아지면 드롭·클리어로)
 const LATE_A = 0.2, LATE_B = 0.5;   // 12-13 사용자 "스매시, 드라이브가 안 됨, 공이 늦게 맞음 → 후보정을 거의 없애": 0.05~0.35 → 0.2~0.5 (0.2초 늦은 스윙까지는 계획한 타점 높이 그대로 기술을 고름)
@@ -250,8 +251,6 @@ const MIS_UP_Y = 1.9, MIS_DN_Y = 1.1, MIS_VUP = 1.0, MIS_VDN = 1.5;
 // 원 색: 초록은 그대로, 주황은 HUD 주황(#ffa64d)보다 조금 진하게 — 색약이어도 밝기로 구분되게(상대 휘도 0.78 / 0.40)
 const RING_OVER = new THREE.Color('#7dff9a'), RING_UNDER = new THREE.Color('#ff8a2a'), RING_WHITE = new THREE.Color('#ffffff'), RING_FADE = 0.12;
 const zoneUnderAt = t => sh.ouT != null && t >= sh.ouT;
-// 12-13 사용자 "친구가 주황일 때 휘둘러 스매시가 안 됨": 주황으로 바뀐 직후 GREEN_GRACE초 안에 오버헤드로 친 스윙은 초록(오버헤드)으로 쳐 줌 (늦은 만큼 lateShot이 약하게)
-const GREEN_GRACE = 0.15;
 // 컴퓨터(그리고 관전 모드 남색)가 물러나 칠 확률: 영상 비율. 여유 있게 셔틀 뒤로 들어간 공은 LATE_P_CALM, 몰려서(가위차기로 물러나야 하거나
 //   셔틀 앞에 서야 하거나 끝까지 뻗어야 닿는) 공은 LATE_P_PRESS
 const LATE_P_CALM = 0.04, LATE_P_PRESS = 0.3;
@@ -1558,7 +1557,7 @@ function swingCore(s, d, h, ago, meta = null, side = 'me') {
   const baseY = sh.late && o.planPt ? o.planPt.y : o.hitPt ? o.hitPt.y : past.y, yEff = lateHit ? baseY + (past.y - baseY) * lw : baseY, techY = yEff;
   // 12-15 rg 원 색 = 구간: 초록(오버헤드) 구간은 예전처럼 앞 타점 높이로 고른 기술을 실제 높이에 맞게(lateShot), 주황(언더) 구간에서 늦게 친 공은
   //   그 높이의 언더 기술(리프트·헤어핀·낮은 드라이브·푸시)로. 멈춤 모드(수집)는 앞 타점 그대로
-  const under = !frozenHit && !COLLECT && zoneUnderAt(swingT) && !(d === 'down' && swingT < sh.ouT + GREEN_GRACE);
+  const under = !frozenHit && !COLLECT && zoneUnderAt(swingT);   // 12-14 사용자: 주황 직후 여유(t26)는 되돌림. 늦게 치면 주황 그대로
   let tech = COLLECT && prompt && labelOn ? prompt.tech : techFromSwing(s, d, under && lateHit ? yEff : baseY, pastL.x, f);
   const lateK = lateHit && !under ? lateShot(tech, yEff) : null;
   if (lateK && lateK.tech === 'smash') lateK.vK = 1 - 0.4 * clamp((baseY - yEff) / Math.max(0.3, baseY - 1.75), 0, 1);   // 앞 타점 높이에서 ×1.0, 1.75m까지 내려오면 ×0.6

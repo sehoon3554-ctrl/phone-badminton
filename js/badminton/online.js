@@ -240,7 +240,7 @@ export function makeOnline(ctx) {
       if (room.peer !== p) return;
       const t = err && err.type; nlog('방 오류: ' + t);
       if (t === 'unavailable-id') {   // 코드가 이미 쓰이는 중: 새로 고침 직후면 서버가 옛 연결을 정리할 때까지 잠깐 기다렸다 같은 코드로, 아니면 새 코드
-        if (room.peerOpen) return;
+        if (room.peerOpen) { if (p.disconnected || p.destroyed) { room.peerOpen = false; room.retryT = setTimeout(() => { if (ctx.ONL === 'host' && room.peer === p) openHostPeer(true); }, 2500); } return; }   // 12-14: 다시 연결 중 코드가 아직 서버에 남아 있음 → 잠시 뒤 같은 코드로
         if (resumed && room.tries < 3) { room.tries++; room.note = `방 코드 ${room.code}를 다시 여는 중…`; renderRoom(); room.retryT = setTimeout(() => { if (ctx.ONL === 'host' && room.peer === p) openHostPeer(true); }, 2500); return; }
         const old = room.code; room.code = NM.makeCode(); saveOnl(); room.tries = 0;
         room.note = ''; room.err = `방 코드 ${old}는 이미 쓰이고 있어서 새 코드 ${room.code}로 바꿨어요`; renderRoom();
@@ -253,6 +253,16 @@ export function makeOnline(ctx) {
       }
     });
   }
+  // 12-14 사용자 "친구가 방을 만들면 내가 못 들어감": 아이패드, 아이폰 방장이 코드를 보내려고 다른 앱으로 가면 사파리가 연결 서버와의 연결을 끊음.
+  //   돌아왔을 때 방이 닫혀 있으면 같은 코드로 다시 엶 (손님도 끊겼으면 다시 연결)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !ctx.ONL) return;
+    const p = room.peer;
+    if (ctx.ONL === 'host') {
+      if (!p || p.destroyed) { room.peerOpen = false; openHostPeer(true); }
+      else if (p.disconnected) { try { p.reconnect(); } catch (e) { room.peerOpen = false; openHostPeer(true); } }
+    } else if (p && !p.destroyed && p.disconnected) { try { p.reconnect(); } catch (e) {} }
+  });
   function startGuest(code) {
     if (ctx.ONL) onlLeave(false);
     resetRoomState();
