@@ -11,9 +11,9 @@ import * as NM from './netmsg.js?v=20261213t23';
 import { makeChat } from './chat.js?v=20261213t23';
 import { makeDrill } from './drill.js?v=20261213t23';
 import { makeRset } from './rset.js?v=20261213t23';
-import { makeCareer, CAREER_N, persona, portrait, silhouette } from './career.js?v=20261213t12';
-import { makeStory } from './story.js?v=20261213t13';
-import { STORY_INTRO, STORY } from './story-lines.js?v=20261213t3';
+import { makeCareer, CAREER_N, persona, portrait, silhouette } from './career.js?v=20261214t33';
+import { makeStory } from './story.js?v=20261214t33';
+import { STORY_INTRO, STORY } from './story-lines.js?v=20261214t33';
 import { makeTutorial } from './tutorial.js?v=20261213t23';
 import { makeAiReact } from './aireact.js?v=20261213t2';
 import { makeOcclude } from './occlude.js?v=20261219c2';
@@ -114,8 +114,14 @@ export function makeModes(ctx) {
     updateScoreEl();
     carLines(p, careerUi && careerUi.lostTo(p.n) ? 'again' : 'pre', () => { if (CAR() && car.p === p) gameStart(); });
   }
+  // 장면 그림 주소 (assets/img/story). s10~s14는 내 캐릭터 그림이 들어가서 캐릭터마다 따로 (sNN_m1 … sNN_f3)
+  function storyCg(id) {
+    if (!/^s\d\d$/.test(String(id))) return null;
+    const ch = careerUi && careerUi.prog && careerUi.prog.ch, c = /^[mf][1-3]$/.test(ch) ? ch : 'm1';
+    return `assets/img/story/${/^s1[0-4]$/.test(id) ? id + '_' + c : id}.webp?v=20261214t33`;
+  }
   if (!COLLECT && !RECORD) {
-    story = makeStory({ send: m => { if (slotOpen('me')) send(m, 'me'); }, now: () => performance.now() / 1000, meImg: () => careerUi && careerUi.meImg(), onName: () => updateScoreEl() });
+    story = makeStory({ send: m => { if (slotOpen('me')) send(m, 'me'); }, now: () => performance.now() / 1000, meImg: () => careerUi && careerUi.meImg(), onName: () => updateScoreEl(), cg: storyCg });
     careerUi = makeCareer({ LS, onPick: carPick, onFree: () => { if (ctx.home) ctx.home.open('main'); else setVs('1p'); }, clean: v => NM.chatText(v) || '',
       onName: () => applyVs(), need: f => rkNeed(f), now: () => performance.now() / 1000,
       playIntro: done => story.play(STORY_INTRO, { name: '' }, careerUi.myName(), done),

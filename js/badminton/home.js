@@ -7,7 +7,7 @@
 // G: { LS, prog() 스토리 진행|null, diff(), setDiff(k), DIFF, DIFF_ORDER, spd(), setSpd(v), SPD_MIN, SPD_MAX,
 //      go(k) k = car | 1p | tut | drill | 2p | on, where() 'car'|'prac'|'duel'|'ladder', exit() 메뉴 나가기, menuState() { car, guest, mp2 }, onlCode(),
 //      watch(on)?, watching()? (있으면 씀. 없으면 window.__pb.setWatch와 관전 표시(#watchChip)로) }
-import { CAREER_N, persona, portrait, meImg } from './career.js?v=20261213t12';
+import { CAREER_N, persona, portrait, meImg } from './career.js?v=20261214t33';
 
 const CSS = `
 #home { position: fixed; inset: 0; z-index: 4; overflow-y: auto; overflow-x: hidden; font-family: var(--bc-kr); color: var(--ink);

@@ -15,9 +15,9 @@ import { showResult, hideResult, resultShown, setResultHint, setResultDiff } fro
 import * as NM from './badminton/netmsg.js?v=20261213t23';
 import { makeOnline } from './badminton/online.js?v=20261214t32';
 import { makeUi } from './badminton/ui.js?v=20261213t27';
-import { makeModes } from './badminton/modes.js?v=20261213t23';
-import { CAREER_N, persona } from './badminton/career.js?v=20261213t12';
-import { makeHome } from './badminton/home.js?v=20261213t18';
+import { makeModes } from './badminton/modes.js?v=20261214t33';
+import { CAREER_N, persona } from './badminton/career.js?v=20261214t33';
+import { makeHome } from './badminton/home.js?v=20261214t33';
 import { makeBgm } from './badminton/bgm.js?v=20261213t27';
 import { makeCrowd } from './badminton/crowd.js?v=20261213t27';
 import { makeVoices, CHAR, ME_VOICE, OPP_DEFAULT } from './badminton/voices.js?v=20261213t27';

@@ -35,6 +35,16 @@ const CSS = `
 #story .sk:hover { background: rgba(40,50,80,.95); }
 #story .sk:focus-visible { outline: 3px solid var(--me-hi); outline-offset: -3px; clip-path: none; }
 #story .wrap { pointer-events: none; }
+/* 장면 그림 (12-14 사용자 대본: 줄마다 고른 그림). 그 줄부터 장면 끝까지 뒤에 깔림, 바뀔 때 살짝 겹쳐 바뀜. 그림이 있으면 인물 사진 칸은 숨김 */
+#story .cg { position: absolute; inset: 0; background: #05070c; opacity: 0; transition: opacity .35s; pointer-events: none; }
+#story.cgOn .cg { opacity: 1; }
+#story .cg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 35%; opacity: 0; transition: opacity .45s; }
+#story .cg img.on { opacity: 1; }
+#story .cg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(3,5,10,.92) 0, rgba(3,5,10,.4) 26%, rgba(3,5,10,0) 46%); }
+#story.cgOn .pf { display: none; }
+#story .wrap { z-index: 1; }
+@media (max-aspect-ratio: 4/3) { #story .cg img { object-fit: contain; object-position: center 28%; } }
+@media (prefers-reduced-motion: reduce) { #story .cg, #story .cg img { transition: none; } }
 @keyframes stNx { 50% { transform: translateX(4px); opacity: .5; } }
 @media (max-width: 700px) { #story .pf { width: 96px; } #story .pf.mine { display: none; } }
 @media (prefers-reduced-motion: reduce) { #story .nx i { animation: none; } }
@@ -42,17 +52,26 @@ const CSS = `
 // 출시 전: 코드로 그린 기본 실루엣(svg)은 sil 그림과 겹쳐 보여서 뺌
 const CPS = 55, GUARD = 0.35;   // 글자 찍는 속도(초당), 넘긴 뒤 스윙 무시(초)
 
-// G: { send(msg) 라켓으로, now() 초, meImg() 내 그림 주소 또는 null }
+// G: { send(msg) 라켓으로, now() 초, meImg() 내 그림 주소 또는 null, cg(id) 장면 그림 주소 또는 null }
 export function makeStory(G) {
   if (!document.getElementById('storyCss')) { const st = document.createElement('style'); st.id = 'storyCss'; st.textContent = CSS; document.head.append(st); }
   const el = document.createElement('div'); el.id = 'story'; el.className = 'hidden'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', '이야기');
-  el.innerHTML = `<button type="button" class="sk">건너뛰기</button><div class="wrap"><span class="pf op"><img alt=""></span>
+  el.innerHTML = `<div class="cg" aria-hidden="true"><img alt=""><img alt=""></div><button type="button" class="sk">건너뛰기</button><div class="wrap"><span class="pf op"><img alt=""></span>
     <div class="box"><span class="nm"></span><span class="cnt"></span><p class="tx" aria-live="polite"></p><span class="nx">라켓을 휘두르면 다음<i></i></span></div><span class="pf mine none"><img alt=""></span></div>`;
   document.body.append(el);
   const $ = s => el.querySelector(s), img = $('.pf.op img'), mine = $('.pf.mine'), mineImg = mine.querySelector('img');
   mineImg.addEventListener('error', () => mine.classList.add('none'));
   img.addEventListener('error', () => { img.style.display = 'none'; });
   img.addEventListener('load', () => { img.style.display = ''; });
+  const cgImgs = [...el.querySelectorAll('.cg img')]; let cgCur = null;
+  function setCg(u) {   // 장면 그림 바꾸기 (null = 없앰). 다 받은 뒤에 겹쳐 바꿈, 못 받으면 앞 그림 그대로
+    if (u === cgCur) return; cgCur = u;
+    if (!u) { el.classList.remove('cgOn'); cgImgs.forEach(i => i.classList.remove('on')); return; }
+    const nx = cgImgs.find(i => !i.classList.contains('on')) || cgImgs[0];
+    nx.onload = () => { if (cgCur !== u) return; cgImgs.forEach(i => i.classList.toggle('on', i === nx)); el.classList.add('cgOn'); };
+    nx.onerror = () => {};
+    nx.src = u;
+  }
   let S = null;   // { lines, i, op: {name, n, img, sub}, me, done, shown, full, at }
   let raf = 0;
   const lineText = l => String(l.t).replace(/\{me\}/g, S.me);
@@ -61,6 +80,7 @@ export function makeStory(G) {
     // 처음 만나는 상대 (12-13 사용자): 실루엣으로 말하다가 이름을 밝히는 줄(rev, 없으면 두 번째 상대 줄)에서 얼굴이 드러남
     if (S.hid && who === 'op' && (l.rev || (!S.lines.some(x => x.rev) && S.opSeen >= 1))) { S.hid = false; img.classList.remove('sil'); img.src = S.op.img; el.querySelector('.pf.op').classList.add('rev'); if (G.onName) G.onName(); }
     if (who === 'op') S.opSeen++;
+    if (l.img && G.cg) { const u = G.cg(l.img); if (u) setCg(u); }
     S.full = lineText(l); S.shown = 0; S.at = G.now(); S.t0 = performance.now();
     el.classList.remove('op', 'me', 'nar'); el.classList.add(who, 'typing');
     const opName = S.hid ? '???' : S.op.name;
@@ -86,7 +106,7 @@ export function makeStory(G) {
   function end() {
     if (!S) return;
     const f = S.done; S = null; cancelAnimationFrame(raf);
-    el.classList.add('hidden'); G.send({ t: 'line', on: false }); if (G.onName) G.onName();
+    el.classList.add('hidden'); setCg(null); G.send({ t: 'line', on: false }); if (G.onName) G.onName();
     if (f) f();
   }
   el.addEventListener('click', e => { if (e.target.closest('.sk')) { end(); return; } next(); });
@@ -105,6 +125,7 @@ export function makeStory(G) {
       $('.pf.op').classList.toggle('none', !S.op.name); $('.pf.op').classList.toggle('on', !!S.op.name);
       const src = S.hid ? S.op.sil : S.op.img; img.classList.toggle('sil', S.hid);
       if (src) { img.style.display = ''; if (img.getAttribute('src') !== src) img.src = src; } else img.style.display = 'none';
+      setCg(null); if (G.cg) for (const l of lines) if (l.img) { const u = G.cg(l.img); if (u) new Image().src = u; }   // 장면 그림 미리 받기
       el.classList.remove('hidden'); show(); if (G.onName) G.onName();
       setTimeout(() => { const b = $('.sk'); if (S && b) b.focus({ preventScroll: true }); });
     },
