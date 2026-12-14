@@ -13,7 +13,7 @@ import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planInt
 import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTimingC, tiltNudge, aimMix, aimSide, aimLabel, aimTarget, AIM_CDEF, AIM_CMIN, AIM_CMAX } from './badminton/shots.js?v=20261213t1';
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261213t12';
 import * as NM from './badminton/netmsg.js?v=20261213t23';
-import { makeOnline } from './badminton/online.js?v=20261214t28';
+import { makeOnline } from './badminton/online.js?v=20261214t29';
 import { makeUi } from './badminton/ui.js?v=20261213t27';
 import { makeModes } from './badminton/modes.js?v=20261213t23';
 import { CAREER_N, persona } from './badminton/career.js?v=20261213t12';
@@ -749,6 +749,7 @@ const FATIGUE_SIDES = { me: true, ai: true };
 const FAT = { easy: { drain: 0.5, rest: 0.6 }, normal: { drain: 0.42, rest: 0.6 }, hard: { drain: 0.32, rest: 0.6 } };
 // 남색(12-16 사용자): drain 배율, 칠 때마다(hit), 몰려서 겨우 받거나 몸을 던질 때 더(hard), 공이 살아 있지 않을 때 초당 회복(idle, AI도 같음)
 const FAT_ME = { drain: 0.45, hit: 0.015, hard: 0.04 }, FAT_IDLE = 0.06;
+const FAT_MP2 = 1.5;   // 12-14 사용자 "온라인 대전 체력바가 너무 천천히 닮": 사람끼리(한 화면 2인, 온라인)는 1.5배 (컴퓨터처럼 구석으로 몰아붙이지 않아 덜 뛰기 때문)
 // 지친 정도 t = (0.75 − 체력) / 0.5 를 0~1로. 남색이 지치면: 이동 ×(1 − 0.06t), 홈 복귀 ×(1 − 0.3t), 첫발 +0.04t초,
 //   '겨우 받음'(몰림) 기준 0.2 + 0.25t초(스매시·킬은 0.15t), 떨어지는 곳 흩어짐 +0.3t m, 리프트·클리어 0.8t m 짧게,
 //   범실(네트·아웃) 0.05·t·(0.6 + 0.8·타이밍 어긋남) — 판정 창은 그대로 (12-16 사용자)
@@ -773,7 +774,7 @@ function fatMv(side, mv) {   // 체력만큼 이동 능력: 1 → ×1.06(갓 시
   const st = stam[side], k = 0.82 + 0.24 * st;   // 12-13: 지친 AI는 더 느리고(0.3 → ×0.89) 첫발이 늦음(역동작)
   return { ...mv, vF: mv.vF * k, vB: mv.vB * k, vS: mv.vS * k, acc: mv.acc * k, dec: mv.dec * k, vMin: mv.vMin * k, vRec: mv.vRec * (0.5 + 0.55 * st), react: mv.react + (1 - st) * 0.12 };
 }
-function fatDrain(side, amt) { if (fatOn(side)) stam[side] = Math.max(0.1, stam[side] - amt * (isHuman(side) ? FAT_ME.drain : FAT[diffKey].drain * ((PM() && PM().fat) || 1))); }
+function fatDrain(side, amt) { if (fatOn(side)) stam[side] = Math.max(0.1, stam[side] - amt * (isHuman(side) ? FAT_ME.drain * (MP2 ? FAT_MP2 : 1) : FAT[diffKey].drain * ((PM() && PM().fat) || 1))); }
 function fatTick(dt) {
   if (ONL === 'guest') return;   // 손님: 방장이 보낸 체력(snap.fa)을 그대로 씀
   for (const side of ['me', 'ai']) {

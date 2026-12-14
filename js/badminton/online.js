@@ -302,7 +302,7 @@ export function makeOnline(ctx) {
       try { c.close(); } catch (e) {}
       if (!room.everLinked) { room.err = `${room.code} 방은 있는데 연결이 안 돼요. 다시 시도하는 중… (회사나 학교 망, 방화벽이 막으면 안 될 수 있어요)`; renderRoom(); }
       retryHost(1000);
-    }, 10000);
+    }, room.everLinked ? 10000 : 25000);   // 12-14 사용자 "친구 방엔 '방은 있는데 연결이 안 돼요'": 중계 서버를 거치는 연결은 10초 넘게 걸릴 수 있어 처음엔 25초까지 기다림 (10초에 끊고 다시 하면 영영 안 이어졌음)
   }
   function onlLeave(say) {
     if (!ctx.ONL) return;
