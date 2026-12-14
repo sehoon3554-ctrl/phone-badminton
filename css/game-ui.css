@@ -339,6 +339,7 @@ body.paused > canvas { filter: brightness(.55) saturate(.7) blur(2px); }
 #notice { position: fixed; top: 0; bottom: 0; left: 0; right: 0; z-index: 8; display: none; place-items: center; pointer-events: none; }
 body:has(#helpPanel:not(.hidden)) #notice { right: var(--mw); }
 #notice.on { display: grid; animation: ntFade var(--nd, 1.5s) ease both; background: radial-gradient(ellipse at 50% 50%, rgba(3,5,10,.35), rgba(3,5,10,.7)); }   /* 12-14 사용자: 가운데 알림이 뜨면 주변을 어둡게 (GAME START 띠와 겹쳐도 알림 하나만 보이게) */
+body:has(#helpPanel:not(.hidden)) #notice.on { background: none; }   /* 메뉴에서 설정을 바꿀 때는 어둡게 하지 않음 (사각형 어둠이 메뉴 사선과 안 맞음) */
 /* 경기 끝 카드 (12-14 사용자 [154]): MATCH 게임 2 - 1 / WIN / 11 - 6 */
 #notice .band.mend { align-items: flex-start; padding: 18px 90px 22px 70px; }
 #notice .band.mend b { font: italic 900 clamp(64px, 11vw, 140px)/.92 var(--bc-num); letter-spacing: -.02em; }

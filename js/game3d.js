@@ -234,6 +234,8 @@ const LATE_K = 0.88;   // 12-14 같은 이유: 늦음 판정 창 ×0.88 (중급 
 // 늦은 타구 경계를 부드럽게(12-12 사용자): 0.15초 한 점에서 갑자기 바뀌지 않게, 늦은 정도 LATE_A~LATE_B 사이에서
 //   판정 높이를 앞 타점 높이 → 실제 셔틀 높이로 서서히 옮김(스매시 속도도 서서히 줄고, 낮아지면 드롭·클리어로)
 const LATE_A = 0.2, LATE_B = 0.5;   // 12-13 사용자 "스매시, 드라이브가 안 됨, 공이 늦게 맞음 → 후보정을 거의 없애": 0.05~0.35 → 0.2~0.5 (0.2초 늦은 스윙까지는 계획한 타점 높이 그대로 기술을 고름)
+// 12-14 사용자 "초록 → 주황이 사라짐": 원 색(언더 구간 시작)은 예전 범위 0.05~0.35초로 — 기술 고르기(lateW)를 0.2~0.5로 늦추면서 주황이 끝 0.1초로 줄었음
+const ouW = lateness => { const k = clamp((lateness - 0.05) / 0.3, 0, 1); return k * k * (3 - 2 * k); };
 const lateW = lateness => { const k = clamp((lateness - LATE_A) / (LATE_B - LATE_A), 0, 1); return k * k * (3 - 2 * k); };
 const lateEndT = () => sh.late ? Math.max(sh.idealT + LW(), sh.late.t1 + LATE_GRACE) : sh.idealT + LW();   // 이때까지 안 치면 놓침
 // ---- 원 색 = 칠 수 있는 스윙 (12-15 rg 사용자): 초록 = 오버헤드, 주황 = 언더핸드 ----
@@ -638,7 +640,7 @@ function planHuman(side, elapsed = 0) {
     else if (sh.late) {
       let pq = { t: sh.idealT, y: baseY };
       for (const q of sh.late.pts) {
-        const yE = baseY + (q.y - baseY) * lateW(q.t - sh.idealT);
+        const yE = baseY + (q.y - baseY) * ouW(q.t - sh.idealT);
         if (yE < OU_Y) { const yP = pq.y, k = clamp((yP - OU_Y) / Math.max(1e-3, yP - yE), 0, 1); sh.ouT = pq.t + (q.t - pq.t) * k; break; }
         pq = { t: q.t, y: yE };
       }
