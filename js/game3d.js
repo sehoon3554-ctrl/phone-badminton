@@ -2500,7 +2500,7 @@ function slotMsg(side) {
 
 // ---- 연결이 안 될 때 안내: 라켓의 연결 요청(connection)은 오는데 열리지 않는 일이 2번 넘게, 또는 15초 넘게 이어지면 QR 창(온라인은 방 창)에 와이파이 안내 ----
 //   흔한 원인: 학교, 회사 와이파이가 기기끼리 연결을 막음 (시그널링 서버는 되지만 WebRTC가 안 열림)
-const CONN_HINT = '같은 와이파이인지 확인하세요. 학교나 회사 와이파이면 휴대폰 데이터나 핫스팟으로 바꿔 보세요';
+const CONN_HINT = '라켓을 휴대폰 데이터로 바꿔 보세요. 핫스팟은 라켓이 아닌 다른 폰으로 켜세요';
 const CONN_OPEN_MS = 7000, CONN_HINT_MS = 15000;
 const cTry = { fail: 0, first: 0, on: false };
 const connHintEls = [pairEl, roomEl].map(root => {

@@ -579,7 +579,7 @@
       <div id="heroTag">라켓</div>
       <div id="headline">연결 중…</div>
       <div id="sub"></div>
-      <p class="nethint" role="status">같은 와이파이인지 확인하세요. 학교나 회사 와이파이면 휴대폰 데이터나 핫스팟으로 바꿔 보세요</p>
+      <p class="nethint" role="status">라켓을 휴대폰 데이터로 바꿔 보세요. 핫스팟은 라켓이 아닌 다른 폰으로 켜세요</p>
     </div>
     <button id="start" class="btn" disabled>시작하기</button>
   </section>
@@ -611,7 +611,7 @@
       </div>
       <!-- 경기 밖 대기 화면 (경기장 {t:'stage', v:'menu'}): 홈, 메뉴, 스토리 사다리, 결과 화면 등. 타임아웃 대신 이 화면 -->
       <div id="menuCap" role="region" aria-label="대기"><span class="tg">라켓</span><div class="k">준비 완료</div><div class="bar"></div><p id="menuSub" role="status">경기장 화면에서 골라 주세요</p><button id="menuSet" type="button" aria-expanded="false" aria-controls="tmSetBox"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="7" r="2.4" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="10" cy="17" r="2.4" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>설정</button></div>
-      <div id="lostCap" role="status"><span class="ic2" aria-hidden="true"><svg><use href="#i-nosig"/></svg></span><b>연결 끊김,<br>다시 연결 중</b><span class="spin3" aria-hidden="true"><i></i><i></i><i></i></span><p class="nethint">같은 와이파이인지 확인하세요. 학교나 회사 와이파이면 휴대폰 데이터나 핫스팟으로 바꿔 보세요</p></div>
+      <div id="lostCap" role="status"><span class="ic2" aria-hidden="true"><svg><use href="#i-nosig"/></svg></span><b>연결 끊김,<br>다시 연결 중</b><span class="spin3" aria-hidden="true"><i></i><i></i><i></i></span><p class="nethint">라켓을 휴대폰 데이터로 바꿔 보세요. 핫스팟은 라켓이 아닌 다른 폰으로 켜세요</p></div>
       <!-- 판정 칩 + 기술 칩 (맞힌 순간) / 큰 '휘둘러 보세요' (기다리는 동안) -->
       <div id="head"><div id="result" class="wait">-</div><div id="big" class="idle">휘둘러 보세요</div><div id="chips"></div></div>
       <!-- 타구 속도: 기다리는 동안 윤곽만, 맞히면 불꽃색 큰 숫자 + 직전에 맞힌 속도 -->
@@ -671,7 +671,7 @@
 <script src="js/hitsound.js?v=20261215qa"></script>
 <script src="js/squeak.js?v=20261215sd"></script>
 <script src="js/phone-drill.js?v=20261213t23"></script>
-<script src="js/phone.js?v=20261213t27"></script>
+<script src="js/phone.js?v=20261214t31"></script>
 <script type="module" src="js/racket-settings.js?v=20261213t23"></script>
 <script type="module" src="js/phone-tut.js?v=20261213t23"></script>
 <!-- 음성 피드백, 진단: 개발용. 주소에 ?dev가 있거나 라켓 설정의 '개발자 모드'를 켰을 때만 버튼을 보이고 js/voice.js를 불러옴 (12-12 사용자: 일반 사용자에게 마이크 권한 요청이 뜨지 않게, 12-13 사용자: 설정에서 켜는 개발자 모드) -->

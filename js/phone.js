@@ -69,7 +69,7 @@
   document.addEventListener('visibilitychange', () => nlog(document.visibilityState === 'visible' ? '화면 다시 보임' : '화면 가려짐(다른 앱/잠금) — 연결이 끊길 수 있음'));
 
   let peer, conn = null, started = false, lastRecv = 0, tries = 0;
-  // 연결이 오래 안 될 때 (12-13 출시 전): 약 20초 동안 2번 넘게 다시 시도해도 안 열리면 '같은 와이파이인지' 안내 (학교, 회사 와이파이는 기기끼리 연결을 막는 일이 많음)
+  // 연결이 오래 안 될 때 (12-13 출시 전): 약 20초 동안 2번 넘게 다시 시도해도 안 열리면 라켓을 데이터로 바꾸라고 안내 (12-14: 라켓 폰으로 켠 핫스팟은 연결이 막혀서 다른 폰 핫스팟으로 안내)
   //   '연결 중' 표시는 그대로, 연결되면 사라짐 (body.nethelp, phone.html .nethint)
   let downAt = performance.now(), downFails = 0;
   const NET_HELP_MS = 20000, NET_HELP_N = 2;
