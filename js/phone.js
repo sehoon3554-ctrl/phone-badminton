@@ -539,7 +539,7 @@
   const GAMES = {
     // 12-14 사용자: 포핸드 세게, 약하게, 백핸드 세게, 약하게 한 번씩 → 라켓이 세기를 잘 알아보는지 확인하고, 센 스윙으로 사람마다 세기 기준을 맞춤.
     //   정면 방향(up/down)은 이 4번 스윙의 화면 방향으로 채움 (경기 좌우는 타이밍과 손목 돌림으로 정해서 정면값은 기록용)
-    badminton: { steps: ['fs', 'fw', 'bs', 'bw'], n: 1, pow: true, need: ['up', 'down'], key: 'pbCalib', want: k => k[0] === 'f' ? 'fore' : 'back',
+    badminton: { steps: ['fs', 'fw', 'bs', 'bw'], n: 2, pow: true, need: ['up', 'down'], key: 'pbCalib', want: k => k[0] === 'f' ? 'fore' : 'back',
       name: { fs: '포핸드 세게', fw: '포핸드 약하게', bs: '백핸드 세게', bw: '백핸드 약하게' } },
     pingpong: { steps: ['fore', 'back'], n: CAL_N, need: ['fore', 'back'], key: 'ttCalib', want: k => k, name: { fore: '포핸드', back: '백핸드' } },
   };
@@ -609,10 +609,10 @@
     if (G.pow) {
       if (!weakStep && d.peak < CAL_STRONG_MIN) return calNote(d, '조금 더 세게 휘두르세요');
       if (weakStep) {
-        const strong = cal.pk[step[0] + 's'];
+        const sg = cal.got[step[0] + 's'], strong = sg.length ? sg.reduce((x, y) => x + y, 0) / sg.length : 0;   // 12-14: 단계마다 2번 → 센 스윙 평균과 비교
         if (strong && d.peak * CAL_RATIO > strong) {
           if (++cal.bad >= 2) {   // 약하게를 두 번 못 함 → 센 스윙부터 다시
-            cal.bad = 0; cal.miss = 0; cal.i--; cal.got[G.steps[cal.i]] = []; delete cal.pk[G.steps[cal.i]];
+            cal.bad = 0; cal.miss = 0; cal.got[step] = []; cal.i--; cal.got[G.steps[cal.i]] = [];
             return calNote(d, '세게부터 다시 해요. 힘껏 휘두르세요', [30, 60, 30, 60, 30]);
           }
           return calNote(d, '더 약하게, 살살 휘두르세요');
@@ -634,7 +634,7 @@
           const all = cal.face.up.concat(cal.face.down), m = a => a.length ? SwingV2.circMean(a) : null;
           c.up = m(cal.face.up) ?? m(all) ?? 0; c.down = m(cal.face.down) ?? m(all) ?? 0;
           // 사람마다 힘: 센 스윙 둘의 평균을 시작값으로, 예전 사람의 경기 기록은 비움 (같은 폰을 다른 사람이 쓸 수 있음)
-          powCal = (cal.pk.fs + cal.pk.bs) / 2; LS.set('pbPowCal', String(Math.round(powCal)));
+          const avg = a => a.reduce((x, y) => x + y, 0) / a.length; powCal = (avg(cal.got.fs) + avg(cal.got.bs)) / 2; LS.set('pbPowCal', String(Math.round(powCal)));
           powHist = []; LS.set('pbPow', '[]');
         } else for (const k of G.steps) c[k] = SwingV2.circMean(cal.got[k]);
         Object.assign(det.calib, c);

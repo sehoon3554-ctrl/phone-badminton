@@ -193,7 +193,7 @@ kbd.__unused { display: inline-grid; place-items: center; min-width: 24px; heigh
 /* 메뉴 왼쪽 파란 사선: 그라디언트 경계는 세로로 긴 사선에서 계단이 져서 SVG로 그림(가장자리 매끈) */
 /* 폰 정면 보정 중: 경기장 화면에도 알림 (경기 멈춤) */
 /* 보정 카드는 QR 창(#pair, 6) 아래: 새 라켓을 바꿀지 묻는 창·QR 창이 늘 위에서 눌리게 (12-12 플레이테스트: 보정 카드가 덮어 못 누름) */
-#calib { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 40%, rgba(18,34,80,.35), rgba(3,5,10,.7) 70%); z-index: 5; }
+#calib { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 40%, rgba(18,34,80,.35), rgba(3,5,10,.7) 70%); z-index: 6; }   /* 12-14 사용자: 스토리 대사(5)보다 위 */
 /* QR 창이 함께 떠 있으면 보정 카드는 왼쪽 아래로 비켜 남 */
 body:has(#pair:not(.hidden)) #calib { place-items: end start; padding: 0 0 34px 22px; background: none; }
 body:has(#pair:not(.hidden)) #calib .card { width: min(300px, calc(100vw - 32px)); }
