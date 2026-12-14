@@ -299,9 +299,23 @@ export function makeOnline(ctx) {
     clearTimeout(room.joinTimer);   // 열리지 않으면(방화벽·NAT 등) 다시 시도
     room.joinTimer = setTimeout(() => {
       if (room.link !== c || room.linkOpen) return;
-      try { c.close(); } catch (e) {}
-      if (!room.everLinked) { room.err = `${room.code} 방은 있는데 연결이 안 돼요. 다시 시도하는 중… (회사나 학교 망, 방화벽이 막으면 안 될 수 있어요)`; renderRoom(); }
-      retryHost(1000);
+      // 12-14 사용자 (카페 와이파이 태블릿 → 친구 방 실패): 왜 안 됐는지 이 기기 쪽 연결 후보를 보고 알려 줌
+      //   relay 후보가 없음 = 이 인터넷이 중계 서버까지 막음 → 다른 인터넷으로 / 있음 = 상대 쪽이 막혔을 가능성
+      const pc = c.peerConnection, why = room.everLinked ? Promise.resolve(null) : (pc && pc.getStats ? pc.getStats().then(st => {
+        const ty = new Set(); st.forEach(r => { if (r.type === 'local-candidate' && r.candidateType) ty.add(r.candidateType); });
+        return { ty: [...ty].sort().join(','), ice: pc.iceConnectionState };
+      }).catch(() => null) : Promise.resolve(null));
+      why.then(w => {
+        try { c.close(); } catch (e) {}
+        if (!room.everLinked) {
+          if (w) nlog(`방 연결 실패: 후보 ${w.ty || '없음'}, ${w.ice}`);
+          room.err = !w ? `${room.code} 방은 있는데 연결이 안 돼요. 다시 시도하는 중…`
+            : !/relay/.test(w.ty) ? `${room.code} 방은 있는데 이 기기의 인터넷(카페, 회사, 학교 와이파이 등)이 연결을 막고 있어요. 휴대폰 데이터나 다른 와이파이로 바꿔 보거나, 이 기기에서 방을 만들어 보세요 (다시 시도하는 중)`
+            : `${room.code} 방은 있는데 연결이 안 돼요. 방을 만든 친구 쪽 인터넷이 막혀 있을 수 있어요. 친구가 다른 인터넷으로 바꾸거나, 이 기기에서 방을 만들어 보세요 (다시 시도하는 중)`;
+          renderRoom();
+        }
+        retryHost(1000);
+      });
     }, room.everLinked ? 10000 : 25000);   // 12-14 사용자 "친구 방엔 '방은 있는데 연결이 안 돼요'": 중계 서버를 거치는 연결은 10초 넘게 걸릴 수 있어 처음엔 25초까지 기다림 (10초에 끊고 다시 하면 영영 안 이어졌음)
   }
   function onlLeave(say) {

@@ -13,7 +13,7 @@ import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planInt
 import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTimingC, tiltNudge, aimMix, aimSide, aimLabel, aimTarget, AIM_CDEF, AIM_CMIN, AIM_CMAX } from './badminton/shots.js?v=20261213t1';
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261213t12';
 import * as NM from './badminton/netmsg.js?v=20261213t23';
-import { makeOnline } from './badminton/online.js?v=20261214t29';
+import { makeOnline } from './badminton/online.js?v=20261214t30';
 import { makeUi } from './badminton/ui.js?v=20261213t27';
 import { makeModes } from './badminton/modes.js?v=20261213t23';
 import { CAREER_N, persona } from './badminton/career.js?v=20261213t12';
