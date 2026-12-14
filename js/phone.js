@@ -84,7 +84,7 @@
     if (isOpen() || stopped) return;            // 이미 연결돼 있으면 새로 만들지 않음 (예전: 오류마다 새 연결 → 노트북이 옛 연결을 끊어서 깜빡임)
     if (typeof Peer === 'undefined') { nlog('peerjs 못 받음'); setConn('nofile'); if (started) msg.textContent = '연결에 필요한 파일을 받지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.'; return; }
     if (!peer || peer.destroyed) {
-      peer = new Peer({ debug: 1 });
+      peer = new Peer(window.PB_PEER_OPT ? PB_PEER_OPT() : { debug: 1 });
       peer.on('open', () => { nlog('중계 서버 접속'); openConn(); });
       peer.on('error', err => {
         nlog('오류: ' + err.type);
@@ -105,7 +105,9 @@
     const c = peer.connect(hostId, { serialization: 'json', reliable: false, metadata: { pid, p: wantSlot } });
     conn = c;
     // 12-13 사용자 "끊긴 뒤 '여기서 쓰기'를 눌렀는데 연결이 안 됨": 연결 시도가 열리지도 닫히지도 않으면 영원히 기다렸음 → 8초 안에 안 열리면 닫고 다시 시도
-    setTimeout(() => { if (conn === c && !c.open && !stopped) { nlog('8초 동안 연결 안 됨 → 다시 시도'); conn = null; try { c.close(); } catch (e) {} if (tries >= 3) freshPeer(); setConn(started ? 'lost' : 'wait'); retry(); } }, 8000);
+    // 12-14: 중계 서버를 거치는 연결은 10초 넘게 걸릴 수 있음 → 처음 두 번은 8초(잠깐 끊긴 것 빨리 복구), 그 뒤로는 20초 기다림 (이전: 늘 8초라 중계가 필요한 인터넷에선 열리기 전에 끊고 다시 하기를 반복)
+    const openMs = tries < 2 ? 8000 : 20000;
+    setTimeout(() => { if (conn === c && !c.open && !stopped) { nlog(`${openMs / 1000}초 동안 연결 안 됨 → 다시 시도`); conn = null; const fresh = tries >= 3; iceWhy(c).finally(() => { try { c.close(); } catch (e) {} if (fresh && !isOpen()) freshPeer(); }); setConn(started ? 'lost' : 'wait'); retry(); } }, openMs);
     c.on('open', () => {
       tries = 0; lastRecv = performance.now(); nlog('경기장 화면과 연결됨');
       downAt = 0; downFails = 0; updNetHelp();
@@ -119,6 +121,18 @@
     c.on('data', d => { lastRecv = performance.now(); onData(d); extData(d); });
     c.on('close', () => { if (conn === c) { conn = null; nlog('연결 닫힘'); if (stopped) return; if (!downAt) downAt = performance.now(); setConn('lost'); retry(); } });
     c.on('error', e => nlog('연결 오류: ' + (e && e.type || e)));
+  }
+  // 12-14 사용자 "연결 문제가 계속 생김": 안 열린 연결의 이 라켓 쪽 연결 후보를 보고 원인을 기록·안내 (닫기 전에 읽음)
+  //   바깥 주소(srflx)와 중계(relay) 후보가 모두 없음 = 이 라켓의 인터넷이 바깥 길을 막음 (relay만 없으면 무료 중계 서버 쪽 문제일 수 있어 단정 안 함) → 안내 문구를 '이 라켓의 인터넷' 쪽으로
+  function iceWhy(c) {
+    const pc = c && c.peerConnection; if (!pc || !pc.getStats) return Promise.resolve();
+    return Promise.race([pc.getStats(), new Promise((_, no) => setTimeout(no, 1500))]).then(st => {
+      const ty = new Set(); st.forEach(r => { if (r.type === 'local-candidate' && r.candidateType) ty.add(r.candidateType); });
+      const t = [...ty].sort().join(',');
+      nlog(`연결 후보 ${t || '없음'}, ${pc.iceConnectionState}`);
+      const msg = !/srflx|relay/.test(t) ? '이 라켓의 인터넷이 연결을 막고 있어요. 라켓을 휴대폰 데이터로 바꿔 보세요. 핫스팟은 라켓이 아닌 다른 폰으로 켜세요' : '라켓을 휴대폰 데이터로 바꿔 보세요. 핫스팟은 라켓이 아닌 다른 폰으로 켜세요';
+      document.querySelectorAll('.nethint').forEach(e => { e.textContent = msg; });
+    }).catch(() => {});
   }
   let retryTimer = null;
   function retry() {   // 1, 2, 4, 8초 간격으로 다시 시도

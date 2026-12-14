@@ -90,11 +90,12 @@
   <div id="event"><button id="conn" type="button"><i></i><span>라켓 연결하기</span></button></div>   <!-- 폰 연결 버튼은 메뉴 왼쪽 한 줄 (12-11 사용자) -->
   <button id="helpBtn" type="button"><i></i><i></i><i></i><span>메뉴</span><kbd class="keyonly">Esc</kbd></button>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="js/vendor/peerjs-1.5.4.min.js"></script>
+<script src="js/ice.js?v=20261214t32"></script>
+<script src="js/vendor/qrcode-1.4.4.js"></script>
 <script src="js/swing-v2.js?v=20261213t26"></script>
 <script>window.PB_COLLECT = true;</script>
 <script>document.getElementById('pairClose').addEventListener('click', () => document.getElementById('pair').classList.add('hidden')); document.getElementById('conn').addEventListener('click', () => document.getElementById('pair').classList.toggle('hidden'));</script>
-<script type="module" src="js/game3d.js?v=20261214t31"></script>
+<script type="module" src="js/game3d.js?v=20261214t32"></script>
 </body>
 </html>

@@ -13,7 +13,7 @@ import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planInt
 import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTimingC, tiltNudge, aimMix, aimSide, aimLabel, aimTarget, AIM_CDEF, AIM_CMIN, AIM_CMAX } from './badminton/shots.js?v=20261213t1';
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261213t12';
 import * as NM from './badminton/netmsg.js?v=20261213t23';
-import { makeOnline } from './badminton/online.js?v=20261214t30';
+import { makeOnline } from './badminton/online.js?v=20261214t32';
 import { makeUi } from './badminton/ui.js?v=20261213t27';
 import { makeModes } from './badminton/modes.js?v=20261213t23';
 import { CAREER_N, persona } from './badminton/career.js?v=20261213t12';
@@ -40,7 +40,7 @@ window.__pbGameReady = true;
 //   모델을 받기 전에 연결 서버에 접속해 QR부터 그림. 그동안 들어온 폰 연결·메시지는 모아 두었다가 아래 연결 코드(startPeer)가 넘겨받음
 //   기다리는 동안 폰에 ping을 보내 폰이 '응답 없음'으로 끊고 다시 연결하지 않게 함
 function makePeer(id) {
-  const p = new Peer(id, { debug: 1 }); p._pbId = id; p._pbQ = []; p._pbH = null;
+  const p = new Peer(id, window.PB_PEER_OPT ? PB_PEER_OPT() : { debug: 1 }); p._pbId = id; p._pbQ = []; p._pbH = null;
   for (const e of ['open', 'connection', 'disconnected', 'error']) p.on(e, a => {
     if (p._pbH) { if (p._pbH[e]) p._pbH[e](a); return; }
     if (e === 'open') earlyQR(a);

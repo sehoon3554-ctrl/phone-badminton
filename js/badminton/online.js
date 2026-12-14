@@ -221,7 +221,7 @@ export function makeOnline(ctx) {
   }
   function openHostPeer(resumed) {   // 방 코드 ID로 PeerJS를 엶 (실패하면 같은 코드로 다시, 코드가 겹치면 새 코드)
     dropPeer();
-    const p = room.peer = new Peer(NM.roomPeerId(room.code), { debug: 1 });
+    const p = room.peer = new Peer(NM.roomPeerId(room.code), window.PB_PEER_OPT ? PB_PEER_OPT() : { debug: 1 });
     p.on('open', () => { if (room.peer !== p) return; room.peerOpen = true; room.note = room.err ? '' : '친구에게 방 코드나 초대 링크를 보내 주세요. 링크를 받은 친구가 열면 10초쯤 걸려요'; if (!/새 코드/.test(room.err)) room.err = ''; nlog(`온라인 방 ${room.code} 열림`); renderRoom(); });
     p.on('connection', c => {
       const md = c.metadata || {}, gid = NM.str(md.gid, 24);
@@ -271,7 +271,7 @@ export function makeOnline(ctx) {
     applyVs(); newMatch(); hideResult(); gsEl.classList.remove('on', 'wait', 'out', 'fl', 'gold', 'deu', 'gpt'); ctx.gsT = 0; ctx.gsWait = false; ctx.gsPend = false; ctx.gsSet = null; ctx.gsFlash = null;
     room.note = `방 ${code} 찾는 중…`; renderRoom(); roomEl.classList.remove('hidden');
     dropPeer();
-    const p = room.peer = new Peer({ debug: 1 });
+    const p = room.peer = new Peer(window.PB_PEER_OPT ? PB_PEER_OPT() : { debug: 1 });
     p.on('open', () => { if (room.peer !== p) return; room.peerOpen = true; connectHost(); });
     p.on('disconnected', () => { setTimeout(() => { try { if (room.peer === p && !p.destroyed && p.disconnected) p.reconnect(); } catch (e) {} }, 1500); });
     p.on('error', err => {
@@ -300,7 +300,7 @@ export function makeOnline(ctx) {
     room.joinTimer = setTimeout(() => {
       if (room.link !== c || room.linkOpen) return;
       // 12-14 사용자 (카페 와이파이 태블릿 → 친구 방 실패): 왜 안 됐는지 이 기기 쪽 연결 후보를 보고 알려 줌
-      //   relay 후보가 없음 = 이 인터넷이 중계 서버까지 막음 → 다른 인터넷으로 / 있음 = 상대 쪽이 막혔을 가능성
+      //   바깥 주소(srflx)와 중계(relay) 후보가 모두 없음 = 이 인터넷이 바깥 길을 막음 → 다른 인터넷으로 / 있음 = 상대 쪽이 막혔을 가능성 (relay만 없으면 무료 중계 서버 문제일 수 있어 단정 안 함)
       const pc = c.peerConnection, why = room.everLinked ? Promise.resolve(null) : (pc && pc.getStats ? pc.getStats().then(st => {
         const ty = new Set(); st.forEach(r => { if (r.type === 'local-candidate' && r.candidateType) ty.add(r.candidateType); });
         return { ty: [...ty].sort().join(','), ice: pc.iceConnectionState };
@@ -310,7 +310,7 @@ export function makeOnline(ctx) {
         if (!room.everLinked) {
           if (w) nlog(`방 연결 실패: 후보 ${w.ty || '없음'}, ${w.ice}`);
           room.err = !w ? `${room.code} 방은 있는데 연결이 안 돼요. 다시 시도하는 중…`
-            : !/relay/.test(w.ty) ? `${room.code} 방은 있는데 이 기기의 인터넷(카페, 회사, 학교 와이파이 등)이 연결을 막고 있어요. 휴대폰 데이터나 다른 와이파이로 바꿔 보거나, 이 기기에서 방을 만들어 보세요 (다시 시도하는 중)`
+            : !/srflx|relay/.test(w.ty) ? `${room.code} 방은 있는데 이 기기의 인터넷(카페, 회사, 학교 와이파이 등)이 연결을 막고 있어요. 휴대폰 데이터나 다른 와이파이로 바꿔 보거나, 이 기기에서 방을 만들어 보세요 (다시 시도하는 중)`
             : `${room.code} 방은 있는데 연결이 안 돼요. 방을 만든 친구 쪽 인터넷이 막혀 있을 수 있어요. 친구가 다른 인터넷으로 바꾸거나, 이 기기에서 방을 만들어 보세요 (다시 시도하는 중)`;
           renderRoom();
         }
