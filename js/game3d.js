@@ -13,7 +13,7 @@ import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planInt
 import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTimingC, tiltNudge, aimMix, aimSide, aimLabel, aimTarget, AIM_CDEF, AIM_CMIN, AIM_CMAX } from './badminton/shots.js?v=20261214t34';
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261214t34';
 import * as NM from './badminton/netmsg.js?v=20261214t34';
-import { makeOnline } from './badminton/online.js?v=20261215t38';
+import { makeOnline } from './badminton/online.js?v=20261215t39';
 import { makeUi } from './badminton/ui.js?v=20261214t34';
 import { makeModes } from './badminton/modes.js?v=20261215t38';
 import { CAREER_N, persona } from './badminton/career.js?v=20261214t34';
@@ -443,6 +443,8 @@ function matchCard(winner, a, b) {
   noticeEl.classList.remove('on'); void noticeEl.offsetWidth; noticeEl.style.setProperty('--nd', '2.6s'); noticeEl.classList.add('on');
   clearTimeout(noticeEl._t); noticeEl._t = setTimeout(() => noticeEl.classList.remove('on'), 2600);
 }
+// 12-14 사용자 "방장 화면에만 보임": 경기 전체가 바뀌는 알림(난이도, 공 속도, 점수 초기화)은 온라인 손님 화면에도
+function noticeAll(title, sub = '', dur = 1.5) { notice(title, sub, dur); if (ONL === 'host') emitUi('nt', [title, sub, dur]); }
 function notice(title, sub = '', dur = 1.5) {
   noticeEl.innerHTML = `<div class="band">${sub ? `<small>${escH(sub)}</small>` : ''}<b>${escH(title)}</b></div>`;
   noticeEl.classList.remove('on'); void noticeEl.offsetWidth; noticeEl.style.setProperty('--nd', dur + 's'); noticeEl.classList.add('on');
@@ -2867,7 +2869,7 @@ function onData(m, side = 'me') {
     const on = m.on === true, pts = m.pts === 1 ? 1 : 3; if (side !== 'me' || ONL === 'guest' || (on === devShort && (!on || pts === DEV_PTS))) return;
     devShort = on; DEV_PTS = pts; glogPush({ ev: 'dev', short: on, pts });
     if (score.me === 0 && score.ai === 0 && games.me === 0 && games.ai === 0) { matchFmt(); updateScoreEl(); }
-    notice(on ? `짧은 경기 (${pts}점)` : '원래 규칙', on ? `개발자 모드: 한 게임 ${pts}점이면 이겨요` : '개발자 모드를 껐어요', 2.2);
+    noticeAll(on ? `짧은 경기 (${pts}점)` : '원래 규칙', on ? `개발자 모드: 한 게임 ${pts}점이면 이겨요` : '개발자 모드를 껐어요', 2.2);
     return;
   }   // 라켓 타임 화면의 설정 (검사는 rset.js → netmsg.js)
   const now = Date.now(), nt = slots[side].net;
@@ -2954,7 +2956,7 @@ addEventListener('keydown', e => {
   if ((e.key === '[' || e.key === ']') && ONL === 'guest') guestOnly();
   else if (e.key === '[' || e.key === ']') {
     setSpeed(SPD + (e.key === ']' ? 0.1 : -0.1));
-    notice(`공 속도 ×${SPD.toFixed(1)}`, SPD === 1 ? '실제 프로 경기 속도' : SPD < 1 ? '실제보다 느리게' : '실제보다 빠르게');
+    noticeAll(`공 속도 ×${SPD.toFixed(1)}`, SPD === 1 ? '실제 프로 경기 속도' : SPD < 1 ? '실제보다 느리게' : '실제보다 빠르게');
   }
   if ((keyOf(e) === 'r' || keyOf(e) === 'R') && ONL === 'guest') guestOnly();
   else if ((keyOf(e) === 'r' || keyOf(e) === 'R') && !resultShown() && resetArm()) resetScore();
@@ -2974,7 +2976,7 @@ addEventListener('keydown', e => {
 // 점수 초기화(R·메뉴 줄)는 한 번 더 눌러야: 첫 번째는 3초 동안 '한 번 더 누르면…' 안내, 다른 키·다른 곳을 누르면 취소 (실수로 경기가 날아가던 것)
 let rArmT = 0;
 const rRow = () => document.querySelector('#helpPanel [data-key="r"]');
-function resetScore() { hideResult(); score.me = score.ai = 0; games.me = games.ai = 0; mstat = newStats(); sh.newGame = false; server = 'me'; sh.state = 'dead'; sh.timer = 0.3; updateScoreEl(); showToast('점수 초기화', null, '0 : 0부터 다시 해요', 1.8, { k: 'R' }); notice('0 : 0부터 다시 해요', '점수 초기화', 1.8); gameStart(); }   // 가운데 띠도 바꿈 (이전: '한 번 더 누르면 초기화'가 3초 동안 남음)
+function resetScore() { hideResult(); score.me = score.ai = 0; games.me = games.ai = 0; mstat = newStats(); sh.newGame = false; server = 'me'; sh.state = 'dead'; sh.timer = 0.3; updateScoreEl(); showToast('점수 초기화', null, '0 : 0부터 다시 해요', 1.8, { k: 'R' }); noticeAll('0 : 0부터 다시 해요', '점수 초기화', 1.8); gameStart(); }   // 가운데 띠도 바꿈 (이전: '한 번 더 누르면 초기화'가 3초 동안 남음)
 function resetCancel() {
   if (!rArmT) return; clearTimeout(rArmT); rArmT = 0;
   const b = rRow(); if (b) { b.classList.remove('arm'); const sp = b.querySelector('span.cf'); if (sp) sp.remove(); }
@@ -3012,7 +3014,7 @@ function setDiff(k) {
   if (ONL === 'guest') { guestOnly(); return; }
   if (CAR()) { notice('상대마다 정해져 있어요', '스토리 모드 난이도'); return; }   // 스토리 모드: 난이도는 상대가 정함
   diffKey = k; LS.set('pbDiff', diffKey); updateScoreEl(); setResultDiff(diffKey);
-  notice(DIFF[diffKey].name, '난이도');
+  noticeAll(DIFF[diffKey].name, '난이도');
 }
 document.querySelectorAll('#diffSeg button').forEach(b => b.addEventListener('click', () => setDiff(b.dataset.d)));
 document.querySelectorAll('#helpPanel [data-vs]').forEach(b => b.addEventListener('click', () => { if (b.dataset.vs === 'car' && vsShown() === 'car') { carHid = null; toggleHelp(false); if (careerUi) careerUi.showLadder(); } else if (b.dataset.vs === 'car') { toggleHelp(false); setVs('car'); } else if (b.dataset.vs === 'on' && vsShown() === 'on') { toggleHelp(false); openRoom(); } else if (b.dataset.vs !== vsShown()) { if (b.dataset.vs !== '1p') toggleHelp(false); setVs(b.dataset.vs); } }));   // 2인·온라인: 메뉴를 닫고 QR·방 창을 엶 (이전: QR 창이 메뉴 위에 떠서 Esc 한 번에 QR만 닫히고 메뉴가 남음)
