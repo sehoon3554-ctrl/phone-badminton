@@ -13,9 +13,9 @@ import { phys, moveK, accK, step, hitsNet, copy, predictLand, solveShot, planInt
 import { techFromSwing, techTarget, dirFromSwing, lateShot, aimFromTimingC, tiltNudge, aimMix, aimSide, aimLabel, aimTarget, AIM_CDEF, AIM_CMIN, AIM_CMAX } from './badminton/shots.js?v=20261214t34';
 import { showResult, hideResult, resultShown, setResultHint, setResultDiff } from './badminton/result.js?v=20261214t34';
 import * as NM from './badminton/netmsg.js?v=20261214t34';
-import { makeOnline } from './badminton/online.js?v=20261214t36';
+import { makeOnline } from './badminton/online.js?v=20261215t38';
 import { makeUi } from './badminton/ui.js?v=20261214t34';
-import { makeModes } from './badminton/modes.js?v=20261214t36';
+import { makeModes } from './badminton/modes.js?v=20261215t38';
 import { CAREER_N, persona } from './badminton/career.js?v=20261214t34';
 import { makeHome } from './badminton/home.js?v=20261214t34';
 import { makeBgm } from './badminton/bgm.js?v=20261213t27';
@@ -1050,6 +1050,8 @@ const bgm = makeBgm({ ctx: () => sndCtx, base: new URL('../assets/bgm/', import.
 const crowd = makeCrowd({ ctx: () => sndCtx, base: new URL('../assets/sounds/crowd/', import.meta.url) }); window.PBCrowd = crowd;   // 크기는 메뉴의 관중 소리
 // 12-13 사용자 "라켓만 소리가 나면 관중소리도 화면에서 나면 안 돼": 소리 나는 곳이 라켓에서만이면 배경음악, 관중 소리, 선수 목소리도
 //   라켓이 냄({t:'snd'}로 장면만 알려 줌, 라켓이 같은 모듈로 소리를 냄). 화면 쪽은 그대로 돌되 소리만 0. 라켓이 하나도 없으면 화면에서
+// 박수 (12-14 사용자: 온라인 손님 화면, 연습에서도): 화면 또는 라켓에서
+function crowdPoint(mine, big) { crowd.point(mine, big); if (rmt.on) rSend({ k: 'pt', mine, big }); }
 const rmt = { on: false, bgm: '', crowd: '', vpre: '', at: 0 };
 const sndRemote = () => sndAt() === 'racket' && sndRackets().length > 0;
 function rSend(m, who) { const rk = sndRackets(); if (!rk.length) return; send(Object.assign({ t: 'snd' }, m), who && rk.includes(who) ? who : rk[0]); }   // 음악, 관중 소리는 첫 라켓 하나만 (두 폰이 같이 내면 겹침)
@@ -1669,7 +1671,7 @@ function resolvePoint() {
   const ptStm = stmPair();   // 12-16 기록: 점수가 난 때의 체력 [남색, AI] (회복 전)
   fatRest();
   const rallyN = mstat.rally; mstat.longest = Math.max(mstat.longest, mstat.rally); mstat.rally = 0;
-  if (!COLLECT && !drillOn()) { const mine = winner === 'me' || MP2, big = rallyN >= 12 || wonGame(score[winner], score[winner === 'me' ? 'ai' : 'me']); crowd.point(mine, big); if (rmt.on) rSend({ k: 'pt', mine, big }); }   // 관중: 박수, 긴 랠리·게임을 따면 큰 환호
+  if (!COLLECT && !drillOn()) { const big = rallyN >= 12 || wonGame(score[winner], score[winner === 'me' ? 'ai' : 'me']); crowdPoint(winner === 'me' || MP2, big); if (ONL === 'host') emitUi('clap', { w: winner, b: big }); }   // 관중: 박수, 긴 랠리·게임을 따면 큰 환호
   if (arena) arena.cheer(winner === 'me' || MP2 ? 1 : 0.5); emitUi('cheer', winner === 'me' || MP2 ? 1 : 0.5);
   glogPush({ ev: 'point', winner, why, by: h, last: h === 'me' ? lastTech : ai.shotKind, rally: rallyN, score: [score.me, score.ai], games: [games.me, games.ai], stm: ptStm });
   const WHY = { NET: '네트에 걸림', OUT: '아웃', 'SERVICE FAULT': '서비스 폴트' };
@@ -3103,7 +3105,7 @@ const {
   startHost, startGuest, onlLeave, onlPhone, onlHudLine, guestSwing, hostSnap, onlTick, guestFrame, onlBoot, updNetChip
 } = makeOnline({   // 온라인 대전: js/badminton/online.js
   SS, COLLECT, RECORD, MYSIDE, room, roomEl, netMsgEl, goneEl, netChipEl, emitUi, emitScore, sendL, other, sh, me, ai, score, games, restartMatch, gsEl,
-  matchCard, showSetEnd, showFlash, showGameStart, updReady, gsReadySwing, gsGo, PNAME, nameSwap, notice, showToast, tickToast, updateScoreEl, sndHit, unlockSnd,
+  matchCard, crowdPoint, showSetEnd, showFlash, showGameStart, updReady, gsReadySwing, gsGo, PNAME, nameSwap, notice, showToast, tickToast, updateScoreEl, sndHit, unlockSnd,
   timeEl, togglePause, onSwing, applyVs, newMatch, setVs, render, pairEl, slots, SLOT_NAME, slotOpen, rkWait, nlog, quietSides, send, helpPanel, calibEl,
   syncOverlayPause, updServeHint, connEl, med, homeExit, stam, get vsMode() { return vsMode; }, set vsMode(v) { vsMode = v; },
   get ONL() { return ONL; }, set ONL(v) { ONL = v; }, get uiReady() { return uiReady; },
@@ -3217,6 +3219,7 @@ var {
   chat, drill, tut, rkMiss, rkNeed, rkCtx, rkNudge, careerUi, story, carLook, carMsg, carSend, modalOver, carLines, carPick, updDrillTgt, rset, srvKey,
   srvLine, showServe, srvReadyNow
 } = makeModes({
+  crowdPoint,
   LS, setSpeed, COLLECT, RECORD, car, CAR, LOC2, MYSIDE, room, roomEl, emitUi, other, OU_Y, goTo, sh, me, ai, matchFmt, score, games, newStats, GS_OFF,
   gameStart, gsEl, escH, PNAME, stmUi, stmCls, updateScoreEl, launch, stam, lab, drillOn, fatOn, readMem, sndAt, sndHit, setSndAt, aimCenter, glogPush,
   saveJson, applyVs, newMatch, setVs, renderer, scene, camera, aiAth, shMesh, ring, CAM_MODES, CAM_2P, camEff, setCam, pairEl, hud, slots, slotOpen,

@@ -452,6 +452,7 @@ export function makeOnline(ctx) {
       }
       case 'hres': hideResult(); room.hostOv = false; if (sh.state === 'over') sh.state = 'dead'; updateScoreEl(); break;   // 다시 하기: 점수판 머리글('경기 종료' → GAME 1 / 3)을 바로 다시 그림
       case 'cheer': if (ctx.arena) ctx.arena.cheer(NM.num(a, 0, 1, 0.5)); break;
+      case 'clap': if (a && ctx.crowdPoint) ctx.crowdPoint(a.w === ctx.MYSIDE(), a.b === true); break;   // 12-14: 손님 화면에도 박수 (내가 딴 점수면 크게)
       case 'hit': if (Array.isArray(a) && a[0] === 'me' && Object.hasOwn(TECH, a[1])) sndHit(a[1]); break;   // 친구(P1) 타구음: 소리 나는 곳에 따라 내 노트북이나 내 라켓에서
     }
   }

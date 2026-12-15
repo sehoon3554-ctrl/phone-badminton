@@ -14,7 +14,7 @@ import { makeRset } from './rset.js?v=20261214t34';
 import { makeCareer, CAREER_N, persona, portrait, silhouette } from './career.js?v=20261214t34';
 import { makeStory } from './story.js?v=20261214t33';
 import { STORY_INTRO, STORY } from './story-lines.js?v=20261214t33';
-import { makeTutorial } from './tutorial.js?v=20261214t34';
+import { makeTutorial } from './tutorial.js?v=20261215t38';
 import { makeAiReact } from './aireact.js?v=20261213t2';
 import { makeOcclude } from './occlude.js?v=20261219c2';
 
@@ -51,7 +51,7 @@ export function makeModes(ctx) {
   var drill = null;
   const drillModeOk = () => !COLLECT && !RECORD && !ctx.WATCH && !ctx.ONL && !ctx.MP2 && ctx.vsMode === '1p' && !car.on;   // 메뉴 '연습'에서만
   var drillG = null;
-  if (!COLLECT && !RECORD) drill = makeDrill(drillG = {
+  if (!COLLECT && !RECORD) drill = makeDrill(drillG = { clap: () => ctx.crowdPoint && ctx.crowdPoint(true, false),
     sh, me, ai, get t() { return ctx.gameT; }, ME_HOME, OU_Y, solveShot, aimLabel, aimCenter,
     dry: (shot, who) => planIntercept(shot, 'me', who, MOVE_ME, 0),   // planHuman과 같은 첫 계획(홈에서 출발): 원 색을 미리 알려고
     launch: s => launch(s, 'ai'), snd: k => sndHit(k), goTo: (o, x, z) => goTo(o, x, z),

@@ -335,7 +335,7 @@ export function makeTutorial(G) {
   function judge(good, why) {
     const c = S.cur; if (!c || c.judged) return;
     c.judged = true; S.n++;
-    if (good) S.ok++;
+    if (good) { S.ok++; if (G.clap) G.clap(); }   // 12-14 사용자: 연습에서도 잘 치면 박수
     if (S.mix) { const b = S.mix.by[L().id] || (S.mix.by[L().id] = { ok: 0, n: 0 }); b.n++; if (good) b.ok++; }   // 혼합: 기술마다 따로도 셈
     if (!S.lo && !good && S.n >= MORE_AT && S.ok < L().need && !S.more) S.more = true;
     showFb(good, why);   // '다음으로'도 여기서 보임
